@@ -1,0 +1,100 @@
+import { notFound } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+
+export default async function ProfilePage({ params }: PageProps<"/p/[handle]">) {
+  const { handle } = await params;
+  const supabase = await createClient();
+
+  const { data: account } = await supabase
+    .from("accounts")
+    .select("id, account_type, handle, display_name")
+    .eq("handle", handle.toLowerCase())
+    .maybeSingle();
+  if (!account) notFound();
+
+  if (account.account_type === "company") {
+    const { data: c } = await supabase
+      .from("companies")
+      .select("name, industry, size_range, website, description, location")
+      .eq("account_id", account.id)
+      .single();
+    return (
+      <>
+        <h1>{c?.name ?? account.display_name}</h1>
+        <p>Company · @{account.handle}</p>
+        <dl>
+          {c?.industry && (<><dt>Industry</dt><dd>{c.industry}</dd></>)}
+          {c?.size_range && (<><dt>Size</dt><dd>{c.size_range}</dd></>)}
+          {c?.location && (<><dt>Location</dt><dd>{c.location}</dd></>)}
+          {c?.website && (<><dt>Website</dt><dd>{c.website}</dd></>)}
+        </dl>
+        {c?.description && <p>{c.description}</p>}
+      </>
+    );
+  }
+
+  // NOTE: never select people.is_job_seeking here — it is private to the owner.
+  const [{ data: p }, { data: experiences }, { data: skills }, { data: prefs }] = await Promise.all([
+    supabase
+      .from("people")
+      .select("headline, bio, looking_for, location")
+      .eq("account_id", account.id)
+      .single(),
+    supabase
+      .from("work_experiences")
+      .select("id, company_name, title, employment_type, start_date, end_date, description")
+      .eq("person_id", account.id)
+      .order("start_date", { ascending: false }),
+    supabase.from("person_skills").select("skills(id, name)").eq("person_id", account.id),
+    supabase.from("work_preferences").select("id, kind, label").eq("person_id", account.id),
+  ]);
+
+  const likes = prefs?.filter((x) => x.kind === "like") ?? [];
+  const dislikes = prefs?.filter((x) => x.kind === "dislike") ?? [];
+
+  return (
+    <>
+      <h1>{account.display_name}</h1>
+      <p>
+        @{account.handle}
+        {p?.headline && <> · {p.headline}</>}
+        {p?.location && <> · {p.location}</>}
+      </p>
+
+      {p?.bio && (<><h2>About</h2><p>{p.bio}</p></>)}
+      {p?.looking_for && (<><h2>Working toward</h2><p>{p.looking_for}</p></>)}
+
+      <h2>Experience</h2>
+      {experiences?.length ? (
+        <ul>
+          {experiences.map((e) => (
+            <li key={e.id}>
+              <strong>{e.title}</strong> at {e.company_name} ({e.start_date} – {e.end_date ?? "present"})
+              {e.description && <p>{e.description}</p>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>None listed.</p>
+      )}
+
+      <h2>Skills</h2>
+      {skills?.length ? (
+        <ul>
+          {skills.map((s) => {
+            const sk = s.skills as unknown as { id: string; name: string } | null;
+            return sk && <li key={sk.id}>{sk.name}</li>;
+          })}
+        </ul>
+      ) : (
+        <p>None listed.</p>
+      )}
+
+      <h2>Work preferences</h2>
+      <h3>Likes</h3>
+      <ul>{likes.map((x) => <li key={x.id}>{x.label}</li>)}</ul>
+      <h3>Dislikes</h3>
+      <ul>{dislikes.map((x) => <li key={x.id}>{x.label}</li>)}</ul>
+    </>
+  );
+}
