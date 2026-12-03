@@ -16,6 +16,16 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  experimental: {
+    serverActions: {
+      // Profile photo uploads are sent to a Server Action, and Next.js rejects
+      // Server Action requests bigger than 1 MB by default. Photos are often
+      // larger, so we allow 3 MB. Our own check in `uploadAvatar` (actions.ts)
+      // still enforces the real, stricter 2 MB limit with a friendly message;
+      // the extra headroom covers the small overhead of the form encoding.
+      bodySizeLimit: "3mb",
+    },
+  },
 };
 
 export default nextConfig;

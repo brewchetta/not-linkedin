@@ -6,6 +6,7 @@ import { Inter } from "next/font/google";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "./actions";
+import Avatar from "./_components/Avatar";
 // Importing the global stylesheet here (in the root layout) applies it to every
 // page. It contains the Tailwind import, our colors and the base styles.
 import "./globals.css";
@@ -27,9 +28,18 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   let handle: string | null = null;
+  // We also load the name and photo so the nav bar can show the user's own avatar.
+  let displayName = "";
+  let avatarUrl: string | null = null;
   if (data.user) {
-    const { data: me } = await supabase.from("accounts").select("handle").eq("id", data.user.id).single();
+    const { data: me } = await supabase
+      .from("accounts")
+      .select("handle, display_name, avatar_url")
+      .eq("id", data.user.id)
+      .single();
     handle = me?.handle ?? null;
+    displayName = me?.display_name ?? "";
+    avatarUrl = me?.avatar_url ?? null;
   }
 
   // Classes reused by the nav links, so the styling lives in one place.
@@ -52,7 +62,13 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           {data.user ? (
             <>
               <Link href="/search" className={navLink}>Search</Link>
-              {handle && <Link href={`/p/${handle}`} className={navLink}>My profile</Link>}
+              {handle && (
+                // The avatar sits inside the link, so clicking the picture also opens your profile.
+                <Link href={`/p/${handle}`} className={`${navLink} flex items-center gap-2`}>
+                  <Avatar url={avatarUrl} name={displayName} size="sm" />
+                  My profile
+                </Link>
+              )}
               <Link href="/profile/edit" className={navLink}>Edit profile</Link>
               {/* Log out is a <form> (not a link) so it can call the signOut Server Action. */}
               <form action={signOut}>

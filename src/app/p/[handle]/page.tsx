@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getIndustryImage } from "@/lib/unsplash";
 import IndustryBanner from "../../_components/IndustryBanner";
+import Avatar from "../../_components/Avatar";
 
 export default async function ProfilePage({ params }: PageProps<"/p/[handle]">) {
   const { handle } = await params;
@@ -9,7 +10,8 @@ export default async function ProfilePage({ params }: PageProps<"/p/[handle]">) 
 
   const { data: account } = await supabase
     .from("accounts")
-    .select("id, account_type, handle, display_name")
+    // avatar_url: public URL of the uploaded profile photo (null if none).
+    .select("id, account_type, handle, display_name, avatar_url")
     .eq("handle", handle.toLowerCase())
     .maybeSingle();
   if (!account) notFound();
@@ -26,8 +28,14 @@ export default async function ProfilePage({ params }: PageProps<"/p/[handle]">) 
     return (
       <>
         <IndustryBanner photo={photo}>
-          <h1>{c?.name ?? account.display_name}</h1>
-          <p>Company · @{account.handle}</p>
+          {/* Big round logo/photo on the left, name and handle beside it. */}
+          <div className="flex flex-wrap items-center gap-6">
+            <Avatar url={account.avatar_url} name={c?.name ?? account.display_name} size="lg" />
+            <div>
+              <h1>{c?.name ?? account.display_name}</h1>
+              <p>Company · @{account.handle}</p>
+            </div>
+          </div>
         </IndustryBanner>
         <dl>
           {c?.industry && (<><dt>Industry</dt><dd>{c.industry}</dd></>)}
@@ -74,13 +82,19 @@ export default async function ProfilePage({ params }: PageProps<"/p/[handle]">) 
             : null
         }
       >
-        <h1>{account.display_name}</h1>
-        <p>
-          @{account.handle}
-          {p?.headline && <> · {p.headline}</>}
-          {p?.industry && <> · {p.industry}</>}
-          {p?.location && <> · {p.location}</>}
-        </p>
+        {/* Same layout as the company banner: round photo, then the text. */}
+        <div className="flex flex-wrap items-center gap-6">
+          <Avatar url={account.avatar_url} name={account.display_name} size="lg" />
+          <div>
+            <h1>{account.display_name}</h1>
+            <p>
+              @{account.handle}
+              {p?.headline && <> · {p.headline}</>}
+              {p?.industry && <> · {p.industry}</>}
+              {p?.location && <> · {p.location}</>}
+            </p>
+          </div>
+        </div>
       </IndustryBanner>
 
       {p?.bio && (<><h2>About</h2><p>{p.bio}</p></>)}

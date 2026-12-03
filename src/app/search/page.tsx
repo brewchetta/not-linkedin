@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import Avatar from "../_components/Avatar";
 
 export default async function SearchPage({ searchParams }: PageProps<"/search">) {
   const sp = await searchParams;
@@ -9,7 +10,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   const supabase = await createClient();
   let query = supabase
     .from("accounts")
-    .select("handle, display_name, account_type")
+    .select("handle, display_name, account_type, avatar_url")
     .order("display_name")
     .limit(50);
   if (type) query = query.eq("account_type", type);
@@ -34,8 +35,12 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
       </form>
       <ul>
         {results?.map((r) => (
-          <li key={r.handle}>
-            <Link href={`/p/${r.handle}`}>{r.display_name}</Link> ({r.account_type}) @{r.handle}
+          // flex lines the small photo up with the text; list-none/ pl-0 drops the bullet.
+          <li key={r.handle} className="flex list-none items-center gap-3 py-1 pl-0">
+            <Avatar url={r.avatar_url} name={r.display_name} size="sm" />
+            <span>
+              <Link href={`/p/${r.handle}`}>{r.display_name}</Link> ({r.account_type}) @{r.handle}
+            </span>
           </li>
         ))}
       </ul>

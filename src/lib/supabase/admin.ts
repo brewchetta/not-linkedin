@@ -3,9 +3,11 @@
 // Normal clients (server.ts / client.ts) use the public "anon" key plus the
 // signed-in user's session, so Row Level Security and column privileges limit
 // what they can touch. The service-role key is the opposite: it bypasses all of
-// that and can do anything. We need it for exactly two jobs:
-//   - filling the `industry_images` cache table (no user should write there), and
-//   - saving a person's Unsplash photo columns after the SERVER has verified them.
+// that and can do anything. We need it for exactly three jobs:
+//   - filling the `industry_images` cache table (no user should write there),
+//   - saving a person's Unsplash photo columns after the SERVER has verified them, and
+//   - saving `accounts.avatar_url` after the SERVER has stored an uploaded profile
+//     photo in Supabase Storage (users can't write that column themselves).
 //
 // Because it is so powerful, this file:
 //   - imports "server-only", so the build fails if a Client Component ever

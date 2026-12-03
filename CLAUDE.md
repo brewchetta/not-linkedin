@@ -21,13 +21,18 @@ This project is used to teach students. **From now on, add thorough comments to 
 - The owner reads/writes it only via RPCs `get_my_job_seeking` / `set_my_job_seeking`.
 - Any future recruiter-facing exposure must be explicit and opt-in.
 
+## Profile photos (Supabase Storage)
+- People and companies both upload a photo via `uploadAvatar` / `removeAvatar` (`src/app/actions.ts`). Files go in the public `avatars` bucket as `<user id>/<timestamp>.<ext>` (migration `0004_avatars_storage.sql`); Storage RLS policies only let a user write inside their own folder.
+- `accounts.avatar_url` is **server-written only**: users have no update privilege on it (same idea as the `bg_*` columns), so the action writes it with the admin client after a successful upload. Never re-grant it. In fact, migration 0004 limits users to updating only `accounts.display_name` (table-level UPDATE revoked), so `handle` and `account_type` are also not user-editable.
+- Render with `src/app/_components/Avatar.tsx` (falls back to an initial). Limit is 2 MB of JPG/PNG/WebP (rules in `src/lib/avatar.ts`, shared by the server check and the `AvatarFileInput` client check); `next.config.ts` raises the Server Action body cap to 3 MB to allow it.
+
 ## Setup
-1. Create a Supabase project (or `supabase start`), apply `supabase/migrations/0001_init.sql`.
-2. Copy `.env.local.example` to `.env.local` and fill in the URL + anon key.
+1. Create a Supabase project (or `supabase start`), apply every file in `supabase/migrations/` in order (`0004_avatars_storage.sql` creates the `avatars` Storage bucket).
+2. Copy `.env.local.example` to `.env.local` and fill in the URL + anon key. Profile photo uploads (and Unsplash photo saving) also need the server-only `SUPABASE_SERVICE_ROLE_KEY`; without it the upload action shows an error instead of saving.
 3. `npm run dev`. For easy local testing, disable email confirmation in Supabase Auth settings.
 
 ## Core (current phase)
-Sign up / log in (person or company), search companies and people, profiles (work experience, skills, bio, "looking for", work preferences likes/dislikes, private job-seeking toggle).
+Sign up / log in (person or company), search companies and people, profiles (work experience, skills, bio, "looking for", work preferences likes/dislikes, private job-seeking toggle, profile photo upload for people and companies).
 
 ## Future features (do NOT start until core is complete)
 1. **Match program** — match user skills to words in company job-posting descriptions.

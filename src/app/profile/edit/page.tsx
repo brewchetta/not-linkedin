@@ -6,15 +6,20 @@ import {
   addSkill,
   deleteExperience,
   deletePreference,
+  removeAvatar,
   removeSkill,
   saveCompanyProfile,
   savePersonProfile,
+  uploadAvatar,
 } from "../../actions";
+import Avatar from "../../_components/Avatar";
+import AvatarFileInput from "../../_components/AvatarFileInput";
 import IndustryPhotoPicker from "../../_components/IndustryPhotoPicker";
 import { INDUSTRIES } from "@/lib/industries";
 
 export default async function EditProfilePage({ searchParams }: PageProps<"/profile/edit">) {
-  const { saved } = await searchParams;
+  // `error` is set by the avatar Server Actions when an upload is rejected.
+  const { saved, error } = await searchParams;
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/login");
@@ -22,12 +27,44 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
 
   const { data: account } = await supabase
     .from("accounts")
-    .select("account_type, display_name")
+    .select("account_type, display_name, avatar_url")
     .eq("id", uid)
     .single();
   if (!account) redirect("/login");
 
   const savedMsg = saved ? <p role="status">Saved.</p> : null;
+  // role="alert" makes screen readers announce the problem right away.
+  const errorMsg = typeof error === "string" ? <p role="alert">{error}</p> : null;
+
+  // The profile-photo section. It's the same for people and companies (both keep
+  // their photo in `accounts`), so we build it once and drop it into either page.
+  // It uses its OWN <form>s, separate from the profile form, because a file upload
+  // and a text save are different Server Actions. A function passed as a form's
+  // `action` makes React send the form as multipart data automatically, which is
+  // what lets the file travel to the server.
+  const photoSection = (
+    <section>
+      <h2>Profile photo</h2>
+      {errorMsg}
+      <Avatar url={account.avatar_url} name={account.display_name} size="lg" />
+      <form action={uploadAvatar}>
+        <p>
+          {/* A small Client Component: warns about a too-big/wrong-type file right away.
+              The server re-checks type and size regardless. */}
+          <AvatarFileInput />
+        </p>
+        <button type="submit">Upload photo</button>
+        <br />
+        <small>JPG, PNG or WebP, up to 2 MB.</small>
+      </form>
+      {/* Only offer "Remove" when there is a photo to remove. */}
+      {account.avatar_url && (
+        <form action={removeAvatar}>
+          <button type="submit">Remove photo</button>
+        </form>
+      )}
+    </section>
+  );
 
   if (account.account_type === "company") {
     const { data: c } = await supabase
@@ -39,6 +76,8 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
       <>
         <h1>Edit company profile</h1>
         {savedMsg}
+        {photoSection}
+        <h2>Company details</h2>
         <form action={saveCompanyProfile}>
           <p><label>Name <input name="name" defaultValue={c?.name ?? ""} required /></label></p>
           <p>
@@ -83,7 +122,9 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
     <>
       <h1>Edit profile</h1>
       {savedMsg}
+      {photoSection}
 
+      <h2>About you</h2>
       <form action={savePersonProfile}>
         <p><label>Name <input name="display_name" defaultValue={account.display_name} required /></label></p>
         <p><label>Headline <input name="headline" defaultValue={p?.headline ?? ""} /></label></p>

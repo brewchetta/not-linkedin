@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { AVATAR_TYPES, MAX_AVATAR_BYTES } from "@/lib/avatar";
 import { getIndustryImage, getPhoto, searchPhotos, trackDownload, type Photo } from "@/lib/unsplash";
 
 // Values that blank out a person's saved photo.
@@ -59,6 +60,94 @@ export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/login");
+}
+
+// ---------- Profile photo (people AND companies) ----------
+//
+// Both account types keep their picture in `accounts.avatar_url`, so these two
+// Server Actions serve everyone. The file itself lives in the Supabase Storage
+// bucket "avatars" (created in migration 0004).
+
+// The size limit and allowed image types live in src/lib/avatar.ts so the browser's
+// file picker (AvatarFileInput) uses exactly the same rules as this server check.
+
+// Sends the user back to the edit page with a message in the URL to show.
+function avatarError(message: string): never {
+  redirect(`/profile/edit?error=${encodeURIComponent(message)}`);
+}
+
+// Deletes every file in the user's own avatar folder, optionally keeping one.
+// Files are stored as "<user id>/<timestamp>.<ext>", so one folder = one user.
+async function deleteOldAvatars(
+  supabase: Awaited<ReturnType<typeof requireUser>>["supabase"],
+  userId: string,
+  keepName?: string,
+) {
+  // list() needs the "owner can read own files" policy; remove() needs the delete policy.
+  const { data: files } = await supabase.storage.from("avatars").list(userId);
+  const stale = (files ?? []).filter((f) => f.name !== keepName).map((f) => `${userId}/${f.name}`);
+  if (stale.length) await supabase.storage.from("avatars").remove(stale);
+}
+
+export async function uploadAvatar(formData: FormData) {
+  // Why a Server Action: the browser just submits a normal <form>, and all the
+  // checking happens here on the server, where the user can't tamper with it.
+  const { supabase, user } = await requireUser();
+
+  // Writing avatar_url needs the admin client (users can't write it, see 0004).
+  // Check up front so we don't upload a file we then can't attach to the profile.
+  const admin = createAdminClient();
+  if (!admin) avatarError("Photo uploads aren't configured on this server.");
+
+  // Anything in FormData is untrusted: it might be missing, or not a file at all.
+  const file = formData.get("avatar");
+  if (!(file instanceof File) || file.size === 0) avatarError("Please choose a photo to upload.");
+  const ext = AVATAR_TYPES[file.type];
+  if (!ext) avatarError("Photos must be JPG, PNG or WebP images.");
+  if (file.size > MAX_AVATAR_BYTES) avatarError("That photo is too big. The limit is 2 MB.");
+
+  // A NEW file name every time (instead of overwriting one fixed name) means the
+  // URL changes whenever the photo does, so browsers never show a stale cached
+  // picture. The first path segment is the user's id, which is what the Storage
+  // RLS policies in 0004 check.
+  const fileName = `${Date.now()}.${ext}`;
+  const path = `${user.id}/${fileName}`;
+
+  // We upload with the USER's client (not admin), so Storage RLS double-checks that
+  // this user may write to this folder.
+  const { error: uploadError } = await supabase.storage
+    .from("avatars")
+    .upload(path, file, { contentType: file.type });
+  if (uploadError) avatarError("Sorry, the upload failed. Please try again.");
+
+  // The public URL is built from the project URL + bucket + path; no network call.
+  const { data: urlData } = supabase.storage.from("avatars").getPublicUrl(path);
+  const { error: saveError } = await admin!.from("accounts").update({ avatar_url: urlData.publicUrl }).eq("id", user.id);
+  if (saveError) {
+    // Don't leave an orphan file behind that no profile points at.
+    await supabase.storage.from("avatars").remove([path]);
+    avatarError("Sorry, we couldn't save your photo. Please try again.");
+  }
+
+  // Tidy up: the previous photo(s) are no longer used, so delete them.
+  await deleteOldAvatars(supabase, user.id, fileName);
+
+  // The photo appears in the nav bar (the root layout), so refresh the whole app's cache.
+  revalidatePath("/", "layout");
+  redirect("/profile/edit?saved=1");
+}
+
+export async function removeAvatar() {
+  const { supabase, user } = await requireUser();
+  const admin = createAdminClient();
+  if (!admin) avatarError("Photo uploads aren't configured on this server.");
+
+  // Clear the profile first so nothing points at a file we're about to delete.
+  await admin!.from("accounts").update({ avatar_url: null }).eq("id", user.id);
+  await deleteOldAvatars(supabase, user.id);
+
+  revalidatePath("/", "layout");
+  redirect("/profile/edit?saved=1");
 }
 
 // ---------- Profile (person) ----------
