@@ -15,6 +15,9 @@ A LinkedIn-style app with a different vision: transparency about companies and s
 ## Code comments (teaching codebase)
 This project is used to teach students. **From now on, add thorough comments to all new or changed code**: explain what each file, function and non-obvious line does and *why* (e.g. why a Server Action, why RLS, why column privileges), in plain language aimed at learners. Existing code written before this rule is not yet commented; it will be commented in a dedicated pass later — don't bulk-comment it unprompted.
 
+## Keeping this file current (commit hook)
+`.claude/settings.json` registers a `PreToolUse` hook (`.claude/hooks/claude-md-check.mjs`) that pauses any `git commit` Claude runs until this file has been reviewed. It blocks once with instructions; Claude then updates `CLAUDE.md`, stages it, and retries (or retries unchanged if nothing is stale). It only gates commits made through Claude, not ones you run yourself, and it fails open if the script errors.
+
 ## Privacy rule (important)
 `people.is_job_seeking` must only ever be visible to its owner — not to the company, coworkers, or other users. It is protected by **column-level privileges**, not RLS. Therefore:
 - Never `select('*')` on `people`; list columns explicitly (selecting `is_job_seeking` directly errors by design).
