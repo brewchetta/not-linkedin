@@ -10,6 +10,8 @@ import {
   saveCompanyProfile,
   savePersonProfile,
 } from "../../actions";
+import IndustryPhotoPicker from "../../_components/IndustryPhotoPicker";
+import { INDUSTRIES } from "@/lib/industries";
 
 export default async function EditProfilePage({ searchParams }: PageProps<"/profile/edit">) {
   const { saved } = await searchParams;
@@ -39,7 +41,17 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         {savedMsg}
         <form action={saveCompanyProfile}>
           <p><label>Name <input name="name" defaultValue={c?.name ?? ""} required /></label></p>
-          <p><label>Industry <input name="industry" defaultValue={c?.industry ?? ""} /></label></p>
+          <p>
+            <label>
+              Industry <input name="industry" defaultValue={c?.industry ?? ""} list="industry-options" />
+            </label>
+            {/* Autocomplete suggestions; the profile banner photo is chosen from this word automatically. */}
+            <datalist id="industry-options">
+              {INDUSTRIES.map((i) => <option key={i} value={i} />)}
+            </datalist>
+            <br />
+            <small>We use your industry to pick the background photo on your profile.</small>
+          </p>
           <p><label>Size <input name="size_range" defaultValue={c?.size_range ?? ""} placeholder="e.g. 11-50" /></label></p>
           <p><label>Location <input name="location" defaultValue={c?.location ?? ""} /></label></p>
           <p><label>Website <input name="website" defaultValue={c?.website ?? ""} /></label></p>
@@ -52,7 +64,11 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
 
   const [{ data: p }, { data: seeking }, { data: experiences }, { data: skills }, { data: prefs }] =
     await Promise.all([
-      supabase.from("people").select("headline, bio, looking_for, location").eq("account_id", uid).single(),
+      supabase
+        .from("people")
+        .select("headline, bio, looking_for, location, industry, bg_photo_id, bg_image_url, bg_photographer_name, bg_photographer_url, bg_photo_page_url")
+        .eq("account_id", uid)
+        .single(),
       supabase.rpc("get_my_job_seeking"), // owner-only
       supabase
         .from("work_experiences")
@@ -72,6 +88,21 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         <p><label>Name <input name="display_name" defaultValue={account.display_name} required /></label></p>
         <p><label>Headline <input name="headline" defaultValue={p?.headline ?? ""} /></label></p>
         <p><label>Location <input name="location" defaultValue={p?.location ?? ""} /></label></p>
+        {/* Industry + choose-a-photo picker (a Client Component inside this form). */}
+        <IndustryPhotoPicker
+          initialIndustry={p?.industry ?? ""}
+          currentPhotoId={p?.bg_photo_id ?? null}
+          currentPhoto={
+            p?.bg_image_url
+              ? {
+                  imageUrl: p.bg_image_url,
+                  photographerName: p.bg_photographer_name ?? "",
+                  photographerUrl: p.bg_photographer_url ?? "",
+                  photoPageUrl: p.bg_photo_page_url ?? "",
+                }
+              : null
+          }
+        />
         <p><label>About me <br /><textarea name="bio" defaultValue={p?.bio ?? ""} rows={4} cols={50} /></label></p>
         <p><label>What I&apos;m working toward <br /><textarea name="looking_for" defaultValue={p?.looking_for ?? ""} rows={3} cols={50} /></label></p>
         <p>

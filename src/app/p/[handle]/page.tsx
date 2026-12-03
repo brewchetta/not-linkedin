@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getIndustryImage } from "@/lib/unsplash";
+import IndustryBanner from "../../_components/IndustryBanner";
 
 export default async function ProfilePage({ params }: PageProps<"/p/[handle]">) {
   const { handle } = await params;
@@ -18,10 +20,15 @@ export default async function ProfilePage({ params }: PageProps<"/p/[handle]">) 
       .select("name, industry, size_range, website, description, location")
       .eq("account_id", account.id)
       .single();
+    // Companies don't pick a photo: it comes from their industry text, cached
+    // in our database after the first Unsplash lookup (see getIndustryImage).
+    const photo = await getIndustryImage(c?.industry);
     return (
       <>
-        <h1>{c?.name ?? account.display_name}</h1>
-        <p>Company · @{account.handle}</p>
+        <IndustryBanner photo={photo}>
+          <h1>{c?.name ?? account.display_name}</h1>
+          <p>Company · @{account.handle}</p>
+        </IndustryBanner>
         <dl>
           {c?.industry && (<><dt>Industry</dt><dd>{c.industry}</dd></>)}
           {c?.size_range && (<><dt>Size</dt><dd>{c.size_range}</dd></>)}
@@ -37,7 +44,7 @@ export default async function ProfilePage({ params }: PageProps<"/p/[handle]">) 
   const [{ data: p }, { data: experiences }, { data: skills }, { data: prefs }] = await Promise.all([
     supabase
       .from("people")
-      .select("headline, bio, looking_for, location")
+      .select("headline, bio, looking_for, location, industry, bg_image_url, bg_photographer_name, bg_photographer_url, bg_photo_page_url")
       .eq("account_id", account.id)
       .single(),
     supabase
@@ -54,12 +61,27 @@ export default async function ProfilePage({ params }: PageProps<"/p/[handle]">) 
 
   return (
     <>
-      <h1>{account.display_name}</h1>
-      <p>
-        @{account.handle}
-        {p?.headline && <> · {p.headline}</>}
-        {p?.location && <> · {p.location}</>}
-      </p>
+      {/* A person's photo is the one they picked, saved on their own row. */}
+      <IndustryBanner
+        photo={
+          p?.bg_image_url
+            ? {
+                imageUrl: p.bg_image_url,
+                photographerName: p.bg_photographer_name ?? "Unknown",
+                photographerUrl: p.bg_photographer_url ?? "https://unsplash.com",
+                photoPageUrl: p.bg_photo_page_url ?? "https://unsplash.com",
+              }
+            : null
+        }
+      >
+        <h1>{account.display_name}</h1>
+        <p>
+          @{account.handle}
+          {p?.headline && <> · {p.headline}</>}
+          {p?.industry && <> · {p.industry}</>}
+          {p?.location && <> · {p.location}</>}
+        </p>
+      </IndustryBanner>
 
       {p?.bio && (<><h2>About</h2><p>{p.bio}</p></>)}
       {p?.looking_for && (<><h2>Working toward</h2><p>{p.looking_for}</p></>)}
