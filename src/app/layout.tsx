@@ -62,6 +62,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           {data.user ? (
             <>
               <Link href="/search" className={navLink}>Search</Link>
+              {/* Match program: jobs ranked by how many of your skills they mention. */}
+              <Link href="/matches" className={navLink}>Job matches</Link>
               {handle && (
                 // The avatar sits inside the link, so clicking the picture also opens your profile.
                 <Link href={`/p/${handle}`} className={`${navLink} flex items-center gap-2`}>

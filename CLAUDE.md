@@ -30,15 +30,23 @@ This project is used to teach students. **From now on, add thorough comments to 
 - Render with `src/app/_components/Avatar.tsx` (falls back to an initial). Limit is 2 MB of JPG/PNG/WebP (rules in `src/lib/avatar.ts`, shared by the server check and the `AvatarFileInput` client check); `next.config.ts` raises the Server Action body cap to 3 MB to allow it.
 
 ## Setup
-1. Create a Supabase project (or `supabase start`), apply every file in `supabase/migrations/` in order (`0004_avatars_storage.sql` creates the `avatars` Storage bucket).
+1. Create a Supabase project (or `supabase start`), apply every file in `supabase/migrations/` in order (`0004_avatars_storage.sql` creates the `avatars` Storage bucket; `0005_job_postings.sql` creates the job description cache).
 2. Copy `.env.local.example` to `.env.local` and fill in the URL + anon key. Profile photo uploads (and Unsplash photo saving) also need the server-only `SUPABASE_SERVICE_ROLE_KEY`; without it the upload action shows an error instead of saving.
 3. `npm run dev`. For easy local testing, disable email confirmation in Supabase Auth settings.
 
 ## Core (current phase)
 Sign up / log in (person or company), search companies and people, profiles (work experience, skills, bio, "looking for", work preferences likes/dislikes, private job-seeking toggle, profile photo upload for people and companies).
 
+## Match program (started — future feature #1)
+- `/matches` (`src/app/matches/page.tsx`, nav link "Job matches") ranks current job postings by how much of what each job asks for (weighted by "required" vs "nice to have") the signed-in **person** already covers, and shows the job's skills as covered/missing chips. Companies see an explanation instead.
+- `src/lib/jobyap.ts` (server-only) wraps the JobYap API (`https://jobyap.com/api/v1`, free, **no API key**). The list endpoint has no descriptions, so `getJobWithDescription` fetches `/jobs/{id}` and caches it in `job_postings` (migration `0005_job_postings.sql`, 7-day freshness). That table has RLS on and **no user grants**: only the service-role client reads/writes it. Without the table or the service key the page still works, just uncached.
+- `src/lib/match.ts` is a pure function (`matchSkills`) with **job-side weighting**: it scans the description for every known skill name (the vocabulary is the built-in `src/lib/common-skills.ts` list **plus** the `skills` table plus the person's own skills; the built-in list matters because with a near-empty `skills` table every recognised skill would be one the tester already has, giving 100% everywhere), then weights each by context: markdown section headings ("Requirements" = 3, "Nice to have" = 0.5, else 1), nearby cue words ("required", "a plus"), job-title mention (= required) and repeat mentions (+0.25 each, capped). Score = weighted share of the **job's** skills the person has, with `UNSEEN_REQUIREMENTS_WEIGHT` (1) added to the total for requirements we can't recognise (so the score never hits 100 and a single recognised skill isn't over-trusted); `null` when the description contains no known skills. Matching is whole-word and regex-escaped (`C++`/`C#` work; `C` doesn't match inside `C++`); names of 3 characters or fewer are case-sensitive so `Go` ≠ "go". All tunable numbers/keywords are named constants at the top of the file. No synonyms/AI yet.
+- Tests: `npm test` runs `src/lib/match.test.ts` with Node's built-in runner (hence `allowImportingTsExtensions` in `tsconfig.json`).
+- Uses only the user's own skills; never reads `people.is_job_seeking`. JobYap terms of service (attribution rules) have not been read yet; the page shows a "Job data from JobYap" credit.
+- Not built yet: showing a company's open postings on its profile.
+
 ## Future features (do NOT start until core is complete)
-1. **Match program** — match user skills to words in company job-posting descriptions.
+1. ~~**Match program**~~ — started, see above. Match user skills to words in company job-posting descriptions.
 2. **Pay** — average pay for employees at a company, and industry average for a position.
 3. **Pros/cons** — Glassdoor-esque reasons to work at a company.
 4. **PR status** — current news stories related to jobs at the company.
@@ -51,7 +59,7 @@ Sign up / log in (person or company), search companies and people, profiles (wor
 Removed vs. LinkedIn: features that don't fit the vision are intentionally omitted (e.g. feed/posts) — ask before adding LinkedIn-style features.
 
 ## External APIs (planned; verify endpoints, auth and limits before use)
-- JobYap — https://publicapis.dev/resource/jobyap/08outzjv (job postings; for matching)
+- JobYap — https://publicapis.dev/resource/jobyap/08outzjv (job postings; for matching). **In use** via `src/lib/jobyap.ts`; no key needed.
 - Salary Explorer — https://publicapis.dev/resource/salary-explorer/t3txbbbo (pay data)
 - Akta Pro — https://publicapis.dev/resource/akta-pro/f79ymw13
 Keep API keys server-side only; call from Server Actions/Route Handlers.
