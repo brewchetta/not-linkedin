@@ -1,0 +1,134 @@
+/*
+  Global stylesheet: loaded once by the root layout (src/app/layout.tsx),
+  so everything in it applies to every page of the app.
+*/
+
+/*
+  Pulls in Tailwind. The Tailwind loader (configured in next.config.ts)
+  expands this into its base reset plus every utility class we use.
+*/
+@import "tailwindcss";
+
+/*
+  Design tokens. In Tailwind v4, anything declared inside `@theme` becomes both
+  a CSS variable and a set of utility classes. For example, `--color-ink`
+  gives us `bg-ink`, `text-ink`, `border-ink`, and so on.
+  Keeping the palette here means we can restyle the whole app from one place
+  instead of hunting for hex codes in every component.
+*/
+@theme {
+  /* Near-black "ink" for the dark, bold look. */
+  --color-ink: #070b1a;
+  --color-ink-soft: #101734;
+  /* Electric accent colors used for buttons, highlights and the globe glow. */
+  --color-electric: #4f46e5;
+  --color-cyan-glow: #22d3ee;
+  --color-lime-pop: #c6f432;
+
+  /* Fonts come from next/font in layout.tsx, which sets this variable. */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Default page look: dark background, light text, smooth font rendering. */
+body {
+  background: var(--color-ink);
+  color: white;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/*
+  Base styles for plain HTML elements.
+  Tailwind's "preflight" reset strips the browser's default look from headings,
+  links, buttons and inputs (all headings become the same size as body text!).
+  Only the login page and nav are fully styled so far, so these rules give the
+  other pages (search, profiles, sign up...) a readable, on-brand default until
+  we restyle them. `@layer base` puts them at the lowest priority, so any
+  Tailwind class on an element (e.g. `text-6xl`) always wins over them.
+*/
+@layer base {
+  h1 {
+    font-size: 2.25rem;
+    line-height: 1.1;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+  }
+  h2 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 1.5rem 0 0.75rem;
+  }
+  p {
+    margin-bottom: 0.75rem;
+  }
+  a {
+    color: var(--color-cyan-glow);
+    text-underline-offset: 3px;
+  }
+  a:hover {
+    color: var(--color-lime-pop);
+  }
+  /* Text fields and dropdowns. Checkboxes/radios are excluded because the
+     padding and background below would make them look broken. */
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select {
+    background: var(--color-ink-soft);
+    color: white;
+    border: 1px solid rgb(255 255 255 / 0.2);
+    border-radius: 0.75rem;
+    padding: 0.5rem 0.75rem;
+  }
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--color-cyan-glow);
+    outline-offset: 2px;
+  }
+  button {
+    background: var(--color-lime-pop);
+    color: var(--color-ink);
+    font-weight: 700;
+    border-radius: 9999px;
+    padding: 0.5rem 1.25rem;
+    cursor: pointer;
+  }
+}
+
+/*
+  Slow, endless rotation for the globe's "orbit" ring on the login page.
+  Defined here because it's a custom animation Tailwind doesn't ship with.
+  `@keyframes` describes the motion; the class below applies it.
+*/
+@keyframes orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-orbit {
+  animation: orbit-spin 40s linear infinite;
+}
+
+/* Gentle up-and-down float for the globe itself. */
+@keyframes float-y {
+  50% {
+    transform: translateY(-14px);
+  }
+}
+
+.animate-float {
+  animation: float-y 7s ease-in-out infinite;
+}
+
+/*
+  Accessibility: people who set "reduce motion" in their OS settings
+  (motion can cause dizziness) get no animation at all.
+*/
+@media (prefers-reduced-motion: reduce) {
+  .animate-orbit,
+  .animate-float {
+    animation: none;
+  }
+}

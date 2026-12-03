@@ -5,7 +5,7 @@ A LinkedIn-style app with a different vision: transparency about companies and s
 ## Stack
 - Next.js (App Router, TypeScript) — **v16: read `node_modules/next/dist/docs/` before using APIs.** Middleware is now `src/proxy.ts`; `params`/`searchParams` are Promises.
 - Supabase (Postgres, Auth, RLS) via `@supabase/ssr`. Schema lives in `supabase/migrations/`.
-- Styling: **none until the core is done**, then Tailwind. Do not add CSS/Tailwind early.
+- Styling: Tailwind CSS v4 (via `@tailwindcss/turbopack`, set up in `next.config.ts`). Design tokens (colors, font) live in `@theme` in `src/app/globals.css`; the look is big, bold, modern (dark ink background, lime/cyan accents, Inter font). The login page and nav are fully styled; other pages only get the base element styles in `globals.css` until they're restyled.
 
 ## Conventions
 - Server Components + Server Actions (`src/app/actions.ts`) for data; no client fetching unless needed.
