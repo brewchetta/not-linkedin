@@ -1,9 +1,11 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getIndustryImage } from "@/lib/unsplash";
 import IndustryBanner from "../../_components/IndustryBanner";
 import Avatar from "../../_components/Avatar";
+import CompanyNews from "../../_components/CompanyNews";
 
 export default async function ProfilePage({ params }: PageProps<"/p/[handle]">) {
   const { handle } = await params;
@@ -51,6 +53,12 @@ export default async function ProfilePage({ params }: PageProps<"/p/[handle]">) 
           {c?.website && (<><dt>Website</dt><dd>{c.website}</dd></>)}
         </dl>
         {c?.description && <p>{c.description}</p>}
+        {/* News tone from GDELT. A first lookup can take 10+ seconds (GDELT allows
+            one request per 5 s), so Suspense lets the rest of the profile show
+            right away and streams this card in when it's ready. */}
+        <Suspense fallback={<p><small>Checking recent news…</small></p>}>
+          <CompanyNews name={c?.name ?? account.display_name} />
+        </Suspense>
         {listings && listings.length > 0 && (
           <>
             <h2>Open positions</h2>

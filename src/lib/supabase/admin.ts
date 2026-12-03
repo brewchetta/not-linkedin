@@ -3,8 +3,10 @@
 // Normal clients (server.ts / client.ts) use the public "anon" key plus the
 // signed-in user's session, so Row Level Security and column privileges limit
 // what they can touch. The service-role key is the opposite: it bypasses all of
-// that and can do anything. We need it for exactly three jobs:
-//   - filling the `industry_images` cache table (no user should write there),
+// that and can do anything. We need it for these jobs:
+//   - filling the cache tables `industry_images`, `job_postings` and
+//     `company_news_cache` (no user should write there, or they could plant fake
+//     photos, job text or headlines that other users would then see),
 //   - saving a person's Unsplash photo columns after the SERVER has verified them, and
 //   - saving `accounts.avatar_url` after the SERVER has stored an uploaded profile
 //     photo in Supabase Storage (users can't write that column themselves).

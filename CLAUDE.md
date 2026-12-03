@@ -30,7 +30,7 @@ This project is used to teach students. **From now on, add thorough comments to 
 - Render with `src/app/_components/Avatar.tsx` (falls back to an initial). Limit is 2 MB of JPG/PNG/WebP (rules in `src/lib/avatar.ts`, shared by the server check and the `AvatarFileInput` client check); `next.config.ts` raises the Server Action body cap to 3 MB to allow it.
 
 ## Setup
-1. Create a Supabase project (or `supabase start`), apply every file in `supabase/migrations/` in order (`0004_avatars_storage.sql` creates the `avatars` Storage bucket; `0005_job_postings.sql` creates the job description cache; `0006_job_listings_and_candidate_matches.sql` adds company job listings and the candidate opt-in).
+1. Create a Supabase project (or `supabase start`), apply every file in `supabase/migrations/` in order (`0004_avatars_storage.sql` creates the `avatars` Storage bucket; `0005_job_postings.sql` creates the job description cache; `0006_job_listings_and_candidate_matches.sql` adds company job listings and the candidate opt-in; `0007_company_news_cache.sql` creates the GDELT news cache).
 2. Copy `.env.local.example` to `.env.local` and fill in the URL + anon key. Profile photo uploads (and Unsplash photo saving) also need the server-only `SUPABASE_SERVICE_ROLE_KEY`; without it the upload action shows an error instead of saving.
 3. `npm run dev`. For easy local testing, disable email confirmation in Supabase Auth settings.
 
@@ -50,12 +50,20 @@ Sign up / log in (person or company), search companies and people, profiles (wor
 - People opt in with the "Let companies find me in their candidate matches" checkbox on `/profile/edit` (`open_to_matches`, off by default; see the privacy rule).
 - Not built yet: editing a listing, showing a company's JobYap postings, shortlisting candidates (future feature #9).
 
+## Company news and tone (started — seeds future features #4 PR status and #5 Stability)
+- Company profiles (`/p/[handle]`, company branch) show an "In the news" card (`src/app/_components/CompanyNews.tsx`, wrapped in `<Suspense>` so a slow lookup never blocks the page). It shows the tone of news coverage over ~6 months, a recent-vs-earlier trend, and recent headlines.
+- Data comes from the free GDELT DOC 2.0 API (`https://api.gdeltproject.org/api/v2/doc/doc`, **no API key**). `src/lib/gdelt.ts` (server-only) searches by the exact company **name** (`"Name" sourcelang:english`; companies have no ticker/domain column): `mode=TimelineTone&timespan=6m` for daily tone, then `mode=ArtList` (GDELT only lists the last ~3 months of articles) for headlines, only when there is enough coverage.
+- GDELT allows **one request per 5 seconds** (HTTP 429 otherwise). So `gdelt.ts` queues requests with a 5.5 s gap, pauses 10 minutes after a 429 (the card just disappears), and caches each company's result for 24 h in `company_news_cache` (migration 0007; RLS on, **no user grants**, service-role only, keyed by lower-cased name). Failed requests are never cached; "no coverage" results are.
+- `src/lib/news-tone.ts` is pure (no network): `parseTimeline` / `parseArticles` validate GDELT's JSON (only http(s) links, deduped titles), `summarizeTone` computes average, label (±1), trend (recent 60 days vs earlier, ±0.5) and `hasEnoughCoverage` (≥15 covered days, else the UI says "not enough coverage" instead of a misleading number). All thresholds are named constants at the top. Tests: `src/lib/news-tone.test.ts` (part of `npm test`).
+- Caveats: tone measures the *wording* of articles, not company health, and the UI says so. Name search is ambiguous for generic names ("Apex"). GDELT's terms of use were not found; the card credits GDELT. The ArtList JSON shape (`articles[].url/title/domain/seendate`) follows GDELT's documentation but was **not** confirmed against a live response (rate limited while building); the TimelineTone shape was.
+- Not built yet: using the tone/volume in a "stability" score, per-article sentiment, disambiguating names (e.g. add the industry), our own headline archive for a full 6 months of articles.
+
 ## Future features (do NOT start until core is complete)
 1. ~~**Match program**~~ — started, see above. Match user skills to words in company job-posting descriptions.
 2. **Pay** — average pay for employees at a company, and industry average for a position.
 3. **Pros/cons** — Glassdoor-esque reasons to work at a company.
-4. **PR status** — current news stories related to jobs at the company.
-5. **Stability** — how long people stay (from `work_experiences` tenure) plus company finances.
+4. **PR status** — current news stories related to jobs at the company. *Partly started:* the "In the news" card shows recent headlines and coverage tone (see "Company news and tone"); not yet specific to jobs.
+5. **Stability** — how long people stay (from `work_experiences` tenure) plus company finances. *Partly started:* news tone/trend is available as one input; tenure and finances are not built.
 6. **Reported skills** — skills required for a job as reported by people in that job.
 7. **Social recommendations** — recommendations through social media channels.
 8. **Work environment** — culture/environment info per company.
@@ -66,5 +74,6 @@ Removed vs. LinkedIn: features that don't fit the vision are intentionally omitt
 ## External APIs (planned; verify endpoints, auth and limits before use)
 - JobYap — https://publicapis.dev/resource/jobyap/08outzjv (job postings; for matching). **In use** via `src/lib/jobyap.ts`; no key needed.
 - Salary Explorer — https://publicapis.dev/resource/salary-explorer/t3txbbbo (pay data)
-- Akta Pro — https://publicapis.dev/resource/akta-pro/f79ymw13
+- ~~Akta Pro~~ — dropped: it needs a paid subscription. Replaced by GDELT (next line).
+- GDELT DOC 2.0 — https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/ (news coverage + tone). **In use** via `src/lib/gdelt.ts`; no key needed.
 Keep API keys server-side only; call from Server Actions/Route Handlers.
