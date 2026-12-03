@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getIndustryImage } from "@/lib/unsplash";
@@ -25,6 +26,12 @@ export default async function ProfilePage({ params }: PageProps<"/p/[handle]">) 
     // Companies don't pick a photo: it comes from their industry text, cached
     // in our database after the first Unsplash lookup (see getIndustryImage).
     const photo = await getIndustryImage(c?.industry);
+    // The jobs this company has posted on NotLinkedIn, newest first.
+    const { data: listings } = await supabase
+      .from("job_listings")
+      .select("id, title")
+      .eq("company_id", account.id)
+      .order("created_at", { ascending: false });
     return (
       <>
         <IndustryBanner photo={photo}>
@@ -44,6 +51,16 @@ export default async function ProfilePage({ params }: PageProps<"/p/[handle]">) 
           {c?.website && (<><dt>Website</dt><dd>{c.website}</dd></>)}
         </dl>
         {c?.description && <p>{c.description}</p>}
+        {listings && listings.length > 0 && (
+          <>
+            <h2>Open positions</h2>
+            <ul>
+              {listings.map((l) => (
+                <li key={l.id}><Link href={`/jobs/${l.id}`}>{l.title}</Link></li>
+              ))}
+            </ul>
+          </>
+        )}
       </>
     );
   }

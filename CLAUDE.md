@@ -22,7 +22,7 @@ This project is used to teach students. **From now on, add thorough comments to 
 `people.is_job_seeking` must only ever be visible to its owner — not to the company, coworkers, or other users. It is protected by **column-level privileges**, not RLS. Therefore:
 - Never `select('*')` on `people`; list columns explicitly (selecting `is_job_seeking` directly errors by design).
 - The owner reads/writes it only via RPCs `get_my_job_seeking` / `set_my_job_seeking`.
-- Any future recruiter-facing exposure must be explicit and opt-in.
+- Any future recruiter-facing exposure must be explicit and opt-in. The first such exposure is `people.open_to_matches` (migration 0006): a **separate**, off-by-default "let companies find me" flag. It has no column grants (a grant would let any user list who is opted in), so like `is_job_seeking` it is only read/written via owner-only RPCs `get_my_open_to_matches` / `set_my_open_to_matches`. Companies only ever get opted-in people through the `get_match_candidates()` RPC (see below). Never reuse `is_job_seeking` for this.
 
 ## Profile photos (Supabase Storage)
 - People and companies both upload a photo via `uploadAvatar` / `removeAvatar` (`src/app/actions.ts`). Files go in the public `avatars` bucket as `<user id>/<timestamp>.<ext>` (migration `0004_avatars_storage.sql`); Storage RLS policies only let a user write inside their own folder.
@@ -30,7 +30,7 @@ This project is used to teach students. **From now on, add thorough comments to 
 - Render with `src/app/_components/Avatar.tsx` (falls back to an initial). Limit is 2 MB of JPG/PNG/WebP (rules in `src/lib/avatar.ts`, shared by the server check and the `AvatarFileInput` client check); `next.config.ts` raises the Server Action body cap to 3 MB to allow it.
 
 ## Setup
-1. Create a Supabase project (or `supabase start`), apply every file in `supabase/migrations/` in order (`0004_avatars_storage.sql` creates the `avatars` Storage bucket; `0005_job_postings.sql` creates the job description cache).
+1. Create a Supabase project (or `supabase start`), apply every file in `supabase/migrations/` in order (`0004_avatars_storage.sql` creates the `avatars` Storage bucket; `0005_job_postings.sql` creates the job description cache; `0006_job_listings_and_candidate_matches.sql` adds company job listings and the candidate opt-in).
 2. Copy `.env.local.example` to `.env.local` and fill in the URL + anon key. Profile photo uploads (and Unsplash photo saving) also need the server-only `SUPABASE_SERVICE_ROLE_KEY`; without it the upload action shows an error instead of saving.
 3. `npm run dev`. For easy local testing, disable email confirmation in Supabase Auth settings.
 
@@ -43,7 +43,12 @@ Sign up / log in (person or company), search companies and people, profiles (wor
 - `src/lib/match.ts` is a pure function (`matchSkills`) with **job-side weighting**: it scans the description for every known skill name (the vocabulary is the built-in `src/lib/common-skills.ts` list **plus** the `skills` table plus the person's own skills; the built-in list matters because with a near-empty `skills` table every recognised skill would be one the tester already has, giving 100% everywhere), then weights each by context: markdown section headings ("Requirements" = 3, "Nice to have" = 0.5, else 1), nearby cue words ("required", "a plus"), job-title mention (= required) and repeat mentions (+0.25 each, capped). Score = weighted share of the **job's** skills the person has, with `UNSEEN_REQUIREMENTS_WEIGHT` (1) added to the total for requirements we can't recognise (so the score never hits 100 and a single recognised skill isn't over-trusted); `null` when the description contains no known skills. Matching is whole-word and regex-escaped (`C++`/`C#` work; `C` doesn't match inside `C++`); names of 3 characters or fewer are case-sensitive so `Go` ≠ "go". All tunable numbers/keywords are named constants at the top of the file. No synonyms/AI yet.
 - Tests: `npm test` runs `src/lib/match.test.ts` with Node's built-in runner (hence `allowImportingTsExtensions` in `tsconfig.json`).
 - Uses only the user's own skills; never reads `people.is_job_seeking`. JobYap terms of service (attribution rules) have not been read yet; the page shows a "Job data from JobYap" credit.
-- Not built yet: showing a company's open postings on its profile.
+
+### Company job listings and top candidate matches
+- Companies post jobs **on NotLinkedIn itself** (table `job_listings`, migration 0006): add/remove on `/profile/edit` (`addJobListing` / `deleteJobListing` in `actions.ts`; no edit yet, delete and re-add). Anyone signed in can read listings; RLS lets only the owning company insert/delete its own, and the FK to `companies` means person accounts can't post. Listed under "Open positions" on the public company profile and each has a page at `/jobs/[id]`.
+- On `/jobs/[id]` the **owning company only** sees the top 5 (`TOP_MATCH_COUNT` in `match.ts`) matching candidates. `analyzeJob` reads the description once, `rankCandidates` scores each candidate with `scoreJob` (same weighting as above), drops people who cover none of the job's skills, and ties keep input order. Candidates come from the `get_match_candidates()` security-definer RPC, which returns only **opted-in** people's public fields (name, handle, photo, headline, skill names), and returns nothing unless the caller is a company account. It is capped at 500 people.
+- People opt in with the "Let companies find me in their candidate matches" checkbox on `/profile/edit` (`open_to_matches`, off by default; see the privacy rule).
+- Not built yet: editing a listing, showing a company's JobYap postings, shortlisting candidates (future feature #9).
 
 ## Future features (do NOT start until core is complete)
 1. ~~**Match program**~~ — started, see above. Match user skills to words in company job-posting descriptions.

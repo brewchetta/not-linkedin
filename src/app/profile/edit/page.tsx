@@ -1,10 +1,13 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import Link from "next/link";
 import {
   addExperience,
+  addJobListing,
   addPreference,
   addSkill,
   deleteExperience,
+  deleteJobListing,
   deletePreference,
   removeAvatar,
   removeSkill,
@@ -19,7 +22,8 @@ import { INDUSTRIES } from "@/lib/industries";
 
 export default async function EditProfilePage({ searchParams }: PageProps<"/profile/edit">) {
   // `error` is set by the avatar Server Actions when an upload is rejected.
-  const { saved, error } = await searchParams;
+  // `listing_error` is set by the job-posting Server Action when a posting is rejected.
+  const { saved, error, listing_error: listingError } = await searchParams;
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/login");
@@ -67,11 +71,19 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
   );
 
   if (account.account_type === "company") {
-    const { data: c } = await supabase
-      .from("companies")
-      .select("name, industry, size_range, website, description, location")
-      .eq("account_id", uid)
-      .single();
+    const [{ data: c }, { data: listings }] = await Promise.all([
+      supabase
+        .from("companies")
+        .select("name, industry, size_range, website, description, location")
+        .eq("account_id", uid)
+        .single(),
+      // This company's own job postings, newest first.
+      supabase
+        .from("job_listings")
+        .select("id, title, created_at")
+        .eq("company_id", uid)
+        .order("created_at", { ascending: false }),
+    ]);
     return (
       <>
         <h1>Edit company profile</h1>
@@ -97,11 +109,45 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
           <p><label>Description <br /><textarea name="description" defaultValue={c?.description ?? ""} rows={5} cols={50} /></label></p>
           <button type="submit">Save</button>
         </form>
+
+        {/* Job postings the company lists on NotLinkedIn. Each one has a page that shows
+            the company its top candidate matches (see src/app/jobs/[id]/page.tsx). */}
+        <h2>Job postings</h2>
+        {typeof listingError === "string" && <p role="alert">{listingError}</p>}
+        {listings?.length ? (
+          <ul>
+            {listings.map((l) => (
+              <li key={l.id}>
+                <Link href={`/jobs/${l.id}`}>{l.title}</Link> (see top matches)
+                <form action={deleteJobListing} style={{ display: "inline" }}>
+                  <input type="hidden" name="id" value={l.id} /> <button type="submit">Remove</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>No postings yet.</p>
+        )}
+        <form action={addJobListing}>
+          <p><label>Job title <input name="title" maxLength={120} required /></label></p>
+          <p>
+            <label>
+              Description <br />
+              <textarea name="description" rows={8} cols={60} maxLength={10000} required />
+            </label>
+            <br />
+            <small>
+              We match candidates by the skills named in your description. Name specific skills, and put
+              must-haves under a &ldquo;Requirements&rdquo; heading and extras under &ldquo;Nice to have&rdquo;.
+            </small>
+          </p>
+          <button type="submit">Post job</button>
+        </form>
       </>
     );
   }
 
-  const [{ data: p }, { data: seeking }, { data: experiences }, { data: skills }, { data: prefs }] =
+  const [{ data: p }, { data: seeking }, { data: openToMatches }, { data: experiences }, { data: skills }, { data: prefs }] =
     await Promise.all([
       supabase
         .from("people")
@@ -109,6 +155,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         .eq("account_id", uid)
         .single(),
       supabase.rpc("get_my_job_seeking"), // owner-only
+      supabase.rpc("get_my_open_to_matches"), // owner-only
       supabase
         .from("work_experiences")
         .select("id, company_name, title, start_date, end_date")
@@ -152,6 +199,17 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
           </label>
           <br />
           <small>Private: only you can see this. Your employer and coworkers never can.</small>
+        </p>
+        <p>
+          <label>
+            <input type="checkbox" name="open_to_matches" defaultChecked={!!openToMatches} /> Let companies find me
+            in their candidate matches
+          </label>
+          <br />
+          <small>
+            Off unless you turn it on. Companies that post a job can then see your name, photo, headline and skills
+            if you rank among their top matches. This is separate from job seeking above, which stays private.
+          </small>
         </p>
         <button type="submit">Save</button>
       </form>

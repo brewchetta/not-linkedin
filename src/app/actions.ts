@@ -208,6 +208,10 @@ export async function savePersonProfile(formData: FormData) {
     // photoId === current id: unchanged, so no Unsplash calls needed.
   }
   await supabase.rpc("set_my_job_seeking", { seeking: formData.get("is_job_seeking") === "on" });
+  // The explicit opt-in to appear in companies' "top candidate matches". It is a
+  // SEPARATE checkbox from job seeking, off unless the person ticks it, and it is
+  // written through its own owner-only function (migration 0006), like the line above.
+  await supabase.rpc("set_my_open_to_matches", { opt_in: formData.get("open_to_matches") === "on" });
   revalidatePath("/profile/edit");
   redirect("/profile/edit?saved=1");
 }
@@ -298,4 +302,46 @@ export async function saveCompanyProfile(formData: FormData) {
   await getIndustryImage(industry);
   revalidatePath("/profile/edit");
   redirect("/profile/edit?saved=1");
+}
+
+// ---------- Job listings (company) ----------
+
+// Limits for a listing. They match the CHECK constraints in migration 0006, so the
+// person gets a friendly message here instead of a raw database error.
+const MAX_LISTING_TITLE = 120;
+const MAX_LISTING_DESCRIPTION = 10000;
+
+// Sends the company back to the edit page with a message about their listing.
+// (A separate URL parameter from `error`, which belongs to the photo section.)
+function listingError(message: string): never {
+  redirect(`/profile/edit?listing_error=${encodeURIComponent(message)}`);
+}
+
+export async function addJobListing(formData: FormData) {
+  // Why a Server Action: the checks below run on the server, where they can't be
+  // skipped. The database then enforces the same rules again (RLS + CHECKs) as a
+  // second lock, because anyone can call the Supabase API without using our form.
+  const { supabase, user } = await requireUser();
+  const title = str(formData, "title");
+  const description = str(formData, "description");
+  if (!title || !description) listingError("A job posting needs a title and a description.");
+  if (title.length > MAX_LISTING_TITLE) listingError(`The title can be at most ${MAX_LISTING_TITLE} characters.`);
+  if (description.length > MAX_LISTING_DESCRIPTION) {
+    listingError(`The description can be at most ${MAX_LISTING_DESCRIPTION.toLocaleString("en-US")} characters.`);
+  }
+
+  // company_id must be the signed-in user. RLS only allows that, and the foreign key
+  // to `companies` means a person account can't create a listing at all.
+  const { error } = await supabase.from("job_listings").insert({ company_id: user.id, title, description });
+  if (error) listingError("Only company accounts can post jobs.");
+  revalidatePath("/profile/edit");
+  redirect("/profile/edit?saved=1");
+}
+
+export async function deleteJobListing(formData: FormData) {
+  const { supabase, user } = await requireUser();
+  // `.eq("company_id", user.id)` is belt and braces: RLS already restricts deletes
+  // to the owner's own rows.
+  await supabase.from("job_listings").delete().eq("id", str(formData, "id")).eq("company_id", user.id);
+  revalidatePath("/profile/edit");
 }

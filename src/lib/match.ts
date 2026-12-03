@@ -132,36 +132,41 @@ function cueTier(line: string, at: number): Tier | null {
   return (best as { tier: Tier } | null)?.tier ?? null;
 }
 
-// ---------- The main function ----------
+// ---------- The main functions ----------
+//
+// Matching is split into two steps so it can be reused:
+//   analyzeJob()  - read the JOB once: which skills does it ask for, and how much
+//                   does each count?  (the expensive, text-scanning part)
+//   scoreJob()    - compare ONE person's skills to that list (cheap).
+// Checking one person against many jobs (the /matches page) calls analyzeJob once
+// per job. Ranking many people for ONE job (a company's top candidates) calls
+// analyzeJob once and scoreJob once per person. matchSkills() does both steps in
+// one go for the simple case.
 
-export function matchSkills(input: {
-  // The signed-in person's own skills.
-  mySkills: string[];
-  // Every skill name we know about (the `skills` table). Used to spot which
-  // skills a job asks for. We know only skills someone has entered, so a job's
-  // brand-new buzzword won't be noticed until it is added to someone's profile.
+// Clean a list of names: trim, drop blanks, drop repeats ignoring case.
+function cleanNames(names: string[]): string[] {
+  const seen = new Set<string>();
+  return names.map((s) => s.trim()).filter((s) => s && !seen.has(s.toLowerCase()) && seen.add(s.toLowerCase()));
+}
+
+// Step 1: which skills does this job ask for, and how much does each count?
+// Returns an empty list when the description mentions no skill we know.
+export function analyzeJob(input: {
+  // Every skill name we know about (the `skills` table). On top of this we always
+  // add the built-in COMMON_SKILLS list, so a job's skills are noticed even when
+  // nobody has entered them on a profile yet.
   vocabulary: string[];
   jobTitle: string;
   // The job description (markdown).
   description: string;
-}): MatchResult {
+}): JobSkill[] {
   const { jobTitle, description } = input;
-
-  // Clean a list of names: trim, drop blanks, drop repeats ignoring case.
-  const clean = (names: string[]) => {
-    const seen = new Set<string>();
-    return names.map((s) => s.trim()).filter((s) => s && !seen.has(s.toLowerCase()) && seen.add(s.toLowerCase()));
-  };
-  const mine = new Set(clean(input.mySkills).map((s) => s.toLowerCase()));
-  // What skill names do we look for? The built-in common list, plus every skill
-  // anyone has put on a profile, plus this person's own skills (so they count
-  // even if the vocabulary we were given was cut short).
-  const vocabulary = clean([...COMMON_SKILLS, ...input.vocabulary, ...input.mySkills]);
+  const vocabulary = cleanNames([...COMMON_SKILLS, ...input.vocabulary]);
 
   // Cheap first pass: which known skills appear in the description at all? Only
   // those need the line-by-line analysis below.
   const present = vocabulary.filter((s) => description.search(skillRegex(s)) !== -1);
-  if (present.length === 0) return { score: null, covered: [], missing: [] };
+  if (present.length === 0) return [];
 
   // Per skill: how many times it was mentioned, and the strongest tier seen.
   const found = new Map<string, { mentions: number; tier: Tier }>();
@@ -193,18 +198,21 @@ export function matchSkills(input: {
     }
   }
 
-  // Turn the tallies into weighted job skills.
-  const jobSkills: JobSkill[] = [...found].map(([name, { mentions, tier }]) => ({
+  // Turn the tallies into weighted job skills. (A skill found only inside a heading
+  // line is never noted, so it correctly doesn't appear here.)
+  return [...found].map(([name, { mentions, tier }]) => ({
     name,
     tier,
     weight: TIER_WEIGHT[tier] + Math.min(MAX_MENTION_BONUS, (mentions - 1) * EXTRA_MENTION_BONUS),
   }));
+}
 
-  // (A skill found only in a heading line or never noted can't happen here: every
-  // `present` skill matched the description somewhere. Guard anyway, so a quirk
-  // such as a skill that appears only inside a heading yields null, not 0/0.)
+// Step 2: how well does one person's skill list cover the job's skills?
+export function scoreJob(jobSkills: JobSkill[], mySkills: string[]): MatchResult {
+  // No recognised skills in the job: we can't say anything meaningful.
   if (jobSkills.length === 0) return { score: null, covered: [], missing: [] };
 
+  const mine = new Set(cleanNames(mySkills).map((s) => s.toLowerCase()));
   const byImportance = (a: JobSkill, b: JobSkill) => b.weight - a.weight || a.name.localeCompare(b.name);
   const covered = jobSkills.filter((s) => mine.has(s.name.toLowerCase())).sort(byImportance);
   const missing = jobSkills.filter((s) => !mine.has(s.name.toLowerCase())).sort(byImportance);
@@ -214,4 +222,50 @@ export function matchSkills(input: {
   const total = jobSkills.reduce((sum, s) => sum + s.weight, 0) + UNSEEN_REQUIREMENTS_WEIGHT;
   const have = covered.reduce((sum, s) => sum + s.weight, 0);
   return { score: Math.round((have / total) * 100), covered, missing };
+}
+
+// Both steps in one call: score one person against one job.
+export function matchSkills(input: {
+  // The person's own skills.
+  mySkills: string[];
+  vocabulary: string[];
+  jobTitle: string;
+  description: string;
+}): MatchResult {
+  // The person's own skills are added to the vocabulary, so they count even if the
+  // vocabulary list we were given was cut short.
+  const jobSkills = analyzeJob({
+    vocabulary: [...input.vocabulary, ...input.mySkills],
+    jobTitle: input.jobTitle,
+    description: input.description,
+  });
+  return scoreJob(jobSkills, input.mySkills);
+}
+
+// ---------- Ranking candidates for a company ----------
+
+// How many candidates a company sees per job listing.
+export const TOP_MATCH_COUNT = 5;
+
+// A candidate that made the list, with the details we show.
+export type RankedCandidate<T> = { candidate: T; score: number; match: MatchResult };
+
+// Finds the best-matching people for ONE job. `jobSkills` comes from analyzeJob().
+// People who cover none of the job's skills are left out: they aren't matches, even
+// if fewer than `limit` people remain.
+export function rankCandidates<T extends { skills: string[] }>(
+  jobSkills: JobSkill[],
+  candidates: T[],
+  limit = TOP_MATCH_COUNT,
+): RankedCandidate<T>[] {
+  const ranked: RankedCandidate<T>[] = [];
+  for (const candidate of candidates) {
+    const match = scoreJob(jobSkills, candidate.skills);
+    if (match.score === null || match.covered.length === 0) continue;
+    ranked.push({ candidate, score: match.score, match });
+  }
+  // Highest score first; on a tie, whoever covers more of the job's skills.
+  // (Array.sort is stable, so remaining ties keep the order we got them in.)
+  ranked.sort((a, b) => b.score - a.score || b.match.covered.length - a.match.covered.length);
+  return ranked.slice(0, limit);
 }

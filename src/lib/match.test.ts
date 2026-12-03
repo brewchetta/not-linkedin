@@ -5,7 +5,7 @@
 // match.ts has no database or network code, so these run instantly.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { matchSkills } from "./match.ts";
+import { analyzeJob, matchSkills, rankCandidates } from "./match.ts";
 
 // A small "skills table" shared by most tests.
 const vocabulary = ["Python", "SQL", "Kubernetes", "Go", "C", "C++", "C#", "Java", "JavaScript", "Node.js", "React"];
@@ -106,4 +106,52 @@ test("matching ignores case and blank or repeated skill names", () => {
   const result = run(["python", "PYTHON", "  "], "Python and SQL.");
   assert.equal(result.covered.length, 1);
   assert.equal(result.score, 33); // 1 of (2 skills + 1 unseen)
+});
+
+// ---------- Ranking candidates for a company ----------
+
+// Shorthand: a candidate is just a name plus a skill list.
+const person = (name: string, skills: string[]) => ({ name, skills });
+const job = analyzeJob({
+  vocabulary,
+  jobTitle: "Backend Engineer",
+  description: `## Requirements
+- Python
+- SQL
+
+## Nice to have
+- Kubernetes`,
+});
+
+test("rankCandidates puts the best match first", () => {
+  const ranked = rankCandidates(job, [
+    person("Some", ["Python"]),
+    person("Best", ["Python", "SQL", "Kubernetes"]),
+    person("Most", ["Python", "SQL"]),
+  ]);
+  assert.deepEqual(ranked.map((r) => r.candidate.name), ["Best", "Most", "Some"]);
+  assert.ok(ranked[0].score > ranked[1].score && ranked[1].score > ranked[2].score);
+});
+
+test("rankCandidates returns at most 5 by default, and honours a custom limit", () => {
+  const many = Array.from({ length: 12 }, (_, i) => person(`P${i}`, ["Python"]));
+  assert.equal(rankCandidates(job, many).length, 5);
+  assert.equal(rankCandidates(job, many, 2).length, 2);
+});
+
+test("rankCandidates leaves out people who cover none of the job's skills", () => {
+  const ranked = rankCandidates(job, [person("Match", ["SQL"]), person("None", ["React"]), person("Empty", [])]);
+  assert.deepEqual(ranked.map((r) => r.candidate.name), ["Match"]);
+});
+
+test("rankCandidates keeps input order for an exact tie", () => {
+  // Two candidates with identical coverage get identical scores, so neither beats
+  // the other and they stay in the order they were given.
+  const ranked = rankCandidates(job, [person("First", ["Python"]), person("Second", ["Python"])]);
+  assert.deepEqual(ranked.map((r) => r.candidate.name), ["First", "Second"]);
+});
+
+test("rankCandidates returns nobody when the job lists no recognised skills", () => {
+  const empty = analyzeJob({ vocabulary, jobTitle: "Friendly role", description: "Great culture." });
+  assert.deepEqual(rankCandidates(empty, [person("A", ["Python"])]), []);
 });
