@@ -5,9 +5,12 @@ import { getIndustryImage } from "@/lib/unsplash";
 import IndustryBanner from "../../_components/IndustryBanner";
 import Avatar from "../../_components/Avatar";
 import CompanyStock from "../../_components/CompanyStock";
+import CompanyReviews from "../../_components/CompanyReviews";
 
-export default async function ProfilePage({ params }: PageProps<"/p/[handle]">) {
+export default async function ProfilePage({ params, searchParams }: PageProps<"/p/[handle]">) {
   const { handle } = await params;
+  // `reviewed` is added to the URL by the review form's Server Action after a save.
+  const { reviewed } = await searchParams;
   const supabase = await createClient();
 
   const { data: account } = await supabase
@@ -57,6 +60,13 @@ export default async function ProfilePage({ params }: PageProps<"/p/[handle]">) 
             The card streams in on its own (it has a Suspense boundary inside), so a
             slow CNBC scrape never holds up the rest of this page. */}
         <CompanyStock ticker={c?.stock_ticker ?? null} companyName={c?.name ?? account.display_name} />
+        {/* Average ratings + the most recent anonymous reviews, and a "Write a review" button for people. */}
+        <CompanyReviews
+          companyId={account.id}
+          companyHandle={account.handle}
+          companyName={c?.name ?? account.display_name}
+          justReviewed={reviewed === "1"}
+        />
         {listings && listings.length > 0 && (
           <>
             <h2>Open positions</h2>

@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { AVATAR_TYPES, MAX_AVATAR_BYTES } from "@/lib/avatar";
 import { getIndustryImage, getPhoto, searchPhotos, trackDownload, type Photo } from "@/lib/unsplash";
 import { normalizeTicker } from "@/lib/cnbc";
+import { parseReviewForm, sameCompanyName } from "@/lib/reviews";
 
 // Values that blank out a person's saved photo.
 const NO_PHOTO = {
@@ -360,4 +361,138 @@ export async function deleteJobListing(formData: FormData) {
   // to the owner's own rows.
   await supabase.from("job_listings").delete().eq("id", str(formData, "id")).eq("company_id", user.id);
   revalidatePath("/profile/edit");
+}
+
+// ---------- Company reviews (people) ----------
+//
+// Reviews are ANONYMOUS: the database never lets a user read `reviewer_id` (see
+// migration 0009). That shapes how these actions work:
+//   - Writing a NEW review is a normal INSERT. The insert policy in the database
+//     checks that you are the reviewer and that the work experience you point at
+//     is really yours and at this company.
+//   - Reading, editing and deleting your OWN review go through database functions
+//     (RPCs), because a plain SELECT/UPDATE/DELETE would need access to reviewer_id.
+
+// Sends the reviewer back to the review form with a message to show.
+function reviewError(handle: string, message: string): never {
+  redirect(`/p/${handle}/review?error=${encodeURIComponent(message)}`);
+}
+
+export async function submitCompanyReview(formData: FormData) {
+  const { supabase, user } = await requireUser();
+
+  // Which company? The form sends its id. We never trust it blindly: look it up
+  // ourselves and make sure it really is a company account. (Its handle is also what
+  // we use to build every redirect below, instead of a handle sent from the browser.)
+  const companyId = str(formData, "company_id");
+  const { data: account } = await supabase
+    .from("accounts")
+    .select("id, handle, account_type")
+    .eq("id", companyId)
+    .maybeSingle();
+  if (!account || account.account_type !== "company") redirect("/search");
+  const { data: company } = await supabase.from("companies").select("name").eq("account_id", account.id).single();
+
+  // Validate everything BEFORE touching the database (see src/lib/reviews.ts). The
+  // database re-checks the same rules (CHECK constraints), as a second lock.
+  const parsed = parseReviewForm((name) => formData.get(name));
+  if (!parsed.ok) reviewError(account.handle, parsed.error);
+  const { ratings, comments, headline, pros, cons } = parsed.value;
+
+  // Has this person already reviewed this company? (One review each.) This reads
+  // through the owner-only function, never the table.
+  const { data: existing } = await supabase.rpc("get_my_company_review", { p_company_id: account.id });
+
+  if (existing && existing.length > 0) {
+    // EDIT: only ratings and text can change. The company and the work experience
+    // are not parameters of the function, so they can't be altered here.
+    const { error } = await supabase.rpc("update_my_company_review", {
+      p_company_id: account.id,
+      p_overall_rating: ratings.overall,
+      p_culture_rating: ratings.culture,
+      p_compensation_rating: ratings.compensation,
+      p_work_life_balance_rating: ratings.work_life_balance,
+      p_management_rating: ratings.management,
+      p_career_growth_rating: ratings.career_growth,
+      p_culture_comment: comments.culture,
+      p_compensation_comment: comments.compensation,
+      p_work_life_balance_comment: comments.work_life_balance,
+      p_management_comment: comments.management,
+      p_career_growth_comment: comments.career_growth,
+      p_headline: headline,
+      p_pros: pros,
+      p_cons: cons,
+    });
+    if (error) reviewError(account.handle, "Sorry, we couldn't save your changes. Please try again.");
+  } else {
+    // NEW review. It must point at one of the person's OWN work experiences at this company.
+    // Experiences are readable by everyone, so we filter by person_id ourselves to make
+    // sure it is one of the caller's own.
+    const { data: exp } = await supabase
+      .from("work_experiences")
+      .select("id, company_id, company_name")
+      .eq("id", str(formData, "work_experience_id"))
+      .eq("person_id", user.id)
+      .maybeSingle();
+    if (!exp) reviewError(account.handle, "Please choose the job you held at this company.");
+
+    // Experiences typed in on the profile page only have a company NAME, not a link to
+    // the company's account. If the name matches this company, link it now, so the
+    // database can verify "this person worked here" when we insert the review.
+    // (Self-reported, like the experience itself; see the caveat in migration 0009.)
+    if (exp.company_id !== account.id) {
+      const matches = exp.company_id === null && sameCompanyName(exp.company_name, company?.name ?? "");
+      if (!matches) reviewError(account.handle, "That job isn't listed at this company.");
+      const { error: linkError } = await supabase
+        .from("work_experiences")
+        .update({ company_id: account.id })
+        .eq("id", exp.id)
+        .eq("person_id", user.id);
+      if (linkError) reviewError(account.handle, "Sorry, we couldn't link that job to the company.");
+    }
+
+    // The insert policy re-checks that reviewer_id is us and the experience is ours and
+    // at this company. Person accounts only: `reviewer_id` references `people`, so a
+    // company account fails here.
+    const { error } = await supabase.from("company_reviews").insert({
+      company_id: account.id,
+      reviewer_id: user.id,
+      work_experience_id: exp.id,
+      overall_rating: ratings.overall,
+      culture_rating: ratings.culture,
+      compensation_rating: ratings.compensation,
+      work_life_balance_rating: ratings.work_life_balance,
+      management_rating: ratings.management,
+      career_growth_rating: ratings.career_growth,
+      culture_comment: comments.culture,
+      compensation_comment: comments.compensation,
+      work_life_balance_comment: comments.work_life_balance,
+      management_comment: comments.management,
+      career_growth_comment: comments.career_growth,
+      headline,
+      pros,
+      cons,
+    });
+    if (error) {
+      reviewError(
+        account.handle,
+        error.code === "23505"
+          ? "You've already reviewed this company."
+          : "Sorry, we couldn't save your review. Only people who have worked at the company can review it.",
+      );
+    }
+  }
+
+  revalidatePath(`/p/${account.handle}`);
+  redirect(`/p/${account.handle}?reviewed=1#reviews`);
+}
+
+export async function deleteCompanyReview(formData: FormData) {
+  const { supabase } = await requireUser();
+  const companyId = str(formData, "company_id");
+  const { data: account } = await supabase.from("accounts").select("handle").eq("id", companyId).maybeSingle();
+  // The function only ever deletes the CALLER's own review of this company.
+  await supabase.rpc("delete_my_company_review", { p_company_id: companyId });
+  if (account) revalidatePath(`/p/${account.handle}`);
+  redirect(account ? `/p/${account.handle}#reviews` : "/search");
 }
