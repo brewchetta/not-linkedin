@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AVATAR_TYPES, MAX_AVATAR_BYTES } from "@/lib/avatar";
 import { getIndustryImage, getPhoto, searchPhotos, trackDownload, type Photo } from "@/lib/unsplash";
+import { normalizeTicker } from "@/lib/cnbc";
 
 // Values that blank out a person's saved photo.
 const NO_PHOTO = {
@@ -285,6 +286,20 @@ export async function saveCompanyProfile(formData: FormData) {
   const { supabase, user } = await requireUser();
   const name = str(formData, "name");
   const industry = opt(formData, "industry");
+  // Stock ticker is optional: blank means "not publicly traded" (stored as null).
+  // Anything else is cleaned up (" xel " -> "XEL") and checked by normalizeTicker(),
+  // which uses the same rule as the database's CHECK constraint (migration 0008).
+  // We check BEFORE saving anything, so a typo doesn't half-save the form, and the
+  // company sees a readable message instead of a raw database error.
+  const tickerInput = str(formData, "stock_ticker");
+  const stockTicker = tickerInput ? normalizeTicker(tickerInput) : null;
+  if (tickerInput && !stockTicker) {
+    redirect(
+      `/profile/edit?ticker_error=${encodeURIComponent(
+        "That doesn't look like a stock ticker. Use 1-12 letters or digits, e.g. XEL or BRK.A.",
+      )}`,
+    );
+  }
   await supabase.from("accounts").update({ display_name: name }).eq("id", user.id);
   await supabase
     .from("companies")
@@ -295,6 +310,7 @@ export async function saveCompanyProfile(formData: FormData) {
       website: opt(formData, "website"),
       description: opt(formData, "description"),
       location: opt(formData, "location"),
+      stock_ticker: stockTicker,
     })
     .eq("account_id", user.id);
   // Fetch + cache this industry's photo now, so the first visitor to the public

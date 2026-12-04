@@ -23,7 +23,8 @@ import { INDUSTRIES } from "@/lib/industries";
 export default async function EditProfilePage({ searchParams }: PageProps<"/profile/edit">) {
   // `error` is set by the avatar Server Actions when an upload is rejected.
   // `listing_error` is set by the job-posting Server Action when a posting is rejected.
-  const { saved, error, listing_error: listingError } = await searchParams;
+  // `ticker_error` is set by saveCompanyProfile when the stock ticker isn't valid.
+  const { saved, error, listing_error: listingError, ticker_error: tickerError } = await searchParams;
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/login");
@@ -74,7 +75,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
     const [{ data: c }, { data: listings }] = await Promise.all([
       supabase
         .from("companies")
-        .select("name, industry, size_range, website, description, location")
+        .select("name, industry, size_range, website, description, location, stock_ticker")
         .eq("account_id", uid)
         .single(),
       // This company's own job postings, newest first.
@@ -106,6 +107,26 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
           <p><label>Size <input name="size_range" defaultValue={c?.size_range ?? ""} placeholder="e.g. 11-50" /></label></p>
           <p><label>Location <input name="location" defaultValue={c?.location ?? ""} /></label></p>
           <p><label>Website <input name="website" defaultValue={c?.website ?? ""} /></label></p>
+          {/* Optional stock symbol (e.g. XEL). When set, we show the company's share price
+              and recent news headlines from CNBC, refreshed at most once a day
+              (src/lib/stock-snapshot.ts). The server re-checks the format; the
+              `pattern` here just gives quicker feedback in the browser. */}
+          <p>
+            <label>
+              Stock ticker (optional){" "}
+              <input
+                name="stock_ticker"
+                defaultValue={c?.stock_ticker ?? ""}
+                placeholder="e.g. XEL"
+                maxLength={12}
+                pattern="[A-Za-z0-9][A-Za-z0-9.\-]{0,11}"
+                title="1-12 letters or digits; may include . or - (e.g. BRK.A)"
+              />
+            </label>
+            <br />
+            <small>Publicly traded? Add your symbol to show your stock price and recent news on your profile.</small>
+            {typeof tickerError === "string" && <><br /><span role="alert">{tickerError}</span></>}
+          </p>
           <p><label>Description <br /><textarea name="description" defaultValue={c?.description ?? ""} rows={5} cols={50} /></label></p>
           <button type="submit">Save</button>
         </form>

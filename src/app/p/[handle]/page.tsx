@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getIndustryImage } from "@/lib/unsplash";
 import IndustryBanner from "../../_components/IndustryBanner";
 import Avatar from "../../_components/Avatar";
+import CompanyStock from "../../_components/CompanyStock";
 
 export default async function ProfilePage({ params }: PageProps<"/p/[handle]">) {
   const { handle } = await params;
@@ -20,7 +21,8 @@ export default async function ProfilePage({ params }: PageProps<"/p/[handle]">) 
   if (account.account_type === "company") {
     const { data: c } = await supabase
       .from("companies")
-      .select("name, industry, size_range, website, description, location")
+      // stock_ticker: e.g. "XEL", or null when the company isn't publicly traded.
+      .select("name, industry, size_range, website, description, location, stock_ticker")
       .eq("account_id", account.id)
       .single();
     // Companies don't pick a photo: it comes from their industry text, cached
@@ -51,6 +53,10 @@ export default async function ProfilePage({ params }: PageProps<"/p/[handle]">) 
           {c?.website && (<><dt>Website</dt><dd>{c.website}</dd></>)}
         </dl>
         {c?.description && <p>{c.description}</p>}
+        {/* Share price + recent headlines from CNBC, or a "not publicly traded" note.
+            The card streams in on its own (it has a Suspense boundary inside), so a
+            slow CNBC scrape never holds up the rest of this page. */}
+        <CompanyStock ticker={c?.stock_ticker ?? null} companyName={c?.name ?? account.display_name} />
         {listings && listings.length > 0 && (
           <>
             <h2>Open positions</h2>
