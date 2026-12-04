@@ -6,6 +6,7 @@ import IndustryBanner from "../../_components/IndustryBanner";
 import Avatar from "../../_components/Avatar";
 import CompanyStock from "../../_components/CompanyStock";
 import CompanyReviews from "../../_components/CompanyReviews";
+import CompanyScore from "../../_components/CompanyScore";
 
 export default async function ProfilePage({ params, searchParams }: PageProps<"/p/[handle]">) {
   const { handle } = await params;
@@ -56,6 +57,8 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
           {c?.website && (<><dt>Website</dt><dd>{c.website}</dd></>)}
         </dl>
         {c?.description && <p>{c.description}</p>}
+        {/* The combined 0-100 score (reviews + stock trend + headline sentiment) with its breakdown. */}
+        <CompanyScore companyId={account.id} ticker={c?.stock_ticker ?? null} />
         {/* Share price + recent headlines from CNBC, or a "not publicly traded" note.
             The card streams in on its own (it has a Suspense boundary inside), so a
             slow CNBC scrape never holds up the rest of this page. */}
