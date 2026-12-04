@@ -1,0 +1,184 @@
+// The "Review this company" form, at /p/<company handle>/review.
+//
+// Who can use it: a signed-in PERSON who has a job listed at this company on their
+// profile. (The database enforces this too: see the insert policy in migration 0009.
+// The checks here just give friendly messages instead of raw errors.)
+//
+// The same page is also the EDIT form: if the person already reviewed this company
+// (one review each), the fields are pre-filled and saving updates that review.
+//
+// Why a Server Component + Server Action: no client JavaScript is needed. The browser
+// submits an ordinary <form> to `submitCompanyReview` (src/app/actions.ts), which
+// validates on the server and redirects back with a message on failure.
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { deleteCompanyReview, submitCompanyReview } from "../../../actions";
+import RatingInput from "../../../_components/RatingInput";
+import { MAX_HEADLINE, MAX_PROS_CONS, RATING_CATEGORIES, ratingField, commentField, sameCompanyName } from "@/lib/reviews";
+
+export default async function ReviewCompanyPage({ params, searchParams }: PageProps<"/p/[handle]/review">) {
+  const { handle } = await params;
+  // `error` is set by submitCompanyReview when the form is rejected.
+  const { error } = await searchParams;
+
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) redirect("/login");
+
+  const { data: account } = await supabase
+    .from("accounts")
+    .select("id, account_type, handle, display_name")
+    .eq("handle", handle.toLowerCase())
+    .maybeSingle();
+  // Only companies can be reviewed.
+  if (!account || account.account_type !== "company") notFound();
+
+  const [{ data: company }, { data: me }, { data: mine }, { data: experiences }] = await Promise.all([
+    supabase.from("companies").select("name").eq("account_id", account.id).single(),
+    supabase.from("accounts").select("account_type").eq("id", auth.user.id).single(),
+    // The caller's own review of this company, if any (owner-only function).
+    supabase.rpc("get_my_company_review", { p_company_id: account.id }),
+    // The caller's own jobs. Filtered further below.
+    supabase
+      .from("work_experiences")
+      .select("id, title, company_id, company_name, start_date, end_date")
+      .eq("person_id", auth.user.id)
+      .order("start_date", { ascending: false }),
+  ]);
+  const name = company?.name ?? account.display_name;
+  const back = (
+    <p>
+      <Link href={`/p/${account.handle}`}>← Back to {name}</Link>
+    </p>
+  );
+
+  // Companies can't write reviews (the database wouldn't allow it either).
+  if (me?.account_type !== "person") {
+    return (
+      <>
+        {back}
+        <h1>Review {name}</h1>
+        <p>Only people who have worked at a company can review it.</p>
+      </>
+    );
+  }
+
+  const existing = mine?.[0] ?? null;
+
+  // The jobs that count as "worked at this company": already linked to it, or typed in
+  // with a matching company name (the action links those when the review is saved).
+  const eligible = (experiences ?? []).filter(
+    (e) => e.company_id === account.id || (e.company_id === null && sameCompanyName(e.company_name, name)),
+  );
+
+  // Not editing, and no matching job: explain how to get eligible.
+  if (!existing && eligible.length === 0) {
+    return (
+      <>
+        {back}
+        <h1>Review {name}</h1>
+        <p>
+          You can review a company once you&apos;ve added a job there to your profile. We couldn&apos;t find one at{" "}
+          {name}.
+        </p>
+        <p>
+          <Link href="/profile/edit">Add your work experience</Link>, using the company name &ldquo;{name}&rdquo;, then
+          come back.
+        </p>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {back}
+      <h1>{existing ? `Edit your review of ${name}` : `Review ${name}`}</h1>
+      <p className="max-w-2xl text-white/70">
+        Reviews are <strong>anonymous</strong>. Readers see only your job title and whether you still work there, never
+        your name. Please be honest and fair: describe your own experience.
+      </p>
+      {typeof error === "string" && (
+        // role="alert" makes screen readers announce the problem right away.
+        <p role="alert" className="rounded-xl border border-red-400/40 bg-red-400/10 p-3 text-red-200">
+          {error}
+        </p>
+      )}
+
+      <form action={submitCompanyReview} className="max-w-3xl space-y-5">
+        {/* Which company. The action looks it up and re-checks it, so this can't be abused. */}
+        <input type="hidden" name="company_id" value={account.id} />
+
+        {existing ? (
+          // When editing, the job can't change (the database function has no such parameter).
+          <p className="text-sm text-white/60">Your job at {name} is already attached to this review.</p>
+        ) : (
+          <p>
+            <label className="font-semibold">
+              Which job did you have at {name}?
+              <select name="work_experience_id" required defaultValue={eligible.length === 1 ? eligible[0].id : ""} className="mt-1 block w-full">
+                {eligible.length > 1 && <option value="" disabled>Choose a job…</option>}
+                {eligible.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.title} ({e.start_date.slice(0, 4)} – {e.end_date ? e.end_date.slice(0, 4) : "present"})
+                  </option>
+                ))}
+              </select>
+            </label>
+          </p>
+        )}
+
+        {RATING_CATEGORIES.map((c) => (
+          <RatingInput
+            key={c.key}
+            category={c}
+            rating={existing ? existing[ratingField(c.key) as keyof typeof existing] as number : null}
+            comment={
+              existing && c.hasComment ? (existing[commentField(c.key) as keyof typeof existing] as string | null) : null
+            }
+          />
+        ))}
+
+        <p>
+          <label className="font-semibold">
+            Headline
+            <input
+              name="headline"
+              required
+              maxLength={MAX_HEADLINE}
+              defaultValue={existing?.headline ?? ""}
+              placeholder="Sum up your experience in one line"
+              className="mt-1 block w-full"
+            />
+          </label>
+        </p>
+        <p>
+          <label className="font-semibold">
+            Pros
+            <textarea name="pros" rows={4} maxLength={MAX_PROS_CONS} defaultValue={existing?.pros ?? ""} placeholder="What was good about working here?" className="mt-1 block w-full" />
+          </label>
+        </p>
+        <p>
+          <label className="font-semibold">
+            Cons
+            <textarea name="cons" rows={4} maxLength={MAX_PROS_CONS} defaultValue={existing?.cons ?? ""} placeholder="What could be better?" className="mt-1 block w-full" />
+          </label>
+          <small className="text-white/50">Write at least one pro or one con.</small>
+        </p>
+
+        <button type="submit">{existing ? "Save changes" : "Post anonymous review"}</button>
+      </form>
+
+      {/* Deleting is its own little form (forms can't be nested), only shown when there's
+          a review to delete. */}
+      {existing && (
+        <form action={deleteCompanyReview} className="mt-8">
+          <input type="hidden" name="company_id" value={account.id} />
+          <button type="submit" className="border border-red-400/60 bg-transparent text-red-300">
+            Delete my review
+          </button>
+        </form>
+      )}
+    </>
+  );
+}
