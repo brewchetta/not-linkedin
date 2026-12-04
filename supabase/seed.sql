@@ -79,6 +79,23 @@ from (values
 ) as d (id, industry, size_range, website, location, description, stock_ticker)
 where c.account_id = d.id::uuid;
 
+-- ---------- 2b. FEC links for the campaign-finance card (migration 0011) ----------
+-- Which FEC records belong to each company. Only NVIDIA has a PAC id here (C00960070, its
+-- employee PAC, checked against the FEC in Dec 2026); the others only list employer
+-- spellings, and Vodafone (a UK company) is left unlinked on purpose so that the card's
+-- "nothing linked" state can be seen too. Invented ids would show wrong data, so don't
+-- add one unless you've looked it up on fec.gov/data/committees.
+update companies c
+set fec_committee_ids = d.committee_ids,
+    donation_employer_names = d.employers
+from (values
+  ('5eed0000-0000-4000-8000-000000000001', array['C00960070'], array['NVIDIA', 'NVIDIA CORPORATION']),
+  ('5eed0000-0000-4000-8000-000000000002', array[]::text[],    array['ADOBE', 'ADOBE INC']),
+  ('5eed0000-0000-4000-8000-000000000003', array[]::text[],    array['BERKSHIRE HATHAWAY']),
+  ('5eed0000-0000-4000-8000-000000000004', array[]::text[],    array[]::text[])
+) as d (id, committee_ids, employers)
+where c.account_id = d.id::uuid;
+
 -- ---------- 3. The employee list (one temp table feeds sections 4-7) ----------
 -- Each employee needs rows in four places (auth user, people details, work experience,
 -- review), so we write the 40 of them ONCE here and let the next statements read from

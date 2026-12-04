@@ -7,6 +7,8 @@ import Avatar from "../../_components/Avatar";
 import CompanyStock from "../../_components/CompanyStock";
 import CompanyReviews from "../../_components/CompanyReviews";
 import CompanyScore from "../../_components/CompanyScore";
+import CompanyPolitics from "../../_components/CompanyPolitics";
+import { type PoliticalMapping } from "@/lib/fec";
 
 export default async function ProfilePage({ params, searchParams }: PageProps<"/p/[handle]">) {
   const { handle } = await params;
@@ -29,6 +31,20 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
       .select("name, industry, size_range, website, description, location, stock_ticker")
       .eq("account_id", account.id)
       .single();
+    // The FEC records the company linked (its PAC ids and employer spellings). Read in a
+    // SEPARATE query from the details above on purpose: if migration 0011 hasn't been
+    // applied yet these columns don't exist, and putting them in the main select would
+    // make that whole query fail and blank the rest of the profile. Here a failure just
+    // means "nothing linked" and the card shows its empty state.
+    const { data: fec } = await supabase
+      .from("companies")
+      .select("fec_committee_ids, donation_employer_names")
+      .eq("account_id", account.id)
+      .maybeSingle();
+    const politicalMapping: PoliticalMapping = {
+      committeeIds: (fec?.fec_committee_ids as string[] | null) ?? [],
+      employerNames: (fec?.donation_employer_names as string[] | null) ?? [],
+    };
     // Companies don't pick a photo: it comes from their industry text, cached
     // in our database after the first Unsplash lookup (see getIndustryImage).
     const photo = await getIndustryImage(c?.industry);
@@ -63,6 +79,13 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             The card streams in on its own (it has a Suspense boundary inside), so a
             slow CNBC scrape never holds up the rest of this page. */}
         <CompanyStock ticker={c?.stock_ticker ?? null} companyName={c?.name ?? account.display_name} />
+        {/* Campaign-finance summary from the FEC (company PAC + employee donations). Streams in
+            on its own, like the stock card, and calls the FEC at most once a week. */}
+        <CompanyPolitics
+          companyId={account.id}
+          companyName={c?.name ?? account.display_name}
+          mapping={politicalMapping}
+        />
         {/* Average ratings + the most recent anonymous reviews, and a "Write a review" button for people. */}
         <CompanyReviews
           companyId={account.id}

@@ -24,7 +24,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
   // `error` is set by the avatar Server Actions when an upload is rejected.
   // `listing_error` is set by the job-posting Server Action when a posting is rejected.
   // `ticker_error` is set by saveCompanyProfile when the stock ticker isn't valid.
-  const { saved, error, listing_error: listingError, ticker_error: tickerError } = await searchParams;
+  const { saved, error, listing_error: listingError, ticker_error: tickerError, fec_error: fecError } = await searchParams;
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/login");
@@ -85,6 +85,13 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         .eq("company_id", uid)
         .order("created_at", { ascending: false }),
     ]);
+    // The FEC links, read separately: if migration 0011 isn't applied these columns don't
+    // exist, and putting them in the select above would break the whole form.
+    const { data: fec } = await supabase
+      .from("companies")
+      .select("fec_committee_ids, donation_employer_names")
+      .eq("account_id", uid)
+      .maybeSingle();
     return (
       <>
         <h1>Edit company profile</h1>
@@ -126,6 +133,43 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
             <br />
             <small>Publicly traded? Add your symbol to show your stock price and recent news on your profile.</small>
             {typeof tickerError === "string" && <><br /><span role="alert">{tickerError}</span></>}
+          </p>
+          {/* Optional links to US campaign-finance records (FEC). When set, the profile shows
+              the company PAC's totals and employees' donations, refreshed at most weekly
+              (src/lib/political-snapshot.ts). Both are re-checked on the server; see
+              parseCommitteeIds / parseEmployerNames in src/lib/fec.ts. */}
+          <p>
+            <label>
+              FEC committee id(s) (optional){" "}
+              <input
+                name="fec_committee_ids"
+                defaultValue={((fec?.fec_committee_ids as string[] | null) ?? []).join(", ")}
+                placeholder="e.g. C00227546"
+              />
+            </label>
+            <br />
+            <small>
+              Does your company run a political action committee (PAC)? Find its id (a C and 8 digits) by searching
+              your company name at fec.gov/data/committees. Separate several with commas.
+            </small>
+          </p>
+          <p>
+            <label>
+              Employer names on donations (optional) <br />
+              <textarea
+                name="donation_employer_names"
+                defaultValue={((fec?.donation_employer_names as string[] | null) ?? []).join("\n")}
+                rows={3}
+                cols={30}
+                placeholder={"e.g.\nMICROSOFT\nMICROSOFT CORPORATION"}
+              />
+            </label>
+            <br />
+            <small>
+              One spelling per line (up to 5). Donors type their employer by hand, so we add up donations from
+              people who wrote exactly these names. Leave blank to skip.
+            </small>
+            {typeof fecError === "string" && <><br /><span role="alert">{fecError}</span></>}
           </p>
           <p><label>Description <br /><textarea name="description" defaultValue={c?.description ?? ""} rows={5} cols={50} /></label></p>
           <button type="submit">Save</button>

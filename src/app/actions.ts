@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { AVATAR_TYPES, MAX_AVATAR_BYTES } from "@/lib/avatar";
 import { getIndustryImage, getPhoto, searchPhotos, trackDownload, type Photo } from "@/lib/unsplash";
 import { normalizeTicker } from "@/lib/cnbc";
+import { parseCommitteeIds, parseEmployerNames } from "@/lib/fec";
 import { parseReviewForm, sameCompanyName } from "@/lib/reviews";
 
 // Values that blank out a person's saved photo.
@@ -301,6 +302,14 @@ export async function saveCompanyProfile(formData: FormData) {
       )}`,
     );
   }
+  // The FEC links (migration 0011) are optional too. Both are checked BEFORE saving, for the
+  // same reason as the ticker: a typo shouldn't half-save the form, and the company
+  // should see a readable message instead of a raw database CHECK error.
+  const committees = parseCommitteeIds(str(formData, "fec_committee_ids"));
+  const employers = parseEmployerNames(str(formData, "donation_employer_names"));
+  // redirect() never returns, so after these two lines TypeScript knows both parses succeeded.
+  if (!committees.ok) redirect(`/profile/edit?fec_error=${encodeURIComponent(committees.error)}`);
+  if (!employers.ok) redirect(`/profile/edit?fec_error=${encodeURIComponent(employers.error)}`);
   await supabase.from("accounts").update({ display_name: name }).eq("id", user.id);
   await supabase
     .from("companies")
@@ -312,6 +321,16 @@ export async function saveCompanyProfile(formData: FormData) {
       description: opt(formData, "description"),
       location: opt(formData, "location"),
       stock_ticker: stockTicker,
+    })
+    .eq("account_id", user.id);
+  // Saved in a SEPARATE update so that a database without migration 0011 (no such columns
+  // yet) only loses this one step instead of failing the whole profile save above.
+  // RLS still limits this to the company's own row.
+  await supabase
+    .from("companies")
+    .update({
+      fec_committee_ids: committees.values,
+      donation_employer_names: employers.values,
     })
     .eq("account_id", user.id);
   // Fetch + cache this industry's photo now, so the first visitor to the public
