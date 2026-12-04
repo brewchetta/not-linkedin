@@ -43,3 +43,6 @@ next-env.d.ts
 
 *.zip
 *.csv
+
+# raw campaign-finance files downloaded by hand for `npm run ingest:tracer` (large, and not ours to republish)
+/data/tracer/

@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test": "node --experimental-strip-types --test src/lib/*.test.ts",
     "scrape:cnbc": "node --experimental-strip-types scripts/scrape-cnbc.ts",
-    "fetch:fec": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/fetch-fec.ts"
+    "fetch:fec": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/fetch-fec.ts",
+    "ingest:tracer": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/ingest-tracer.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

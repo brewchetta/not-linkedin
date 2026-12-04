@@ -20,6 +20,7 @@
 import { Suspense } from "react";
 import { fecCommitteeUrl, hasMapping, type GivingBreakdown, type PacSummary, type PartyBucket, type PoliticalMapping, type PoliticalSnapshot } from "@/lib/fec";
 import { getCompanyPoliticalData } from "@/lib/political-snapshot";
+import CompanyStatePolitics from "./CompanyStatePolitics";
 
 const CARD = "rounded-2xl border border-white/10 bg-ink-soft p-6";
 
@@ -49,6 +50,10 @@ export default function CompanyPolitics({
           </p>
         </div>
       )}
+      {/* State-level giving (Colorado so far) from files loaded with `npm run ingest:tracer`. It
+          matches on the same employer names the company listed for the FEC card, and renders
+          nothing at all when no state data has been loaded for this company. */}
+      {mapping.employerNames.length > 0 && <CompanyStatePolitics companyId={companyId} companyName={companyName} />}
     </section>
   );
 }
