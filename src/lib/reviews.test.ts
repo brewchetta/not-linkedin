@@ -1,7 +1,7 @@
 // Tests for src/lib/reviews.ts. Run with `npm test` (Node's built-in test runner).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { describeReviewer, parseReviewForm, sameCompanyName } from "./reviews.ts";
+import { MIN_REVIEWS_TO_SHOW, describeReviewer, parseReviewForm, sameCompanyName } from "./reviews.ts";
 
 // Builds a `get` function from a plain object, like a FormData would provide.
 const form = (values: Record<string, string>) => (name: string) => values[name];
@@ -68,8 +68,23 @@ test("company names match ignoring case and punctuation", () => {
   assert.ok(!sameCompanyName("Adobe Systems", "Adobe"));
 });
 
+test("names with no letters or digits never match anything", () => {
+  // They normalize to "", which must not count as "the same company" (migration 0013's
+  // normalize_company_name has the same rule).
+  assert.ok(!sameCompanyName("Яндекс", "Газпром"));
+  assert.ok(!sameCompanyName("!!!", "???"));
+  assert.ok(!sameCompanyName("", ""));
+});
+
 test("describes the reviewer without revealing who they are", () => {
-  assert.equal(describeReviewer("Engineer", true), "Current employee, Engineer");
-  assert.equal(describeReviewer("Engineer", false), "Former employee, Engineer");
-  assert.equal(describeReviewer(null, null), "Employee");
+  // Only current/former status, never a job title (the title plus public profiles
+  // would point at one person; see migration 0013).
+  assert.equal(describeReviewer(true), "Current employee");
+  assert.equal(describeReviewer(false), "Former employee");
+  assert.equal(describeReviewer(null), "Employee");
+});
+
+test("individual reviews stay hidden until there are enough of them", () => {
+  // Must equal the `>= 3` in get_company_reviews() (migration 0013).
+  assert.equal(MIN_REVIEWS_TO_SHOW, 3);
 });

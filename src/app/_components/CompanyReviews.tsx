@@ -5,12 +5,15 @@
 // the browser only ever receives finished HTML.
 //
 // Reviews are ANONYMOUS. Everything here comes from two database functions
-// (get_company_review_summary and get_company_reviews, migration 0009) that never
-// return who wrote a review, only their job title and whether they still work there.
+// (get_company_review_summary and get_company_reviews, migrations 0009 and 0013) that
+// never return who wrote a review, only whether they still work there. They also give
+// no job title (it would point at one person), round dates to the month, and return no
+// individual reviews until a company has at least MIN_REVIEWS_TO_SHOW of them.
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import {
   COMMENT_CATEGORIES,
+  MIN_REVIEWS_TO_SHOW,
   RATING_CATEGORIES,
   commentField,
   describeReviewer,
@@ -28,15 +31,16 @@ const CARD = "rounded-2xl border border-white/10 bg-ink-soft p-6";
 const monthYear = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", year: "numeric" });
 
 // A review row as returned by get_company_reviews (the generated types are not set up,
-// so we describe the parts we use).
+// so we describe the parts we use). `created_at` is already rounded to the first of the
+// month by the database, and `was_edited` is worked out there too, so the exact times
+// never reach the page.
 type Review = {
   id: string;
   headline: string;
   pros: string | null;
   cons: string | null;
   created_at: string;
-  updated_at: string;
-  reviewer_title: string | null;
+  was_edited: boolean;
   is_current_employee: boolean | null;
 } & Record<string, unknown>;
 
@@ -106,6 +110,14 @@ export default async function CompanyReviews({
           <div className={CARD}>
             <Averages summary={summary!} total={total} />
           </div>
+          {reviews.length === 0 && (
+            // The database returns no individual reviews until there are enough of them
+            // (see MIN_REVIEWS_TO_SHOW), so a small company's reviewers can't be picked out.
+            <p role="note" className={`${CARD} m-0 text-white/70`}>
+              Individual reviews appear once {companyName} has at least {MIN_REVIEWS_TO_SHOW} reviews, so that no one
+              can work out who wrote them. The averages above already include every review.
+            </p>
+          )}
           <ul className="m-0 list-none space-y-4 p-0">
             {reviews.map((r) => (
               <li key={r.id}>
@@ -114,7 +126,7 @@ export default async function CompanyReviews({
             ))}
           </ul>
           <p className="m-0 text-sm text-white/50">
-            {total > reviews.length
+            {reviews.length > 0 && total > reviews.length
               ? `Showing the ${reviews.length} most recent of ${total} reviews. `
               : ""}
             Reviews are written anonymously by people who list a job at {companyName} on their profile; they aren&apos;t
@@ -176,9 +188,6 @@ function ReviewCard({ review: r }: { review: Review }) {
   const overall = Number(r[ratingField("overall")]);
   // Only categories whose reviewer wrote an explanation get listed under the review.
   const notes = COMMENT_CATEGORIES.filter((c) => r[commentField(c.key)]);
-  // updated_at changes when the author edits; the two timestamps differ by a moment
-  // at creation, so compare with a small margin before saying "edited".
-  const edited = new Date(r.updated_at).getTime() - new Date(r.created_at).getTime() > 60_000;
   return (
     <article className={`${CARD} space-y-3`}>
       <div className="flex flex-wrap items-center gap-x-3">
@@ -188,8 +197,8 @@ function ReviewCard({ review: r }: { review: Review }) {
         <h3 className="m-0 text-lg font-bold">{r.headline}</h3>
       </div>
       <p className="m-0 text-sm text-white/50">
-        {describeReviewer(r.reviewer_title, r.is_current_employee)} · {monthYear.format(new Date(r.created_at))}
-        {edited && " (edited)"}
+        {describeReviewer(r.is_current_employee)} · {monthYear.format(new Date(r.created_at))}
+        {r.was_edited && " (edited)"}
       </p>
       {/* whitespace-pre-line keeps the line breaks the reviewer typed. React escapes the text, so it can't inject HTML. */}
       {r.pros && (

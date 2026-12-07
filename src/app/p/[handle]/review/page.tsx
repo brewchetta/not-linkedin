@@ -1,8 +1,9 @@
 // The "Review this company" form, at /p/<company handle>/review.
 //
 // Who can use it: a signed-in PERSON who has a job listed at this company on their
-// profile. (The database enforces this too: see the insert policy in migration 0009.
-// The checks here just give friendly messages instead of raw errors.)
+// profile. (The database enforces this too: create_my_company_review() in migration
+// 0013 re-checks that the job is the caller's own and at this company. The checks here
+// just decide which jobs to offer and give friendly messages instead of raw errors.)
 //
 // The same page is also the EDIT form: if the person already reviewed this company
 // (one review each), the fields are pre-filled and saving updates that review.
@@ -39,10 +40,12 @@ export default async function ReviewCompanyPage({ params, searchParams }: PagePr
     supabase.from("accounts").select("account_type").eq("id", auth.user.id).single(),
     // The caller's own review of this company, if any (owner-only function).
     supabase.rpc("get_my_company_review", { p_company_id: account.id }),
-    // The caller's own jobs. Filtered further below.
+    // The caller's own jobs. Filtered further below. (There is no company link on a job
+    // any more: migration 0013 removed it, because a public "this job is linked to that
+    // company" marker revealed who had written each review.)
     supabase
       .from("work_experiences")
-      .select("id, title, company_id, company_name, start_date, end_date")
+      .select("id, title, company_name, start_date, end_date")
       .eq("person_id", auth.user.id)
       .order("start_date", { ascending: false }),
   ]);
@@ -66,11 +69,9 @@ export default async function ReviewCompanyPage({ params, searchParams }: PagePr
 
   const existing = mine?.[0] ?? null;
 
-  // The jobs that count as "worked at this company": already linked to it, or typed in
-  // with a matching company name (the action links those when the review is saved).
-  const eligible = (experiences ?? []).filter(
-    (e) => e.company_id === account.id || (e.company_id === null && sameCompanyName(e.company_name, name)),
-  );
+  // The jobs that count as "worked at this company": the ones typed in with a matching
+  // company name. (The database function applies the same name rule when saving.)
+  const eligible = (experiences ?? []).filter((e) => sameCompanyName(e.company_name, name));
 
   // Not editing, and no matching job: explain how to get eligible.
   if (!existing && eligible.length === 0) {
@@ -95,8 +96,8 @@ export default async function ReviewCompanyPage({ params, searchParams }: PagePr
       {back}
       <h1>{existing ? `Edit your review of ${name}` : `Review ${name}`}</h1>
       <p className="max-w-2xl text-white/70">
-        Reviews are <strong>anonymous</strong>. Readers see only your job title and whether you still work there, never
-        your name. Please be honest and fair: describe your own experience.
+        Reviews are <strong>anonymous</strong>. Readers see only whether you still work there, never your name or your
+        job title. Please be honest and fair: describe your own experience.
       </p>
       {typeof error === "string" && (
         // role="alert" makes screen readers announce the problem right away.

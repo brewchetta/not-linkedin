@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { AVATAR_TYPES, MAX_AVATAR_BYTES } from "@/lib/avatar";
 import { getIndustryImage, getPhoto, searchPhotos, trackDownload, type Photo } from "@/lib/unsplash";
 import { normalizeTicker } from "@/lib/cnbc";
-import { parseReviewForm, sameCompanyName } from "@/lib/reviews";
+import { parseReviewForm } from "@/lib/reviews";
 
 // Values that blank out a person's saved photo.
 const NO_PHOTO = {
@@ -366,11 +366,14 @@ export async function deleteJobListing(formData: FormData) {
 // ---------- Company reviews (people) ----------
 //
 // Reviews are ANONYMOUS: the database never lets a user read `reviewer_id` (see
-// migration 0009). That shapes how these actions work:
-//   - Writing a NEW review is a normal INSERT. The insert policy in the database
-//     checks that you are the reviewer and that the work experience you point at
-//     is really yours and at this company.
-//   - Reading, editing and deleting your OWN review go through database functions
+// migration 0009), and nothing public may point at who reviewed what (migration 0013).
+// That shapes how these actions work:
+//   - Writing a NEW review goes through ONE database function, create_my_company_review.
+//     It checks that you are a person and that the job you picked is really yours and at
+//     this company, then inserts the review, all in a single transaction. We deliberately
+//     do NOT touch the person's work experience from here (an earlier version linked it
+//     to the company first, and that public link revealed who had written each review).
+//   - Reading, editing and deleting your OWN review also go through database functions
 //     (RPCs), because a plain SELECT/UPDATE/DELETE would need access to reviewer_id.
 
 // Sends the reviewer back to the review form with a message to show.
@@ -379,7 +382,7 @@ function reviewError(handle: string, message: string): never {
 }
 
 export async function submitCompanyReview(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase } = await requireUser();
 
   // Which company? The form sends its id. We never trust it blindly: look it up
   // ourselves and make sure it really is a company account. (Its handle is also what
@@ -391,7 +394,6 @@ export async function submitCompanyReview(formData: FormData) {
     .eq("id", companyId)
     .maybeSingle();
   if (!account || account.account_type !== "company") redirect("/search");
-  const { data: company } = await supabase.from("companies").select("name").eq("account_id", account.id).single();
 
   // Validate everything BEFORE touching the database (see src/lib/reviews.ts). The
   // database re-checks the same rules (CHECK constraints), as a second lock.
@@ -425,61 +427,47 @@ export async function submitCompanyReview(formData: FormData) {
     });
     if (error) reviewError(account.handle, "Sorry, we couldn't save your changes. Please try again.");
   } else {
-    // NEW review. It must point at one of the person's OWN work experiences at this company.
-    // Experiences are readable by everyone, so we filter by person_id ourselves to make
-    // sure it is one of the caller's own.
-    const { data: exp } = await supabase
-      .from("work_experiences")
-      .select("id, company_id, company_name")
-      .eq("id", str(formData, "work_experience_id"))
-      .eq("person_id", user.id)
-      .maybeSingle();
-    if (!exp) reviewError(account.handle, "Please choose the job you held at this company.");
+    // NEW review. The person picked one of their own jobs on the form; the database
+    // function re-checks everything (that it really is THEIR job, and at THIS company,
+    // by comparing names), so nothing the browser sends is trusted. An empty value means
+    // the person didn't choose a job.
+    const experienceId = str(formData, "work_experience_id");
+    if (!experienceId) reviewError(account.handle, "Please choose the job you held at this company.");
 
-    // Experiences typed in on the profile page only have a company NAME, not a link to
-    // the company's account. If the name matches this company, link it now, so the
-    // database can verify "this person worked here" when we insert the review.
-    // (Self-reported, like the experience itself; see the caveat in migration 0009.)
-    if (exp.company_id !== account.id) {
-      const matches = exp.company_id === null && sameCompanyName(exp.company_name, company?.name ?? "");
-      if (!matches) reviewError(account.handle, "That job isn't listed at this company.");
-      const { error: linkError } = await supabase
-        .from("work_experiences")
-        .update({ company_id: account.id })
-        .eq("id", exp.id)
-        .eq("person_id", user.id);
-      if (linkError) reviewError(account.handle, "Sorry, we couldn't link that job to the company.");
-    }
-
-    // The insert policy re-checks that reviewer_id is us and the experience is ours and
-    // at this company. Person accounts only: `reviewer_id` references `people`, so a
-    // company account fails here.
-    const { error } = await supabase.from("company_reviews").insert({
-      company_id: account.id,
-      reviewer_id: user.id,
-      work_experience_id: exp.id,
-      overall_rating: ratings.overall,
-      culture_rating: ratings.culture,
-      compensation_rating: ratings.compensation,
-      work_life_balance_rating: ratings.work_life_balance,
-      management_rating: ratings.management,
-      career_growth_rating: ratings.career_growth,
-      culture_comment: comments.culture,
-      compensation_comment: comments.compensation,
-      work_life_balance_comment: comments.work_life_balance,
-      management_comment: comments.management,
-      career_growth_comment: comments.career_growth,
-      headline,
-      pros,
-      cons,
+    // One call, one transaction: either the whole review is saved or nothing changes.
+    // The ratings are passed as plain numbers; the function's smallint parameters (and
+    // the CHECK constraints behind them) enforce 1-5 again.
+    const { error } = await supabase.rpc("create_my_company_review", {
+      p_company_id: account.id,
+      p_work_experience_id: experienceId,
+      p_overall_rating: ratings.overall,
+      p_culture_rating: ratings.culture,
+      p_compensation_rating: ratings.compensation,
+      p_work_life_balance_rating: ratings.work_life_balance,
+      p_management_rating: ratings.management,
+      p_career_growth_rating: ratings.career_growth,
+      p_culture_comment: comments.culture,
+      p_compensation_comment: comments.compensation,
+      p_work_life_balance_comment: comments.work_life_balance,
+      p_management_comment: comments.management,
+      p_career_growth_comment: comments.career_growth,
+      p_headline: headline,
+      p_pros: pros,
+      p_cons: cons,
     });
     if (error) {
-      reviewError(
-        account.handle,
+      // The function raises specific error codes (see migration 0013); turn each into a
+      // friendly message instead of showing raw database text.
+      const message =
         error.code === "23505"
           ? "You've already reviewed this company."
-          : "Sorry, we couldn't save your review. Only people who have worked at the company can review it.",
-      );
+          : error.code === "P0002" || error.code === "22P02"
+            ? // P0002: not your job / not at this company. 22P02: the job id wasn't a valid id.
+              "That job isn't listed at this company."
+            : error.code === "42501"
+              ? "Only people who have worked at a company can review it."
+              : "Sorry, we couldn't save your review. Please try again.";
+      reviewError(account.handle, message);
     }
   }
 

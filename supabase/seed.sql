@@ -97,7 +97,7 @@ create temp table seed_employees (
   handle text not null,
   location text not null,
   headline text not null,         -- shown on the person's profile
-  job_title text not null,        -- the work experience title (also shown, anonymously, on the review)
+  job_title text not null,        -- the work experience title (shown on the person's profile, NOT on the review)
   start_date date not null,
   end_date date,                  -- null = still works there
   overall int not null,           -- ratings are 1 (worst) to 5 (best)
@@ -404,14 +404,17 @@ from seed_employees e
 where p.account_id = e.person_id;
 
 -- ---------- 6. Work experiences ----------
--- One stint per employee at their company. This is what lets them review it: the
--- review's insert policy (migration 0009) requires a work experience at that company.
--- `end_date` null = current employee. `company_name` is copied from the company row,
--- as the app does when it links a work experience to a company profile.
+-- One stint per employee at their company. This is what makes them a believable
+-- employee: reviewing a company needs a job whose company NAME matches it (migration
+-- 0013's create_my_company_review checks this; this file skips that function and inserts
+-- the reviews directly, so the job is here for realism and for the profile page).
+-- `end_date` null = current employee. `company_name` is copied from the company row.
+-- There is no company_id on a work experience any more (migration 0013 dropped it: a
+-- public "this job is linked to that company" marker revealed who had reviewed it).
 insert into work_experiences
-  (id, person_id, company_id, company_name, title, employment_type, start_date, end_date)
+  (id, person_id, company_name, title, employment_type, start_date, end_date)
 select
-  e.experience_id, e.person_id, e.company_id, c.name, e.job_title, 'full_time', e.start_date, e.end_date
+  e.experience_id, e.person_id, c.name, e.job_title, 'full_time', e.start_date, e.end_date
 from seed_employees e
 join companies c on c.account_id = e.company_id
 on conflict (id) do update
@@ -424,18 +427,21 @@ on conflict (id) do update
 -- policy" a normal signed-in user would go through. `created_at` is fixed (not now())
 -- so the seeded reviews are spread over the past year and re-running doesn't shuffle them.
 -- `updated_at` is set to the same moment as `created_at` so none of them look "edited".
+-- `is_current_employee` is the snapshot create_my_company_review() takes when a review is
+-- written (end_date null = still works there); the review page shows it, never the title.
 insert into company_reviews
-  (id, company_id, reviewer_id, work_experience_id,
+  (id, company_id, reviewer_id, work_experience_id, is_current_employee,
    overall_rating, culture_rating, compensation_rating,
    work_life_balance_rating, management_rating, career_growth_rating,
    headline, pros, cons, created_at, updated_at)
 select
-  e.review_id, e.company_id, e.person_id, e.experience_id,
+  e.review_id, e.company_id, e.person_id, e.experience_id, e.end_date is null,
   e.overall, e.culture, e.compensation, e.work_life_balance, e.management, e.career_growth,
   e.review_headline, e.pros, e.cons, e.reviewed_at, e.reviewed_at
 from seed_employees e
 on conflict (id) do update
-  set overall_rating = excluded.overall_rating,
+  set is_current_employee = excluded.is_current_employee,
+      overall_rating = excluded.overall_rating,
       culture_rating = excluded.culture_rating,
       compensation_rating = excluded.compensation_rating,
       work_life_balance_rating = excluded.work_life_balance_rating,

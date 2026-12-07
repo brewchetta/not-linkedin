@@ -141,17 +141,35 @@ export function parseReviewForm(get: (name: string) => unknown): ReviewParseResu
 // Work experiences are free text: someone types "NVIDIA Corp." or "nvidia". Whether
 // an experience at `experienceCompany` counts as having worked at `companyName`
 // is a simple, forgiving comparison: ignore case, spacing and punctuation.
-// (Experiences are self-reported anyway, see migration 0009; this only decides which
-// of the person's own entries the review form offers.)
+//
+// This only decides which of the person's own jobs the review form OFFERS. The real
+// check happens again inside the database, in create_my_company_review() (migration
+// 0013), using the same rule (normalize_company_name in SQL), so calling the database
+// directly can't skip it. Keep the two in sync. (Experiences are self-reported anyway,
+// see migration 0009.)
 const normalizeName = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-export const sameCompanyName = (experienceCompany: string, companyName: string) =>
-  normalizeName(experienceCompany) === normalizeName(companyName);
+export const sameCompanyName = (experienceCompany: string, companyName: string) => {
+  const a = normalizeName(experienceCompany);
+  // A name with no letters or digits normalizes to "" and matches nothing. (Without this
+  // guard, two such names, e.g. written only in another alphabet, would count as equal.)
+  return a !== "" && a === normalizeName(companyName);
+};
+
+// ---------- Keeping reviewers anonymous ----------
+
+// Individual reviews are only shown once a company has at least this many, because with
+// one or two, the details and timing point too easily at a specific person. The average
+// ratings are still shown, and authors always see their own review on the edit form.
+// The database enforces the same number in get_company_reviews() (migration 0013); this
+// copy only lets the page explain why no reviews are listed. Keep the two in sync.
+export const MIN_REVIEWS_TO_SHOW = 3;
 
 // ---------- Display helpers ----------
 
-// "Current employee, Software Engineer" / "Former employee, ..." / just the title
-// or "Employee" when we can't tell (e.g. the linked experience was deleted).
-export function describeReviewer(title: string | null, isCurrent: boolean | null): string {
-  const status = isCurrent === null ? "Employee" : isCurrent ? "Current employee" : "Former employee";
-  return title ? `${status}, ${title}` : status;
+// "Current employee" / "Former employee", or just "Employee" when we can't tell (an old
+// review written before the status was saved with it). We deliberately do NOT show the
+// reviewer's job title: together with the company's public profiles it would point at
+// one specific person (see migration 0013).
+export function describeReviewer(isCurrent: boolean | null): string {
+  return isCurrent === null ? "Employee" : isCurrent ? "Current employee" : "Former employee";
 }
