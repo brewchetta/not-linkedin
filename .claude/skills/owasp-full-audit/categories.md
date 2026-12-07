@@ -1,0 +1,251 @@
+# Per-category checklists: OWASP Top 10:2025 for NotLinkedIn
+
+Each auditor reads **only its own section** (the others are for context). These are starting
+points, not limits: follow the evidence. Category names and ordering follow
+https://top10.owasp.org/2025/. File names are the ones known when this was written; confirm
+they still exist and look for new files and migrations.
+
+App facts every section builds on: Next.js 16 App Router (Server Components + Server Actions in
+`src/app/actions.ts`; `src/proxy.ts` replaces middleware), Supabase (Auth, Postgres with RLS and
+**column-level privileges**, `security definer` RPCs, Storage `avatars` bucket), service-role
+client used server-side only, third-party data from JobYap / CNBC (scraped) / OpenFEC /
+Colorado TRACER files / Anthropic (sentiment) / Unsplash. Privacy promises are listed in
+CLAUDE.md; breaking one is serious.
+
+---
+
+## A01: Broken Access Control
+
+Official scope: users acting outside their permissions: viewing/changing others' data, reaching
+unauthorized functions; deny-by-default enforced server-side. Includes IDOR/forced browsing
+(CWE-639, 284, 285), information exposure (CWE-200), **SSRF** (CWE-918) and **CSRF** (CWE-352).
+
+Check in this app:
+- Every table in every migration: RLS enabled? Every policy (`using` / `with check`, `to
+  authenticated` vs anon, `for all`)? Table and **column grants** (`grant`/`revoke`, incl. leftover
+  grants to `anon`/`authenticated` from early migrations that later ones assumed removed).
+- Every `security definer` function: who can execute it (`grant execute`; the default PUBLIC
+  execute!), `set search_path`, whether it re-checks `auth.uid()`/account type, what it returns.
+  Service-role-only functions (`claim_*`) must not be executable by users.
+- The privacy promises: `people.is_job_seeking`, `people.open_to_matches`,
+  `company_reviews.reviewer_id` (and what reviewer metadata other columns/RPCs reveal that could
+  re-identify a reviewer by joining with other readable tables such as `work_experiences`),
+  `accounts.avatar_url`/`handle`/`account_type`/`bg_*`, cache tables (service-role only).
+- Every Server Action in `src/app/actions.ts` and every page/route handler: is the caller
+  authenticated and the right account type, does it check ownership of the target id (IDOR on
+  `/jobs/[id]`, `/p/[handle]/review`, listings, experiences), can extra form fields be
+  mass-assigned, can the admin/service client be driven with user-chosen ids?
+- Storage policies (`0004_avatars_storage.sql`): can a user write/overwrite/delete outside their
+  own folder, list others' files, upload to other buckets?
+- Proxy (`src/proxy.ts`): which paths are matched/excluded; is anything protected only by the proxy?
+- SSRF: any server-side fetch whose URL/host/path is influenced by a user or by stored data
+  (`image-url.ts`, `unsplash.ts`, tickers into `cnbc.ts` URLs, employer names into `fec.ts`), redirects followed.
+- CSRF: Server Action origin checks (`next.config.ts` `serverActions.allowedOrigins`), any GET that
+  changes state, cookie `SameSite`.
+
+## A02: Security Misconfiguration
+
+Official scope: insecure setup, default accounts/features left on, verbose errors, missing
+hardening, insecure cookies/headers (CWE-16, 489, 614, 1004, 260, 611).
+
+Check in this app:
+- `next.config.ts`: security headers (CSP, HSTS, X-Frame-Options/frame-ancestors,
+  X-Content-Type-Options, Referrer-Policy, Permissions-Policy), `images.remotePatterns`,
+  `serverActions` options (body size cap, allowed origins), `productionBrowserSourceMaps`,
+  `poweredByHeader`, experimental flags.
+- Read-only response headers from the dev server if it's up (note dev-only artefacts separately).
+- Supabase configuration visible in migrations/seed and via `get_advisors`/catalog queries:
+  leftover `anon` grants, default privileges, exposed schemas, public Storage bucket listing, RLS
+  disabled tables, overly permissive CORS, email-confirmation off, password policy, seed data or
+  accounts present in production, debug objects.
+- Env handling: `.env.local.example` vs real keys, any `NEXT_PUBLIC_*` that shouldn't be public,
+  service-role key reachable from client code, `.gitignore` coverage of `.env*`, `*.csv`/`*.zip`, data dirs.
+- Cookie options set in `src/lib/supabase/*` (HttpOnly/Secure/SameSite/lifetime).
+- Verbose errors/stack traces reaching users, debug code, default pages, files in `public/` that shouldn't be there.
+- `.claude/` hooks/settings and `scripts/` for unsafe defaults (they execute shell commands).
+
+## A03: Software Supply Chain Failures
+
+Official scope: compromised or vulnerable third-party components and weak build/distribution
+pipelines: dependencies, update process, CI/CD, change control (CWE-1104, 1395, 1357, 447).
+
+Check in this app:
+- `package.json` + `package-lock.json`: `npm audit` (read-only), `npm outdated`, version ranges
+  (`^`) vs pinned, packages that look unmaintained/typosquatted, lockfile integrity (`resolved`
+  hosts, missing `integrity`), install/postinstall scripts, `overrides`.
+- Duplicate/unneeded dependencies, dev dependencies that ship, `engines` constraints.
+- Any CI/CD or build config in the repo (`.github/`, Vercel, Docker): secrets exposure, unpinned
+  actions, who can change what, missing review/branch protection signals.
+- Third-party code loaded at runtime: `<script>` tags, CDN assets without SRI, remote fonts/images
+  (`next/font`, `next.config.ts` image hosts), npm packages executed by scripts via `npx`.
+- Untrusted *data* sources treated as components: scraped CNBC pages, JobYap API, FEC/TRACER
+  files: is there a fallback if they change or are compromised, and is their output validated before use?
+- Repo hygiene that affects supply chain: committed archives/data (`*.zip`, `data/`), vendored
+  code, git history of removed secrets, `.claude/hooks` and skills (they run commands).
+
+## A04: Cryptographic Failures
+
+Official scope: missing/weak crypto: data in transit/at rest, weak algorithms, bad key
+management, weak randomness, password hashing (CWE-319, 327, 321, 329, 759, 916).
+
+Check in this app:
+- All outbound URLs use https (`cnbc.ts`, `fec.ts`, `jobyap.ts`, `sentiment.ts`, `unsplash.ts`,
+  `tracer.ts`): any `http://`, disabled TLS verification (`NODE_TLS_REJECT_UNAUTHORIZED`,
+  custom agents), HTTP-only redirects followed.
+- Randomness for anything security-relevant (file names in Storage, tokens, ids): `Math.random`
+  vs `crypto.randomUUID`/`getRandomValues`; predictable upload paths (`<user id>/<timestamp>.<ext>`).
+- Hard-coded keys, tokens, salts or passwords anywhere in source, migrations, seed, scripts, docs
+  and **git history**; secrets echoed in logs; secrets in URLs/query strings.
+- Key management: where the service-role / Anthropic / FEC keys live, who can read them, whether
+  the browser bundle could contain them (grep `.next/static` if it exists, without printing values).
+- Passwords are delegated to Supabase Auth: confirm the app never handles/stores/logs/hashes
+  passwords itself; check the `handle_new_user` trigger and `raw_user_meta_data` use.
+- Sensitive data at rest/in transit: tokens in cookies, `localStorage`, URL params; cached
+  personal data in cache tables; anything sensitive in cacheable responses (`Cache-Control`).
+- Use of hashing/crypto in code (`crypto`, `createHash`, md5/sha1 for security purposes?), JWT handling.
+
+## A05: Injection
+
+Official scope: untrusted input interpreted as commands: SQL, OS command, XSS, LDAP, code
+(CWE-89, 79, 78, 77, 94).
+
+Check in this app:
+- **PostgREST/SQL**: user input in `.or()`, `.ilike()`, `.filter()`, `.rpc()` args and template
+  strings (e.g. `src/app/search/page.tsx`); wildcard/`LIKE` abuse (`%`, `_`); every `execute`/dynamic
+  SQL, `format()`, string concatenation inside `plpgsql` functions in migrations; `security
+  definer` + mutable `search_path` as an injection vector.
+- **XSS**: every place user- or third-party-controlled text is rendered or placed into an
+  attribute/URL: bio, headline, display name, skills, review text/comments, job descriptions,
+  company website/links (`javascript:`/`data:` schemes), news headlines and links from CNBC,
+  FEC/TRACER names, `dangerouslySetInnerHTML`, `innerHTML`, markdown rendering, SVG uploads,
+  `target="_blank"` without `rel`, URLs built from stored data (`next/image` `src`, `href`).
+- **Command/code injection**: `child_process`, `eval`, `new Function`, dynamic `import()` of user
+  input, shell scripts in `scripts/`, `.claude/hooks/*.mjs` (they read tool input), CSV/file
+  parsing in `tracer.ts` (CSV/formula injection if exported, path traversal in file arguments).
+- **URL/header/path injection** in outbound requests: tickers into `cnbc.ts`, employer names and
+  committee ids into `fec.ts` query strings/paths, JobYap ids, redirect/`Location` built from input, CRLF.
+- **Prompt injection** into the Claude sentiment call (`src/lib/sentiment.ts`): headline text and
+  company name are untrusted; check prompt construction, output validation and what a malicious
+  headline could achieve.
+- **Regex injection / ReDoS** in `match.ts` (skill names put into regexes: escaped?), parsers.
+
+## A06: Insecure Design
+
+Official scope: missing or ineffective security controls at the design level, business-logic gaps,
+missing threat modeling, no abuse-case limits (CWE-269, 434, 501, 522, 799, 256).
+
+Check in this app (think like an attacker abusing *intended* features):
+- Do the privacy promises hold **by design**, not just by one column grant? Especially review
+  anonymity: can a reviewer be re-identified from the combination of what reviews, work experiences,
+  accounts and people expose to every signed-in user (job title, current/former status, dates,
+  company link, small review counts)? Can `is_job_seeking`/`open_to_matches` be inferred indirectly
+  (candidate list membership, timing, errors)?
+- Trust-model flaws: "has worked there" gating for reviews relies on self-reported
+  `work_experiences`; can a user create an experience at any company they like and then review it?
+  Can a person link `company_id` onto experiences? Account-type switching, handle squatting/impersonation.
+- Missing rate/frequency limits (CWE-799) on sign-up, reviews, uploads, search, anything that
+  triggers outbound calls or paid API usage (CNBC scrape claims, FEC fetches, Anthropic calls):
+  cost amplification, resource exhaustion, enumeration of users/companies/candidates.
+- File upload design (CWE-434): type/size/ownership rules, content served back with what
+  content-type, where files live.
+- Trust boundaries (CWE-501): data from scraped/third-party sources stored then shown as trusted;
+  client-supplied values trusted by the server; cache tables shared across users.
+- Missing security controls entirely: no CSRF/Origin story, no MFA/recovery design, no audit trail,
+  no abuse reporting, no account deletion/data export path, no secure defaults for new tables.
+
+## A07: Authentication Failures
+
+Official scope: accepting an invalid or wrong identity: credential stuffing, weak passwords, no MFA,
+session handling and logout flaws (CWE-287, 306, 307, 384, 613, 798).
+
+Check in this app:
+- Sign-up, login, logout and any reset/confirm flows in `src/app/actions.ts`, `login/`, `signup/`:
+  error messages (user enumeration: `error.message` echoed into redirects?), generic vs specific
+  responses, open redirects, handling of unconfirmed emails, `emailRedirectTo`.
+- Password policy and brute-force protection (what the app can see/enforce; Supabase Auth config
+  as visible in migrations/docs), MFA absence, session lifetime (refresh-token life), logout
+  invalidating the session server-side (global vs local scope), session fixation.
+- Every Server Action/page/route handler: is authentication verified with `supabase.auth.getUser()`
+  (validates the JWT with Supabase) rather than `getSession()`/cookie contents alone (forgeable)?
+  `requireUser()`-style helpers: do all mutating actions call them?
+- `src/proxy.ts` / `src/lib/supabase/proxy.ts`: session refresh logic, public-path allow-list,
+  matcher gaps, what happens when auth fails (fail closed?).
+- Trust of `raw_user_meta_data` at sign-up (`handle_new_user`): what a client can choose
+  (`account_type`, handle) and what that grants.
+- Hard-coded or default credentials in seed/scripts/docs (CWE-798): the seed users have no passwords:
+  confirm they can't be logged into (e.g. password reset or magic-link takeover of `5eed0000-…` accounts).
+- Cookie attributes for session cookies.
+
+## A08: Software or Data Integrity Failures
+
+Official scope: trusting code, updates or data without verifying integrity: unsigned updates,
+untrusted plugins/CDNs, insecure deserialization (CWE-502, 494, 829, 830, 345, 506).
+
+Check in this app:
+- Deserialization/parsing of untrusted structured data: the JSON embedded in CNBC pages
+  (`extractEmbeddedJson` in `cnbc.ts`, bare `undefined` rewrite), JobYap API responses, OpenFEC
+  responses, Anthropic replies (`sentiment.ts` validation), CSV from TRACER (`tracer.ts`), `JSON.parse`
+  of anything user- or third-party-controlled, `eval`-like parsing, prototype pollution (`Object.assign`,
+  spreads of parsed input, `__proto__`).
+- Trust in cached data: rows in `job_postings`, `company_stock_snapshots`, `company_political_snapshots`,
+  `state_giving_summaries` come from external sources and are later rendered/used for decisions
+  (company score, matching): validated on read? Can one user influence what is cached for everyone?
+- Client-supplied data trusted for integrity: hidden form fields, ids, ratings, prices-like values,
+  `company_id` linking, `work_experience_id`; server-side revalidation of everything the DB constraints don't cover.
+- Server Action integrity: encryption/signing of action ids, `allowedOrigins`, replay.
+- Code/asset integrity: third-party scripts or styles without SRI, `.claude/hooks` and skills that
+  execute code from the repo, `npx`/`node --experimental-strip-types` scripts fetching code,
+  lockfile integrity hashes, CI/CD that builds without verification, dependency confusion.
+- Uploaded files: content trusted by extension only? Re-encoding? Served from a different origin?
+- Database integrity: constraints/triggers that should guarantee invariants (one review per
+  person per company, rating ranges, immutable fields), `update` paths that bypass them, race conditions.
+
+## A09: Security Logging & Alerting Failures
+
+Official scope: security events not logged, logged poorly or with sensitive data, or not monitored
+or alerted on (CWE-117, 532, 778, 223, 221).
+
+Check in this app:
+- What gets logged: grep for `console.*`, logger use, `catch` blocks that swallow errors silently
+  across `src/` and `scripts/`. Are failed logins, authorization denials (RLS violations surfaced
+  by Supabase errors), privilege-sensitive actions (service-role writes, avatar changes, review
+  edits/deletes, account changes), scrape/ingest runs and errors recorded anywhere?
+- Sensitive data in logs/errors: tokens, emails, JWTs, API keys, full request bodies, personal data
+  (and especially anything that could de-anonymize a reviewer or reveal `is_job_seeking`) via
+  `console.log`/`console.error` of whole objects or error responses.
+- Log injection (CWE-117): user-controlled text written to logs unsanitized.
+- Audit trail/monitoring design: any table or mechanism recording who did what; alerting on
+  repeated failures; use of Supabase logs/advisors; anything that makes a breach detectable.
+- Error pages/handlers (`error.tsx`, `global-error.tsx`, `not-found.tsx`): do failures leave a
+  trace for operators while showing users nothing sensitive?
+- Failed third-party calls recorded (stock/political snapshots store `error`): is it visible to
+  the owner, and is a persistent failure (or abuse of `claim_*`) noticeable?
+
+## A10: Mishandling of Exceptional Conditions
+
+Official scope (new in 2025): errors and unusual states not prevented, detected or handled
+properly, so the app fails open, leaks details or leaves work half-done (CWE-209, 234, 274, 476,
+636, 755).
+
+Check in this app:
+- **Failing open** (CWE-636): `try/catch` or `if (error)` paths in security decisions that default
+  to allow, empty catches, `?? true`, treating "couldn't check" as "ok", RPC/permission errors ignored,
+  fallbacks that skip validation (e.g. no service key → scrape live; missing migration → feature
+  works without its limit/guard: does that weaken a control?).
+- **Information leakage in errors** (CWE-209): raw `error.message` from Supabase/Postgres/fetch
+  echoed to users or into redirect URLs (`/signup?error=...`, `/login?error=...`), stack traces,
+  SQL/constraint names, internal URLs, or messages that act as oracles (e.g. unique-constraint
+  messages revealing that someone already reviewed/registered).
+- **Non-atomic multi-step operations**: actions that do several writes (e.g. linking a work
+  experience to a company then inserting a review; uploading a file then updating `avatar_url`;
+  deleting old files) with no rollback if a later step fails; orphaned objects, inconsistent state,
+  partial privacy changes. Race conditions/double submits (CWE-362-like) on unique rules and `claim_*`.
+- Missing/unhandled inputs (CWE-234, 476): null/undefined/NaN/array-vs-string params in
+  `searchParams`/`params` (now Promises in Next 16), missing form fields, `Number()` of garbage,
+  invalid UUIDs causing 500s, `formData.get()` type assumptions, unhandled promise rejections.
+- Timeouts and resource limits on outbound `fetch` (no timeout = hung requests piling up), retry
+  storms, unbounded response sizes or loops over third-party data, memory use on large CSV ingest,
+  unbounded pagination/queries.
+- Error boundaries and not-found handling: does every route have sane `error.tsx`/`not-found.tsx`;
+  can an exception in one Suspense-streamed card (stock, score, politics) break the page or leak?
+- Rate limiting / graceful degradation under abuse (the page recommends rate limiting as a control).

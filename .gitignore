@@ -40,3 +40,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 !.env.local.example
+
+# pen-test reports describe unfixed vulnerabilities: never commit them
+/pen-test-reports/
+
+# security audit reports describe unfixed vulnerabilities: never commit them
+/security-audit-reports/
