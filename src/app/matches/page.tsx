@@ -10,6 +10,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getJobWithDescription, searchJobs, type JobWithDescription } from "@/lib/jobyap";
 import { matchSkills, type MatchResult } from "@/lib/match";
+import { takeBudget } from "@/lib/api-budget";
+import { perAccountBudget } from "@/lib/api-limits";
 
 // A job together with its match details. `score` is copied out as a plain number
 // (MatchResult.score can be null, but we only keep jobs that have a real score here).
@@ -64,9 +66,15 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
   let scored: Scored[] = [];
   const unscored: { job: JobWithDescription; reason: string }[] = [];
 
+  // Each search calls JobYap, and every posting we haven't cached yet costs one more call
+  // (up to a dozen). One person's searches are limited per hour (see perAccountBudget), so a
+  // single account can't use up our traffic allowance or hammer JobYap.
+  let searchedTooOften = false;
+
   // Don't call the API at all if there is nothing to match yet.
   if (skills.length > 0) {
-    jobs = await searchJobs(q);
+    searchedTooOften = !(await takeBudget(perAccountBudget.jobSearch(uid)));
+    jobs = searchedTooOften ? null : await searchJobs(q);
     if (jobs) {
       // Fetch all descriptions at the same time (Promise.all) instead of one after
       // another. Cached ones come from our database, so this is usually fast.
@@ -111,7 +119,12 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
             <button type="submit">Search jobs</button>
           </form>
 
-          {jobs === null && <p role="alert">Couldn&apos;t reach the job board just now. Try again in a minute.</p>}
+          {searchedTooOften && (
+            <p role="alert">You&apos;ve searched a lot in the last hour. Please wait a little and try again.</p>
+          )}
+          {jobs === null && !searchedTooOften && (
+            <p role="alert">Couldn&apos;t reach the job board just now. Try again in a minute.</p>
+          )}
           {jobs && scored.length + unscored.length === 0 && <p>No postings found. Try a different search.</p>}
 
           <ul className="mt-6 space-y-4">

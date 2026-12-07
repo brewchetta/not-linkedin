@@ -8,6 +8,9 @@ import { AVATAR_TYPES, MAX_AVATAR_BYTES } from "@/lib/avatar";
 import { getIndustryImage, getPhoto, searchPhotos, trackDownload, type Photo } from "@/lib/unsplash";
 import { normalizeTicker } from "@/lib/cnbc";
 import { parseReviewForm } from "@/lib/reviews";
+import { takeBudget } from "@/lib/api-budget";
+import { perAccountBudget } from "@/lib/api-limits";
+import { MAX_INDUSTRY_LENGTH } from "@/lib/industries";
 
 // Values that blank out a person's saved photo.
 const NO_PHOTO = {
@@ -157,15 +160,22 @@ export async function removeAvatar() {
 // Called from the photo picker (a Client Component) when a person clicks
 // "Find photos". It's a Server Action so the secret Unsplash key never reaches
 // the browser. We require a signed-in user so strangers can't burn through our
-// small hourly Unsplash quota.
+// small hourly Unsplash quota, and each signed-in user may only search so often
+// (see perAccountBudget in src/lib/api-limits.ts): otherwise one account could use up
+// the whole shared quota. Over the limit we return no photos, as if nothing matched.
 export async function searchIndustryPhotos(industry: string): Promise<Photo[]> {
-  await requireUser();
-  return searchPhotos(industry, 6);
+  const { user } = await requireUser();
+  if (!(await takeBudget(perAccountBudget.unsplash(user.id)))) return [];
+  return searchPhotos(String(industry).slice(0, MAX_INDUSTRY_LENGTH), 6);
 }
 
 export async function savePersonProfile(formData: FormData) {
   const { supabase, user } = await requireUser();
-  const industry = opt(formData, "industry");
+  // Capped at the same length as the database CHECK (migration 0014).
+  const industry = opt(formData, "industry")?.slice(0, MAX_INDUSTRY_LENGTH) ?? null;
+  // Set below if the person changed their photo too often. We must NOT redirect right
+  // away: the rest of the form (including the privacy switches) still has to be saved.
+  let photoLimited = false;
   // The picker submits the Unsplash photo id the person chose ("" = no photo).
   const photoId = str(formData, "bg_photo_id");
 
@@ -191,8 +201,12 @@ export async function savePersonProfile(formData: FormData) {
       // "No photo" chosen: clear all photo columns.
       await admin.from("people").update(NO_PHOTO).eq("account_id", user.id);
     } else if (photoId !== current?.bg_photo_id) {
+      // A new photo costs two Unsplash requests (look it up, then count the download), so
+      // it uses two units of this person's hourly Unsplash allowance. Over the limit, we
+      // keep the old photo and tell the person at the end.
+      photoLimited = !(await takeBudget(perAccountBudget.unsplash(user.id), 2));
       // A new photo: look it up by id (never trust a URL sent from the browser).
-      const photo = await getPhoto(photoId);
+      const photo = photoLimited ? null : await getPhoto(photoId);
       if (photo) {
         await admin
           .from("people")
@@ -215,6 +229,13 @@ export async function savePersonProfile(formData: FormData) {
   // written through its own owner-only function (migration 0006), like the line above.
   await supabase.rpc("set_my_open_to_matches", { opt_in: formData.get("open_to_matches") === "on" });
   revalidatePath("/profile/edit");
+  if (photoLimited) {
+    redirect(
+      `/profile/edit?error=${encodeURIComponent(
+        "Your other changes were saved, but you've changed your photo a lot in the last hour. Please try the photo again later.",
+      )}`,
+    );
+  }
   redirect("/profile/edit?saved=1");
 }
 
@@ -286,7 +307,8 @@ export async function deletePreference(formData: FormData) {
 export async function saveCompanyProfile(formData: FormData) {
   const { supabase, user } = await requireUser();
   const name = str(formData, "name");
-  const industry = opt(formData, "industry");
+  // Capped at the same length as the database CHECK (migration 0014).
+  const industry = opt(formData, "industry")?.slice(0, MAX_INDUSTRY_LENGTH) ?? null;
   // Stock ticker is optional: blank means "not publicly traded" (stored as null).
   // Anything else is cleaned up (" xel " -> "XEL") and checked by normalizeTicker(),
   // which uses the same rule as the database's CHECK constraint (migration 0008).
@@ -301,6 +323,27 @@ export async function saveCompanyProfile(formData: FormData) {
       )}`,
     );
   }
+  // Limit how often a company may CHANGE the settings that make our server call outside
+  // services (security audit F6). A new ticker causes a CNBC scrape (and possibly a Claude
+  // call), a new industry an Unsplash search; free accounts are easy to make, so without a
+  // limit a few of them could use up those shared quotas. Saving the form WITHOUT changing
+  // these is free, and the check comes before anything is saved, so a refused save doesn't
+  // half-save the form.
+  const { data: before } = await supabase
+    .from("companies")
+    .select("stock_ticker, industry")
+    .eq("account_id", user.id)
+    .maybeSingle();
+  const changesOutsideCalls =
+    (before?.stock_ticker ?? null) !== stockTicker || (before?.industry ?? null) !== industry;
+  if (changesOutsideCalls && !(await takeBudget(perAccountBudget.companySettings(user.id)))) {
+    redirect(
+      `/profile/edit?error=${encodeURIComponent(
+        "You've changed your stock ticker or industry too many times today. Nothing was saved. Please try again tomorrow.",
+      )}`,
+    );
+  }
+
   await supabase.from("accounts").update({ display_name: name }).eq("id", user.id);
   await supabase
     .from("companies")

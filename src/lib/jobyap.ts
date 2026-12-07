@@ -13,6 +13,8 @@
 // functions built on it, and a cache table for the expensive part.
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { takeBudget } from "@/lib/api-budget";
+import { SHARED_BUDGETS } from "@/lib/api-limits";
 
 const API = "https://jobyap.com/api/v1";
 
@@ -93,6 +95,9 @@ let pausedUntil = 0;
 // any failure (so callers can show "couldn't load jobs" instead of crashing).
 async function jobyapGet<T>(path: string): Promise<T | null> {
   if (Date.now() < pausedUntil) return null;
+  // A shared hourly cap on our total traffic to JobYap (a free service with no published
+  // limit, so we stay polite). Each user is also limited separately on the Match page.
+  if (!(await takeBudget(SHARED_BUDGETS.jobyapRequests))) return null;
   try {
     const res = await fetch(`${API}${path}`, {
       headers: { Accept: "application/json" },

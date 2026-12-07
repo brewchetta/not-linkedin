@@ -1,0 +1,143 @@
+// How often our server is allowed to call paid or rate-limited outside services.
+//
+// WHY THIS EXISTS (security audit finding F6)
+// Our caches stop us asking the SAME question twice (the same stock ticker twice in a
+// day, the same industry photo twice). They do nothing about NEW questions:
+// a company can keep changing its stock ticker or industry, and every new
+// value costs a real request to CNBC, Unsplash or the (paid) Anthropic API. Free
+// accounts are easy to create, so a few of them could use up a shared quota, get our
+// server blocked, or run up a bill, and everybody else would lose those features.
+//
+// THE IDEA: a "budget" is a counter with a time window: "at most N uses per hour".
+// Before an expensive call we ask for budget; if it is used up we skip the call and the
+// page shows its normal "couldn't load, try later" state. There are two kinds:
+//   - SHARED budgets: one counter for the whole app (protects a shared quota or bill).
+//   - PER-ACCOUNT budgets: one counter per user/company (stops one account from using
+//     up everything).
+//
+// This file is plain TypeScript with no framework imports (no `server-only`, no `@/`),
+// like src/lib/cnbc.ts, so it can be unit-tested with `npm test`.
+// The part that talks to the database is in src/lib/api-budget.ts.
+
+// A budget: a name, how many uses are allowed, and how long the window is.
+export type BudgetSpec = { key: string; limit: number; windowSeconds: number };
+
+const HOUR = 3600;
+const DAY = 86_400;
+
+// ---------- Shared budgets (the whole app) ----------
+// Every number is deliberately a bit BELOW the real limit of the service, to leave room
+// for manual runs (e.g. `npm run scrape:cnbc`) and for the service counting differently.
+// They are easy to change here; nothing in the database needs to change.
+export const SHARED_BUDGETS = {
+  // Live CNBC page downloads (~2 MB each). We only want to be a polite visitor.
+  cnbcScrapes: { key: "cnbc-scrapes", limit: 60, windowSeconds: HOUR },
+  // Claude calls that score headlines (these cost money).
+  anthropicCalls: { key: "anthropic-calls", limit: 60, windowSeconds: HOUR },
+  // Individual requests to the FEC. Its API key allows 1,000 per hour in total. (Only used by
+  // the campaign-finance card on branch feature/company-political-giving; kept here so all
+  // the numbers stay in one place.)
+  fecRequests: { key: "fec-requests", limit: 800, windowSeconds: HOUR },
+  // Individual requests to Unsplash. The free "demo" tier allows 50 per hour.
+  unsplashRequests: { key: "unsplash-requests", limit: 40, windowSeconds: HOUR },
+  // Individual requests to JobYap (a free API with no published limit; stay polite).
+  jobyapRequests: { key: "jobyap-requests", limit: 600, windowSeconds: HOUR },
+} satisfies Record<string, BudgetSpec>;
+
+// ---------- Per-account budgets ----------
+// `id` is a user id we got from the signed-in session, never from a form.
+export const perAccountBudget = {
+  // Unsplash searches / photo changes by one person (the shared budget above is only 40).
+  unsplash: (id: string): BudgetSpec => ({ key: `unsplash:${id}`, limit: 20, windowSeconds: HOUR }),
+  // Job searches on the Match page by one person (each can cause a dozen JobYap calls).
+  jobSearch: (id: string): BudgetSpec => ({ key: `job-search:${id}`, limit: 30, windowSeconds: HOUR }),
+  // How many times a COMPANY may change the settings that trigger outside requests (stock
+  // ticker, industry) per day. Saving the profile WITHOUT changing them is free.
+  companySettings: (id: string): BudgetSpec => ({ key: `company-settings:${id}`, limit: 5, windowSeconds: DAY }),
+};
+
+// ---------- Is a database error "that function doesn't exist"? ----------
+// If a migration hasn't been applied yet, calling its function fails in a specific way.
+// That is a normal situation on a fresh setup, so we handle it gracefully. EVERY OTHER
+// error means something is really wrong, and then we must not wave the request through.
+// PGRST202 = PostgREST can't find the function; 42883 = Postgres "undefined function".
+export function isMissingFunctionError(error: { code?: string } | null | undefined): boolean {
+  return error?.code === "PGRST202" || error?.code === "42883";
+}
+
+// ---------- In-memory fallback budget ----------
+// Used when the database budget can't be used at all: no service-role key configured
+// (a fresh local setup) or the migration that creates it isn't applied yet. It lives in
+// the server process's memory, so it resets on restart and each server instance counts
+// separately. That makes it weaker than the database version, but still a real cap.
+export class MemoryBudget {
+  private windows = new Map<string, { start: number; used: number }>();
+  // Safety valve so the map can't grow forever (per-account keys add one entry each).
+  private static MAX_ENTRIES = 2000;
+
+  // Tries to use `cost` units. true = allowed (and counted), false = over budget.
+  // `now` is a parameter only so tests can control the clock.
+  take(spec: BudgetSpec, cost = 1, now = Date.now()): boolean {
+    // A request bigger than the whole budget can never succeed.
+    if (cost <= 0 || cost > spec.limit) return false;
+    const windowMs = spec.windowSeconds * 1000;
+    const entry = this.windows.get(spec.key);
+    if (!entry || now - entry.start >= windowMs) {
+      // No counter yet, or its window is over: start a fresh window.
+      this.windows.delete(spec.key); // re-insert so Map order stays oldest-first
+      this.windows.set(spec.key, { start: now, used: cost });
+      this.prune(now, windowMs);
+      return true;
+    }
+    if (entry.used + cost > spec.limit) return false;
+    entry.used += cost;
+    return true;
+  }
+
+  private prune(now: number, windowMs: number) {
+    if (this.windows.size <= MemoryBudget.MAX_ENTRIES) return;
+    for (const [key, w] of this.windows) {
+      if (now - w.start >= windowMs) this.windows.delete(key);
+    }
+    // Still too many (all recent)? Drop the oldest ones.
+    for (const key of this.windows.keys()) {
+      if (this.windows.size <= MemoryBudget.MAX_ENTRIES) break;
+      this.windows.delete(key);
+    }
+  }
+}
+
+// ---------- A tiny cache that forgets after a while ----------
+// For the "no database" scraping path (see stock-snapshot.ts): remember a result for a
+// few minutes so a busy page doesn't re-download the same CNBC page on every view.
+export class TtlCache<T> {
+  private items = new Map<string, { value: T; expires: number }>();
+  private ttlMs: number;
+  private maxEntries: number;
+  // (Fields assigned by hand, not the `constructor(private x)` shortcut: Node's built-in
+  // TypeScript support, which runs our tests, only understands erasable syntax.)
+  constructor(ttlMs: number, maxEntries: number) {
+    this.ttlMs = ttlMs;
+    this.maxEntries = maxEntries;
+  }
+
+  get(key: string, now = Date.now()): T | undefined {
+    const item = this.items.get(key);
+    if (!item) return undefined;
+    if (now >= item.expires) {
+      this.items.delete(key);
+      return undefined;
+    }
+    return item.value;
+  }
+
+  set(key: string, value: T, now = Date.now()) {
+    this.items.delete(key); // re-insert so Map order stays oldest-first
+    this.items.set(key, { value, expires: now + this.ttlMs });
+    // Never hold more than maxEntries: drop the oldest.
+    for (const oldest of this.items.keys()) {
+      if (this.items.size <= this.maxEntries) break;
+      this.items.delete(oldest);
+    }
+  }
+}

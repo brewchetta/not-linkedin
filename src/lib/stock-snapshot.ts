@@ -24,6 +24,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchCnbcSnapshot, normalizeTicker, type NewsItem, type StockQuote } from "@/lib/cnbc";
 import { scoreHeadlines, type SentimentData } from "@/lib/sentiment";
 import { parseNumber, TREND_WINDOW_DAYS, type HistoryPoint } from "@/lib/stock-trend";
+import { takeBudget } from "@/lib/api-budget";
+import { SHARED_BUDGETS, TtlCache, isMissingFunctionError } from "@/lib/api-limits";
+
+// Limits on outside calls (security audit finding F6). The 24-hour claim below stops us
+// scraping the SAME ticker twice in a day, but not scraping many DIFFERENT tickers (a
+// company can keep changing its ticker). So every scrape and every Claude call also has
+// to fit the shared hourly budgets in src/lib/api-limits.ts.
 
 // Besides the price and headlines, each refresh also (a) records today's closing price
 // in `company_stock_history` so a real trend can be measured, and (b) scores how
@@ -46,18 +53,59 @@ export type CompanyStockData = {
   sentiment: SentimentData | null;
 };
 
-// Scrape right now, without the cache. Used only when the cache isn't available
-// (no service-role key configured, or migration 0008 not applied yet), so the
-// feature still works on a fresh setup, just without the 24-hour limit.
+// What a page gets when we can't or may not scrape right now (budget used up, or the
+// database is in an unexpected state). The card shows its normal "couldn't load, try
+// again later" message, and nothing outside is called.
+function busyResult(ticker: string): CompanyStockData {
+  return { ticker, quote: null, news: [], scrapedAt: null, error: "busy", history: [], sentiment: null };
+}
+
+// With no database to remember scrapes in, remember them in memory for a few minutes, so
+// a busy page doesn't download the same CNBC page on every view. Failed attempts are
+// remembered too, so a failing ticker isn't retried on every view either.
+const UNCACHED_TTL_MS = 10 * 60 * 1000;
+const uncachedResults = new TtlCache<CompanyStockData>(UNCACHED_TTL_MS, 100);
+
+// Scrape right now, without the database cache. Used only when the cache isn't available
+// (no service-role key configured, or migration 0008 not applied yet), so the feature
+// still works on a fresh setup. It has no 24-hour limit, so it has its own, weaker ones:
+// the in-memory copy above (one scrape per ticker per 10 minutes per server process) and
+// the shared hourly CNBC budget (kept in memory here, since there's no database).
 async function scrapeUncached(ticker: string): Promise<CompanyStockData> {
+  const recent = uncachedResults.get(ticker);
+  if (recent) return recent;
+  if (!(await takeBudget(SHARED_BUDGETS.cnbcScrapes))) return busyResult(ticker);
+
   const result = await fetchCnbcSnapshot(ticker);
+  let data: CompanyStockData;
   if (!result.ok) {
-    return { ticker, quote: null, news: [], scrapedAt: new Date().toISOString(), error: result.error, history: [], sentiment: null };
+    data = { ticker, quote: null, news: [], scrapedAt: new Date().toISOString(), error: result.error, history: [], sentiment: null };
+  } else {
+    // No database here, so nothing is stored. We deliberately score with the word list
+    // only (no API key passed): otherwise every page view would call Claude.
+    const sentiment = await scoreHeadlines(result.snapshot.quote.name, result.snapshot.news, undefined);
+    data = { ticker, ...result.snapshot, scrapedAt: new Date().toISOString(), error: null, history: [], sentiment };
   }
-  // No database here, so nothing is stored. We deliberately score with the word list
-  // only (no API key passed): otherwise every page view would call Claude.
-  const sentiment = await scoreHeadlines(result.snapshot.quote.name, result.snapshot.news, undefined);
-  return { ticker, ...result.snapshot, scrapedAt: new Date().toISOString(), error: null, history: [], sentiment };
+  uncachedResults.set(ticker, data);
+  return data;
+}
+
+// The Anthropic key, but only if the shared hourly Claude budget has room. Without it
+// the caller passes `undefined` to scoreHeadlines(), which then uses the free word list.
+async function claudeKeyIfBudget(): Promise<string | undefined> {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return undefined;
+  return (await takeBudget(SHARED_BUDGETS.anthropicCalls)) ? key : undefined;
+}
+
+// We won the 24-hour claim but the shared CNBC budget is used up, so we are NOT going to
+// scrape. Don't make the ticker wait a whole day: back-date the claim so another visitor
+// may try again in a few minutes. (This only moves a database timestamp; nothing outside
+// is called, so retrying often is cheap.) The stored quote/news, if any, stay as they were.
+const RELEASED_CLAIM_RETRY_MS = 5 * 60 * 1000;
+async function releaseClaim(admin: NonNullable<ReturnType<typeof createAdminClient>>, ticker: string) {
+  const scrapedAt = new Date(Date.now() - 24 * 60 * 60 * 1000 + RELEASED_CLAIM_RETRY_MS).toISOString();
+  await admin.from("company_stock_snapshots").update({ scraped_at: scrapedAt, error: "busy" }).eq("ticker", ticker);
 }
 
 // The market day a quote belongs to, "YYYY-MM-DD". We use the date CNBC says the price
@@ -80,12 +128,21 @@ async function loadCompanyStockSnapshot(tickerInput: string): Promise<CompanySto
 
   // Step 1: "may I scrape?" true = yes (and the 24-hour clock restarts now).
   const { data: claimed, error: claimError } = await admin.rpc("claim_stock_scrape", { p_ticker: ticker });
-  // An error here almost always means the migration isn't applied yet. Fall back to a
-  // live scrape so the page still works (same idea as the JobYap cache).
-  if (claimError) return scrapeUncached(ticker);
+  if (claimError) {
+    // The function doesn't exist: migration 0008 isn't applied yet. Fall back to a live
+    // scrape (with its own weaker limits) so the page still works on a fresh setup.
+    if (isMissingFunctionError(claimError)) return scrapeUncached(ticker);
+    // Any OTHER error (a database hiccup, a timeout...) means we can't tell whether a
+    // scrape is allowed. Don't scrape: falling back to "scrape on every page view" would
+    // remove the 24-hour limit exactly when something is wrong (security audit F6).
+    return busyResult(ticker);
+  }
 
-  // Step 2: we won the claim, so we're the one caller allowed to scrape today.
-  if (claimed === true) {
+  // Step 2: we won the claim, so we're the one caller allowed to scrape today, provided
+  // the shared hourly CNBC budget has room (many different tickers add up too).
+  if (claimed === true && !(await takeBudget(SHARED_BUDGETS.cnbcScrapes))) {
+    await releaseClaim(admin, ticker);
+  } else if (claimed === true) {
     const result = await fetchCnbcSnapshot(ticker);
     // On failure we only record the error and leave the old quote/news in place, so a
     // temporary CNBC hiccup doesn't wipe out yesterday's (still useful) data.
@@ -93,8 +150,9 @@ async function loadCompanyStockSnapshot(tickerInput: string): Promise<CompanySto
       await admin.from("company_stock_snapshots").update({ error: result.error }).eq("ticker", ticker);
     } else {
       const { quote, news } = result.snapshot;
-      // Score the new headlines now, as part of this refresh.
-      const sentiment = await scoreHeadlines(quote.name, news, process.env.ANTHROPIC_API_KEY);
+      // Score the new headlines now, as part of this refresh (with Claude if its budget
+      // has room, otherwise with the word list).
+      const sentiment = await scoreHeadlines(quote.name, news, await claudeKeyIfBudget());
       // If the sentiment column doesn't exist yet (migration 0010 not applied) this
       // update fails; so we save quote + news first, then sentiment separately, and an
       // old database keeps working exactly as before.
@@ -135,7 +193,7 @@ async function loadCompanyStockSnapshot(tickerInput: string): Promise<CompanySto
   // (Skipped when the column is missing: the save would fail and we'd re-score, and
   // possibly call Claude, on every page view.)
   if (!sentiment && !sentimentError && quote && news.length > 0) {
-    sentiment = await scoreHeadlines(quote.name, news, process.env.ANTHROPIC_API_KEY);
+    sentiment = await scoreHeadlines(quote.name, news, await claudeKeyIfBudget());
     await admin.from("company_stock_snapshots").update({ sentiment }).eq("ticker", ticker);
   }
 
