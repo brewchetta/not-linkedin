@@ -34,6 +34,10 @@ export const SHARED_BUDGETS = {
   cnbcScrapes: { key: "cnbc-scrapes", limit: 60, windowSeconds: HOUR },
   // Claude calls that score headlines (these cost money).
   anthropicCalls: { key: "anthropic-calls", limit: 60, windowSeconds: HOUR },
+  // Claude calls for the employer screening assistant (one per candidate message). A separate
+  // counter from the headline one above on purpose: a busy interview day must not switch off
+  // headline scoring, and the other way round. Each call costs real money.
+  screeningCalls: { key: "screening-calls", limit: 300, windowSeconds: HOUR },
   // Individual requests to the FEC. Its API key allows 1,000 per hour in total. (Only used by
   // the campaign-finance card on branch feature/company-political-giving; kept here so all
   // the numbers stay in one place.)
@@ -51,6 +55,9 @@ export const perAccountBudget = {
   unsplash: (id: string): BudgetSpec => ({ key: `unsplash:${id}`, limit: 20, windowSeconds: HOUR }),
   // Job searches on the Match page by one person (each can cause a dozen JobYap calls).
   jobSearch: (id: string): BudgetSpec => ({ key: `job-search:${id}`, limit: 30, windowSeconds: HOUR }),
+  // Messages one person may send to the screening assistant per hour. A full interview is at
+  // most MAX_USER_TURNS (12) messages, so this allows a few interviews but not endless chatting.
+  screening: (id: string): BudgetSpec => ({ key: `screening:${id}`, limit: 40, windowSeconds: HOUR }),
   // How many times a COMPANY may change the settings that trigger outside requests (stock
   // ticker, industry) per day. Saving the profile WITHOUT changing them is free.
   companySettings: (id: string): BudgetSpec => ({ key: `company-settings:${id}`, limit: 5, windowSeconds: DAY }),
