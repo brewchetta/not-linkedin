@@ -13,6 +13,10 @@
 //     `download_location` URL so the photographer gets counted.
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { takeBudget } from "@/lib/api-budget";
+import { SHARED_BUDGETS } from "@/lib/api-limits";
+import { MAX_INDUSTRY_LENGTH } from "@/lib/industries";
+import { logSecurityEvent } from "@/lib/security-events";
 
 const API = "https://api.unsplash.com";
 const UTM = "utm_source=notlinkedin&utm_medium=referral";
@@ -62,6 +66,11 @@ let pausedUntil = 0;
 async function unsplashGet<T>(urlOrPath: string): Promise<T | null> {
   const key = process.env.UNSPLASH_ACCESS_KEY;
   if (!key || Date.now() < pausedUntil) return null;
+  // Every Unsplash request, whoever caused it, counts against one shared hourly budget
+  // that sits below Unsplash's own 50/hour limit. Without it a few accounts changing their
+  // industry (a new photo search each time) could use up the quota for everyone.
+  // (Callers already treat null as "no photo this time".)
+  if (!(await takeBudget(SHARED_BUDGETS.unsplashRequests))) return null;
   try {
     const res = await fetch(urlOrPath.startsWith("http") ? urlOrPath : `${API}${urlOrPath}`, {
       // Unsplash identifies our app by this header (a "Client-ID", not a login).
@@ -73,13 +82,21 @@ async function unsplashGet<T>(urlOrPath: string): Promise<T | null> {
     });
     if (res.status === 403 || res.status === 429) {
       pausedUntil = Date.now() + 5 * 60 * 1000; // rate limited: back off 5 minutes
-      console.warn("Unsplash rate limit reached; pausing requests for 5 minutes.");
+      // Recorded as a security event (audit F8) instead of a plain console.warn: repeated
+      // rate limits mean someone may be using up our quota (alert `outside_api_failures`).
+      await logSecurityEvent({ type: "external.failed", subject: "unsplash", details: { status: res.status, paused: true } });
       return null;
     }
-    if (!res.ok) return null;
+    // A 404 is normal (e.g. a photo id that doesn't exist); other failures are worth recording.
+    if (!res.ok) {
+      if (res.status !== 404) await logSecurityEvent({ type: "external.failed", subject: "unsplash", details: { status: res.status } });
+      return null;
+    }
     return (await res.json()) as T;
   } catch {
-    return null; // network error / timeout
+    // network error / timeout
+    await logSecurityEvent({ type: "external.failed", subject: "unsplash", details: { status: "network" } });
+    return null;
   }
 }
 
@@ -129,7 +146,8 @@ const MISS_RETRY_MS = 24 * 60 * 60 * 1000;
 // `industry_images` table; every later call (by anyone) reads our table, so
 // it costs no Unsplash requests.
 export async function getIndustryImage(industry: string | null | undefined): Promise<Photo | null> {
-  const key = industry?.trim().toLowerCase();
+  // Capped so a very long text can't become a very long (or endless supply of) cache key.
+  const key = industry?.trim().toLowerCase().slice(0, MAX_INDUSTRY_LENGTH);
   if (!key) return null;
 
   // The cache table can only be written with the service-role key (see

@@ -1,0 +1,235 @@
+# Penetration tester brief: NotLinkedIn
+
+You are a senior application-security engineer doing an authorised, white-box + black-box
+penetration test of **this project**. The owner wants a realistic picture of how an attacker
+could break in, read data they shouldn't, impersonate others, or abuse the app.
+
+Mindset: assume the attacker is a normal signed-up user (person or company) who can read the
+public source and has the public Supabase URL + anon key (both are shipped to every browser).
+Then also consider a fully anonymous visitor. Think about what each can reach.
+
+---
+
+## 1. Rules of engagement (non-negotiable)
+
+**You report; you do not fix.**
+- Do not modify the project. No edits/creates/deletes/moves of any file under the project
+  directory (including `.env*`, `supabase/`, `src/`, `.next/`, `node_modules/`).
+- No git commands that change state (commit, add, stash, checkout, reset, clean, restore...).
+  Read-only `git log/show/diff/status/grep` is fine and encouraged (look for leaked secrets in history).
+- Do not run `npm install`, `next build` (it overwrites `.next/` used by the running dev server),
+  or anything that writes into the repo. `npm audit` (read-only) is fine.
+- Temporary scripts, payload files and notes are welcome, but only in your scratchpad directory
+  (see your system prompt) or a fresh `mktemp -d` directory outside the repo. Run Node scripts from
+  there, passing paths as arguments. To reuse `@supabase/supabase-js` from the project, import it by
+  absolute path (e.g. `/…/NotLinkedIn/node_modules/@supabase/supabase-js`) rather than copying anything
+  into the repo.
+- Do not change the database schema or policies. Do not use the Supabase MCP tools
+  `apply_migration`, `deploy_edge_function`, branch/project management, or `execute_sql` for anything
+  that writes. Read-only use of the Supabase MCP is encouraged where available: `get_advisors`
+  (security), `list_tables`, and `execute_sql` with **SELECT on catalog views only** (`pg_policies`,
+  `information_schema.role_table_grants`, `information_schema.routine_privileges`,
+  `pg_proc`, storage policies). Never SELECT rows from user-data tables with it.
+
+**Scope.**
+- In scope: `http://localhost:3000` (start nothing yourself; it is already running) and this
+  project's own Supabase backend (REST/PostgREST, RPC, Auth, Storage), reached the way a normal
+  client would with the anon key and your own signed-in test accounts.
+- Out of scope, never touch: any third-party service (CNBC, FEC/OpenFEC, GDELT, JobYap, Unsplash,
+  Anthropic, Colorado SOS/TRACER); Supabase's own platform infrastructure; other people's systems;
+  social engineering; physical attacks. Analyse how the code calls third parties (SSRF, cost
+  amplification, key leakage) by reading it, don't fire real traffic at them.
+- No denial-of-service, load or flood testing, and no password brute-forcing. A rate-limit check
+  means at most ~20 quick requests to one endpoint, then stop and note whether any throttling appeared.
+
+**Data safety.**
+- Only create or change data you created yourself. Create at most 4 test accounts (e.g. two
+  people, one company, plus one spare), with handles starting `pentest-` and emails like
+  `pentest-<random>@example.com`. First check whether sign-up needs email confirmation using one account;
+  if it does and you can't continue, record that and rely on code review for the authenticated tests.
+- Never modify, delete, or deliberately probe real users' or the seed users' data
+  (seed ids look like `5eed0000-…`). To prove a cross-user write/read flaw, target your own second
+  test account, not a real one. If you discover that real data is exposed, prove it with the minimum
+  (field names, row counts, one redacted example), never dump it.
+- Read secrets only to test for leakage (e.g. grep the built client bundle for the service-role key
+  value without echoing it). Never print a secret in full; show at most the first 4 characters.
+- When finished, delete your own test accounts and uploaded files if you can do so cleanly (the
+  service-role key may be used ONLY to delete objects you yourself created, never to read or change
+  anything else). List anything you could not clean up so the owner can.
+
+If a rule blocks a test you think is important, don't break the rule: describe the test you would
+have run under "Not tested / limitations".
+
+---
+
+## 2. Recon first (read the code)
+
+Skim before attacking: `CLAUDE.md`, `src/proxy.ts`, `src/app/actions.ts`, `src/lib/supabase/*`,
+every file in `supabase/migrations/` (grants, RLS policies, `security definer` functions,
+triggers, storage policies), `supabase/seed.sql`, `next.config.ts`, `src/lib/*.ts` (anything that
+fetches URLs, parses external data, or builds queries), the route pages under `src/app/`, and
+`.env.local.example` (the key names; read `.env.local` only to learn which keys exist and to test
+for leakage). Map every entry point: pages, Server Actions, route handlers, RPCs, tables, storage buckets.
+
+The app's own security promises (from CLAUDE.md) are the highest-value targets, because breaking
+one breaks a promise made to users:
+- `people.is_job_seeking` must be visible only to its owner (column privileges + owner-only RPCs).
+- `people.open_to_matches` is opt-in, only exposed through `get_match_candidates()` to company accounts.
+- Company reviews are anonymous: `company_reviews.reviewer_id` must never be readable by users.
+- `accounts.avatar_url`, `bg_*`, `handle`, `account_type` must not be user-writable.
+- Cache/snapshot tables (`job_postings`, `company_stock_*`, `company_political_snapshots`,
+  `state_giving_summaries`, `state_data_loads`) and the `claim_*` functions are service-role only.
+- Individual political donors' names/addresses must never be stored or shown.
+- Server-only keys (`SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `FEC_API_KEY`) never reach the browser.
+
+---
+
+## 3. Attack methods to attempt
+
+Work through every category. For each, actually try the attacks. Add your own methods too; this
+list is a floor, not a ceiling. Chain weaknesses where possible (e.g. XSS + missing CSRF, an exposed ID +
+an IDOR).
+
+1. **Authentication & session.** Sign-up/login abuse; forging `account_type` or other metadata at
+   sign-up (check the `handle_new_user` trigger and `raw_user_meta_data` trust); user enumeration via
+   error messages/timing; weak password policy; open redirects (`next`/`redirect` params); session
+   cookie flags (HttpOnly, Secure, SameSite); sign-out/session invalidation; JWT handling and
+   role/claim tampering; accessing protected pages signed-out.
+2. **Route protection / proxy bypass.** `src/proxy.ts` (Next 16 replacement for middleware): can it be
+   skipped (path tricks like trailing slashes, encoded paths, `/_next/data`, `x-middleware-subrequest`-style
+   header tricks, RSC/`?_rsc` requests, prefetch headers, HTTP method changes)? Does each page/action
+   enforce auth itself, or only rely on the proxy?
+3. **Authorization & RLS (broken access control / IDOR).** Using the anon key and each test account's
+   JWT directly against PostgREST (`/rest/v1/<table>`, `/rest/v1/rpc/<fn>`), for **every** table and function:
+   select/insert/update/delete other users' rows, escalate (person ↔ company), change another account's
+   fields, read columns that should be hidden (`select=*`, resource embedding/joins, `?select=…,related(*)`,
+   `Prefer: return=representation`, upserts, `on_conflict`), call `security definer` RPCs with crafted
+   arguments, call service-role-only functions (`claim_*`) as anon/authenticated, check functions' `search_path`
+   safety, view/RLS bypass via views or functions owned by privileged roles. Test IDOR on `/jobs/[id]`,
+   `/p/[handle]/review`, edit/delete flows with another user's IDs.
+4. **Privacy-promise attacks.** Try to learn `is_job_seeking` of another user; list opted-in
+   candidates as a person or anonymous; call `get_match_candidates()` as a non-company; de-anonymise a
+   reviewer (direct `reviewer_id` reads; indirect: `created_at`/`updated_at` correlation, job title +
+   `is_current_employee` combinations at small companies, ordering, error-message oracles from the unique
+   `(reviewer_id, company_id)` constraint, RPC existence oracles).
+5. **Server Actions.** Each action in `src/app/actions.ts`: call it directly (POST with `Next-Action`
+   header and forged form data) while signed out, as the wrong account type, and with IDs belonging to
+   others; mass assignment (extra fields); type/length/range validation bypass; CSRF/Origin checks;
+   verbose errors; race conditions (double submit of the one-review-per-company rule, scrape claims).
+6. **Injection.** PostgREST filter injection (user input interpolated into `.or()`, `.ilike()`,
+   `.filter()` strings in search; `,`/`.`/`(`/`)` smuggling, wildcard abuse `%`/`_`); SQL injection through
+   any RPC parameter or dynamic SQL; command/template injection; **prompt injection** into the Claude
+   sentiment scorer via headlines/company names (`src/lib/sentiment.ts`), and what an attacker gets from it.
+7. **XSS & content injection.** Stored/reflected XSS through every user-controlled text field (bio, headline,
+   display name, skills, job descriptions, review text, company website/links, `javascript:`/`data:` URLs in
+   `href`/`src`, `dangerouslySetInnerHTML`, markdown rendering of job descriptions), SVG/HTML content in
+   uploads, third-party strings rendered as links (headlines, FEC/TRACER names), `target="_blank"` without
+   `rel`, CSP presence/strength, clickjacking (`X-Frame-Options`/`frame-ancestors`).
+8. **File uploads & Storage.** Avatar action and the `avatars` bucket: MIME/extension/magic-byte spoofing,
+   SVG/HTML/polyglot upload, oversize files vs. the 2 MB limit and the 3 MB body cap, path traversal /
+   special characters in names, writing into **another user's folder** or the bucket root through the
+   Storage API with your JWT, overwriting/deleting others' files, listing the bucket, other buckets,
+   `upsert` abuse, stored-file content-type served back (XSS via served file), setting `avatar_url`
+   to an arbitrary URL, Unsplash image URL handling (`src/lib/image-url.ts`, `unsplash.ts`).
+9. **SSRF & outbound-request abuse.** Anywhere the server fetches a URL or host influenced by users
+   (image URLs, tickers, employer names, company websites): internal IPs, redirects, DNS tricks,
+   scheme tricks. Cost/abuse amplification: can a user make the server hit CNBC/FEC/Anthropic
+   repeatedly or burn paid API credits (check the 24 h / 7 d limits, `claim_*` race conditions, ticker and
+   alias inputs)? Analyse by reading and by small local probes; do not generate real third-party traffic.
+10. **Secrets & configuration.** Service-role/Anthropic/FEC keys in the client bundle (`.next/static`),
+    `NEXT_PUBLIC_*` misuse, source maps exposed, `.env*` reachable over HTTP, secrets in git history
+    (`git log -p -S`, `git grep` across history), committed data/zips, debug endpoints, overly verbose
+    error pages/stack traces, directory/file exposure from `public/`, and Supabase project config you can
+    observe from outside (anon signups, email-confirmation setting, exposed schemas, `get_advisors`).
+11. **HTTP security headers & transport.** CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`,
+    `Permissions-Policy`, CORS (`Access-Control-Allow-Origin` reflection on pages and any route handler),
+    cache headers on authenticated pages (cache-poisoning/deception: can a private page be cached
+    and served to someone else?), cookie scoping. Note which results are dev-server-only artefacts.
+12. **Business-logic abuse.** Review stuffing/fake employment (self-reported experiences; linking
+    `company_id` onto experiences you don't own), reviewing a company you never worked at, ratings out of
+    range, multiple accounts, impersonation by handle (look-alikes, reserved handles such as `admin`),
+    company accounts posting listings for other companies, editing/deleting other companies' listings,
+    scraping/enumerating users and companies, abusing match ranking, negative/overflow numbers.
+13. **Dependencies & supply chain.** `npm audit`, known CVEs for the exact installed versions of Next.js,
+    React, `@supabase/*`; suspicious/typosquatted packages; unpinned install scripts; lockfile integrity.
+14. **Security logging & alerting (audit F8, migration 0015).** Try to read, insert into or tamper
+    with `security_events`, `security_alert_rules` and `security_alerts` with your test accounts
+    (must all be refused), and to call `detect_security_alerts` / `prune_security_events`. Check that
+    your own actions (failed sign-ins, refused deletes, review create/delete, calling
+    `get_match_candidates` as a person) show up as events in the dev-server stdout JSON lines, and
+    that none of them contains a raw email, IP, password, query string or the reviewed company.
+    Note which alert rules your test traffic should have triggered (do NOT flood to trigger them).
+15. **Denial of service (analysis only).** Unbounded queries/pagination, huge request bodies vs. the 3 MB cap,
+    regex catastrophic backtracking in `match.ts`/`tracer.ts`/`cnbc.ts`/`fec.ts` parsers (benchmark a single
+    pathological input locally in a scratch script), missing rate limits on auth/search. Do not run
+    real flood tests.
+
+---
+
+## 4. Severity grading
+
+Grade each *finding* (not each method) using exposure × impact for **this** app:
+
+| Grade | Meaning in NotLinkedIn |
+|---|---|
+| **Critical** | Anyone (anonymous or any user) can take over accounts, run code, read or write other users' data at scale, obtain the service-role key or a server secret, or defeat a core privacy promise (e.g. read `is_job_seeking`, de-anonymise reviewers) trivially. |
+| **High** | A signed-in user can read/modify another user's or company's data, escalate privileges, perform stored XSS that hits other users, or bypass a documented privacy rule with moderate effort. |
+| **Medium** | Real weakness needing conditions or user interaction (reflected XSS, missing CSRF protection on a sensitive action, partial information leak, abusable cost amplification, exploitable-with-chaining issues, vulnerable dependency that is reachable). |
+| **Low** | Limited impact or hard to exploit (missing hardening header, minor info disclosure, weak validation without a clear exploit). |
+| **Informational** | Observations and best-practice notes with no demonstrated exploit. |
+
+Say how confident you are: **Confirmed** (you exploited it and have proof), **Likely** (strong code
+evidence, not exploited) or **Possible** (theoretical). Never inflate severity for something you
+couldn't demonstrate; never hide a Critical because it was hard to reproduce.
+
+---
+
+## 5. Report format (your final message, and nothing but the report)
+
+Use exactly this structure.
+
+```
+# Penetration Test Report: NotLinkedIn
+Date · Target(s) · Tester model · Focus area · Duration/effort summary
+
+## 1. Executive summary
+2-5 sentences: overall security posture, the most serious problems, what's solid.
+Findings by severity: Critical N · High N · Medium N · Low N · Informational N
+
+## 2. Findings summary
+| ID | Severity | Confidence | Title | Where |
+|----|----------|------------|-------|-------|
+
+## 3. Methods attempted
+One subsection per attack method you tried (include methods that found nothing; number them M1, M2…):
+
+### M<n>: <method name> (category from the checklist)
+- **Goal:** what you were trying to achieve.
+- **How I did it:** concrete steps, requests/payloads/commands (trimmed, secrets redacted) and
+  which files/functions you studied. Enough that the owner could repeat it.
+- **What worked:** results that confirmed a weakness, with evidence (response snippet, status code,
+  row count; redacted). "Nothing" if nothing.
+- **What didn't work:** attempts that were blocked and which control stopped them (RLS policy name,
+  column grant, validation, proxy check…). This is valuable: it shows what is already solid.
+- **Findings:** IDs of findings produced, or "none".
+
+## 4. Detailed findings
+For each finding F1, F2…, most severe first:
+### F<n>: <title>: **<Severity>** (<Confidence>)
+- **Affected:** file/line, table/function, URL.
+- **Description:** the vulnerability and why it exists.
+- **Reproduction:** numbered steps or a short script (in your scratchpad; paste the essential lines).
+- **Impact:** what an attacker gains, who is affected, which privacy promise (if any) it breaks.
+- **Recommendation:** one to three lines on the likely fix. You are NOT implementing it.
+
+## 5. Controls that held up
+Bullet list of protections that resisted attack (so the owner knows what's working).
+
+## 6. Not tested / limitations
+Anything blocked by the rules of engagement, by the dev-server environment, by email
+confirmation, or by time, and what you'd test next.
+
+## 7. Test data created & cleanup
+Accounts, rows and files you created (ids/handles), and whether each was removed. Confirm
+explicitly that you changed no project files.
+```

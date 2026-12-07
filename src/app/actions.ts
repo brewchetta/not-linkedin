@@ -7,7 +7,16 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { AVATAR_TYPES, MAX_AVATAR_BYTES } from "@/lib/avatar";
 import { getIndustryImage, getPhoto, searchPhotos, trackDownload, type Photo } from "@/lib/unsplash";
 import { normalizeTicker } from "@/lib/cnbc";
-import { parseReviewForm, sameCompanyName } from "@/lib/reviews";
+import { parseReviewForm } from "@/lib/reviews";
+import { headers } from "next/headers";
+import { takeAllBudgets, takeBudget } from "@/lib/api-budget";
+import { perAccountBudget } from "@/lib/api-limits";
+import { clientIp, signInBudgets, signUpBudgets } from "@/lib/login-limits";
+import { MAX_INDUSTRY_LENGTH } from "@/lib/industries";
+// Security logging (audit F8). Each call below records one event; see src/lib/security-log.ts
+// for what an event may contain. Always log BEFORE redirect(): redirect() works by throwing,
+// so nothing after it runs.
+import { logSecurityEvent } from "@/lib/security-events";
 
 // Values that blank out a person's saved photo.
 const NO_PHOTO = {
@@ -30,37 +39,91 @@ async function requireUser() {
 
 // ---------- Auth ----------
 
+// Shown when a sign-in or sign-up is refused for coming too often. The wording is the same
+// whether or not the email has an account, so it reveals nothing about who is registered.
+const TOO_MANY_ATTEMPTS = "Too many attempts. Please wait a few minutes and try again.";
+
+// Brute-force protection (security audit F7). Supabase Auth rate-limits by IP address, but
+// it only ever sees OUR server's address (we call it on the visitor's behalf), so it can't
+// tell visitors apart. We count attempts ourselves, per account and per visitor IP, and ask
+// BEFORE calling Supabase: the answer must not depend on whether the account exists.
+// See src/lib/login-limits.ts for the numbers and the reasoning. Fails closed: if the
+// counters can't be read (a database error), the attempt is refused.
+async function authAttemptAllowed(kind: "signin" | "signup", email: string): Promise<boolean> {
+  const h = await headers();
+  // The visitor's IP, as reported by the proxy in front of the app (null on a plain local
+  // dev server, in which case only the per-account limit applies).
+  const ip = clientIp(h.get("x-forwarded-for"), h.get("x-real-ip"));
+  return takeAllBudgets(kind === "signin" ? signInBudgets(email, ip) : signUpBudgets(email, ip));
+}
+
 export async function signUp(formData: FormData) {
+  const email = str(formData, "email");
+  if (!(await authAttemptAllowed("signup", email))) {
+    // The email is passed only to be turned into a fingerprint, never stored as it is.
+    await logSecurityEvent({ type: "auth.signup_rate_limited", email });
+    redirect(`/signup?error=${encodeURIComponent(TOO_MANY_ATTEMPTS)}`);
+  }
   const supabase = await createClient();
   const handle = str(formData, "handle").toLowerCase();
-  const { error } = await supabase.auth.signUp({
-    email: str(formData, "email"),
+  const accountType = str(formData, "account_type") === "company" ? "company" : "person";
+  const { data: signUpData, error } = await supabase.auth.signUp({
+    email,
     password: str(formData, "password"),
     options: {
       data: {
-        account_type: str(formData, "account_type") === "company" ? "company" : "person",
+        account_type: accountType,
         handle,
         display_name: str(formData, "display_name"),
       },
     },
   });
-  if (error) redirect(`/signup?error=${encodeURIComponent(error.message)}`);
+  if (error) {
+    // Supabase's error CODE (e.g. "user_already_exists"), not its message, is enough to
+    // tell attempts apart later.
+    await logSecurityEvent({ type: "auth.signup_failed", email, details: { code: error.code ?? null } });
+    redirect(`/signup?error=${encodeURIComponent(error.message)}`);
+  }
+  // The account type matters for security: anyone can sign up as a "company" (audit F2), and
+  // a burst of new company accounts is one thing the `signup_burst` alert watches for.
+  await logSecurityEvent({
+    type: "auth.signup",
+    actorId: signUpData.user?.id ?? null,
+    email,
+    details: { accountType },
+  });
   redirect("/profile/edit");
 }
 
 export async function signIn(formData: FormData) {
+  const email = str(formData, "email");
+  if (!(await authAttemptAllowed("signin", email))) {
+    await logSecurityEvent({ type: "auth.signin_rate_limited", email });
+    redirect(`/login?error=${encodeURIComponent(TOO_MANY_ATTEMPTS)}`);
+  }
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({
-    email: str(formData, "email"),
+  const { data: signInData, error } = await supabase.auth.signInWithPassword({
+    email,
     password: str(formData, "password"),
   });
-  if (error) redirect(`/login?error=${encodeURIComponent(error.message)}`);
+  if (error) {
+    // The `brute_force_account` / `brute_force_source` alerts (migration 0015) count these.
+    // We never log the password, not even a fingerprint of it.
+    await logSecurityEvent({ type: "auth.signin_failed", email, details: { code: error.code ?? null } });
+    redirect(`/login?error=${encodeURIComponent(error.message)}`);
+  }
+  // Successful sign-ins are kept too: after an account takeover, "when and from where did
+  // this account sign in?" is the first question.
+  await logSecurityEvent({ type: "auth.signin_succeeded", actorId: signInData.user?.id ?? null, email });
   redirect("/");
 }
 
 export async function signOut() {
   const supabase = await createClient();
+  // Read who is signing out BEFORE the session is gone, for the log.
+  const { data } = await supabase.auth.getUser();
   await supabase.auth.signOut();
+  await logSecurityEvent({ type: "auth.signout", actorId: data.user?.id ?? null });
   redirect("/login");
 }
 
@@ -105,8 +168,17 @@ export async function uploadAvatar(formData: FormData) {
   const file = formData.get("avatar");
   if (!(file instanceof File) || file.size === 0) avatarError("Please choose a photo to upload.");
   const ext = AVATAR_TYPES[file.type];
-  if (!ext) avatarError("Photos must be JPG, PNG or WebP images.");
-  if (file.size > MAX_AVATAR_BYTES) avatarError("That photo is too big. The limit is 2 MB.");
+  // The browser's file picker already blocks these, so a refused type or size here usually
+  // means someone sent the form by hand: worth a log line. (Only the declared type and the
+  // size are logged, never the file name, which can contain personal information.)
+  if (!ext) {
+    await logSecurityEvent({ type: "upload.rejected", actorId: user.id, details: { reason: "type", declaredType: file.type.slice(0, 60) } });
+    avatarError("Photos must be JPG, PNG or WebP images.");
+  }
+  if (file.size > MAX_AVATAR_BYTES) {
+    await logSecurityEvent({ type: "upload.rejected", actorId: user.id, details: { reason: "size", bytes: file.size } });
+    avatarError("That photo is too big. The limit is 2 MB.");
+  }
 
   // A NEW file name every time (instead of overwriting one fixed name) means the
   // URL changes whenever the photo does, so browsers never show a stale cached
@@ -157,15 +229,22 @@ export async function removeAvatar() {
 // Called from the photo picker (a Client Component) when a person clicks
 // "Find photos". It's a Server Action so the secret Unsplash key never reaches
 // the browser. We require a signed-in user so strangers can't burn through our
-// small hourly Unsplash quota.
+// small hourly Unsplash quota, and each signed-in user may only search so often
+// (see perAccountBudget in src/lib/api-limits.ts): otherwise one account could use up
+// the whole shared quota. Over the limit we return no photos, as if nothing matched.
 export async function searchIndustryPhotos(industry: string): Promise<Photo[]> {
-  await requireUser();
-  return searchPhotos(industry, 6);
+  const { user } = await requireUser();
+  if (!(await takeBudget(perAccountBudget.unsplash(user.id)))) return [];
+  return searchPhotos(String(industry).slice(0, MAX_INDUSTRY_LENGTH), 6);
 }
 
 export async function savePersonProfile(formData: FormData) {
   const { supabase, user } = await requireUser();
-  const industry = opt(formData, "industry");
+  // Capped at the same length as the database CHECK (migration 0014).
+  const industry = opt(formData, "industry")?.slice(0, MAX_INDUSTRY_LENGTH) ?? null;
+  // Set below if the person changed their photo too often. We must NOT redirect right
+  // away: the rest of the form (including the privacy switches) still has to be saved.
+  let photoLimited = false;
   // The picker submits the Unsplash photo id the person chose ("" = no photo).
   const photoId = str(formData, "bg_photo_id");
 
@@ -191,8 +270,12 @@ export async function savePersonProfile(formData: FormData) {
       // "No photo" chosen: clear all photo columns.
       await admin.from("people").update(NO_PHOTO).eq("account_id", user.id);
     } else if (photoId !== current?.bg_photo_id) {
+      // A new photo costs two Unsplash requests (look it up, then count the download), so
+      // it uses two units of this person's hourly Unsplash allowance. Over the limit, we
+      // keep the old photo and tell the person at the end.
+      photoLimited = !(await takeBudget(perAccountBudget.unsplash(user.id), 2));
       // A new photo: look it up by id (never trust a URL sent from the browser).
-      const photo = await getPhoto(photoId);
+      const photo = photoLimited ? null : await getPhoto(photoId);
       if (photo) {
         await admin
           .from("people")
@@ -215,6 +298,13 @@ export async function savePersonProfile(formData: FormData) {
   // written through its own owner-only function (migration 0006), like the line above.
   await supabase.rpc("set_my_open_to_matches", { opt_in: formData.get("open_to_matches") === "on" });
   revalidatePath("/profile/edit");
+  if (photoLimited) {
+    redirect(
+      `/profile/edit?error=${encodeURIComponent(
+        "Your other changes were saved, but you've changed your photo a lot in the last hour. Please try the photo again later.",
+      )}`,
+    );
+  }
   redirect("/profile/edit?saved=1");
 }
 
@@ -286,7 +376,8 @@ export async function deletePreference(formData: FormData) {
 export async function saveCompanyProfile(formData: FormData) {
   const { supabase, user } = await requireUser();
   const name = str(formData, "name");
-  const industry = opt(formData, "industry");
+  // Capped at the same length as the database CHECK (migration 0014).
+  const industry = opt(formData, "industry")?.slice(0, MAX_INDUSTRY_LENGTH) ?? null;
   // Stock ticker is optional: blank means "not publicly traded" (stored as null).
   // Anything else is cleaned up (" xel " -> "XEL") and checked by normalizeTicker(),
   // which uses the same rule as the database's CHECK constraint (migration 0008).
@@ -301,6 +392,27 @@ export async function saveCompanyProfile(formData: FormData) {
       )}`,
     );
   }
+  // Limit how often a company may CHANGE the settings that make our server call outside
+  // services (security audit F6). A new ticker causes a CNBC scrape (and possibly a Claude
+  // call), a new industry an Unsplash search; free accounts are easy to make, so without a
+  // limit a few of them could use up those shared quotas. Saving the form WITHOUT changing
+  // these is free, and the check comes before anything is saved, so a refused save doesn't
+  // half-save the form.
+  const { data: before } = await supabase
+    .from("companies")
+    .select("stock_ticker, industry")
+    .eq("account_id", user.id)
+    .maybeSingle();
+  const changesOutsideCalls =
+    (before?.stock_ticker ?? null) !== stockTicker || (before?.industry ?? null) !== industry;
+  if (changesOutsideCalls && !(await takeBudget(perAccountBudget.companySettings(user.id)))) {
+    redirect(
+      `/profile/edit?error=${encodeURIComponent(
+        "You've changed your stock ticker or industry too many times today. Nothing was saved. Please try again tomorrow.",
+      )}`,
+    );
+  }
+
   await supabase.from("accounts").update({ display_name: name }).eq("id", user.id);
   await supabase
     .from("companies")
@@ -317,6 +429,18 @@ export async function saveCompanyProfile(formData: FormData) {
   // Fetch + cache this industry's photo now, so the first visitor to the public
   // profile doesn't have to wait on Unsplash. Does nothing if it's already cached.
   await getIndustryImage(industry);
+  // These settings feed outside calls and public cards (audit F4, F6), so changes to them are
+  // logged. The values are public on the company's profile anyway; we log WHICH ones changed.
+  if (changesOutsideCalls) {
+    await logSecurityEvent({
+      type: "company.settings_changed",
+      actorId: user.id,
+      details: {
+        ticker: (before?.stock_ticker ?? null) !== stockTicker,
+        industry: (before?.industry ?? null) !== industry,
+      },
+    });
+  }
   revalidatePath("/profile/edit");
   redirect("/profile/edit?saved=1");
 }
@@ -349,8 +473,17 @@ export async function addJobListing(formData: FormData) {
 
   // company_id must be the signed-in user. RLS only allows that, and the foreign key
   // to `companies` means a person account can't create a listing at all.
-  const { error } = await supabase.from("job_listings").insert({ company_id: user.id, title, description });
-  if (error) listingError("Only company accounts can post jobs.");
+  const { data: listing, error } = await supabase
+    .from("job_listings")
+    .insert({ company_id: user.id, title, description })
+    .select("id")
+    .single();
+  if (error) {
+    // The form is only shown to companies, so a person reaching this is unusual.
+    await logSecurityEvent({ type: "access.denied", actorId: user.id, subject: "job_listings.insert", details: { code: error.code ?? null } });
+    listingError("Only company accounts can post jobs.");
+  }
+  await logSecurityEvent({ type: "job_listing.created", actorId: user.id, subject: listing?.id ?? null });
   revalidatePath("/profile/edit");
   redirect("/profile/edit?saved=1");
 }
@@ -359,18 +492,34 @@ export async function deleteJobListing(formData: FormData) {
   const { supabase, user } = await requireUser();
   // `.eq("company_id", user.id)` is belt and braces: RLS already restricts deletes
   // to the owner's own rows.
-  await supabase.from("job_listings").delete().eq("id", str(formData, "id")).eq("company_id", user.id);
+  // `.select("id")` returns the deleted rows. RLS doesn't report an error when it blocks a
+  // delete, it just deletes nothing, so an empty result is how we notice "not allowed"
+  // (someone sending another company's listing id).
+  const { data: deleted } = await supabase
+    .from("job_listings")
+    .delete()
+    .eq("id", str(formData, "id"))
+    .eq("company_id", user.id)
+    .select("id");
+  if (deleted && deleted.length > 0) {
+    await logSecurityEvent({ type: "job_listing.deleted", actorId: user.id, subject: deleted[0].id });
+  } else {
+    await logSecurityEvent({ type: "access.denied", actorId: user.id, subject: "job_listings.delete" });
+  }
   revalidatePath("/profile/edit");
 }
 
 // ---------- Company reviews (people) ----------
 //
 // Reviews are ANONYMOUS: the database never lets a user read `reviewer_id` (see
-// migration 0009). That shapes how these actions work:
-//   - Writing a NEW review is a normal INSERT. The insert policy in the database
-//     checks that you are the reviewer and that the work experience you point at
-//     is really yours and at this company.
-//   - Reading, editing and deleting your OWN review go through database functions
+// migration 0009), and nothing public may point at who reviewed what (migration 0013).
+// That shapes how these actions work:
+//   - Writing a NEW review goes through ONE database function, create_my_company_review.
+//     It checks that you are a person and that the job you picked is really yours and at
+//     this company, then inserts the review, all in a single transaction. We deliberately
+//     do NOT touch the person's work experience from here (an earlier version linked it
+//     to the company first, and that public link revealed who had written each review).
+//   - Reading, editing and deleting your OWN review also go through database functions
 //     (RPCs), because a plain SELECT/UPDATE/DELETE would need access to reviewer_id.
 
 // Sends the reviewer back to the review form with a message to show.
@@ -391,7 +540,6 @@ export async function submitCompanyReview(formData: FormData) {
     .eq("id", companyId)
     .maybeSingle();
   if (!account || account.account_type !== "company") redirect("/search");
-  const { data: company } = await supabase.from("companies").select("name").eq("account_id", account.id).single();
 
   // Validate everything BEFORE touching the database (see src/lib/reviews.ts). The
   // database re-checks the same rules (CHECK constraints), as a second lock.
@@ -424,63 +572,58 @@ export async function submitCompanyReview(formData: FormData) {
       p_cons: cons,
     });
     if (error) reviewError(account.handle, "Sorry, we couldn't save your changes. Please try again.");
+    // Logged WITHOUT the company (buildEventRecord drops any subject/details for review
+    // events): "who reviewed which company" must not appear in the log either.
+    await logSecurityEvent({ type: "review.updated", actorId: user.id });
   } else {
-    // NEW review. It must point at one of the person's OWN work experiences at this company.
-    // Experiences are readable by everyone, so we filter by person_id ourselves to make
-    // sure it is one of the caller's own.
-    const { data: exp } = await supabase
-      .from("work_experiences")
-      .select("id, company_id, company_name")
-      .eq("id", str(formData, "work_experience_id"))
-      .eq("person_id", user.id)
-      .maybeSingle();
-    if (!exp) reviewError(account.handle, "Please choose the job you held at this company.");
+    // NEW review. The person picked one of their own jobs on the form; the database
+    // function re-checks everything (that it really is THEIR job, and at THIS company,
+    // by comparing names), so nothing the browser sends is trusted. An empty value means
+    // the person didn't choose a job.
+    const experienceId = str(formData, "work_experience_id");
+    if (!experienceId) reviewError(account.handle, "Please choose the job you held at this company.");
 
-    // Experiences typed in on the profile page only have a company NAME, not a link to
-    // the company's account. If the name matches this company, link it now, so the
-    // database can verify "this person worked here" when we insert the review.
-    // (Self-reported, like the experience itself; see the caveat in migration 0009.)
-    if (exp.company_id !== account.id) {
-      const matches = exp.company_id === null && sameCompanyName(exp.company_name, company?.name ?? "");
-      if (!matches) reviewError(account.handle, "That job isn't listed at this company.");
-      const { error: linkError } = await supabase
-        .from("work_experiences")
-        .update({ company_id: account.id })
-        .eq("id", exp.id)
-        .eq("person_id", user.id);
-      if (linkError) reviewError(account.handle, "Sorry, we couldn't link that job to the company.");
-    }
-
-    // The insert policy re-checks that reviewer_id is us and the experience is ours and
-    // at this company. Person accounts only: `reviewer_id` references `people`, so a
-    // company account fails here.
-    const { error } = await supabase.from("company_reviews").insert({
-      company_id: account.id,
-      reviewer_id: user.id,
-      work_experience_id: exp.id,
-      overall_rating: ratings.overall,
-      culture_rating: ratings.culture,
-      compensation_rating: ratings.compensation,
-      work_life_balance_rating: ratings.work_life_balance,
-      management_rating: ratings.management,
-      career_growth_rating: ratings.career_growth,
-      culture_comment: comments.culture,
-      compensation_comment: comments.compensation,
-      work_life_balance_comment: comments.work_life_balance,
-      management_comment: comments.management,
-      career_growth_comment: comments.career_growth,
-      headline,
-      pros,
-      cons,
+    // One call, one transaction: either the whole review is saved or nothing changes.
+    // The ratings are passed as plain numbers; the function's smallint parameters (and
+    // the CHECK constraints behind them) enforce 1-5 again.
+    const { error } = await supabase.rpc("create_my_company_review", {
+      p_company_id: account.id,
+      p_work_experience_id: experienceId,
+      p_overall_rating: ratings.overall,
+      p_culture_rating: ratings.culture,
+      p_compensation_rating: ratings.compensation,
+      p_work_life_balance_rating: ratings.work_life_balance,
+      p_management_rating: ratings.management,
+      p_career_growth_rating: ratings.career_growth,
+      p_culture_comment: comments.culture,
+      p_compensation_comment: comments.compensation,
+      p_work_life_balance_comment: comments.work_life_balance,
+      p_management_comment: comments.management,
+      p_career_growth_comment: comments.career_growth,
+      p_headline: headline,
+      p_pros: pros,
+      p_cons: cons,
     });
     if (error) {
-      reviewError(
-        account.handle,
+      // The function raises specific error codes (see migration 0013); turn each into a
+      // friendly message instead of showing raw database text.
+      const message =
         error.code === "23505"
           ? "You've already reviewed this company."
-          : "Sorry, we couldn't save your review. Only people who have worked at the company can review it.",
-      );
+          : error.code === "P0002" || error.code === "22P02"
+            ? // P0002: not your job / not at this company. 22P02: the job id wasn't a valid id.
+              "That job isn't listed at this company."
+            : error.code === "42501"
+              ? "Only people who have worked at a company can review it."
+              : "Sorry, we couldn't save your review. Please try again.";
+      // A refused review (not your job, not a person...) can be someone trying to post fake
+      // reviews (audit F3). The subject is a fixed label, NOT the company.
+      if (error.code === "P0002" || error.code === "42501") {
+        await logSecurityEvent({ type: "access.denied", actorId: user.id, subject: "create_my_company_review", details: { code: error.code } });
+      }
+      reviewError(account.handle, message);
     }
+    await logSecurityEvent({ type: "review.created", actorId: user.id });
   }
 
   revalidatePath(`/p/${account.handle}`);
@@ -488,11 +631,13 @@ export async function submitCompanyReview(formData: FormData) {
 }
 
 export async function deleteCompanyReview(formData: FormData) {
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
   const companyId = str(formData, "company_id");
   const { data: account } = await supabase.from("accounts").select("handle").eq("id", companyId).maybeSingle();
   // The function only ever deletes the CALLER's own review of this company.
-  await supabase.rpc("delete_my_company_review", { p_company_id: companyId });
+  const { error } = await supabase.rpc("delete_my_company_review", { p_company_id: companyId });
+  // No company in the log (anonymity), only that this account deleted a review.
+  if (!error) await logSecurityEvent({ type: "review.deleted", actorId: user.id });
   if (account) revalidatePath(`/p/${account.handle}`);
   redirect(account ? `/p/${account.handle}#reviews` : "/search");
 }
