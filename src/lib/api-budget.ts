@@ -35,3 +35,14 @@ export async function takeBudget(spec: BudgetSpec, cost = 1): Promise<boolean> {
   if (isMissingFunctionError(error)) return memory.take(spec, cost);
   return false;
 }
+
+// For things that must fit SEVERAL budgets at once (a sign-in attempt, see
+// src/lib/login-limits.ts). Stops at the first budget that says no. An attempt that is
+// refused may already have used up a unit of an earlier budget in the list; that slight
+// over-counting only ever makes the limits a little stricter, never weaker.
+export async function takeAllBudgets(specs: BudgetSpec[]): Promise<boolean> {
+  for (const spec of specs) {
+    if (!(await takeBudget(spec))) return false;
+  }
+  return true;
+}

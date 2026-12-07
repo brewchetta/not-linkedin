@@ -8,8 +8,10 @@ import { AVATAR_TYPES, MAX_AVATAR_BYTES } from "@/lib/avatar";
 import { getIndustryImage, getPhoto, searchPhotos, trackDownload, type Photo } from "@/lib/unsplash";
 import { normalizeTicker } from "@/lib/cnbc";
 import { parseReviewForm } from "@/lib/reviews";
-import { takeBudget } from "@/lib/api-budget";
+import { headers } from "next/headers";
+import { takeAllBudgets, takeBudget } from "@/lib/api-budget";
 import { perAccountBudget } from "@/lib/api-limits";
+import { clientIp, signInBudgets, signUpBudgets } from "@/lib/login-limits";
 import { MAX_INDUSTRY_LENGTH } from "@/lib/industries";
 
 // Values that blank out a person's saved photo.
@@ -33,11 +35,31 @@ async function requireUser() {
 
 // ---------- Auth ----------
 
+// Shown when a sign-in or sign-up is refused for coming too often. The wording is the same
+// whether or not the email has an account, so it reveals nothing about who is registered.
+const TOO_MANY_ATTEMPTS = "Too many attempts. Please wait a few minutes and try again.";
+
+// Brute-force protection (security audit F7). Supabase Auth rate-limits by IP address, but
+// it only ever sees OUR server's address (we call it on the visitor's behalf), so it can't
+// tell visitors apart. We count attempts ourselves, per account and per visitor IP, and ask
+// BEFORE calling Supabase: the answer must not depend on whether the account exists.
+// See src/lib/login-limits.ts for the numbers and the reasoning. Fails closed: if the
+// counters can't be read (a database error), the attempt is refused.
+async function authAttemptAllowed(kind: "signin" | "signup", email: string): Promise<boolean> {
+  const h = await headers();
+  // The visitor's IP, as reported by the proxy in front of the app (null on a plain local
+  // dev server, in which case only the per-account limit applies).
+  const ip = clientIp(h.get("x-forwarded-for"), h.get("x-real-ip"));
+  return takeAllBudgets(kind === "signin" ? signInBudgets(email, ip) : signUpBudgets(email, ip));
+}
+
 export async function signUp(formData: FormData) {
+  const email = str(formData, "email");
+  if (!(await authAttemptAllowed("signup", email))) redirect(`/signup?error=${encodeURIComponent(TOO_MANY_ATTEMPTS)}`);
   const supabase = await createClient();
   const handle = str(formData, "handle").toLowerCase();
   const { error } = await supabase.auth.signUp({
-    email: str(formData, "email"),
+    email,
     password: str(formData, "password"),
     options: {
       data: {
@@ -52,9 +74,11 @@ export async function signUp(formData: FormData) {
 }
 
 export async function signIn(formData: FormData) {
+  const email = str(formData, "email");
+  if (!(await authAttemptAllowed("signin", email))) redirect(`/login?error=${encodeURIComponent(TOO_MANY_ATTEMPTS)}`);
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({
-    email: str(formData, "email"),
+    email,
     password: str(formData, "password"),
   });
   if (error) redirect(`/login?error=${encodeURIComponent(error.message)}`);
