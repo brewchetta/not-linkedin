@@ -16,6 +16,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { takeBudget } from "@/lib/api-budget";
 import { SHARED_BUDGETS } from "@/lib/api-limits";
 import { MAX_INDUSTRY_LENGTH } from "@/lib/industries";
+import { logSecurityEvent } from "@/lib/security-events";
 
 const API = "https://api.unsplash.com";
 const UTM = "utm_source=notlinkedin&utm_medium=referral";
@@ -81,13 +82,21 @@ async function unsplashGet<T>(urlOrPath: string): Promise<T | null> {
     });
     if (res.status === 403 || res.status === 429) {
       pausedUntil = Date.now() + 5 * 60 * 1000; // rate limited: back off 5 minutes
-      console.warn("Unsplash rate limit reached; pausing requests for 5 minutes.");
+      // Recorded as a security event (audit F8) instead of a plain console.warn: repeated
+      // rate limits mean someone may be using up our quota (alert `outside_api_failures`).
+      await logSecurityEvent({ type: "external.failed", subject: "unsplash", details: { status: res.status, paused: true } });
       return null;
     }
-    if (!res.ok) return null;
+    // A 404 is normal (e.g. a photo id that doesn't exist); other failures are worth recording.
+    if (!res.ok) {
+      if (res.status !== 404) await logSecurityEvent({ type: "external.failed", subject: "unsplash", details: { status: res.status } });
+      return null;
+    }
     return (await res.json()) as T;
   } catch {
-    return null; // network error / timeout
+    // network error / timeout
+    await logSecurityEvent({ type: "external.failed", subject: "unsplash", details: { status: "network" } });
+    return null;
   }
 }
 

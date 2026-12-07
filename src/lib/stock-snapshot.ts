@@ -26,6 +26,15 @@ import { scoreHeadlines, type SentimentData } from "@/lib/sentiment";
 import { parseNumber, TREND_WINDOW_DAYS, type HistoryPoint } from "@/lib/stock-trend";
 import { takeBudget } from "@/lib/api-budget";
 import { SHARED_BUDGETS, TtlCache, isMissingFunctionError } from "@/lib/api-limits";
+import { logSecurityEvent } from "@/lib/security-events";
+
+// Records a failed CNBC scrape in the security log (audit F8), so repeated failures raise the
+// `outside_api_failures` alert (migration 0015): CNBC may be blocking us or have changed its
+// page. "unknown ticker" is skipped: that's a company typo, not a problem with CNBC.
+async function logScrapeFailure(ticker: string, error: string): Promise<void> {
+  if (error === "unknown ticker") return;
+  await logSecurityEvent({ type: "external.failed", subject: "cnbc", details: { reason: error, ticker } });
+}
 
 // Limits on outside calls (security audit finding F6). The 24-hour claim below stops us
 // scraping the SAME ticker twice in a day, but not scraping many DIFFERENT tickers (a
@@ -79,6 +88,7 @@ async function scrapeUncached(ticker: string): Promise<CompanyStockData> {
   const result = await fetchCnbcSnapshot(ticker);
   let data: CompanyStockData;
   if (!result.ok) {
+    await logScrapeFailure(ticker, result.error);
     data = { ticker, quote: null, news: [], scrapedAt: new Date().toISOString(), error: result.error, history: [], sentiment: null };
   } else {
     // No database here, so nothing is stored. We deliberately score with the word list
@@ -147,6 +157,7 @@ async function loadCompanyStockSnapshot(tickerInput: string): Promise<CompanySto
     // On failure we only record the error and leave the old quote/news in place, so a
     // temporary CNBC hiccup doesn't wipe out yesterday's (still useful) data.
     if (!result.ok) {
+      await logScrapeFailure(ticker, result.error);
       await admin.from("company_stock_snapshots").update({ error: result.error }).eq("ticker", ticker);
     } else {
       const { quote, news } = result.snapshot;

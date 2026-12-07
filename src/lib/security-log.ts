@@ -1,0 +1,228 @@
+// The rules for WHAT goes into the security log, and in what shape (security audit F8).
+//
+// The log has two jobs: notice attacks while they happen (src/lib/security-events.ts writes
+// the events; the database function detect_security_alerts in migration 0015 looks for
+// suspicious patterns), and let us reconstruct what happened afterwards.
+//
+// A security log is ALSO a privacy risk: it collects who did what, from where. So every event
+// passes through `buildEventRecord` below, which is where the privacy rules are enforced in
+// code (not just written down as advice):
+//   - email and IP addresses are never stored, only keyed fingerprints ("hashes");
+//   - `details` keeps only a few short plain values, and drops anything that looks secret
+//     (passwords, tokens, keys, cookies) or private (job-seeking flags, emails, IPs);
+//   - review events never say WHICH company or review (see "Company reviews" in CLAUDE.md:
+//     "user X reviewed company Y" in a log would undo the reviews' anonymity).
+//
+// This file is plain TypeScript with no framework imports (no `server-only`, no `@/`), like
+// src/lib/api-limits.ts, so `npm test` can run src/lib/security-log.test.ts against it.
+import { createHmac } from "node:crypto";
+
+// ---------- The kinds of events ----------
+// Each type is "area.what" (the database CHECK in 0015 enforces that shape) with a default
+// severity:
+//   info  = normal activity, kept so we can reconstruct what happened later
+//   warn  = something was refused or failed; harmless once, suspicious in bulk
+//   error = the app itself broke
+export const SECURITY_EVENT_TYPES = {
+  "auth.signin_succeeded": "info",
+  "auth.signin_failed": "warn",
+  "auth.signin_rate_limited": "warn",
+  "auth.signup": "info",
+  "auth.signup_failed": "info",
+  "auth.signup_rate_limited": "warn",
+  "auth.signout": "info",
+  // A signed-in user tried something they aren't allowed to do (or that affected nothing).
+  "access.denied": "warn",
+  // A whole-app budget for an outside service is used up (see src/lib/api-limits.ts).
+  "budget.shared_exhausted": "warn",
+  // One account hit its own limit (normal now and then; a pattern is interesting).
+  "budget.account_limited": "info",
+  "upload.rejected": "warn",
+  "company.settings_changed": "info",
+  "job_listing.created": "info",
+  "job_listing.deleted": "info",
+  "review.created": "info",
+  "review.updated": "info",
+  "review.deleted": "info",
+  // A company opened the "top candidate matches" for one of its jobs.
+  "candidates.viewed": "info",
+  // A call to an outside service (FEC, CNBC, Unsplash, JobYap, Claude) failed.
+  "external.failed": "warn",
+  // An unexpected server error (reported by src/instrumentation.ts).
+  "app.error": "error",
+} as const;
+
+export type SecurityEventType = keyof typeof SECURITY_EVENT_TYPES;
+export type Severity = "info" | "warn" | "error";
+export type Environment = "development" | "production" | "test";
+
+// What calling code passes in. `email` and `ip` are RAW here; they are turned into
+// fingerprints by buildEventRecord and never stored as they are.
+export type SecurityEvent = {
+  type: SecurityEventType;
+  actorId?: string | null;
+  email?: string | null;
+  ip?: string | null;
+  subject?: string | null;
+  details?: Record<string, unknown>;
+  severity?: Severity; // overrides the default severity above
+};
+
+// One row of the `security_events` table (snake_case, like the columns).
+export type SecurityEventRecord = {
+  created_at: string;
+  environment: Environment;
+  event_type: SecurityEventType;
+  severity: Severity;
+  actor_id: string | null;
+  ip_hash: string | null;
+  email_hash: string | null;
+  subject: string | null;
+  details: Record<string, string | number | boolean | null>;
+};
+
+// ---------- Limits ----------
+export const MAX_SUBJECT_LENGTH = 200; // same as the CHECK in migration 0015
+export const MAX_DETAIL_STRING = 200;
+export const MAX_DETAIL_KEYS = 12;
+
+// ---------- Fingerprints ----------
+
+// Turns an email or IP address into a fingerprint: the same input always gives the same
+// output (so we can count "10 failures for the same account"), but the output doesn't
+// reveal the input.
+//
+// Why HMAC with a secret, not a plain SHA-256? Emails and especially IP addresses are
+// GUESSABLE: there are only ~4 billion IPv4 addresses, so anyone who can read the log could
+// hash them all and look the answers up. With a secret key mixed in (HMAC), that only works
+// for someone who also has the key (`SECURITY_LOG_SECRET`, server-only).
+//
+// Emails are lower-cased and trimmed first so "Ana@X.com " and "ana@x.com" match.
+// Returns null for an empty value or a missing secret.
+export function hashIdentifier(value: string | null | undefined, secret: string | null | undefined): string | null {
+  const clean = (value ?? "").trim().toLowerCase();
+  if (!clean || !secret) return null;
+  // 32 hex characters (128 bits) is plenty to tell values apart and keeps rows small.
+  return createHmac("sha256", secret).update(clean).digest("hex").slice(0, 32);
+}
+
+// ---------- Details ----------
+
+// Keys we never store, even if a caller passes them by mistake. Matched case-insensitively
+// against the whole key and against the key's words (so `user_password` and `apiKey` match).
+const FORBIDDEN_KEY_WORDS = [
+  "password",
+  "passwd",
+  "token",
+  "secret",
+  "cookie",
+  "authorization",
+  "apikey",
+  "key",
+  "email",
+  "ip",
+  "seeking", // people.is_job_seeking (privacy rule in CLAUDE.md)
+  "matches", // people.open_to_matches
+  "reviewer",
+  "review",
+  "company",
+];
+
+function isForbiddenKey(key: string): boolean {
+  const lower = key.toLowerCase();
+  // Split "userPassword" / "user_password" / "user-password" into words.
+  const words = key
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  return FORBIDDEN_KEY_WORDS.some((w) => lower === w || words.includes(w) || lower.replace(/[^a-z]/g, "") === w);
+}
+
+// Keeps only short, plain values (text, numbers, true/false, null) under allowed keys. Nested
+// objects and arrays are dropped: they are where whole request bodies or user records would
+// sneak in. Text is cut to MAX_DETAIL_STRING characters.
+export function sanitizeDetails(details: Record<string, unknown> | null | undefined): SecurityEventRecord["details"] {
+  const out: SecurityEventRecord["details"] = {};
+  if (!details || typeof details !== "object") return out;
+  for (const [key, value] of Object.entries(details)) {
+    if (Object.keys(out).length >= MAX_DETAIL_KEYS) break;
+    if (!/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(key) || isForbiddenKey(key)) continue;
+    if (value === null || typeof value === "boolean") out[key] = value;
+    else if (typeof value === "number") out[key] = Number.isFinite(value) ? value : null;
+    else if (typeof value === "string") out[key] = value.slice(0, MAX_DETAIL_STRING);
+    // anything else (objects, arrays, functions...) is skipped on purpose
+  }
+  return out;
+}
+
+// ---------- Building one record ----------
+
+// Which environment wrote the event. `SECURITY_LOG_ENVIRONMENT` can override it (e.g. a
+// staging server running in production mode); otherwise NODE_ENV decides.
+export function currentEnvironment(nodeEnv: string | undefined, override?: string | undefined): Environment {
+  const value = (override || nodeEnv || "").toLowerCase();
+  if (value === "production" || value === "test") return value;
+  return "development";
+}
+
+// Applies every privacy rule and returns the row to store. Pure: the time, environment and
+// secret are passed in, so tests can check the result exactly.
+export function buildEventRecord(
+  event: SecurityEvent,
+  opts: { environment: Environment; secret: string | null | undefined; now?: Date },
+): SecurityEventRecord {
+  const isReview = event.type.startsWith("review.");
+  return {
+    created_at: (opts.now ?? new Date()).toISOString(),
+    environment: opts.environment,
+    event_type: event.type,
+    severity: event.severity ?? SECURITY_EVENT_TYPES[event.type],
+    actor_id: isUuid(event.actorId) ? event.actorId!.toLowerCase() : null,
+    ip_hash: hashIdentifier(event.ip, opts.secret),
+    email_hash: hashIdentifier(event.email, opts.secret),
+    // Review events: no subject and no details AT ALL, whatever the caller passed. Knowing
+    // only "this account wrote a review at this time" doesn't point at a review; adding the
+    // company would.
+    subject: isReview ? null : (event.subject?.slice(0, MAX_SUBJECT_LENGTH) ?? null),
+    details: isReview ? {} : sanitizeDetails(event.details),
+  };
+}
+
+// One JSON object per line ("structured logging"): log tools can search and count fields
+// instead of guessing from free text. `msg` makes the lines easy to find with grep.
+export function formatLogLine(record: SecurityEventRecord): string {
+  return JSON.stringify({ msg: "security_event", ...record });
+}
+
+// ---------- Helpers for specific call sites ----------
+
+// What a budget key (src/lib/api-limits.ts, src/lib/login-limits.ts) tells us, WITHOUT the
+// private parts. Keys look like "fec-requests" (shared), "unsplash:<user id>" (per account) or
+// "signin:ip:<ip address>" (sign-in limits). We keep only the first part ("family"), so the
+// log never copies an IP address or email fingerprint out of a key.
+const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings"]);
+export function describeBudgetKey(key: string): { family: string; shared: boolean; accountId: string | null } {
+  const [family, ...rest] = key.split(":");
+  const remainder = rest.join(":");
+  return {
+    family: family.slice(0, 60),
+    shared: rest.length === 0,
+    accountId: ACCOUNT_BUDGET_FAMILIES.has(family) && isUuid(remainder) ? remainder.toLowerCase() : null,
+  };
+}
+
+// The path of a URL without the query string or #fragment: those can carry search terms,
+// error text or tokens, and the path is enough to know which page failed.
+export function pathOnly(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url, "http://localhost").pathname.slice(0, MAX_SUBJECT_LENGTH);
+  } catch {
+    return null;
+  }
+}
+
+function isUuid(value: string | null | undefined): boolean {
+  return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}

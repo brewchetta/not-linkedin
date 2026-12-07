@@ -152,7 +152,14 @@ an IDOR).
     scraping/enumerating users and companies, abusing match ranking, negative/overflow numbers.
 13. **Dependencies & supply chain.** `npm audit`, known CVEs for the exact installed versions of Next.js,
     React, `@supabase/*`; suspicious/typosquatted packages; unpinned install scripts; lockfile integrity.
-14. **Denial of service (analysis only).** Unbounded queries/pagination, huge request bodies vs. the 3 MB cap,
+14. **Security logging & alerting (audit F8, migration 0015).** Try to read, insert into or tamper
+    with `security_events`, `security_alert_rules` and `security_alerts` with your test accounts
+    (must all be refused), and to call `detect_security_alerts` / `prune_security_events`. Check that
+    your own actions (failed sign-ins, refused deletes, review create/delete, calling
+    `get_match_candidates` as a person) show up as events in the dev-server stdout JSON lines, and
+    that none of them contains a raw email, IP, password, query string or the reviewed company.
+    Note which alert rules your test traffic should have triggered (do NOT flood to trigger them).
+15. **Denial of service (analysis only).** Unbounded queries/pagination, huge request bodies vs. the 3 MB cap,
     regex catastrophic backtracking in `match.ts`/`tracer.ts`/`cnbc.ts`/`fec.ts` parsers (benchmark a single
     pathological input locally in a scratch script), missing rate limits on auth/search. Do not run
     real flood tests.

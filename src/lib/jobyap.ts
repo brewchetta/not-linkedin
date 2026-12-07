@@ -15,6 +15,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { takeBudget } from "@/lib/api-budget";
 import { SHARED_BUDGETS } from "@/lib/api-limits";
+import { logSecurityEvent } from "@/lib/security-events";
 
 const API = "https://jobyap.com/api/v1";
 
@@ -108,13 +109,21 @@ async function jobyapGet<T>(path: string): Promise<T | null> {
     });
     if (res.status === 429) {
       pausedUntil = Date.now() + 5 * 60 * 1000; // rate limited: back off 5 minutes
-      console.warn("JobYap rate limit reached; pausing requests for 5 minutes.");
+      // A security event (audit F8) rather than a plain console.warn, so repeated rate
+      // limits raise the `outside_api_failures` alert (migration 0015).
+      await logSecurityEvent({ type: "external.failed", subject: "jobyap", details: { status: 429, paused: true } });
       return null;
     }
-    if (!res.ok) return null;
+    // A 404 is normal (a job that was taken down); other failures are worth recording.
+    if (!res.ok) {
+      if (res.status !== 404) await logSecurityEvent({ type: "external.failed", subject: "jobyap", details: { status: res.status } });
+      return null;
+    }
     return (await res.json()) as T;
   } catch {
-    return null; // network error / timeout
+    // network error / timeout
+    await logSecurityEvent({ type: "external.failed", subject: "jobyap", details: { status: "network" } });
+    return null;
   }
 }
 

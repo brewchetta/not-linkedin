@@ -10,6 +10,8 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { MemoryBudget, isMissingFunctionError, type BudgetSpec } from "@/lib/api-limits";
+import { logSecurityEvent } from "@/lib/security-events";
+import { describeBudgetKey } from "@/lib/security-log";
 
 // Used when the database version isn't available (see MemoryBudget for the trade-offs).
 const memory = new MemoryBudget();
@@ -20,9 +22,17 @@ const memory = new MemoryBudget();
 // exist yet", we answer no. Waving requests through whenever something is broken would
 // switch the limit off exactly when we can't see what is going on.
 export async function takeBudget(spec: BudgetSpec, cost = 1): Promise<boolean> {
+  const answer = await askBudget(spec, cost);
+  if (answer !== "yes") await logRefusal(spec, answer);
+  return answer === "yes";
+}
+
+// The actual question to the database (or the in-memory fallback). Answers "yes", "no"
+// (over budget) or "error" (the database failed, so we refuse: see "fails closed" above).
+async function askBudget(spec: BudgetSpec, cost: number): Promise<"yes" | "no" | "error"> {
   const admin = createAdminClient();
   // No service-role key (a fresh local setup): count in memory instead.
-  if (!admin) return memory.take(spec, cost);
+  if (!admin) return memory.take(spec, cost) ? "yes" : "no";
 
   const { data, error } = await admin.rpc("take_api_budget", {
     p_key: spec.key,
@@ -30,10 +40,31 @@ export async function takeBudget(spec: BudgetSpec, cost = 1): Promise<boolean> {
     p_limit: spec.limit,
     p_window_seconds: spec.windowSeconds,
   });
-  if (!error) return data === true;
+  if (!error) return data === true ? "yes" : "no";
   // Migration 0014 not applied yet: fall back to the in-memory counter.
-  if (isMissingFunctionError(error)) return memory.take(spec, cost);
-  return false;
+  if (isMissingFunctionError(error)) return memory.take(spec, cost) ? "yes" : "no";
+  return "error";
+}
+
+// Every refusal is recorded in the security log (audit F8), so the alert rules in migration
+// 0015 can notice someone draining a shared quota (`budget_exhausted`) or a company cycling
+// its settings (`company_mapping_churn`). This is the ONE place all refusals pass through,
+// so no feature can forget to log them.
+//
+// Privacy: budget keys can contain an IP address or an email fingerprint (the sign-in
+// limits), so we log only the key's first part ("family"), see describeBudgetKey. Sign-in and
+// sign-up refusals are skipped here: src/app/actions.ts logs those itself as
+// `auth.signin_rate_limited` / `auth.signup_rate_limited`, with proper fingerprints.
+async function logRefusal(spec: BudgetSpec, answer: "no" | "error"): Promise<void> {
+  const { family, shared, accountId } = describeBudgetKey(spec.key);
+  if (family === "signin" || family === "signup") return;
+  await logSecurityEvent({
+    type: shared ? "budget.shared_exhausted" : "budget.account_limited",
+    actorId: accountId,
+    subject: family,
+    // "error" = the database couldn't be asked (we refused to be safe), not a real overrun.
+    details: { reason: answer === "error" ? "database_error" : "over_limit", limit: spec.limit },
+  });
 }
 
 // For things that must fit SEVERAL budgets at once (a sign-in attempt, see

@@ -220,6 +220,14 @@ Check in this app:
   trace for operators while showing users nothing sensitive?
 - Failed third-party calls recorded (stock/political snapshots store `error`): is it visible to
   the owner, and is a persistent failure (or abuse of `claim_*`) noticeable?
+- The security log itself (migration 0015, `src/lib/security-log.ts`, `security-events.ts`,
+  `src/instrumentation.ts`): are `security_events` / `security_alert_rules` / `security_alerts`
+  really unreadable and unwritable for `anon`/`authenticated` (grants, RLS), and is
+  `detect_security_alerts` service-role only? Does any event leak an email, IP, password, token,
+  query string, `is_job_seeking`/`open_to_matches`, or link a person to the company they reviewed
+  (`review.*` events must carry no company/subject)? Is any security-relevant action still
+  unlogged, and do the alert rules' thresholds/groupings actually catch brute force, sign-up
+  bursts, budget draining and candidate harvesting? Can the log be flooded cheaply?
 
 ## A10: Mishandling of Exceptional Conditions
 
