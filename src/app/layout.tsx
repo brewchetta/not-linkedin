@@ -31,15 +31,19 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   // We also load the name and photo so the nav bar can show the user's own avatar.
   let displayName = "";
   let avatarUrl: string | null = null;
+  // Company accounts get an extra nav link (the screening shortlist). This only decides what to
+  // SHOW: the shortlist page and its data are protected on the server regardless.
+  let isCompany = false;
   if (data.user) {
     const { data: me } = await supabase
       .from("accounts")
-      .select("handle, display_name, avatar_url")
+      .select("handle, display_name, avatar_url, account_type")
       .eq("id", data.user.id)
       .single();
     handle = me?.handle ?? null;
     displayName = me?.display_name ?? "";
     avatarUrl = me?.avatar_url ?? null;
+    isCompany = me?.account_type === "company";
   }
 
   // Classes reused by the nav links, so the styling lives in one place.
@@ -64,6 +68,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/search" className={navLink}>Search</Link>
               {/* Match program: jobs ranked by how many of your skills they mention. */}
               <Link href="/matches" className={navLink}>Job matches</Link>
+              {/* Employers only: candidates the screening assistant has flagged. */}
+              {isCompany && <Link href="/shortlist" className={navLink}>Shortlist</Link>}
               {handle && (
                 // The avatar sits inside the link, so clicking the picture also opens your profile.
                 <Link href={`/p/${handle}`} className={`${navLink} flex items-center gap-2`}>

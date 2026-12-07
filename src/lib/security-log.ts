@@ -46,6 +46,14 @@ export const SECURITY_EVENT_TYPES = {
   "review.deleted": "info",
   // A company opened the "top candidate matches" for one of its jobs.
   "candidates.viewed": "info",
+  // Employer screening assistant (see "Employer screening chatbot" in CLAUDE.md). Details are
+  // counts and ids only: NEVER the conversation text, the candidate's skills or the ratings.
+  "screening.started": "info",
+  "screening.completed": "info",
+  "screening.flagged": "info",
+  "screening.withdrawn": "info",
+  // A company moved a flagged candidate to shortlisted / dismissed.
+  "shortlist.updated": "info",
   // A call to an outside service (FEC, CNBC, Unsplash, JobYap, Claude) failed.
   "external.failed": "warn",
   // An unexpected server error (reported by src/instrumentation.ts).
@@ -201,7 +209,7 @@ export function formatLogLine(record: SecurityEventRecord): string {
 // private parts. Keys look like "fec-requests" (shared), "unsplash:<user id>" (per account) or
 // "signin:ip:<ip address>" (sign-in limits). We keep only the first part ("family"), so the
 // log never copies an IP address or email fingerprint out of a key.
-const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings"]);
+const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening"]);
 export function describeBudgetKey(key: string): { family: string; shared: boolean; accountId: string | null } {
   const [family, ...rest] = key.split(":");
   const remainder = rest.join(":");

@@ -81,6 +81,13 @@ one breaks a promise made to users:
   `state_giving_summaries`, `state_data_loads`) and the `claim_*` functions are service-role only.
 - Individual political donors' names/addresses must never be stored or shown.
 - Server-only keys (`SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `FEC_API_KEY`) never reach the browser.
+- Screening interviews (migration 0016, `src/app/screening-actions.ts`): a person reads only THEIR OWN
+  `screening_sessions`/`screening_messages`; a company reads only interviews for ITS OWN listings; nobody can
+  insert/update sessions, messages or flags through the API (server-only writes); `shortlist_entries` is
+  invisible to candidates and a company can change only `status` on its own rows; withdrawing deletes everything.
+  Candidate text goes to Claude only after the candidate ticked the consent box, and only their public
+  headline + skill names are sent (never `is_job_seeking`/`open_to_matches`). The assistant never decides a
+  flag itself (`decideFlag` in `src/lib/screening.ts`). Chat text must never appear in `security_events`.
 
 ---
 
@@ -119,7 +126,14 @@ an IDOR).
 6. **Injection.** PostgREST filter injection (user input interpolated into `.or()`, `.ilike()`,
    `.filter()` strings in search; `,`/`.`/`(`/`)` smuggling, wildcard abuse `%`/`_`); SQL injection through
    any RPC parameter or dynamic SQL; command/template injection; **prompt injection** into the Claude
-   sentiment scorer via headlines/company names (`src/lib/sentiment.ts`), and what an attacker gets from it.
+   sentiment scorer via headlines/company names (`src/lib/sentiment.ts`), and what an attacker gets from it;
+   **prompt injection into the screening assistant**: candidate messages, headlines and job descriptions are
+   attacker-controlled input to Claude (`src/lib/screening.ts`). Read how the prompt is built and how
+   `parseAssessment`/`decideFlag` gate the flag; try forged assessments through any reachable path. Real
+   Claude calls cost money and Anthropic is out of scope: send at most a handful of messages (~5) in total, and
+   reason about the rest from the code. Also try: chatting as someone else's session id, a company posting
+   into a candidate's session, interviewing as a company account, a second interview for the same job,
+   reading another company's sessions/flags through PostgREST, and writing to the three screening tables.
 7. **XSS & content injection.** Stored/reflected XSS through every user-controlled text field (bio, headline,
    display name, skills, job descriptions, review text, company website/links, `javascript:`/`data:` URLs in
    `href`/`src`, `dangerouslySetInnerHTML`, markdown rendering of job descriptions), SVG/HTML content in

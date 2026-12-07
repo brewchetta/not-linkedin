@@ -87,6 +87,24 @@ export default async function JobListingPage({ params }: PageProps<"/jobs/[id]">
       {/* whitespace-pre-line keeps the line breaks the company typed in the description. */}
       <p className="whitespace-pre-line">{listing.description}</p>
 
+      {/* People can take the screening interview; the owning company can review the results.
+          Both links only decide what to SHOW: the pages and the database enforce who may do what. */}
+      {!isOwner && auth.user && (
+        <p>
+          <Link
+            href={`/jobs/${listing.id}/interview`}
+            className="inline-block rounded-full bg-lime-pop px-5 py-2 font-bold text-ink hover:bg-white hover:text-ink"
+          >
+            Chat with the screening assistant
+          </Link>
+        </p>
+      )}
+      {isOwner && (
+        <p>
+          <Link href={`/jobs/${listing.id}/screening`}>Review screening interviews for this job &rarr;</Link>
+        </p>
+      )}
+
       {isOwner && (
         <section>
           <h2>Top {TOP_MATCH_COUNT} matches</h2>

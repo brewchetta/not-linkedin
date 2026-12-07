@@ -144,6 +144,8 @@ test("budget keys are described without their private parts", () => {
     shared: false,
     accountId: USER,
   });
+  // The screening assistant's per-person budget is attributed to the account too.
+  assert.equal(describeBudgetKey(`screening:${USER}`).accountId, USER);
   // Sign-in keys contain an IP address and an email fingerprint: only the family survives.
   const signin = describeBudgetKey("signin:ip-email:abc123:203.0.113.9");
   assert.deepEqual(signin, { family: "signin", shared: false, accountId: null });

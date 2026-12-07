@@ -9,7 +9,7 @@ App facts every section builds on: Next.js 16 App Router (Server Components + Se
 `src/app/actions.ts`; `src/proxy.ts` replaces middleware), Supabase (Auth, Postgres with RLS and
 **column-level privileges**, `security definer` RPCs, Storage `avatars` bucket), service-role
 client used server-side only, third-party data from JobYap / CNBC (scraped) / OpenFEC /
-Colorado TRACER files / Anthropic (sentiment) / Unsplash. Privacy promises are listed in
+Colorado TRACER files / Anthropic (headline sentiment and the candidate screening assistant) / Unsplash. Privacy promises are listed in
 CLAUDE.md; breaking one is serious.
 
 ---
@@ -35,6 +35,11 @@ Check in this app:
   authenticated and the right account type, does it check ownership of the target id (IDOR on
   `/jobs/[id]`, `/p/[handle]/review`, listings, experiences), can extra form fields be
   mass-assigned, can the admin/service client be driven with user-chosen ids?
+- Screening (migration 0016, `src/app/screening-actions.ts`, `/jobs/[id]/interview`, `/jobs/[id]/screening/**`,
+  `/shortlist`): RLS and column grants on `screening_sessions`, `screening_messages`, `shortlist_entries`
+  (candidates must not see flags; companies must see only their own; no user write grants except candidate
+  delete and company `status` update); every action re-derives the caller from the session and checks
+  ownership (`candidate_id`/`company_id`) before using the admin client; a company can't chat as a candidate.
 - Storage policies (`0004_avatars_storage.sql`): can a user write/overwrite/delete outside their
   own folder, list others' files, upload to other buckets?
 - Proxy (`src/proxy.ts`): which paths are matched/excluded; is anything protected only by the proxy?
@@ -127,6 +132,11 @@ Check in this app:
 - **Prompt injection** into the Claude sentiment call (`src/lib/sentiment.ts`): headline text and
   company name are untrusted; check prompt construction, output validation and what a malicious
   headline could achieve.
+- **Prompt injection** into the screening assistant (`src/lib/screening.ts`, `claude-chat.ts`,
+  `screening-actions.ts`): candidate messages, the job description and profile headline are untrusted
+  model input. Is untrusted text ever in the system prompt outside the DATA block? Is the assessment strictly
+  validated (`parseAssessment`) and is the flag decided by code (`decideFlag`), never by the model alone?
+  Can a candidate make the model reveal the prompt, skip protected-characteristic rules or force a flag?
 - **Regex injection / ReDoS** in `match.ts` (skill names put into regexes: escaped?), parsers.
 
 ## A06: Insecure Design
@@ -146,6 +156,11 @@ Check in this app (think like an attacker abusing *intended* features):
 - Missing rate/frequency limits (CWE-799) on sign-up, reviews, uploads, search, anything that
   triggers outbound calls or paid API usage (CNBC scrape claims, FEC fetches, Anthropic calls):
   cost amplification, resource exhaustion, enumeration of users/companies/candidates.
+- Screening assistant: budgets taken BEFORE each Claude call (`perAccountBudget.screening`,
+  `SHARED_BUDGETS.screeningCalls`), per-interview turn cap and message length cap, one interview per
+  person per job. Privacy by design: which candidate data goes to Anthropic (public headline + skill names
+  only), consent stored before any chat, withdrawal really deletes, fairness rules in the prompt (no protected
+  characteristics), the assistant only recommends and never rejects, humans decide.
 - File upload design (CWE-434): type/size/ownership rules, content served back with what
   content-type, where files live.
 - Trust boundaries (CWE-501): data from scraped/third-party sources stored then shown as trusted;
@@ -184,7 +199,8 @@ untrusted plugins/CDNs, insecure deserialization (CWE-502, 494, 829, 830, 345, 5
 Check in this app:
 - Deserialization/parsing of untrusted structured data: the JSON embedded in CNBC pages
   (`extractEmbeddedJson` in `cnbc.ts`, bare `undefined` rewrite), JobYap API responses, OpenFEC
-  responses, Anthropic replies (`sentiment.ts` validation), CSV from TRACER (`tracer.ts`), `JSON.parse`
+  responses, Anthropic replies (`sentiment.ts` validation, `parseAssessment`/`parseChatReply` for the
+  screening assistant), CSV from TRACER (`tracer.ts`), `JSON.parse`
   of anything user- or third-party-controlled, `eval`-like parsing, prototype pollution (`Object.assign`,
   spreads of parsed input, `__proto__`).
 - Trust in cached data: rows in `job_postings`, `company_stock_snapshots`, `company_political_snapshots`,
@@ -227,7 +243,8 @@ Check in this app:
   query string, `is_job_seeking`/`open_to_matches`, or link a person to the company they reviewed
   (`review.*` events must carry no company/subject)? Is any security-relevant action still
   unlogged, and do the alert rules' thresholds/groupings actually catch brute force, sign-up
-  bursts, budget draining and candidate harvesting? Can the log be flooded cheaply?
+  bursts, budget draining and candidate harvesting? Can the log be flooded cheaply? The `screening.*`
+  and `shortlist.updated` events must carry ids and counts only, never chat text, ratings or skills.
 
 ## A10: Mishandling of Exceptional Conditions
 
@@ -251,6 +268,10 @@ Check in this app:
 - Missing/unhandled inputs (CWE-234, 476): null/undefined/NaN/array-vs-string params in
   `searchParams`/`params` (now Promises in Next 16), missing form fields, `Number()` of garbage,
   invalid UUIDs causing 500s, `formData.get()` type assumptions, unhandled promise rejections.
+- Screening assistant failure modes: no `ANTHROPIC_API_KEY`/service key shows a friendly "unavailable" (and
+  spends no budget); a failed Claude call stores nothing so the candidate can resend; an unusable or
+  malicious assessment never flags; the last allowed turn forces completion; racing requests can't
+  double-complete or double-flag.
 - Timeouts and resource limits on outbound `fetch` (no timeout = hung requests piling up), retry
   storms, unbounded response sizes or loops over third-party data, memory use on large CSV ingest,
   unbounded pagination/queries.

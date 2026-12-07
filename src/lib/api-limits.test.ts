@@ -69,6 +69,9 @@ test("the shared budgets stay under each service's real limit", () => {
 test("per-account budgets are keyed by account, so accounts can't share or reset each other's", () => {
   assert.notEqual(perAccountBudget.unsplash("a").key, perAccountBudget.unsplash("b").key);
   assert.notEqual(perAccountBudget.unsplash("a").key, perAccountBudget.jobSearch("a").key);
+  // Screening has its own counters, separate from the headline-scoring Claude budget.
+  assert.notEqual(perAccountBudget.screening("a").key, perAccountBudget.screening("b").key);
+  assert.notEqual(SHARED_BUDGETS.screeningCalls.key, SHARED_BUDGETS.anthropicCalls.key);
   // A company may change its outside-call settings only a few times per day.
   const spec = perAccountBudget.companySettings("c");
   assert.equal(spec.windowSeconds, 86_400);
