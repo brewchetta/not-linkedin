@@ -83,7 +83,9 @@ test("no overlap scores 0 and full overlap scores high but not 100", () => {
 
 test("covering everything we spotted still isn't a perfect score", () => {
   const score = run(["Python"], "## Requirements\n- Python").score;
-  assert.ok(score !== null && score < 100);
+  assert.notEqual(score, null, "a job with a recognised skill must get a score");
+  assert.ok(score! < 100, `expected less than 100, got ${score}`);
+  assert.equal(score, 75); // Python required = 3 of (3 + 1 unseen) = 75%
 });
 
 test("more recognised skills means more confidence than just one", () => {
@@ -130,7 +132,8 @@ test("rankCandidates puts the best match first", () => {
     person("Most", ["Python", "SQL"]),
   ]);
   assert.deepEqual(ranked.map((r) => r.candidate.name), ["Best", "Most", "Some"]);
-  assert.ok(ranked[0].score > ranked[1].score && ranked[1].score > ranked[2].score);
+  assert.ok(ranked[0].score > ranked[1].score, `Best (${ranked[0].score}) should beat Most (${ranked[1].score})`);
+  assert.ok(ranked[1].score > ranked[2].score, `Most (${ranked[1].score}) should beat Some (${ranked[2].score})`);
 });
 
 test("rankCandidates returns at most 5 by default, and honours a custom limit", () => {
@@ -154,4 +157,40 @@ test("rankCandidates keeps input order for an exact tie", () => {
 test("rankCandidates returns nobody when the job lists no recognised skills", () => {
   const empty = analyzeJob({ vocabulary, jobTitle: "Friendly role", description: "Great culture." });
   assert.deepEqual(rankCandidates(empty, [person("A", ["Python"])]), []);
+});
+
+test("a neutral heading (Responsibilities, Benefits:) counts as a normal mention and ends the previous section", () => {
+  // Each heading REPLACES the section we are in. So after "Requirements" (required), a
+  // "Responsibilities" heading must switch back to "normal", otherwise every skill in the whole
+  // rest of the posting would count triple. Both heading styles are used: markdown "##" and a "Name:" line.
+  const description = `## Requirements
+- Python
+
+## Responsibilities
+- Kubernetes
+
+Benefits:
+- SQL`;
+  const skills = analyzeJob({ vocabulary, jobTitle: "Engineer", description });
+  const byName = Object.fromEntries(skills.map((s) => [s.name, { tier: s.tier, weight: s.weight }]));
+  assert.deepEqual(byName, {
+    Python: { tier: "required", weight: 3 },
+    Kubernetes: { tier: "normal", weight: 1 },
+    SQL: { tier: "normal", weight: 1 },
+  });
+});
+
+test("a heading after 'Nice to have' ends that section too (About us is not preferred)", () => {
+  const description = `## Nice to have
+- Go
+
+## About us
+- Java`;
+  const tiers = Object.fromEntries(analyzeJob({ vocabulary, jobTitle: "Engineer", description }).map((s) => [s.name, s.tier]));
+  assert.deepEqual(tiers, { Go: "preferred", Java: "normal" });
+});
+
+test("lines before any heading are normal mentions", () => {
+  const skills = analyzeJob({ vocabulary, jobTitle: "Engineer", description: "We use Python every day." });
+  assert.deepEqual(skills.map((s) => [s.name, s.tier, s.weight]), [["Python", "normal", 1]]);
 });

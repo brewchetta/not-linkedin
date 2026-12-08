@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { AVATAR_TYPES, MAX_AVATAR_BYTES } from "@/lib/avatar";
+import { MAX_AVATAR_BYTES, avatarExtension } from "@/lib/avatar";
 import { getIndustryImage, getPhoto, searchPhotos, trackDownload, type Photo } from "@/lib/unsplash";
 import { normalizeTicker } from "@/lib/cnbc";
 import { parseReviewForm } from "@/lib/reviews";
@@ -167,7 +167,7 @@ export async function uploadAvatar(formData: FormData) {
   // Anything in FormData is untrusted: it might be missing, or not a file at all.
   const file = formData.get("avatar");
   if (!(file instanceof File) || file.size === 0) avatarError("Please choose a photo to upload.");
-  const ext = AVATAR_TYPES[file.type];
+  const ext = avatarExtension(file.type); // the ONE "is this type allowed?" rule (see avatar.ts)
   // The browser's file picker already blocks these, so a refused type or size here usually
   // means someone sent the form by hand: worth a log line. (Only the declared type and the
   // size are logged, never the file name, which can contain personal information.)

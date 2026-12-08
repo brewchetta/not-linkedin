@@ -9,7 +9,7 @@
 // with that key, so a signed-in user can't call it directly to burn or reset a budget.
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { MemoryBudget, isMissingFunctionError, type BudgetSpec } from "@/lib/api-limits";
+import { MemoryBudget, isMissingFunctionError, takeAll, type BudgetSpec } from "@/lib/api-limits";
 import { logSecurityEvent } from "@/lib/security-events";
 import { describeBudgetKey } from "@/lib/security-log";
 
@@ -71,9 +71,7 @@ async function logRefusal(spec: BudgetSpec, answer: "no" | "error"): Promise<voi
 // src/lib/login-limits.ts). Stops at the first budget that says no. An attempt that is
 // refused may already have used up a unit of an earlier budget in the list; that slight
 // over-counting only ever makes the limits a little stricter, never weaker.
+// (The loop itself is `takeAll` in api-limits.ts, which the unit tests run too.)
 export async function takeAllBudgets(specs: BudgetSpec[]): Promise<boolean> {
-  for (const spec of specs) {
-    if (!(await takeBudget(spec))) return false;
-  }
-  return true;
+  return takeAll(specs, (spec) => takeBudget(spec));
 }

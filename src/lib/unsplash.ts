@@ -15,45 +15,27 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { takeBudget } from "@/lib/api-budget";
 import { SHARED_BUDGETS } from "@/lib/api-limits";
-import { MAX_INDUSTRY_LENGTH } from "@/lib/industries";
 import { logSecurityEvent } from "@/lib/security-events";
+// The pure parts (types, reshaping Unsplash's JSON, what we are willing to ask, the cache-key and
+// cache-row rules) live in unsplash-map.ts so Node can unit-test them; this file keeps only what
+// touches the network, the budget counters, the secret key and the database.
+import {
+  UNSPLASH_API as API,
+  cleanSearchTerm,
+  industryCacheKey,
+  industryCacheRow,
+  isRecentMiss,
+  isUnsplashApiUrl,
+  isValidPhotoId,
+  photoFromCache,
+  searchPath,
+  toPhoto,
+  type Photo,
+  type UnsplashPhoto,
+} from "@/lib/unsplash-map";
 
-const API = "https://api.unsplash.com";
-const UTM = "utm_source=notlinkedin&utm_medium=referral";
-
-// The small, flat shape the rest of our app uses. Unsplash's raw response is
-// big and deeply nested; we keep only what we need.
-export type Photo = {
-  id: string;
-  imageUrl: string; // base image URL (already contains Unsplash's tracking `ixid`)
-  photographerName: string;
-  photographerUrl: string; // link to the photographer's Unsplash page
-  photoPageUrl: string; // link to this photo on Unsplash
-  downloadLocation?: string; // only present on fresh API results
-};
-
-// The part of Unsplash's JSON response that we read.
-type UnsplashPhoto = {
-  id: string;
-  urls: { raw: string };
-  user: { name: string; links: { html: string } };
-  links: { html: string; download_location: string };
-};
-
-// Adds our utm_* tracking to a link that may or may not already have a "?".
-const withUtm = (url: string) => `${url}${url.includes("?") ? "&" : "?"}${UTM}`;
-
-// Turns Unsplash's response object into our flat Photo shape.
-function toPhoto(p: UnsplashPhoto): Photo {
-  return {
-    id: p.id,
-    imageUrl: p.urls.raw,
-    photographerName: p.user.name,
-    photographerUrl: withUtm(p.user.links.html),
-    photoPageUrl: withUtm(p.links.html),
-    downloadLocation: p.links.download_location,
-  };
-}
+// Re-exported so other files can keep importing `Photo` from "@/lib/unsplash".
+export type { Photo };
 
 // If Unsplash says "too many requests", stop calling it for a few minutes.
 // Without this, every page view of a company with an uncached industry would
@@ -110,12 +92,9 @@ export async function searchPhotos(query: string, count = 6): Promise<Photo[]> {
 // network error) as opposed to [] when Unsplash simply had no matches. The
 // difference matters for caching: we remember "no matches" but never "failed".
 async function searchPhotosOrNull(query: string, count: number): Promise<Photo[] | null> {
-  const q = query.trim().slice(0, 60);
+  const q = cleanSearchTerm(query);
   if (!q) return [];
-  const data = await unsplashGet<{ results: UnsplashPhoto[] }>(
-    // content_filter=high asks Unsplash to leave out questionable images.
-    `/search/photos?query=${encodeURIComponent(q)}&per_page=${count}&orientation=landscape&content_filter=high`,
-  );
+  const data = await unsplashGet<{ results: UnsplashPhoto[] }>(searchPath(q, count));
   return data ? data.results.map(toPhoto) : null;
 }
 
@@ -124,7 +103,7 @@ async function searchPhotosOrNull(query: string, count: number): Promise<Photo[]
 export async function getPhoto(id: string): Promise<Photo | null> {
   // Unsplash ids are letters, digits, "-" and "_". Reject anything else so a
   // crafted id can't change which URL we request.
-  if (!/^[\w-]{5,20}$/.test(id)) return null;
+  if (!isValidPhotoId(id)) return null;
   const data = await unsplashGet<UnsplashPhoto>(`/photos/${id}`);
   return data ? toPhoto(data) : null;
 }
@@ -132,14 +111,11 @@ export async function getPhoto(id: string): Promise<Photo | null> {
 // Tell Unsplash this photo was really chosen. We don't need the response.
 export async function trackDownload(downloadLocation?: string) {
   // Only follow links that point at Unsplash's own API, never an arbitrary URL.
-  if (!downloadLocation?.startsWith(`${API}/`)) return;
+  if (!isUnsplashApiUrl(downloadLocation)) return;
   await unsplashGet(downloadLocation);
 }
 
 // ---------- Company photos: one cached photo per industry ----------
-
-// How long to remember "Unsplash had no photo for this industry" before trying again.
-const MISS_RETRY_MS = 24 * 60 * 60 * 1000;
 
 // Returns the background photo for an industry like "Software", or null.
 // First call for an industry asks Unsplash and saves the answer in our
@@ -147,7 +123,7 @@ const MISS_RETRY_MS = 24 * 60 * 60 * 1000;
 // it costs no Unsplash requests.
 export async function getIndustryImage(industry: string | null | undefined): Promise<Photo | null> {
   // Capped so a very long text can't become a very long (or endless supply of) cache key.
-  const key = industry?.trim().toLowerCase().slice(0, MAX_INDUSTRY_LENGTH);
+  const key = industryCacheKey(industry);
   if (!key) return null;
 
   // The cache table can only be written with the service-role key (see
@@ -157,17 +133,9 @@ export async function getIndustryImage(industry: string | null | undefined): Pro
 
   const { data: cached } = await admin.from("industry_images").select("*").eq("industry_key", key).maybeSingle();
 
-  if (cached?.image_url) {
-    return {
-      id: cached.photo_id,
-      imageUrl: cached.image_url,
-      photographerName: cached.photographer_name,
-      photographerUrl: cached.photographer_url,
-      photoPageUrl: cached.photo_page_url,
-    };
-  }
+  if (cached?.image_url) return photoFromCache(cached);
   // A recent "found nothing" row: don't search again yet.
-  if (cached && Date.now() - new Date(cached.fetched_at).getTime() < MISS_RETRY_MS) return null;
+  if (cached && isRecentMiss(cached.fetched_at)) return null;
 
   const results = await searchPhotosOrNull(key, 1);
   // null = the request itself failed (missing key, rate limit, network). Don't
@@ -176,15 +144,7 @@ export async function getIndustryImage(industry: string | null | undefined): Pro
   if (!results) return null;
   const photo = results[0];
 
-  await admin.from("industry_images").upsert({
-    industry_key: key,
-    photo_id: photo?.id ?? null,
-    image_url: photo?.imageUrl ?? null,
-    photographer_name: photo?.photographerName ?? null,
-    photographer_url: photo?.photographerUrl ?? null,
-    photo_page_url: photo?.photoPageUrl ?? null,
-    fetched_at: new Date().toISOString(),
-  });
+  await admin.from("industry_images").upsert(industryCacheRow(key, photo, new Date().toISOString()));
   // We're now actually using this photo, so count the download.
   if (photo) await trackDownload(photo.downloadLocation);
   return photo ?? null;
