@@ -155,3 +155,39 @@ test("rankCandidates returns nobody when the job lists no recognised skills", ()
   const empty = analyzeJob({ vocabulary, jobTitle: "Friendly role", description: "Great culture." });
   assert.deepEqual(rankCandidates(empty, [person("A", ["Python"])]), []);
 });
+
+test("a neutral heading (Responsibilities, Benefits:) counts as a normal mention and ends the previous section", () => {
+  // Each heading REPLACES the section we are in. So after "Requirements" (required), a
+  // "Responsibilities" heading must switch back to "normal", otherwise every skill in the whole
+  // rest of the posting would count triple. Both heading styles are used: markdown "##" and a "Name:" line.
+  const description = `## Requirements
+- Python
+
+## Responsibilities
+- Kubernetes
+
+Benefits:
+- SQL`;
+  const skills = analyzeJob({ vocabulary, jobTitle: "Engineer", description });
+  const byName = Object.fromEntries(skills.map((s) => [s.name, { tier: s.tier, weight: s.weight }]));
+  assert.deepEqual(byName, {
+    Python: { tier: "required", weight: 3 },
+    Kubernetes: { tier: "normal", weight: 1 },
+    SQL: { tier: "normal", weight: 1 },
+  });
+});
+
+test("a heading after 'Nice to have' ends that section too (About us is not preferred)", () => {
+  const description = `## Nice to have
+- Go
+
+## About us
+- Java`;
+  const tiers = Object.fromEntries(analyzeJob({ vocabulary, jobTitle: "Engineer", description }).map((s) => [s.name, s.tier]));
+  assert.deepEqual(tiers, { Go: "preferred", Java: "normal" });
+});
+
+test("lines before any heading are normal mentions", () => {
+  const skills = analyzeJob({ vocabulary, jobTitle: "Engineer", description: "We use Python every day." });
+  assert.deepEqual(skills.map((s) => [s.name, s.tier, s.weight]), [["Python", "normal", 1]]);
+});

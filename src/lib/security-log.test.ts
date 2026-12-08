@@ -156,3 +156,18 @@ test("pathOnly drops the query string and fragment", () => {
   assert.equal(pathOnly("/p/nvidia?tab=1"), "/p/nvidia");
   assert.equal(pathOnly(null), null);
 });
+
+test("pathOnly: missing, empty or malformed URLs give null instead of throwing", () => {
+  // It runs inside the error logger; a crash there would hide the original error.
+  assert.equal(pathOnly(undefined), null);
+  assert.equal(pathOnly(""), null);
+  assert.equal(pathOnly("http://[bad-ipv6"), null); // new URL() throws on this
+  assert.equal(pathOnly("http://"), null);
+});
+
+test("pathOnly: keeps only the path, cut to the 200-character limit the database enforces", () => {
+  assert.equal(pathOnly("#just-a-fragment"), "/"); // nothing but a fragment is the root path
+  const long = pathOnly(`/${"a".repeat(500)}?token=secret`)!;
+  assert.equal(long.length, 200);
+  assert.ok(!long.includes("token"));
+});

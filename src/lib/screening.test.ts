@@ -6,7 +6,9 @@ import {
   MAX_MESSAGE_LENGTH,
   MAX_SCREENED_SKILLS,
   MIN_USER_TURNS,
+  openingMessage,
   buildSystemPrompt,
+  closingMessage,
   coreSkills,
   countUserTurns,
   decideFlag,
@@ -231,4 +233,37 @@ test("parseChatReply joins text blocks, collects tool calls and rejects bad shap
   });
   assert.equal(parseChatReply(null), null);
   assert.equal(parseChatReply({ content: "nope" }), null);
+});
+
+// ---------- the two fixed messages (no Claude call involved) ----------
+
+test("openingMessage: names the company and the job, and says plainly that it is an AI working for the employer", () => {
+  const message = openingMessage("Acme Corp", "Senior Engineer");
+  assert.match(message, /Senior Engineer position at Acme Corp/);
+  assert.match(message, /\bAI\b/); // the disclosure the consent screen also promises
+  assert.match(message, /on behalf of Acme Corp/);
+  assert.match(message, /Please tell me a little about your\s+experience/); // ends by inviting the first answer
+});
+
+test("openingMessage: plain text only, always the same for the same inputs, and says nothing about outcomes", () => {
+  assert.equal(openingMessage("Acme", "Engineer"), openingMessage("Acme", "Engineer")); // no model, no randomness
+  const message = openingMessage("Acme", "Engineer");
+  assert.ok(!/[*#<>`]/.test(message), "the chat shows plain text, so there should be no markdown or HTML");
+  assert.doesNotMatch(message, /shortlist|flag|reject|hire|salary/i);
+});
+
+test("openingMessage: a company name is inserted as-is (React escapes it when it is shown)", () => {
+  assert.match(openingMessage("<b>Evil</b> & Sons", "Engineer"), /<b>Evil<\/b> & Sons/);
+});
+
+test("closingMessage: thanks the candidate, says it is finished and that the hiring team sees the responses", () => {
+  const message = closingMessage();
+  assert.match(message, /completes the screening/);
+  assert.match(message, /shared with\s+the hiring team/);
+});
+
+test("closingMessage: never reveals the outcome (candidates must not learn whether they were flagged)", () => {
+  // The shortlist is invisible to candidates by design; this message is shown to EVERYONE
+  // the same way, flagged or not, so it must not hint at a result.
+  assert.doesNotMatch(closingMessage(), /shortlist|flag|reject|unfortunately|congratulations|selected|strong|recommend|hired/i);
 });

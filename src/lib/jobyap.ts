@@ -16,74 +16,25 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { takeBudget } from "@/lib/api-budget";
 import { SHARED_BUDGETS } from "@/lib/api-limits";
 import { logSecurityEvent } from "@/lib/security-events";
+// The pure parts (types, formatting, request paths, cache-freshness rules) live in
+// jobyap-map.ts so Node can unit-test them; this file keeps only what touches the network,
+// the budget counters and the database.
+import {
+  isCacheFresh,
+  isUsableJobId,
+  jobSearchPath,
+  toJob,
+  withDescription,
+  type ApiJob,
+  type ApiJobDetail,
+  type Job,
+  type JobWithDescription,
+} from "@/lib/jobyap-map";
+
+// Re-exported so other files can keep importing these types from "@/lib/jobyap".
+export type { Job, JobWithDescription };
 
 const API = "https://jobyap.com/api/v1";
-
-// The small, flat shape the rest of our app uses.
-export type Job = {
-  id: number;
-  title: string;
-  company: string;
-  url: string; // the posting's page on JobYap
-  postedAt: string | null;
-  // e.g. "US · remote". Already formatted for display.
-  locations: string[];
-  // e.g. "USD 150,000 – 220,000", or null when the posting doesn't say.
-  salary: string | null;
-};
-
-// A job plus its full text, which is what we match skills against.
-export type JobWithDescription = Job & {
-  applyUrl: string | null;
-  description: string;
-};
-
-// The parts of JobYap's JSON that we read. (Their responses have more fields;
-// we only declare the ones we use.)
-type ApiLocation = { country_code?: string | null; work_mode?: string | null; display?: string | null };
-type ApiSalary = { min?: number | null; max?: number | null; currency?: string | null };
-type ApiJob = {
-  id: number;
-  title: string;
-  company: string;
-  url: string;
-  posted_at?: string | null;
-  locations?: ApiLocation[] | null;
-  salary?: ApiSalary | null; // the list endpoint has one salary...
-  salaries?: ApiSalary[] | null; // ...the detail endpoint has a list
-};
-type ApiJobDetail = ApiJob & { apply_url?: string | null; description_markdown?: string | null };
-
-// ---------- Small formatting helpers ----------
-
-// "US · remote", "PL", ... Shows the readable place name when JobYap gives one.
-function formatLocation(l: ApiLocation): string {
-  const place = l.display || l.country_code || "";
-  return [place, l.work_mode].filter(Boolean).join(" · ");
-}
-
-// "USD 150,000 – 220,000". Returns null if there is no usable salary.
-function formatSalary(s?: ApiSalary | null): string | null {
-  if (!s || (s.min == null && s.max == null)) return null;
-  const nf = new Intl.NumberFormat("en-US");
-  const range = [s.min, s.max]
-    .filter((n): n is number => typeof n === "number")
-    .map((n) => nf.format(n))
-    .join(" – ");
-  return `${s.currency ?? ""} ${range}`.trim();
-}
-
-function toJob(j: ApiJob): Job {
-  return {
-    id: j.id,
-    title: j.title,
-    company: j.company,
-    url: j.url,
-    postedAt: j.posted_at ?? null,
-    locations: (j.locations ?? []).map(formatLocation).filter(Boolean),
-    salary: formatSalary(j.salary ?? j.salaries?.[0]),
-  };
-}
 
 // ---------- The request helper ----------
 
@@ -133,14 +84,10 @@ async function jobyapGet<T>(path: string): Promise<T | null> {
 // newest postings. Returns null when the request FAILED (so the page can say
 // so), versus [] when JobYap simply had no matches.
 export async function searchJobs(q: string, max = 12): Promise<Job[] | null> {
-  // Trim and cap length: this text comes from a form the user typed into.
-  const query = q.trim().slice(0, 80);
-  const data = await jobyapGet<{ jobs: ApiJob[] }>(`/jobs${query ? `?q=${encodeURIComponent(query)}` : ""}`);
+  // jobSearchPath trims, caps and URL-encodes the text: it comes from a form the user typed into.
+  const data = await jobyapGet<{ jobs: ApiJob[] }>(jobSearchPath(q));
   return data ? data.jobs.slice(0, max).map(toJob) : null;
 }
-
-// How long a cached description is trusted before we ask JobYap again.
-const CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 // Gets ONE job with its full description. Checks our cache table first and only
 // calls JobYap when the job is new or the cached copy is old.
@@ -155,22 +102,18 @@ export async function getJobWithDescription(job: Job): Promise<JobWithDescriptio
       .select("title, company, url, apply_url, description, fetched_at")
       .eq("jobyap_id", job.id)
       .maybeSingle();
-    if (cached && Date.now() - new Date(cached.fetched_at).getTime() < CACHE_MAX_AGE_MS) {
+    if (cached && isCacheFresh(cached.fetched_at)) {
       return { ...job, applyUrl: cached.apply_url, description: cached.description };
     }
   }
 
   // `job.id` came from JobYap's own list response, but check it's a plain
   // integer anyway so it can never change which URL we request.
-  if (!Number.isInteger(job.id) || job.id <= 0) return null;
+  if (!isUsableJobId(job.id)) return null;
   const detail = await jobyapGet<ApiJobDetail>(`/jobs/${job.id}`);
   if (!detail) return null;
 
-  const full: JobWithDescription = {
-    ...job,
-    applyUrl: detail.apply_url ?? null,
-    description: detail.description_markdown ?? "",
-  };
+  const full = withDescription(job, detail);
 
   if (admin) {
     // If the table doesn't exist yet (migration not applied) this just returns an
