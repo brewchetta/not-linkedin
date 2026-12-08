@@ -9,6 +9,10 @@
     "lint": "eslint",
     "test": "node --experimental-strip-types --test src/lib/*.test.ts",
     "test:coverage": "node --experimental-strip-types --experimental-test-coverage --test src/lib/*.test.ts",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "test:integration": "node --experimental-strip-types scripts/run-integration.ts",
     "scrape:cnbc": "node --experimental-strip-types scripts/scrape-cnbc.ts",
     "security:report": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/security-report.ts"
   },
@@ -26,6 +30,7 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
+    "supabase": "3.5.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^5"
   }
