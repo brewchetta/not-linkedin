@@ -36,9 +36,11 @@ export function integrationEnv(env: Record<string, string | undefined> = process
   const anonKey = env.SUPABASE_ANON_KEY;
   const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !anonKey || !serviceRoleKey) {
+    // Name only what is actually missing, so the message points at the real problem.
+    const missing = [!url && "SUPABASE_URL", !anonKey && "SUPABASE_ANON_KEY", !serviceRoleKey && "SUPABASE_SERVICE_ROLE_KEY"].filter(Boolean);
     throw new Error(
-      "The integration tests need SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY. " +
-        "Run them with `npm run test:integration` (it reads them from the local stack: start it with `npm run db:start`).",
+      `The integration tests are missing ${missing.join(", ")}. ` +
+        "Run them with `npm run test:integration` (it reads the settings from the local stack: start it with `npm run db:start`).",
     );
   }
   if (!isLocalUrl(url)) {

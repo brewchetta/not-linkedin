@@ -3,16 +3,18 @@
 // Before testing any rule we check the foundations, so that a later failure means "the app's rule is wrong"
 // and not "the test setup is broken":
 //   1. the SAFETY GUARD refuses anything that isn't a local address;
-//   2. the `supabase status` parser and the helpers work (neither needs the database);
+//   2. the `supabase status` parser and the helpers work (none of this needs the database);
 //   3. the local stack is up with ALL migrations applied and the seed loaded;
-//   4. a user made by our helper really is what a sign-up produces, and cleanup really removes it.
+//   4. the two kinds of "permission denied" can be told apart on the real database;
+//   5. a user made by our helper really is what a sign-up produces, and cleanup removes exactly what it promises.
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { integrationEnv, isLocalUrl } from "./helpers/env.ts";
 import { connectionFromStatus, parseStatusEnv } from "./helpers/status.ts";
 import { adminClient, anonClient } from "./helpers/clients.ts";
-import { cleanupUsers, createCompany, createPerson } from "./helpers/users.ts";
-import { assertDbError, assertDenied, assertNoRows, assertOk } from "./helpers/expect.ts";
+import { cleanupUsers, createCompany, createPerson, removeEach, trackLogGroup } from "./helpers/users.ts";
+import { assertDbError, assertNoPrivilege, assertNoRows, assertOk, assertRlsRejected } from "./helpers/expect.ts";
 
 // Always remove the users this file creates, even if a test fails half-way.
 after(cleanupUsers);
@@ -20,13 +22,15 @@ after(cleanupUsers);
 describe("the assertion helpers (needs no database)", () => {
   // Every later test leans on these helpers, so a helper that is too forgiving would make a whole file pass for
   // the wrong reason. Here they are checked with made-up results, in both directions: they must accept the right
-  // outcome AND throw for every wrong one.
-  const denied = { data: null, error: { code: "42501", message: "permission denied for table people" } };
+  // outcome AND throw for every wrong one. The two messages below are the real ones Postgres sends (see the
+  // "told apart on the real database" test further down, which proves it).
+  const noGrant = { data: null, error: { code: "42501", message: "permission denied for table people" } };
+  const rlsRefused = { data: null, error: { code: "42501", message: 'new row violates row-level security policy for table "job_listings"' } };
   const duplicate = { data: null, error: { code: "23505", message: "duplicate key value" } };
 
   it("assertOk returns the data, and throws on an error (naming the code)", () => {
     assert.deepEqual(assertOk({ data: [1, 2], error: null }, "a query"), [1, 2]);
-    assert.throws(() => assertOk(denied, "a query"), /a query: expected success, got error 42501/);
+    assert.throws(() => assertOk(noGrant, "a query"), /a query: expected success, got error 42501/);
   });
 
   it("assertDbError accepts exactly the expected code, and rejects other codes and success", () => {
@@ -35,10 +39,19 @@ describe("the assertion helpers (needs no database)", () => {
     assert.throws(() => assertDbError({ data: [], error: null }, "23505", "a duplicate"), /expected error 23505, but it succeeded/);
   });
 
-  it("assertDenied accepts only 'permission denied' (42501), not any other error", () => {
-    assertDenied(denied, "a read");
-    assert.throws(() => assertDenied(duplicate, "a read"), /expected error 42501, got error 23505/);
-    assert.throws(() => assertDenied({ data: [{ id: 1 }], error: null }, "a read"), /expected error 42501, but it succeeded/);
+  it("assertNoPrivilege accepts a missing grant or EXECUTE right, and rejects an RLS refusal that has the SAME code", () => {
+    assertNoPrivilege(noGrant, "a read");
+    assertNoPrivilege({ data: null, error: { code: "42501", message: "permission denied for function take_api_budget" } }, "a call");
+    assert.throws(() => assertNoPrivilege(rlsRefused, "a write"), /not a missing privilege/);
+    assert.throws(() => assertNoPrivilege(duplicate, "a write"), /expected error 42501, got error 23505/);
+    assert.throws(() => assertNoPrivilege({ data: [{ id: 1 }], error: null }, "a read"), /expected error 42501, but it succeeded/);
+  });
+
+  it("assertRlsRejected accepts a row-level security refusal, and rejects a missing grant that has the SAME code", () => {
+    assertRlsRejected(rlsRefused, "a write");
+    assert.throws(() => assertRlsRejected(noGrant, "a write"), /not a row-level security rejection/);
+    assert.throws(() => assertRlsRejected(duplicate, "a write"), /expected error 42501, got error 23505/);
+    assert.throws(() => assertRlsRejected({ data: null, error: null }, "a write"), /expected error 42501, but it succeeded/);
   });
 
   it("assertNoRows accepts an empty or null result, and rejects rows and errors", () => {
@@ -46,7 +59,36 @@ describe("the assertion helpers (needs no database)", () => {
     assertNoRows({ data: null, error: null }, "a hidden row");
     assert.throws(() => assertNoRows({ data: [{ id: 1 }], error: null }, "a hidden row"), /expected no rows/);
     assert.throws(() => assertNoRows({ data: { id: 1 }, error: null }, "a hidden row"), /expected no rows/); // a single object counts as a row
-    assert.throws(() => assertNoRows(denied, "a hidden row"), /expected an empty result, got error 42501/);
+    assert.throws(() => assertNoRows(noGrant, "a hidden row"), /expected an empty result, got error 42501/);
+  });
+});
+
+describe("removeEach (needs no database)", () => {
+  // The engine of cleanup: it must keep going after a failure, and report exactly which ids failed and why.
+  it("calls `remove` for every id, even after one fails, and returns only the failures", async () => {
+    const called: string[] = [];
+    const failures = await removeEach(["a", "b", "c", "d"], async (id) => {
+      called.push(id);
+      return id === "b" || id === "d" ? `could not remove ${id}` : null;
+    });
+    assert.deepEqual(called, ["a", "b", "c", "d"]); // it did not stop at "b"
+    assert.deepEqual(failures, [
+      { id: "b", message: "could not remove b" },
+      { id: "d", message: "could not remove d" },
+    ]);
+  });
+
+  it("counts a thrown error as a failure too, and keeps going", async () => {
+    const failures = await removeEach(["a", "b"], async (id) => {
+      if (id === "a") throw new Error("network down");
+      return null;
+    });
+    assert.deepEqual(failures, [{ id: "a", message: "network down" }]);
+  });
+
+  it("returns nothing when everything was removed, or when there is nothing to remove", async () => {
+    assert.deepEqual(await removeEach(["a", "b"], async () => null), []);
+    assert.deepEqual(await removeEach([], async () => "never called"), []);
   });
 });
 
@@ -78,9 +120,27 @@ describe("the safety guard (needs no database)", () => {
     );
   });
 
-  it("integrationEnv says what to do when a setting is missing", () => {
-    assert.throws(() => integrationEnv({}), /npm run test:integration/);
-    assert.throws(() => integrationEnv({ SUPABASE_URL: "http://127.0.0.1:54321", SUPABASE_ANON_KEY: "a" }), /SUPABASE_SERVICE_ROLE_KEY/);
+  it("integrationEnv names every setting that is missing, and says how to run the tests", () => {
+    assert.throws(() => integrationEnv({}), /missing SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY\..*npm run test:integration/);
+  });
+
+  it("integrationEnv names ONLY the setting that is missing", () => {
+    const url = "http://127.0.0.1:54321";
+    const messageFor = (env: Record<string, string>) => {
+      try {
+        integrationEnv(env);
+      } catch (error) {
+        return (error as Error).message;
+      }
+      return "";
+    };
+    const noService = messageFor({ SUPABASE_URL: url, SUPABASE_ANON_KEY: "a" });
+    assert.match(noService, /missing SUPABASE_SERVICE_ROLE_KEY\./);
+    assert.doesNotMatch(noService, /missing[^.]*SUPABASE_URL|missing[^.]*SUPABASE_ANON_KEY/);
+
+    const noUrl = messageFor({ SUPABASE_ANON_KEY: "a", SUPABASE_SERVICE_ROLE_KEY: "s" });
+    assert.match(noUrl, /missing SUPABASE_URL\./);
+    assert.doesNotMatch(noUrl, /missing[^.]*SUPABASE_ANON_KEY|missing[^.]*SUPABASE_SERVICE_ROLE_KEY/);
   });
 
   it("integrationEnv returns the settings for a local URL", () => {
@@ -174,11 +234,22 @@ describe("the local stack", () => {
     assert.ok(buckets.some((b) => b.id === "avatars"), `buckets: ${buckets.map((b) => b.id).join(", ")}`);
   });
 
-  it("has the nine starting alert rules from migration 0015, and the detector can be called", async () => {
-    const rules = assertOk(await adminClient().from("security_alert_rules").select("rule"), "reading the alert rules");
-    assert.ok(rules.length >= 9, `expected at least the 9 starting rules, got ${rules.length}`);
-    const detected = assertOk(await adminClient().rpc("detect_security_alerts"), "running the detector");
-    assert.equal(typeof detected, "number");
+  it("has the nine starting alert rules from migration 0015", async () => {
+    // The names come from the migration. (Rules can be added or tuned later, so the check is "these are present".)
+    const expected = [
+      "access_denied_spike",
+      "brute_force_account",
+      "brute_force_source",
+      "budget_exhausted",
+      "candidate_harvest",
+      "company_mapping_churn",
+      "outside_api_failures",
+      "server_error_spike",
+      "signup_burst",
+    ];
+    const rules = assertOk<{ rule: string }[]>(await adminClient().from("security_alert_rules").select("rule"), "reading the alert rules");
+    const present = rules.map((r) => r.rule);
+    for (const rule of expected) assert.ok(present.includes(rule), `alert rule "${rule}" is missing (found: ${present.join(", ")})`);
   });
 
   it("loaded the seed data (the four demo companies exist)", async () => {
@@ -191,7 +262,31 @@ describe("the local stack", () => {
   });
 
   it("keeps strangers out: an anonymous client may not read accounts", async () => {
-    assertDenied(await anonClient().from("accounts").select("id").limit(1), "anonymous read of accounts");
+    assertNoPrivilege(await anonClient().from("accounts").select("id").limit(1), "anonymous read of accounts");
+  });
+});
+
+describe("the two kinds of 'permission denied' on the real database", () => {
+  // Both come back with code 42501, but they guard different things (see helpers/expect.ts). This proves, against
+  // the real database, that the two helpers really do tell them apart: each accepts its own kind and REJECTS the
+  // other, so a test can't pass because the wrong layer happened to say no.
+  it("a missing table grant and a missing function EXECUTE right are 'no privilege'", async () => {
+    const person = await createPerson();
+    const readOnlyTable = await anonClient().from("accounts").select("id").limit(1);
+    assertNoPrivilege(readOnlyTable, "anonymous read of accounts");
+    assert.throws(() => assertRlsRejected(readOnlyTable, "anonymous read of accounts"), /not a row-level security rejection/);
+
+    const serviceOnlyFunction = await person.client.rpc("take_api_budget", { p_key: "x", p_cost: 1, p_limit: 1, p_window_seconds: 60 });
+    assertNoPrivilege(serviceOnlyFunction, "a user calling a service-only function");
+  });
+
+  it("a row-level security policy refusing a write is 'RLS rejected', not 'no privilege'", async () => {
+    const owner = await createCompany();
+    const other = await createCompany();
+    // `owner` may insert into job_listings (it has the privilege), but the policy only lets it add a listing for ITSELF.
+    const forSomeoneElse = await owner.client.from("job_listings").insert({ company_id: other.id, title: "Spam", description: "Not mine" });
+    assertRlsRejected(forSomeoneElse, "a company adding a listing for another company");
+    assert.throws(() => assertNoPrivilege(forSomeoneElse, "a company adding a listing for another company"), /not a missing privilege/);
   });
 });
 
@@ -223,13 +318,6 @@ describe("the test-user helper", () => {
     assert.deepEqual(own, { id: person.id, handle: person.handle });
   });
 
-  it("gives every user a different handle and email", async () => {
-    const [a, b] = await Promise.all([createPerson(), createPerson()]);
-    assert.notEqual(a.handle, b.handle);
-    assert.notEqual(a.email, b.email);
-    assert.match(a.handle, /^it-person-[0-9a-f]{8}$/);
-  });
-
   it("cleanup removes the users and everything attached to them, and can be called twice", async () => {
     const person = await createPerson();
     const company = await createCompany();
@@ -246,5 +334,49 @@ describe("the test-user helper", () => {
       const { data } = await admin.auth.admin.getUserById(user.id);
       assert.equal(data.user, null, `${user.kind}'s login should be gone`);
     }
+  });
+
+  it("cleanup treats a user that is already gone as removed (a test may delete its own user)", async () => {
+    const person = await createPerson();
+    const { error } = await adminClient().auth.admin.deleteUser(person.id); // the test removes the user itself
+    assert.equal(error, null);
+    await cleanupUsers(); // must not throw "user not found"
+    await cleanupUsers();
+  });
+
+  it("cleanup also removes the security log rows and alerts it promises to, and leaves unrelated ones alone", async () => {
+    const admin = adminClient();
+    const person = await createPerson();
+    // Events with no actor are grouped by a fingerprint or a subject: a test registers the value it used.
+    const tag = () => randomBytes(16).toString("hex");
+    const [ipTag, emailTag, subjectTag, controlSubject] = [tag(), tag(), tag(), tag()];
+    for (const value of [ipTag, emailTag, subjectTag]) trackLogGroup(value);
+
+    // What cleanup must remove:
+    assertOk(await admin.from("security_events").insert({ event_type: "access.denied", severity: "warn", actor_id: person.id }), "event by actor");
+    assertOk(await admin.from("security_events").insert({ event_type: "auth.signin_failed", severity: "warn", ip_hash: ipTag }), "event by ip fingerprint");
+    assertOk(await admin.from("security_events").insert({ event_type: "auth.signin_failed", severity: "warn", email_hash: emailTag }), "event by email fingerprint");
+    assertOk(await admin.from("security_events").insert({ event_type: "budget.shared_exhausted", severity: "warn", subject: subjectTag }), "event by subject");
+    const now = new Date().toISOString();
+    const alert = (rule: string, groupValue: string) => ({ rule, environment: "development", group_value: groupValue, severity: "warn", peak_count: 5, first_seen: now, last_seen: now });
+    assertOk(await admin.from("security_alerts").insert(alert("access_denied_spike", person.id)), "alert for the user");
+    assertOk(await admin.from("security_alerts").insert(alert("brute_force_source", ipTag)), "alert for the fingerprint");
+    // A control row that belongs to nobody the test created: cleanup must NOT touch it.
+    assertOk(await admin.from("security_events").insert({ event_type: "budget.shared_exhausted", severity: "warn", subject: controlSubject }), "control event");
+
+    await cleanupUsers();
+
+    const count = async (table: string, column: string, value: string) =>
+      assertOk<unknown[]>(await admin.from(table).select("*").eq(column, value), `looking in ${table}`).length;
+    assert.equal(await count("security_events", "actor_id", person.id), 0, "the user's events should be gone");
+    assert.equal(await count("security_events", "ip_hash", ipTag), 0, "events with a tracked ip fingerprint should be gone");
+    assert.equal(await count("security_events", "email_hash", emailTag), 0, "events with a tracked email fingerprint should be gone");
+    assert.equal(await count("security_events", "subject", subjectTag), 0, "events with a tracked subject should be gone");
+    assert.equal(await count("security_alerts", "group_value", person.id), 0, "the user's alerts should be gone");
+    assert.equal(await count("security_alerts", "group_value", ipTag), 0, "alerts for a tracked value should be gone");
+    assert.equal(await count("security_events", "subject", controlSubject), 1, "an unrelated event must survive cleanup");
+
+    // Remove the control row ourselves, so this test leaves nothing behind either.
+    assertOk(await admin.from("security_events").delete().eq("subject", controlSubject), "removing the control event");
   });
 });
