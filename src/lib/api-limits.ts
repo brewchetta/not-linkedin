@@ -63,6 +63,24 @@ export const perAccountBudget = {
   companySettings: (id: string): BudgetSpec => ({ key: `company-settings:${id}`, limit: 5, windowSeconds: DAY }),
 };
 
+// ---------- Taking several budgets for one action ----------
+// Some actions must fit SEVERAL budgets at once (a sign-in attempt: per account, per IP...).
+// This is the one loop that does it, shared by the real code (api-budget.ts passes the database
+// `takeBudget`) and the tests (which pass the in-memory counter), so a test can never drift away
+// from what the server does.
+//
+// The rules, which the tests pin down:
+//   - the budgets are tried IN ORDER and the first refusal stops the loop, so later budgets
+//     are not charged for an attempt that was refused;
+//   - the budgets taken BEFORE the refusal stay charged (a refused attempt still counts against
+//     them: that is what makes repeated refused guesses use up the allowance).
+export async function takeAll(specs: BudgetSpec[], take: (spec: BudgetSpec) => Promise<boolean> | boolean): Promise<boolean> {
+  for (const spec of specs) {
+    if (!(await take(spec))) return false;
+  }
+  return true;
+}
+
 // ---------- Is a database error "that function doesn't exist"? ----------
 // If a migration hasn't been applied yet, calling its function fails in a specific way.
 // That is a normal situation on a fresh setup, so we handle it gracefully. EVERY OTHER
@@ -80,7 +98,8 @@ export function isMissingFunctionError(error: { code?: string } | null | undefin
 export class MemoryBudget {
   private windows = new Map<string, { start: number; used: number }>();
   // Safety valve so the map can't grow forever (per-account keys add one entry each).
-  private static MAX_ENTRIES = 2000;
+  // Public (read-only) so the tests can check the behaviour exactly at the cap.
+  static readonly MAX_ENTRIES = 2000;
 
   // Tries to use `cost` units. true = allowed (and counted), false = over budget.
   // `now` is a parameter only so tests can control the clock.

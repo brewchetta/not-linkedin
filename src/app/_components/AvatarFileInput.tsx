@@ -8,7 +8,7 @@
 // rejected by the framework with an ugly error page, before our Server Action
 // could reply with a friendly message. This check is only a convenience: the Server
 // Action (`uploadAvatar`) re-checks everything, because the browser can't be trusted.
-import { AVATAR_TYPES, MAX_AVATAR_BYTES } from "@/lib/avatar";
+import { AVATAR_TYPES, MAX_AVATAR_BYTES, avatarExtension } from "@/lib/avatar";
 
 export default function AvatarFileInput() {
   return (
@@ -28,7 +28,7 @@ export default function AvatarFileInput() {
         if (file && file.size > MAX_AVATAR_BYTES) {
           input.setCustomValidity("That photo is too big. The limit is 2 MB.");
           input.reportValidity(); // show the message right away
-        } else if (file && !(file.type in AVATAR_TYPES)) {
+        } else if (file && !avatarExtension(file.type)) {
           input.setCustomValidity("Photos must be JPG, PNG or WebP images.");
           input.reportValidity();
         } else {

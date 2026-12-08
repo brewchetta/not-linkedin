@@ -3,9 +3,12 @@
 //
 // Most of these tests are about what must NOT end up in the log. That's the point: a security
 // log that leaks emails, IPs, passwords or who wrote which review would itself be a breach.
-import test from "node:test";
+import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  MAX_DETAIL_KEYS,
+  MAX_DETAIL_STRING,
+  MAX_SUBJECT_LENGTH,
   SECURITY_EVENT_TYPES,
   buildEventRecord,
   currentEnvironment,
@@ -14,160 +17,289 @@ import {
   hashIdentifier,
   pathOnly,
   sanitizeDetails,
+  type SecurityEventType,
 } from "./security-log.ts";
+import { SHARED_BUDGETS, perAccountBudget } from "./api-limits.ts";
+import { emailKey, signInBudgets, signUpBudgets } from "./login-limits.ts";
 
 const SECRET = "test-secret";
 const USER = "5eed0000-0000-4000-9000-000000000001";
 const NOW = new Date("2026-12-07T12:00:00Z");
+const production = { environment: "production" as const, secret: SECRET, now: NOW };
 
-test("fingerprints are stable, ignore case/spaces, and don't contain the input", () => {
-  const a = hashIdentifier("Ana@Example.com ", SECRET);
-  const b = hashIdentifier("ana@example.com", SECRET);
-  assert.equal(a, b);
-  assert.match(a!, /^[0-9a-f]{32}$/);
-  assert.ok(!a!.includes("ana"));
-  assert.notEqual(a, hashIdentifier("bob@example.com", SECRET));
-});
-
-test("fingerprints depend on the secret (so the log alone can't be reversed by guessing)", () => {
-  assert.notEqual(hashIdentifier("1.2.3.4", "one"), hashIdentifier("1.2.3.4", "two"));
-});
-
-test("no fingerprint without a value or without a secret", () => {
-  assert.equal(hashIdentifier("", SECRET), null);
-  assert.equal(hashIdentifier(null, SECRET), null);
-  assert.equal(hashIdentifier("a@b.c", ""), null);
-  assert.equal(hashIdentifier("a@b.c", undefined), null);
-});
-
-test("details keep only short plain values", () => {
-  const out = sanitizeDetails({
-    status: 429,
-    code: "PGRST202",
-    ok: false,
-    nothing: null,
-    long: "x".repeat(500),
-    nested: { a: 1 },
-    list: [1, 2],
-    notANumber: Number.NaN,
+describe("hashIdentifier", () => {
+  it("is an HMAC-SHA256 of the lower-cased, trimmed value, cut to 32 hex characters", () => {
+    // Reference values computed independently with Node's crypto (HMAC-SHA256, key "test-secret").
+    assert.equal(hashIdentifier("ana@example.com", SECRET), "37793c34fcf781813a1db62b9a30caca");
+    assert.equal(hashIdentifier("203.0.113.9", SECRET), "798b71bf003687cf7f3108a1d7c4a71b");
   });
-  assert.deepEqual(Object.keys(out).sort(), ["code", "long", "notANumber", "nothing", "ok", "status"]);
-  assert.equal((out.long as string).length, 200);
-  assert.equal(out.notANumber, null);
-});
 
-test("details drop secret and private keys, however they are spelled", () => {
-  const out = sanitizeDetails({
-    password: "hunter2",
-    userPassword: "hunter2",
-    access_token: "t",
-    apiKey: "k",
-    "api-key": "k",
-    email: "a@b.c",
-    ip: "1.2.3.4",
-    is_job_seeking: true,
-    open_to_matches: true,
-    reviewer_id: USER,
-    company_id: USER,
-    status: 403,
+  it("is stable, ignores case and surrounding spaces, and doesn't contain the input", () => {
+    const a = hashIdentifier("Ana@Example.com ", SECRET);
+    assert.equal(a, hashIdentifier("ana@example.com", SECRET));
+    assert.ok(!a!.includes("ana"));
   });
-  assert.deepEqual(out, { status: 403 });
-});
 
-test("details stop after a dozen keys", () => {
-  const many = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`k${i}`, i]));
-  // "k0".."k29" are fine names but only the first 12 are kept.
-  assert.equal(Object.keys(sanitizeDetails(many)).length, 12);
-});
-
-test("an event record hashes email and IP and never stores them raw", () => {
-  const rec = buildEventRecord(
-    { type: "auth.signin_failed", email: "ana@example.com", ip: "203.0.113.9", details: { code: "invalid_credentials" } },
-    { environment: "production", secret: SECRET, now: NOW },
-  );
-  assert.equal(rec.event_type, "auth.signin_failed");
-  assert.equal(rec.severity, "warn"); // the default for this type
-  assert.equal(rec.environment, "production");
-  assert.equal(rec.created_at, "2026-12-07T12:00:00.000Z");
-  assert.equal(rec.email_hash, hashIdentifier("ana@example.com", SECRET));
-  assert.equal(rec.ip_hash, hashIdentifier("203.0.113.9", SECRET));
-  const line = formatLogLine(rec);
-  assert.ok(!line.includes("ana@example.com"));
-  assert.ok(!line.includes("203.0.113.9"));
-  assert.equal(JSON.parse(line).msg, "security_event");
-});
-
-test("review events never record which company or review", () => {
-  const rec = buildEventRecord(
-    { type: "review.created", actorId: USER, subject: "/p/nvidia", details: { status: 1, headline: "Great" } },
-    { environment: "development", secret: SECRET, now: NOW },
-  );
-  assert.equal(rec.actor_id, USER);
-  assert.equal(rec.subject, null);
-  assert.deepEqual(rec.details, {});
-});
-
-test("an actor id that isn't a uuid is dropped, a long subject is cut", () => {
-  const rec = buildEventRecord(
-    { type: "access.denied", actorId: "not-a-uuid", subject: "s".repeat(300) },
-    { environment: "development", secret: SECRET, now: NOW },
-  );
-  assert.equal(rec.actor_id, null);
-  assert.equal(rec.subject!.length, 200);
-});
-
-test("severity can be overridden per event", () => {
-  const rec = buildEventRecord(
-    { type: "external.failed", severity: "error" },
-    { environment: "development", secret: SECRET, now: NOW },
-  );
-  assert.equal(rec.severity, "error");
-});
-
-test("every event type has the area.what shape the database CHECK expects", () => {
-  for (const type of Object.keys(SECURITY_EVENT_TYPES)) {
-    assert.match(type, /^[a-z_]+\.[a-z_]+$/, type);
-  }
-});
-
-test("environment comes from the override, then NODE_ENV, else development", () => {
-  assert.equal(currentEnvironment("production"), "production");
-  assert.equal(currentEnvironment("production", "test"), "test");
-  assert.equal(currentEnvironment(undefined), "development");
-  assert.equal(currentEnvironment("staging"), "development");
-});
-
-test("budget keys are described without their private parts", () => {
-  assert.deepEqual(describeBudgetKey("fec-requests"), { family: "fec-requests", shared: true, accountId: null });
-  assert.deepEqual(describeBudgetKey(`company-settings:${USER}`), {
-    family: "company-settings",
-    shared: false,
-    accountId: USER,
+  it("gives different people different fingerprints", () => {
+    assert.notEqual(hashIdentifier("ana@example.com", SECRET), hashIdentifier("bob@example.com", SECRET));
   });
-  // The screening assistant's per-person budget is attributed to the account too.
-  assert.equal(describeBudgetKey(`screening:${USER}`).accountId, USER);
-  // Sign-in keys contain an IP address and an email fingerprint: only the family survives.
-  const signin = describeBudgetKey("signin:ip-email:abc123:203.0.113.9");
-  assert.deepEqual(signin, { family: "signin", shared: false, accountId: null });
+
+  it("depends on the secret (so the log alone can't be reversed by guessing emails or IPs)", () => {
+    assert.notEqual(hashIdentifier("1.2.3.4", "one"), hashIdentifier("1.2.3.4", "two"));
+  });
+
+  it("gives no fingerprint without a value or without a secret", () => {
+    for (const value of ["", "   ", null, undefined]) assert.equal(hashIdentifier(value, SECRET), null, JSON.stringify(value));
+    for (const secret of ["", null, undefined]) assert.equal(hashIdentifier("a@b.c", secret), null, JSON.stringify(secret));
+  });
 });
 
-test("pathOnly drops the query string and fragment", () => {
-  assert.equal(pathOnly("https://x.test/login?error=Account%20locked#top"), "/login");
-  assert.equal(pathOnly("/p/nvidia?tab=1"), "/p/nvidia");
-  assert.equal(pathOnly(null), null);
+describe("sanitizeDetails: which values are kept", () => {
+  it("keeps text, numbers, true/false and null, and drops objects and lists", () => {
+    const out = sanitizeDetails({ status: 429, code: "PGRST202", ok: false, nothing: null, nested: { a: 1 }, list: [1, 2], fn: () => 1 });
+    assert.deepEqual(out, { status: 429, code: "PGRST202", ok: false, nothing: null });
+  });
+
+  it("turns a number that isn't finite into null", () => {
+    assert.deepEqual(sanitizeDetails({ a: Number.NaN, b: Number.POSITIVE_INFINITY, c: 0 }), { a: null, b: null, c: 0 });
+  });
+
+  it("cuts text to MAX_DETAIL_STRING characters, and leaves text of exactly that length alone", () => {
+    assert.equal(MAX_DETAIL_STRING, 200);
+    assert.equal((sanitizeDetails({ s: "x".repeat(200) }).s as string).length, 200);
+    assert.equal((sanitizeDetails({ s: "x".repeat(201) }).s as string).length, 200);
+    assert.equal((sanitizeDetails({ s: "x".repeat(5000) }).s as string).length, 200);
+  });
+
+  it("keeps at most MAX_DETAIL_KEYS keys: exactly that many survive, and the first ones win", () => {
+    assert.equal(MAX_DETAIL_KEYS, 12);
+    const many = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`k${i}`, i]));
+    assert.deepEqual(Object.keys(sanitizeDetails(many)), Array.from({ length: 12 }, (_, i) => `k${i}`));
+    const exactly = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`k${i}`, i]));
+    assert.equal(Object.keys(sanitizeDetails(exactly)).length, 12);
+  });
+
+  it("dropped keys don't use up the key allowance", () => {
+    const details: Record<string, unknown> = { password: "x", token: "y", email: "z", ip: "w", secret: "v" };
+    for (let i = 0; i < 12; i++) details[`k${i}`] = i;
+    assert.equal(Object.keys(sanitizeDetails(details)).length, 12);
+  });
+
+  it("returns an empty object for missing or non-object details", () => {
+    for (const details of [null, undefined, "text", 42] as unknown[]) {
+      assert.deepEqual(sanitizeDetails(details as Record<string, unknown>), {}, String(details));
+    }
+  });
 });
 
-test("pathOnly: missing, empty or malformed URLs give null instead of throwing", () => {
-  // It runs inside the error logger; a crash there would hide the original error.
-  assert.equal(pathOnly(undefined), null);
-  assert.equal(pathOnly(""), null);
-  assert.equal(pathOnly("http://[bad-ipv6"), null); // new URL() throws on this
-  assert.equal(pathOnly("http://"), null);
+describe("sanitizeDetails: which keys are dropped", () => {
+  // The words that must never appear as a key (see FORBIDDEN_KEY_WORDS in security-log.ts).
+  const forbiddenWords = [
+    "password", "passwd", "token", "secret", "cookie", "authorization", "apikey", "key",
+    "email", "ip", "seeking", "matches", "reviewer", "review", "company",
+  ];
+  const capitalised = (w: string) => w[0].toUpperCase() + w.slice(1);
+
+  it("drops each forbidden word however it is spelled: plain, capitals, snake_case, camelCase", () => {
+    for (const word of forbiddenWords) {
+      const spellings = [word, word.toUpperCase(), capitalised(word), `user_${word}`, `user${capitalised(word)}`, `${word}_value`, `${word}Value`];
+      for (const key of spellings) {
+        assert.deepEqual(sanitizeDetails({ [key]: "private" }), {}, `"${key}" must be dropped`);
+      }
+    }
+  });
+
+  it("drops the private fields named in the privacy rules", () => {
+    const out = sanitizeDetails({
+      is_job_seeking: true,
+      open_to_matches: true,
+      reviewer_id: USER,
+      company_id: USER,
+      accessToken: "t",
+      API_KEY: "k",
+      status: 403,
+    });
+    assert.deepEqual(out, { status: 403 });
+  });
+
+  it("drops a key that is spelled out letter by letter with separators (p_a_s_s_w_o_r_d)", () => {
+    assert.deepEqual(sanitizeDetails({ p_a_s_s_w_o_r_d: "x", k_e_y: "y" }), {});
+  });
+
+  it("keeps the ordinary keys the app really logs (the filter must not be overbroad)", () => {
+    const keys = ["status", "code", "reason", "limit", "paused", "bytes", "declaredType", "turns", "decision", "count", "changed"];
+    const out = sanitizeDetails(Object.fromEntries(keys.map((k) => [k, 1])));
+    assert.deepEqual(Object.keys(out), keys);
+  });
+
+  it("matches whole words only, so 'monkey' and 'ipad' are fine", () => {
+    assert.deepEqual(Object.keys(sanitizeDetails({ monkey: 1, ipad: 2, reviewed: 3 })), ["monkey", "ipad", "reviewed"]);
+  });
+
+  it("drops keys that aren't plain identifiers (this is checked BEFORE the word filter, so 'api-key' goes this way)", () => {
+    const longKey = "a".repeat(41);
+    const stillOk = "a".repeat(40);
+    const out = sanitizeDetails({ "api-key": 1, "has space": 1, "1starts": 1, "": 1, "ünï": 1, [longKey]: 1, [stillOk]: 1, fine: 1 });
+    assert.deepEqual(Object.keys(out), [stillOk, "fine"]);
+  });
 });
 
-test("pathOnly: keeps only the path, cut to the 200-character limit the database enforces", () => {
-  assert.equal(pathOnly("#just-a-fragment"), "/"); // nothing but a fragment is the root path
-  const long = pathOnly(`/${"a".repeat(500)}?token=secret`)!;
-  assert.equal(long.length, 200);
-  assert.ok(!long.includes("token"));
+describe("buildEventRecord", () => {
+  it("hashes email and IP and never stores them raw", () => {
+    const rec = buildEventRecord(
+      { type: "auth.signin_failed", email: "ana@example.com", ip: "203.0.113.9", details: { code: "invalid_credentials" } },
+      production,
+    );
+    assert.equal(rec.email_hash, "37793c34fcf781813a1db62b9a30caca");
+    assert.equal(rec.ip_hash, "798b71bf003687cf7f3108a1d7c4a71b");
+    assert.deepEqual(rec.details, { code: "invalid_credentials" });
+    const line = formatLogLine(rec);
+    assert.ok(!line.includes("ana@example.com"), "the email must not be in the log line");
+    assert.ok(!line.includes("203.0.113.9"), "the IP must not be in the log line");
+  });
+
+  it("stores no fingerprints at all when there is no secret (production without SECURITY_LOG_SECRET)", () => {
+    const rec = buildEventRecord({ type: "auth.signin_failed", email: "ana@example.com", ip: "203.0.113.9" }, { ...production, secret: null });
+    assert.equal(rec.email_hash, null);
+    assert.equal(rec.ip_hash, null);
+  });
+
+  it("fills in the type, the environment, the time and the default severity", () => {
+    const rec = buildEventRecord({ type: "auth.signin_failed" }, production);
+    assert.equal(rec.event_type, "auth.signin_failed");
+    assert.equal(rec.severity, "warn");
+    assert.equal(rec.environment, "production");
+    assert.equal(rec.created_at, "2026-12-07T12:00:00.000Z");
+  });
+
+  it("lets the caller override the severity for one event", () => {
+    assert.equal(buildEventRecord({ type: "external.failed", severity: "error" }, production).severity, "error");
+  });
+
+  it("review events record only WHO acted: never the company, the subject or any details", () => {
+    for (const type of ["review.created", "review.updated", "review.deleted"] as const) {
+      const rec = buildEventRecord({ type, actorId: USER, subject: "/p/nvidia", details: { status: 1, headline: "Great" } }, production);
+      assert.equal(rec.actor_id, USER, type);
+      assert.equal(rec.subject, null, type);
+      assert.deepEqual(rec.details, {}, type);
+    }
+  });
+
+  it("other events do keep their subject and details", () => {
+    const rec = buildEventRecord({ type: "access.denied", actorId: USER, subject: "/jobs/1", details: { status: 403 } }, production);
+    assert.equal(rec.subject, "/jobs/1");
+    assert.deepEqual(rec.details, { status: 403 });
+  });
+
+  it("drops an actor id that isn't a uuid, and lower-cases one that is", () => {
+    assert.equal(buildEventRecord({ type: "access.denied", actorId: "not-a-uuid" }, production).actor_id, null);
+    assert.equal(buildEventRecord({ type: "access.denied", actorId: USER.toUpperCase() }, production).actor_id, USER);
+    assert.equal(buildEventRecord({ type: "access.denied", actorId: null }, production).actor_id, null);
+  });
+
+  it("cuts a long subject to MAX_SUBJECT_LENGTH (the limit the database CHECK enforces)", () => {
+    assert.equal(MAX_SUBJECT_LENGTH, 200);
+    assert.equal(buildEventRecord({ type: "access.denied", subject: "s".repeat(200) }, production).subject!.length, 200);
+    assert.equal(buildEventRecord({ type: "access.denied", subject: "s".repeat(300) }, production).subject!.length, 200);
+  });
+});
+
+describe("the event types", () => {
+  it("each has the area.what shape the database CHECK expects", () => {
+    for (const type of Object.keys(SECURITY_EVENT_TYPES)) assert.match(type, /^[a-z_]+\.[a-z_]+$/, type);
+  });
+
+  it("have default severities: only these raise alerts (warn and error), everything else is for reconstruction", () => {
+    const bySeverity = (severity: string) =>
+      (Object.keys(SECURITY_EVENT_TYPES) as SecurityEventType[]).filter((t) => SECURITY_EVENT_TYPES[t] === severity).sort();
+    assert.deepEqual(bySeverity("warn"), [
+      "access.denied",
+      "auth.signin_failed",
+      "auth.signin_rate_limited",
+      "auth.signup_rate_limited",
+      "budget.shared_exhausted",
+      "external.failed",
+      "upload.rejected",
+    ]);
+    assert.deepEqual(bySeverity("error"), ["app.error"]);
+    assert.equal(bySeverity("info").length, Object.keys(SECURITY_EVENT_TYPES).length - 8);
+  });
+});
+
+describe("formatLogLine", () => {
+  it("is ONE line of JSON starting with msg 'security_event', even when a detail contains line breaks", () => {
+    const rec = buildEventRecord({ type: "app.error", details: { message: "first line\nsecond line" } }, production);
+    const line = formatLogLine(rec);
+    assert.ok(!line.includes("\n"), "a log line must not contain a raw line break");
+    const parsed = JSON.parse(line);
+    assert.equal(parsed.msg, "security_event");
+    assert.equal(parsed.event_type, "app.error");
+    assert.equal(parsed.details.message, "first line\nsecond line");
+  });
+});
+
+describe("currentEnvironment", () => {
+  it("uses the override first, then NODE_ENV, and otherwise development", () => {
+    assert.equal(currentEnvironment("production"), "production");
+    assert.equal(currentEnvironment("production", "test"), "test");
+    assert.equal(currentEnvironment("test"), "test");
+    assert.equal(currentEnvironment(undefined), "development");
+    assert.equal(currentEnvironment("staging"), "development");
+  });
+
+  it("is case-insensitive, and an empty override falls through to NODE_ENV", () => {
+    assert.equal(currentEnvironment("PRODUCTION"), "production");
+    assert.equal(currentEnvironment("production", ""), "production");
+  });
+});
+
+describe("describeBudgetKey", () => {
+  it("a shared budget has just a family, and no account", () => {
+    assert.deepEqual(describeBudgetKey("fec-requests"), { family: "fec-requests", shared: true, accountId: null });
+  });
+
+  it("knows every real shared budget as shared and every real per-account budget as the account's (so a new budget can't be forgotten)", () => {
+    for (const spec of Object.values(SHARED_BUDGETS)) {
+      assert.deepEqual(describeBudgetKey(spec.key), { family: spec.key, shared: true, accountId: null }, spec.key);
+    }
+    for (const [name, make] of Object.entries(perAccountBudget)) {
+      const described = describeBudgetKey(make(USER).key);
+      assert.equal(described.shared, false, name);
+      assert.equal(described.accountId, USER, `${name}: the log should be able to say whose budget ran out`);
+    }
+  });
+
+  it("an account id that isn't a uuid is not reported", () => {
+    assert.equal(describeBudgetKey("unsplash:not-a-uuid").accountId, null);
+  });
+
+  it("sign-in and sign-up keys contain an IP and an email fingerprint: only the family survives", () => {
+    const ip = "203.0.113.9";
+    const specs = [...signInBudgets("ana@example.com", ip), ...signUpBudgets("ana@example.com", ip)];
+    for (const spec of specs) {
+      const described = JSON.stringify(describeBudgetKey(spec.key));
+      assert.ok(!described.includes(ip), `${spec.key}: the IP leaked`);
+      assert.ok(!described.includes(emailKey("ana@example.com")), `${spec.key}: the email fingerprint leaked`);
+      assert.deepEqual(JSON.parse(described).accountId, null);
+    }
+    assert.deepEqual(describeBudgetKey("signin:ip-email:abc123:203.0.113.9"), { family: "signin", shared: false, accountId: null });
+  });
+});
+
+describe("pathOnly", () => {
+  it("drops the query string and fragment", () => {
+    assert.equal(pathOnly("https://x.test/login?error=Account%20locked#top"), "/login");
+    assert.equal(pathOnly("/p/nvidia?tab=1"), "/p/nvidia");
+  });
+
+  it("missing, empty or malformed URLs give null instead of throwing (it runs inside the error logger)", () => {
+    for (const url of [null, undefined, "", "http://[bad-ipv6", "http://"]) assert.equal(pathOnly(url), null, String(url));
+  });
+
+  it("keeps only the path, cut to the 200-character limit the database enforces", () => {
+    assert.equal(pathOnly("#just-a-fragment"), "/"); // nothing but a fragment is the root path
+    const long = pathOnly(`/${"a".repeat(500)}?token=secret`)!;
+    assert.equal(long.length, 200);
+    assert.ok(!long.includes("token"));
+  });
 });

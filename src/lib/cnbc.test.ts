@@ -19,6 +19,7 @@ import {
   parseCnbcQuotePage,
   MAX_NEWS_ITEMS,
 } from "./cnbc.ts";
+import { fetchCall, fetchedUrls, stubFetch } from "./test-helpers.ts";
 
 // Builds a fake quote page around whatever data object a test wants. The extra
 // scripts before/after are there on purpose: the parser must ignore them.
@@ -213,31 +214,27 @@ test("cnbcQuoteUrl builds the quote-page address, and encodes anything odd as a 
 const goodPage = () => new Response(page(sample), { status: 200 });
 const unreadablePage = () => new Response("<html>CNBC redesigned everything</html>", { status: 200 });
 
-// Which URLs were requested, in order.
-const requestedUrls = (stub: { mock: { calls: { arguments: unknown[] }[] } }) =>
-  stub.mock.calls.map((c) => String(c.arguments[0]));
-
 test("fetchCnbcSnapshot: a good page comes back as { ok: true, snapshot }", async (t) => {
-  t.mock.method(globalThis, "fetch", async () => goodPage());
+  stubFetch(t, async () => goodPage());
   const result = await fetchCnbcSnapshot("ACME");
   assert.equal(result.ok, true);
   if (result.ok) assert.equal(result.snapshot.quote.symbol, "ACME");
 });
 
 test("fetchCnbcSnapshot: requests the cleaned-up ticker's page, identifies itself honestly, and bypasses Next's cache", async (t) => {
-  const fetchStub = t.mock.method(globalThis, "fetch", async () => goodPage());
+  const fetchStub = stubFetch(t, async () => goodPage());
 
   await fetchCnbcSnapshot("  acme "); // as typed by a user
 
-  assert.deepEqual(requestedUrls(fetchStub), ["https://www.cnbc.com/quotes/ACME"]);
-  const init = fetchStub.mock.calls[0].arguments[1] as RequestInit;
+  assert.deepEqual(fetchedUrls(fetchStub), ["https://www.cnbc.com/quotes/ACME"]);
+  const { init } = fetchCall(fetchStub);
   assert.deepEqual(init.headers, { "User-Agent": "NotLinkedIn/0.1 (educational project)", Accept: "text/html" });
   assert.equal(init.cache, "no-store"); // we cache in our own database; no second cache layer
   assert.ok(init.signal instanceof AbortSignal, "a timeout must be set so a slow CNBC can't hang the page");
 });
 
 test("fetchCnbcSnapshot: an invalid ticker is refused without making any request", async (t) => {
-  const fetchStub = t.mock.method(globalThis, "fetch", async () => goodPage());
+  const fetchStub = stubFetch(t, async () => goodPage());
   for (const bad of ["", "   ", "XEL/../admin", "XEL?x=1", ".SPX", "ABCDEFGHIJKLM"]) {
     assert.deepEqual(await fetchCnbcSnapshot(bad), { ok: false, error: "invalid ticker" }, JSON.stringify(bad));
   }
@@ -245,35 +242,35 @@ test("fetchCnbcSnapshot: an invalid ticker is refused without making any request
 });
 
 test("fetchCnbcSnapshot: a 404 means 'unknown ticker', with no retry for an ordinary ticker", async (t) => {
-  const fetchStub = t.mock.method(globalThis, "fetch", async () => new Response("nope", { status: 404 }));
+  const fetchStub = stubFetch(t, async () => new Response("nope", { status: 404 }));
   assert.deepEqual(await fetchCnbcSnapshot("ZZZZ"), { ok: false, error: "unknown ticker" });
   assert.equal(fetchStub.mock.callCount(), 1);
 });
 
 test("fetchCnbcSnapshot: a share-class ticker that 404s is retried ONCE with the dot spelling, and that can succeed", async (t) => {
-  const fetchStub = t.mock.method(globalThis, "fetch", async (url: string) =>
+  const fetchStub = stubFetch(t, async (url: string) =>
     url.endsWith("/BRK-B") ? new Response("nope", { status: 404 }) : goodPage(),
   );
   const result = await fetchCnbcSnapshot("BRK-B");
   assert.equal(result.ok, true);
-  assert.deepEqual(requestedUrls(fetchStub), ["https://www.cnbc.com/quotes/BRK-B", "https://www.cnbc.com/quotes/BRK.B"]);
+  assert.deepEqual(fetchedUrls(fetchStub), ["https://www.cnbc.com/quotes/BRK-B", "https://www.cnbc.com/quotes/BRK.B"]);
 });
 
 test("fetchCnbcSnapshot: if the dot spelling also 404s we give up after exactly two requests", async (t) => {
-  const fetchStub = t.mock.method(globalThis, "fetch", async () => new Response("nope", { status: 404 }));
+  const fetchStub = stubFetch(t, async () => new Response("nope", { status: 404 }));
   assert.deepEqual(await fetchCnbcSnapshot("XYZ-Q"), { ok: false, error: "unknown ticker" });
   assert.equal(fetchStub.mock.callCount(), 2); // the budget for a scrape is "at most one extra request"
 });
 
 test("fetchCnbcSnapshot: foreign-market tickers (two letters after the dash) are never retried", async (t) => {
-  const fetchStub = t.mock.method(globalThis, "fetch", async () => new Response("nope", { status: 404 }));
+  const fetchStub = stubFetch(t, async () => new Response("nope", { status: 404 }));
   assert.deepEqual(await fetchCnbcSnapshot("VOD-GB"), { ok: false, error: "unknown ticker" });
   assert.equal(fetchStub.mock.callCount(), 1);
 });
 
 test("fetchCnbcSnapshot: only a 404 triggers the retry; server errors and network failures on BRK-B do not", async (t) => {
   // Retrying a timeout or a 500 would just double the load on a site that is already struggling.
-  const fetchStub = t.mock.method(globalThis, "fetch", async () => new Response("oops", { status: 500 }));
+  const fetchStub = stubFetch(t, async () => new Response("oops", { status: 500 }));
   assert.deepEqual(await fetchCnbcSnapshot("BRK-B"), { ok: false, error: "CNBC responded 500" });
   assert.equal(fetchStub.mock.callCount(), 1);
 
@@ -286,8 +283,9 @@ test("fetchCnbcSnapshot: only a 404 triggers the retry; server errors and networ
 });
 
 test("fetchCnbcSnapshot: other HTTP errors are reported by status number only (never the page text)", async (t) => {
-  for (const status of [400, 403, 429, 500, 502, 503]) {
-    t.mock.method(globalThis, "fetch", async () => new Response("<html>secret internal error details</html>", { status }));
+  let status = 0;
+  stubFetch(t, async () => new Response("<html>secret internal error details</html>", { status }));
+  for (status of [400, 403, 429, 500, 502, 503]) {
     assert.deepEqual(await fetchCnbcSnapshot("ACME"), { ok: false, error: `CNBC responded ${status}` });
   }
 });
@@ -298,28 +296,30 @@ test("fetchCnbcSnapshot: network errors and timeouts become 'could not reach CNB
     new DOMException("The operation was aborted due to timeout", "TimeoutError"),
     "a thrown string",
   ];
-  for (const failure of failures) {
-    t.mock.method(globalThis, "fetch", async () => {
-      throw failure;
-    });
+  let failure: unknown;
+  stubFetch(t, async () => {
+    throw failure;
+  });
+  for (failure of failures) {
     assert.deepEqual(await fetchCnbcSnapshot("ACME"), { ok: false, error: "could not reach CNBC" });
   }
 });
 
 test("fetchCnbcSnapshot: a connection that dies while the page is downloading is also 'could not reach CNBC'", async (t) => {
   // The headers arrive fine, then reading the body fails. That is still inside the try/catch.
-  const brokenBody = { ok: true, status: 200, text: async () => { throw new TypeError("terminated"); } };
-  t.mock.method(globalThis, "fetch", async () => brokenBody);
+  // Not a real Response on purpose: the headers "arrive" (ok, 200) but reading the text fails.
+  const brokenBody = { ok: true, status: 200, text: async () => { throw new TypeError("terminated"); } } as unknown as Response;
+  stubFetch(t, async () => brokenBody);
   assert.deepEqual(await fetchCnbcSnapshot("ACME"), { ok: false, error: "could not reach CNBC" });
 });
 
 test("fetchCnbcSnapshot: a page that loads but has no readable data says CNBC's format may have changed", async (t) => {
-  t.mock.method(globalThis, "fetch", async () => unreadablePage());
+  stubFetch(t, async () => unreadablePage());
   assert.deepEqual(await fetchCnbcSnapshot("ACME"), { ok: false, error: "could not read CNBC page" });
 });
 
 test("fetchCnbcSnapshot: an unreadable page after the dot-spelling retry is reported as unreadable, not 'unknown ticker'", async (t) => {
-  t.mock.method(globalThis, "fetch", async (url: string) =>
+  stubFetch(t, async (url: string) =>
     url.endsWith("/BRK-B") ? new Response("nope", { status: 404 }) : unreadablePage(),
   );
   assert.deepEqual(await fetchCnbcSnapshot("BRK-B"), { ok: false, error: "could not read CNBC page" });

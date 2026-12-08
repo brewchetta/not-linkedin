@@ -28,3 +28,13 @@ export const AVATAR_TYPES: Record<string, string> = Object.assign(Object.create(
   "image/png": "png",
   "image/webp": "webp",
 });
+
+// The file extension for a declared image type, or undefined if the type isn't allowed. THE one
+// place the "is this type allowed?" decision is made: the Server Action (`uploadAvatar`) and the
+// browser file picker both call it, and the tests call it too, so there is no second copy of the
+// rule to drift. `Object.hasOwn` makes it safe even if AVATAR_TYPES were ever turned back into an
+// ordinary object (belt and braces with the prototype-free table above). The table is a parameter
+// only so a test can hand it an ordinary object and prove that second layer works on its own.
+export function avatarExtension(declaredType: string, types: Record<string, string> = AVATAR_TYPES): string | undefined {
+  return Object.hasOwn(types, declaredType) ? types[declaredType] : undefined;
+}
