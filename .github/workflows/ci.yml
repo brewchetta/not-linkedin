@@ -1,0 +1,155 @@
+# CONTINUOUS INTEGRATION (CI) for NotLinkedIn.
+#
+# WHAT THIS FILE IS
+# A "workflow" tells GitHub Actions: "when X happens, start a fresh virtual machine and run these steps".
+# Here X is "someone opens or updates a pull request (PR)", and the steps are the same checks we run by hand:
+# lint, type-check, unit tests, a production build and the integration tests against a throw-away database.
+#
+# WHAT MAKES A FAILING TEST BLOCK THE MERGE
+# This file alone can only make the checks RUN and show a red X on the PR. To make the red X actually BLOCK the
+# merge button, a repository admin must turn on "branch protection" (or a "ruleset") for `main` in GitHub and mark
+# the check named "CI passed" (the last job below) as required. Steps are in the "Continuous integration" section
+# of CLAUDE.md. This setting lives on GitHub, not in the repository, so no file can switch it on.
+
+name: CI
+
+on:
+  # Every PR aimed at main, each time new commits are pushed to it.
+  pull_request:
+    branches: [main]
+  # Also run on main itself (after a merge), so main's status stays visible and a bad merge is noticed at once.
+  push:
+    branches: [main]
+
+# The workflow only needs to READ the code. Giving the automatic token the least power it needs means that even if
+# a step were tampered with, it could not change the repository. (Nothing here uses any secret.)
+permissions:
+  contents: read
+
+# If you push again while an older run for the same PR is still going, cancel the older one: it tests code that is
+# already out of date. Runs on main are never cancelled, so every merge gets a full verdict.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # ---------------------------------------------------------------------------------------------------------------
+  # JOB 1: the fast checks. Needs no database, no network, no .env file. Takes about a minute.
+  # ---------------------------------------------------------------------------------------------------------------
+  checks:
+    name: Lint, types and unit tests
+    runs-on: ubuntu-latest
+    # A hung job would otherwise run for 6 hours; fail it instead.
+    timeout-minutes: 10
+    steps:
+      # Download the PR's code onto the machine.
+      - uses: actions/checkout@v4
+
+      # Install Node. Version 22 because our scripts use `node --experimental-strip-types` (Node 22.6 or newer),
+      # which is what lets Node run .ts test files directly. `cache: npm` keeps the downloaded packages between
+      # runs, which makes installs faster.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # `npm ci` installs exactly what package-lock.json says (and fails if package.json and the lock file
+      # disagree), unlike `npm install`, which may quietly change versions. That makes runs repeatable.
+      - run: npm ci
+
+      # ESLint: style problems and likely bugs.
+      - run: npm run lint
+
+      # TypeScript compiler as a checker only (`--noEmit` = produce no output files).
+      - run: npm run typecheck
+
+      # The unit tests in src/lib (~430 tests, no database or network).
+      - run: npm test
+
+  # ---------------------------------------------------------------------------------------------------------------
+  # JOB 2: can the app be built for production? Catches errors that only show up in `next build`
+  # (for example a Server Component importing something client-only). Runs at the same time as the other jobs.
+  # ---------------------------------------------------------------------------------------------------------------
+  build:
+    name: Production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          # The build only needs these two to exist; nothing contacts the database while building (all pages are
+          # rendered on request). They are DUMMY values on purpose: CI never gets the real project's keys.
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-build-placeholder
+
+  # ---------------------------------------------------------------------------------------------------------------
+  # JOB 3: integration tests against a throw-away LOCAL Supabase (Postgres, Auth, REST API, Storage) in Docker.
+  # Docker is already installed on GitHub's Ubuntu machines. The machine is deleted afterwards, and the tests refuse
+  # to run against anything but a local address (tests/integration/helpers/env.ts), so the real project is safe.
+  # ---------------------------------------------------------------------------------------------------------------
+  integration:
+    name: Integration tests (local Supabase)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      # Starts the database containers, applies every file in supabase/migrations/ and then supabase/seed.sql.
+      # The Supabase CLI is a pinned devDependency, so this uses the same version as a developer's machine.
+      - run: npm run db:start
+
+      # Reads the local stack's keys itself (scripts/run-integration.ts), so no secrets are needed here.
+      - run: npm run test:integration
+
+      # Only runs when something above failed: show what the containers were doing, so the cause can be read in
+      # the run's log without having to reproduce it locally.
+      - name: Show Supabase status and container logs (failure only)
+        if: failure()
+        run: |
+          npx supabase status || true
+          docker ps -a || true
+          for c in $(docker ps -a --filter "name=supabase_" --format '{{.Names}}'); do
+            echo "::group::$c"
+            docker logs --tail 80 "$c" || true
+            echo "::endgroup::"
+          done
+
+  # ---------------------------------------------------------------------------------------------------------------
+  # JOB 4: the single "gate". THIS is the check to mark as required in branch protection.
+  #
+  # Why not just require the three jobs above? (1) One name to maintain: add a job later and nobody has to remember
+  # to update the protection rule. (2) A job that is skipped or cancelled counts as "not failed" for GitHub, so a
+  # broken job could let a PR through. This job looks at every result explicitly and fails unless all three
+  # report "success".
+  # ---------------------------------------------------------------------------------------------------------------
+  ci-passed:
+    name: CI passed
+    needs: [checks, build, integration]
+    # `always()` = run even when a job above failed (otherwise this job would be SKIPPED, and a skipped required
+    # check can let a PR through).
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Fail unless every job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for r in $RESULTS; do
+            if [ "$r" != "success" ]; then
+              echo "::error::At least one CI job did not succeed ($r). Open the failed job above for details."
+              exit 1
+            fi
+          done
