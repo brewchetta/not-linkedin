@@ -74,7 +74,7 @@ export const RATING_WORDS = ["Poor", "Fair", "Okay", "Good", "Great"] as const;
 // ---------- Limits (mirror the CHECK constraints in migration 0009) ----------
 // The database enforces these too. Checking here first lets us show a friendly
 // message instead of a raw database error.
-export const MAX_HEADLINE = 121;
+export const MAX_HEADLINE = 120;
 export const MAX_PROS_CONS = 5000;
 export const MAX_COMMENT = 2000;
 
