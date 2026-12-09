@@ -205,11 +205,15 @@ Check in this app:
   confirm they can't be logged into (e.g. password reset or magic-link takeover of `5eed0000-…` accounts).
 - Cookie attributes for session cookies.
 - **Email one-time-code login** (`src/app/otp-actions.ts`, `src/lib/otp.ts`, `/login/verify`, `otp-send` /
-  `otp-verify` budgets in `src/lib/login-limits.ts`, migration 0018): `shouldCreateUser` must be `false`;
+  `otp-verify` budgets in `src/lib/login-limits.ts`, `src/lib/login-email.ts` (Resend), migrations 0018 and
+  0019): the code is made with the admin `generateLink`, which CREATES an account for an unknown email, so the
+  action must call `login_account_exists` first (executable only by the service role: check the grants) and
+  never ask for a code otherwise; the code must never be stored, logged or put in a URL, and the Resend key
+  must stay server-side (never `NEXT_PUBLIC_`, never logged);
   the next screen must be identical for registered and unregistered emails (enumeration); the email is
   carried in an httpOnly cookie scoped to `/login/verify`, never in the URL, and re-validated on read;
   code guessing is capped per email (10 per 15 min) and per IP; `otp_expiry` is 600 s in
-  `supabase/config.jsonc` (default 1 h) and the email template shows only `{{ .Token }}` (no link);
+  `supabase/config.jsonc` (default 1 h) and our email shows only the code (no link);
   logs contain only fingerprints. Known and accepted: the public Supabase Auth API can be called
   directly, bypassing our budgets (only Supabase's own limits apply there).
 

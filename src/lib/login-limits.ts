@@ -95,7 +95,7 @@ export function signUpBudgets(email: string, ip: string | null): BudgetSpec[] {
 //   SENDING a code costs us an email (our email provider has a sending quota, and a bad actor
 //   could also flood one person's inbox), so the limits are low, and the caller ALSO takes a
 //   whole-app cap (SHARED_BUDGETS.emailsSent in api-limits.ts).
-//   CHECKING a code is where guessing happens: a code has only a million possible values, so
+//   CHECKING a code is where guessing happens: a code has only 100 million possible values, so
 //   we allow just a handful of tries per email. Supabase's own limits can't do this job for us:
 //   they see our server's single IP (the same reason as the sign-in limits above).
 //

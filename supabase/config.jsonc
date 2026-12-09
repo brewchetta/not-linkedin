@@ -239,10 +239,7 @@
 
     "rate_limit": {
       // Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
-      // (Raised from 2 so that, if the local stack is ever given a real SMTP/mail catcher, the
-      // integration tests that ask for sign-in codes aren't stopped by it.) On the HOSTED project set
-      // this in the dashboard (Authentication > Rate Limits) to what your SMTP provider allows.
-      "email_sent": 100,
+      "email_sent": 2,
       // Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
       "sms_sent": 30,
       // Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
@@ -281,10 +278,12 @@
       // Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
       "max_frequency": "1s",
       // Number of characters used in the email OTP.
-      "otp_length": 6,
+      "otp_length": 8,
       // Number of seconds before the email OTP expires (defaults to 1 hour). We use 10 minutes:
       // a sign-in code that stays valid for an hour gives a guesser far more time (Supabase itself
-      // refuses anything over a day for the same reason). The email template says "10 minutes".
+      // refuses anything over a day for the same reason). The email we send ourselves (through
+      // Resend, src/lib/login-email.ts) says "10 minutes"; a unit test keeps the two equal. The
+      // HOSTED project needs the same value: Authentication > Sign In / Providers > Email.
       "otp_expiry": 600,
 
       // Use a production-ready SMTP server
@@ -297,15 +296,6 @@
       //   "admin_email": "admin@email.com",
       //   "sender_name": "Admin"
       // },
-
-      // The "Magic Link" template is the one Supabase uses for "Email me a code" sign-in
-      // (signInWithOtp). Ours shows only the code, {{ .Token }} (see the file for why).
-      "template": {
-        "magic_link": {
-          "subject": "Your NotLinkedIn sign-in code",
-          "content_path": "./supabase/templates/magic_link.html"
-        }
-      },
 
       // Uncomment to customize email template
       // "template": {
@@ -388,7 +378,7 @@
       "phone": {
         "enroll_enabled": false,
         "verify_enabled": false,
-        "otp_length": 6,
+        "otp_length": 8,
         "template": "Your code is {{ .Code }}",
         "max_frequency": "5s"
       },

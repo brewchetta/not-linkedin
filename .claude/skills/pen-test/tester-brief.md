@@ -187,8 +187,9 @@ an IDOR).
     `get_match_candidates` as a person) show up as events in the dev-server stdout JSON lines, and
     that none of them contains a raw email, IP, password, query string or the reviewed company.
     Note which alert rules your test traffic should have triggered (do NOT flood to trigger them).
-    Also cover the **email sign-in code flow** ("Email me a code": `signInWithOtp` / `verifyOtp` with
-    `type: "email"`, `src/app/otp-actions.ts`, `/login/verify`, migration 0018): check the page after
+    Also cover the **email sign-in code flow** ("Email me a code": our server mails the code through Resend, `verifyOtp` with
+    `type: "email"`, `src/app/otp-actions.ts`, `/login/verify`, migrations 0018 and 0019: also try calling the
+    `login_account_exists` RPC as anon and as a signed-in user, it must be refused): check the page after
     "Email me a code" reads the same for a registered and an unregistered email (no account-existence
     oracle), that the email is only in the httpOnly `otp_email` cookie and never in a URL, that
     `/login/verify` without the cookie bounces to `/login`, and that `auth.otp_*` events carry no raw
