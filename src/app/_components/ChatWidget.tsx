@@ -49,6 +49,10 @@ export default function ChatWidget() {
   const [error, setError] = useState<string | null>(null);
   // "Clear chat" asks "Sure?" first, so a mis-click doesn't wipe the conversation.
   const [confirmingClear, setConfirmingClear] = useState(false);
+  // Big or small window. The small one is easy to tuck in a corner; the big one makes long answers
+  // (company lists with links) much easier to read. Only a display choice, so it lives in this
+  // component and nothing is sent to the server.
+  const [expanded, setExpanded] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -132,7 +136,15 @@ export default function ChatWidget() {
         <section
           id="chat-panel"
           aria-label="Chat with First Mate, the pirate assistant"
-          className="flex max-h-[min(36rem,calc(100vh-7rem))] w-[min(24rem,calc(100vw-2rem))] flex-col rounded-2xl border border-white/15 bg-ink-soft shadow-2xl"
+          // The calc() parts keep the window inside the screen: 100vw/100vh is the whole window,
+          // minus room for the page margin and the round button underneath. Expanded gets a fixed
+          // height (not just a maximum) so it really is bigger even when the chat is short.
+          className={
+            "flex flex-col rounded-2xl border border-white/15 bg-ink-soft shadow-2xl " +
+            (expanded
+              ? "h-[min(46rem,calc(100vh-7rem))] w-[min(48rem,calc(100vw-2rem))]"
+              : "max-h-[min(36rem,calc(100vh-7rem))] w-[min(24rem,calc(100vw-2rem))]")
+          }
         >
           <header className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
             <h2 className="m-0 text-base font-bold">First Mate</h2>
@@ -153,6 +165,28 @@ export default function ChatWidget() {
                     Clear chat
                   </button>
                 ))}
+              {/* Expand / shrink. The label changes with the state, and aria-pressed tells screen
+                  readers whether the window is currently expanded. */}
+              <button
+                type="button"
+                onClick={() => setExpanded((v) => !v)}
+                aria-label={expanded ? "Shrink chat window" : "Expand chat window"}
+                aria-pressed={expanded}
+                title={expanded ? "Shrink" : "Expand"}
+                className="flex items-center bg-white/10 px-2 py-1 text-white"
+              >
+                {/* Two small inline icons (arrows pointing out / in). aria-hidden: the button's
+                    label already says what it does. */}
+                {expanded ? (
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
+                  </svg>
+                ) : (
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                  </svg>
+                )}
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -180,7 +214,8 @@ export default function ChatWidget() {
                 {/* whitespace-pre-wrap keeps the line breaks. React escapes the text. */}
                 <p
                   className={
-                    "m-0 max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm leading-relaxed " +
+                    "m-0 max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 leading-relaxed " +
+                    (expanded ? "text-base " : "text-sm ") +
                     (m.role === "user" ? "bg-lime-pop text-ink" : "bg-white/10 text-white")
                   }
                 >
