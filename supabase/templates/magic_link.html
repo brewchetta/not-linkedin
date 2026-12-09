@@ -1,0 +1,11 @@
+<!-- The email Supabase sends for "Email me a code" (src/app/otp-actions.ts calls signInWithOtp).
+     Supabase uses this one template (called "Magic Link") for BOTH sign-in links and sign-in codes.
+     We only want the CODE: {{ .Token }} is the one-time code. We deliberately leave out the link
+     ({{ .ConfirmationURL }}): a code is typed into OUR page, so it can't be opened on the wrong
+     device by an email scanner that "clicks" every link, which would use the code up.
+     For the HOSTED project, paste the same text into Dashboard > Authentication > Email Templates
+     > Magic Link: this file only configures the local stack. -->
+<h2>Your NotLinkedIn sign-in code</h2>
+<p>Enter this code on the sign-in page:</p>
+<p style="font-size: 28px; font-weight: bold; letter-spacing: 6px;">{{ .Token }}</p>
+<p>It expires in 10 minutes and works once. If you didn't ask for it, you can ignore this email: nobody can sign in without it.</p>

@@ -204,6 +204,14 @@ Check in this app:
 - Hard-coded or default credentials in seed/scripts/docs (CWE-798): the seed users have no passwords:
   confirm they can't be logged into (e.g. password reset or magic-link takeover of `5eed0000-…` accounts).
 - Cookie attributes for session cookies.
+- **Email one-time-code login** (`src/app/otp-actions.ts`, `src/lib/otp.ts`, `/login/verify`, `otp-send` /
+  `otp-verify` budgets in `src/lib/login-limits.ts`, migration 0018): `shouldCreateUser` must be `false`;
+  the next screen must be identical for registered and unregistered emails (enumeration); the email is
+  carried in an httpOnly cookie scoped to `/login/verify`, never in the URL, and re-validated on read;
+  code guessing is capped per email (10 per 15 min) and per IP; `otp_expiry` is 600 s in
+  `supabase/config.jsonc` (default 1 h) and the email template shows only `{{ .Token }}` (no link);
+  logs contain only fingerprints. Known and accepted: the public Supabase Auth API can be called
+  directly, bypassing our budgets (only Supabase's own limits apply there).
 
 ## A08: Software or Data Integrity Failures
 

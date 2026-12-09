@@ -239,7 +239,10 @@
 
     "rate_limit": {
       // Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
-      "email_sent": 2,
+      // (Raised from 2 so that, if the local stack is ever given a real SMTP/mail catcher, the
+      // integration tests that ask for sign-in codes aren't stopped by it.) On the HOSTED project set
+      // this in the dashboard (Authentication > Rate Limits) to what your SMTP provider allows.
+      "email_sent": 100,
       // Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
       "sms_sent": 30,
       // Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
@@ -279,8 +282,10 @@
       "max_frequency": "1s",
       // Number of characters used in the email OTP.
       "otp_length": 6,
-      // Number of seconds before the email OTP expires (defaults to 1 hour).
-      "otp_expiry": 3600,
+      // Number of seconds before the email OTP expires (defaults to 1 hour). We use 10 minutes:
+      // a sign-in code that stays valid for an hour gives a guesser far more time (Supabase itself
+      // refuses anything over a day for the same reason). The email template says "10 minutes".
+      "otp_expiry": 600,
 
       // Use a production-ready SMTP server
       // "smtp": {
@@ -292,6 +297,15 @@
       //   "admin_email": "admin@email.com",
       //   "sender_name": "Admin"
       // },
+
+      // The "Magic Link" template is the one Supabase uses for "Email me a code" sign-in
+      // (signInWithOtp). Ours shows only the code, {{ .Token }} (see the file for why).
+      "template": {
+        "magic_link": {
+          "subject": "Your NotLinkedIn sign-in code",
+          "content_path": "./supabase/templates/magic_link.html"
+        }
+      },
 
       // Uncomment to customize email template
       // "template": {
