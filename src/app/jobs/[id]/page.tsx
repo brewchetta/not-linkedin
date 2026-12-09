@@ -93,7 +93,7 @@ export default async function JobListingPage({ params }: PageProps<"/jobs/[id]">
         <p>
           <Link
             href={`/jobs/${listing.id}/interview`}
-            className="inline-block rounded-full bg-lime-pop px-5 py-2 font-bold text-ink hover:bg-white hover:text-ink"
+            className="btn-punk [--shadow:var(--color-signal)]"
           >
             Chat with the screening assistant
           </Link>
@@ -108,7 +108,7 @@ export default async function JobListingPage({ params }: PageProps<"/jobs/[id]">
       {isOwner && (
         <section>
           <h2>Top {TOP_MATCH_COUNT} matches</h2>
-          <p className="text-sm text-white/60">
+          <p className="text-sm text-muted">
             People whose skills best fit this description. Only people who chose &ldquo;Let companies find me&rdquo;
             are included. Skills named under &ldquo;Requirements&rdquo; count the most.
           </p>
@@ -127,7 +127,7 @@ export default async function JobListingPage({ params }: PageProps<"/jobs/[id]">
 
           <ol className="mt-4 space-y-4">
             {top.map(({ candidate, score, match }) => (
-              <li key={candidate.id} className="list-none rounded-2xl border border-white/15 bg-ink-soft p-5">
+              <li key={candidate.id} className="list-none panel p-5">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <Avatar url={candidate.avatar_url} name={candidate.display_name} size="sm" />
@@ -135,10 +135,10 @@ export default async function JobListingPage({ params }: PageProps<"/jobs/[id]">
                       <Link href={`/p/${candidate.handle}`} className="text-lg font-bold">
                         {candidate.display_name}
                       </Link>
-                      {candidate.headline && <p className="m-0 text-sm text-white/70">{candidate.headline}</p>}
+                      {candidate.headline && <p className="m-0 text-sm text-muted">{candidate.headline}</p>}
                     </div>
                   </div>
-                  <span className="shrink-0 rounded-full bg-lime-pop px-3 py-1 text-sm font-bold text-ink">
+                  <span className="tag shrink-0">
                     {score}% match
                   </span>
                 </div>
@@ -146,7 +146,7 @@ export default async function JobListingPage({ params }: PageProps<"/jobs/[id]">
                     and the required ones they don't (grey). */}
                 <p className="mt-3 flex flex-wrap gap-2">
                   {match.covered.map((s) => (
-                    <span key={s.name} className="rounded-full bg-lime-pop/20 px-3 py-1 text-sm text-lime-pop">
+                    <span key={s.name} className="chip chip-on">
                       ✓ {s.name}
                       {s.tier === "required" && " (required)"}
                     </span>
@@ -154,7 +154,7 @@ export default async function JobListingPage({ params }: PageProps<"/jobs/[id]">
                   {match.missing
                     .filter((s) => s.tier === "required")
                     .map((s) => (
-                      <span key={s.name} className="rounded-full bg-white/10 px-3 py-1 text-sm text-white/60">
+                      <span key={s.name} className="chip chip-off">
                         {s.name} (required)
                       </span>
                     ))}

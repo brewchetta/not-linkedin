@@ -21,10 +21,10 @@ export default function RatingInput({ category, rating, comment }: Props) {
   const descId = `${name}-desc`;
   return (
     // <fieldset> + <legend> group the five radios under one question for screen readers.
-    <fieldset className="rounded-2xl border border-white/10 bg-ink-soft p-5">
+    <fieldset className="panel p-5">
       <legend className="px-2 text-lg font-bold">{category.label}</legend>
       {/* The definition sits right next to the input, so everyone rates the same thing. */}
-      <p id={descId} className="mb-3 text-sm text-white/60">
+      <p id={descId} className="mb-3 text-sm text-muted">
         {category.description}
       </p>
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-describedby={descId}>
@@ -39,14 +39,14 @@ export default function RatingInput({ category, rating, comment }: Props) {
               required
               className="peer sr-only"
             />
-            <span className="block min-w-20 rounded-full border border-white/20 px-4 py-2 text-center text-sm font-semibold transition hover:bg-white/10 peer-checked:border-lime-pop peer-checked:bg-lime-pop peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cyan-glow">
+            <span className="block min-w-20 border-[3px] border-bone px-4 py-2 text-center font-mono text-sm font-bold uppercase tracking-wide transition hover:bg-bone/15 peer-checked:border-acid peer-checked:bg-acid peer-checked:text-ink peer-focus-visible:outline-4 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus">
               {n} · {RATING_WORDS[n - 1]}
             </span>
           </label>
         ))}
       </div>
       {category.hasComment && (
-        <label className="mt-4 block text-sm text-white/70">
+        <label className="mt-4 block text-sm text-muted">
           Explain your {category.label.toLowerCase()} rating (optional)
           <textarea
             name={commentField(category.key)}

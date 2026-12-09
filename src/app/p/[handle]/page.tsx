@@ -45,18 +45,20 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
           <div className="flex flex-wrap items-center gap-6">
             <Avatar url={account.avatar_url} name={c?.name ?? account.display_name} size="lg" />
             <div>
-              <h1>{c?.name ?? account.display_name}</h1>
-              <p>Company · @{account.handle}</p>
+              <h1 className="m-0 text-[clamp(3rem,9vw,7rem)]">{c?.name ?? account.display_name}</h1>
+              <p className="label-mono m-0 mt-3 text-acid">Company / @{account.handle}</p>
             </div>
           </div>
         </IndustryBanner>
-        <dl>
-          {c?.industry && (<><dt>Industry</dt><dd>{c.industry}</dd></>)}
-          {c?.size_range && (<><dt>Size</dt><dd>{c.size_range}</dd></>)}
-          {c?.location && (<><dt>Location</dt><dd>{c.location}</dd></>)}
-          {c?.website && (<><dt>Website</dt><dd>{c.website}</dd></>)}
+        {/* Key facts as a row of labelled blocks. <dl> is the right HTML for label/value pairs; the
+            `div` around each pair is allowed inside it and lets us style them as a unit. */}
+        <dl className="my-8 flex flex-wrap gap-x-10 gap-y-5">
+          {c?.industry && (<div><dt className="label-mono text-muted">Industry</dt><dd className="m-0 text-xl font-bold">{c.industry}</dd></div>)}
+          {c?.size_range && (<div><dt className="label-mono text-muted">Size</dt><dd className="m-0 text-xl font-bold">{c.size_range}</dd></div>)}
+          {c?.location && (<div><dt className="label-mono text-muted">Location</dt><dd className="m-0 text-xl font-bold">{c.location}</dd></div>)}
+          {c?.website && (<div><dt className="label-mono text-muted">Website</dt><dd className="m-0 text-xl font-bold">{c.website}</dd></div>)}
         </dl>
-        {c?.description && <p>{c.description}</p>}
+        {c?.description && <p className="max-w-3xl text-xl leading-snug text-muted">{c.description}</p>}
         {/* The combined 0-100 score (reviews + stock trend + headline sentiment) with its breakdown. */}
         <CompanyScore companyId={account.id} ticker={c?.stock_ticker ?? null} />
         {/* Share price + recent headlines from CNBC, or a "not publicly traded" note.
@@ -71,14 +73,22 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
           justReviewed={reviewed === "1"}
         />
         {listings && listings.length > 0 && (
-          <>
-            <h2>Open positions</h2>
-            <ul>
+          <section aria-labelledby="open-heading" className="my-8">
+            <h2 id="open-heading">Open positions</h2>
+            {/* Each job is a big clickable row; yellow on hover, like a track on a record sleeve. */}
+            <ul className="m-0 list-none border-t-4 border-bone p-0">
               {listings.map((l) => (
-                <li key={l.id}><Link href={`/jobs/${l.id}`}>{l.title}</Link></li>
+                <li key={l.id} className="border-b-4 border-bone">
+                  <Link
+                    href={`/jobs/${l.id}`}
+                    className="block px-2 py-5 font-display text-4xl uppercase leading-none text-bone no-underline transition hover:bg-acid hover:text-ink"
+                  >
+                    {l.title} <span aria-hidden>→</span>
+                  </Link>
+                </li>
               ))}
             </ul>
-          </>
+          </section>
         )}
       </>
     );
@@ -122,51 +132,61 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
         <div className="flex flex-wrap items-center gap-6">
           <Avatar url={account.avatar_url} name={account.display_name} size="lg" />
           <div>
-            <h1>{account.display_name}</h1>
-            <p>
+            <h1 className="m-0 text-[clamp(3rem,9vw,7rem)]">{account.display_name}</h1>
+            <p className="label-mono m-0 mt-3 text-acid">
               @{account.handle}
-              {p?.headline && <> · {p.headline}</>}
-              {p?.industry && <> · {p.industry}</>}
-              {p?.location && <> · {p.location}</>}
+              {p?.headline && <> / {p.headline}</>}
+              {p?.industry && <> / {p.industry}</>}
+              {p?.location && <> / {p.location}</>}
             </p>
           </div>
         </div>
       </IndustryBanner>
 
-      {p?.bio && (<><h2>About</h2><p>{p.bio}</p></>)}
-      {p?.looking_for && (<><h2>Working toward</h2><p>{p.looking_for}</p></>)}
+      {p?.bio && (<><h2>About</h2><p className="max-w-3xl text-xl leading-snug text-muted">{p.bio}</p></>)}
+      {p?.looking_for && (<><h2>Working toward</h2><p className="max-w-3xl text-xl leading-snug text-muted">{p.looking_for}</p></>)}
 
       <h2>Experience</h2>
       {experiences?.length ? (
-        <ul>
+        // Each job is a panel with the title in the display font and dates in the mono label style.
+        <ul className="m-0 grid list-none gap-6 p-0 md:grid-cols-2">
           {experiences.map((e) => (
-            <li key={e.id}>
-              <strong>{e.title}</strong> at {e.company_name} ({e.start_date} – {e.end_date ?? "present"})
-              {e.description && <p>{e.description}</p>}
+            <li key={e.id} className="panel p-5">
+              <p className="m-0 font-display text-3xl uppercase leading-none">{e.title}</p>
+              <p className="label-mono mb-0 mt-2 text-muted">
+                {e.company_name} / {e.start_date} – {e.end_date ?? "present"}
+              </p>
+              {e.description && <p className="mb-0 mt-3 text-muted">{e.description}</p>}
             </li>
           ))}
         </ul>
       ) : (
-        <p>None listed.</p>
+        <p className="text-muted">None listed.</p>
       )}
 
       <h2>Skills</h2>
       {skills?.length ? (
-        <ul>
+        <ul className="m-0 flex list-none flex-wrap gap-2.5 p-0">
           {skills.map((s) => {
             const sk = s.skills as unknown as { id: string; name: string } | null;
-            return sk && <li key={sk.id}>{sk.name}</li>;
+            return sk && <li key={sk.id} className="chip chip-on">{sk.name}</li>;
           })}
         </ul>
       ) : (
-        <p>None listed.</p>
+        <p className="text-muted">None listed.</p>
       )}
 
       <h2>Work preferences</h2>
-      <h3>Likes</h3>
-      <ul>{likes.map((x) => <li key={x.id}>{x.label}</li>)}</ul>
-      <h3>Dislikes</h3>
-      <ul>{dislikes.map((x) => <li key={x.id}>{x.label}</li>)}</ul>
+      {/* Likes are solid yellow chips with a "+", dislikes dashed outlines with a "−": a symbol as well
+          as a style, so the difference never depends on colour alone. */}
+      <h3 className="label-mono mb-3 mt-0 text-base text-muted">Likes</h3>
+      <ul className="m-0 mb-6 flex list-none flex-wrap gap-2.5 p-0">
+        {likes.map((x) => <li key={x.id} className="chip chip-on">+ {x.label}</li>)}
+      </ul>
+      <h3 className="label-mono mb-3 mt-0 text-base text-muted">Dislikes</h3>
+      <ul className="m-0 flex list-none flex-wrap gap-2.5 p-0">
+        {dislikes.map((x) => <li key={x.id} className="chip chip-off">− {x.label}</li>)}
+      </ul>
     </>
   );
 }

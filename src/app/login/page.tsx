@@ -1,9 +1,9 @@
-import Image from "next/image";
 import { signIn } from "../actions";
+import AlbumCover from "../_components/AlbumCover";
 
 // Login page. This is also the de facto front page: the proxy
 // (src/lib/supabase/proxy.ts) redirects every signed-out visitor here, so it
-// carries the welcome message and the globe artwork.
+// carries the welcome message and the album-cover artwork.
 // It's a Server Component: it renders on the server, and the form below posts
 // straight to the `signIn` Server Action, so no client-side JavaScript is needed.
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
@@ -11,101 +11,106 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   // read the `?error=...` message that signIn adds when a login fails.
   const { error } = await searchParams;
   return (
-    // Two columns on large screens (text + form on the left, globe on the right);
-    // a single column on phones. `items-center` vertically centers both sides.
-    <section className="grid items-center gap-12 py-6 lg:grid-cols-2 lg:gap-8 lg:py-12">
-      {/* ---------- Left column: welcome message + login form ---------- */}
-      <div className="order-2 lg:order-1">
-        {/* Huge, heavy headline. `clamp`-style sizing: text-5xl on phones, text-7xl on desktops.
-            The gradient text trick: paint a gradient as the background, then clip it
-            to the letters (`bg-clip-text`) and make the letter color transparent. */}
-        <h1 className="mb-6 text-5xl leading-[0.95] font-black tracking-tight sm:text-6xl lg:text-7xl">
-          Welcome to{" "}
-          <span className="bg-gradient-to-r from-cyan-glow via-white to-lime-pop bg-clip-text text-transparent">
-            NotLinkedIn
-          </span>
-        </h1>
+    <>
+      {/* Two columns on large screens (text + form on the left, the album cover on the right);
+          a single column on phones. `items-start` keeps the left column at the top while the
+          cover sits beside it. `gap-y` only matters when the columns stack. */}
+      <section className="grid items-center gap-x-16 gap-y-14 py-6 lg:grid-cols-2 lg:py-10">
+        {/* ---------- Left column: headline + login form ---------- */}
+        <div>
+          <p className="label-mono mb-5 text-acid">Vol. 1 / The worker-owned job network</p>
 
-        {/* The welcome blurb. Together with the headline above it reads:
-            "Welcome to NotLinkedIn, where you can find networking opportunities
-            for multiple industries across the world." */}
-        <p className="mb-10 max-w-xl text-xl leading-relaxed text-white/75 sm:text-2xl">
-          Where you can find networking opportunities for multiple industries across the world.
-        </p>
+          {/* The headline. Two lines: "Own the" in bone, then "work." on a tilted yellow block
+              (display: inline-block lets the block be rotated, and the ink text on yellow
+              keeps good contrast). Sizes use clamp(): never smaller than the first number,
+              never bigger than the last, and scaling with the screen width in between. */}
+          <h1 className="m-0 font-display leading-[0.88]">
+            <span className="block text-[clamp(3.5rem,10vw,7.5rem)]">Own the</span>
+            <span className="mt-1 inline-block -rotate-2 bg-acid px-3 text-[clamp(4.5rem,13vw,9.5rem)] leading-[0.95] text-ink">
+              work.
+            </span>
+          </h1>
 
-        {/* The login "card": a translucent panel with a soft border. `backdrop-blur`
-            blurs whatever is behind it, a popular modern "frosted glass" look. */}
-        <div className="max-w-md rounded-3xl border border-white/10 bg-white/5 p-8 shadow-2xl shadow-electric/20 backdrop-blur">
-          <h2 className="mb-6 mt-0 text-2xl font-extrabold">Log in</h2>
-
-          {/* `role="alert"` makes screen readers announce the error right away. */}
-          {error && (
-            <p role="alert" className="mb-5 rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-200">
-              {error}
-            </p>
-          )}
-
-          {/* `action={signIn}` hands the form to the Server Action: the browser sends the
-              fields to the server, which checks the password with Supabase. */}
-          <form action={signIn} className="space-y-5">
-            <label className="block text-sm font-semibold text-white/80">
-              Email
-              {/* `w-full` stretches the input to the card's width; the colors,
-                  border and padding come from the base styles in globals.css. */}
-              <input name="email" type="email" required autoComplete="email" className="mt-2 w-full" />
-            </label>
-            <label className="block text-sm font-semibold text-white/80">
-              Password
-              <input name="password" type="password" required autoComplete="current-password" className="mt-2 w-full" />
-            </label>
-            {/* The primary action: big, bright, and it lifts slightly on hover. */}
-            <button
-              type="submit"
-              className="w-full rounded-full bg-lime-pop py-3.5 text-base font-extrabold text-ink transition hover:-translate-y-0.5 hover:bg-white"
-            >
-              Log in
-            </button>
-          </form>
-
-          <p className="mb-0 mt-6 text-sm text-white/70">
-            No account?{" "}
-            <a href="/signup" className="font-bold">
-              Sign up
-            </a>
+          <p className="mt-10 mb-10 max-w-lg text-xl font-semibold leading-snug text-muted">
+            A job network that belongs to the people who do the work. Anonymous company reviews. Skill-based
+            matches. No feed.
           </p>
+
+          {/* The login "card": a bone-bordered black panel with a hard yellow shadow. */}
+          <div className="max-w-md border-4 border-bone bg-ink p-8 shadow-[10px_10px_0_var(--color-acid)]">
+            <h2 className="mb-6 mt-0 text-4xl">Log in</h2>
+
+            {/* `role="alert"` makes screen readers announce the error right away. Red block with
+                ink text: red-on-black is fine for big text, but ink-on-red also passes for small text. */}
+            {error && (
+              <p role="alert" className="mb-5 border-4 border-ink bg-signal px-4 py-3 text-sm font-bold text-ink">
+                {error}
+              </p>
+            )}
+
+            {/* `action={signIn}` hands the form to the Server Action: the browser sends the
+                fields to the server, which checks the password with Supabase. */}
+            <form action={signIn} className="space-y-5">
+              <label className="label-mono block">
+                Email
+                {/* `w-full` stretches the input to the card's width; the colors,
+                    border and padding come from the base styles in globals.css. */}
+                <input name="email" type="email" required autoComplete="email" className="mt-2 w-full text-base normal-case tracking-normal" />
+              </label>
+              <label className="label-mono block">
+                Password
+                <input
+                  name="password"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  className="mt-2 w-full text-base normal-case tracking-normal"
+                />
+              </label>
+              {/* The primary action: yellow block, red hard shadow, presses in on hover. */}
+              <button type="submit" className="btn-punk w-full min-h-14 text-2xl [--shadow:var(--color-signal)]">
+                Log in
+              </button>
+            </form>
+
+            <p className="mb-0 mt-6 font-mono text-sm font-bold uppercase tracking-wide text-muted">
+              No account?{" "}
+              <a href="/signup" className="text-acid">
+                Join the crew
+              </a>
+            </p>
+          </div>
+        </div>
+
+        {/* ---------- Right column: the album cover ---------- */}
+        {/* `order-first` shows the cover ABOVE the text on phones; `lg:order-last` moves it to the
+            right on desktops. The wrapper is tilted a couple of degrees, with a bone border, a hard
+            yellow shadow and two strips of "tape" holding it to the wall (the tape is decoration,
+            so `aria-hidden` hides it from screen readers). */}
+        <div className="relative order-first mx-auto w-full max-w-sm rotate-2 sm:max-w-md lg:order-last lg:max-w-none">
+          <div aria-hidden className="absolute -left-8 -top-5 z-10 h-11 w-36 -rotate-[32deg] bg-acid/90" />
+          <div aria-hidden className="absolute -bottom-3 -right-10 z-10 h-11 w-36 -rotate-[28deg] bg-bone/90" />
+          <AlbumCover className="block h-auto w-full border-[5px] border-bone shadow-[20px_20px_0_var(--color-acid)]" />
+        </div>
+      </section>
+
+      {/* A banner strip across the page, slightly tilted. It holds the text twice and slides
+          left by half its width (see `.animate-marquee` in globals.css), so it loops
+          seamlessly. The second copy is aria-hidden so screen readers don't read it twice.
+          `left-1/2 w-[110vw] -translate-x-1/2` makes it wider than the page column so the
+          tilted ends never show. */}
+      <div className="relative left-1/2 my-14 w-[110vw] -translate-x-1/2 -rotate-1 overflow-hidden border-y-4 border-ink bg-signal">
+        <div className="animate-marquee flex w-max whitespace-nowrap font-display text-4xl uppercase leading-none text-ink">
+          <span className="py-3.5">
+            Worker-owned /// No feed /// Real reviews /// Skill matches /// Nobody here is the product ///
+            Worker-owned /// No feed /// Real reviews /// Skill matches /// Nobody here is the product ///&nbsp;
+          </span>
+          <span aria-hidden className="py-3.5">
+            Worker-owned /// No feed /// Real reviews /// Skill matches /// Nobody here is the product ///
+            Worker-owned /// No feed /// Real reviews /// Skill matches /// Nobody here is the product ///&nbsp;
+          </span>
         </div>
       </div>
-
-      {/* ---------- Right column: the world globe ---------- */}
-      {/* `order-1` shows the globe ABOVE the text on phones; `lg:order-2` moves it to
-          the right on desktops. `aria-hidden` on the decoration tells screen readers
-          to skip the glow and ring (the <Image> below has its own alt text). */}
-      <div className="relative order-1 mx-auto w-full max-w-xs sm:max-w-sm lg:order-2 lg:max-w-none">
-        {/* Soft colored glow behind the globe: a blurred circle in our accent colors. */}
-        <div aria-hidden className="absolute inset-[8%] rounded-full bg-electric/50 blur-3xl" />
-        <div aria-hidden className="absolute inset-[22%] rounded-full bg-cyan-glow/20 blur-3xl" />
-
-        {/* A dashed "orbit" ring that slowly spins (animate-orbit is defined in
-            globals.css). The small lime dot on its edge rides around with it. */}
-        <div aria-hidden className="animate-orbit absolute -inset-[2%] rounded-full border border-dashed border-cyan-glow/30">
-          <span className="absolute left-1/2 top-0 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-lime-pop shadow-[0_0_20px_4px_var(--color-lime-pop)]" />
-        </div>
-
-        {/* The globe itself (public/world-globe.svg, a dot-matrix world map with
-            connecting arcs). `animate-float` bobs it gently up and down.
-            `priority` loads it immediately since it's the main visual on the page.
-            `unoptimized` serves the SVG as-is: SVGs are already vector, so Next's
-            image optimizer has nothing to improve (and it refuses SVGs by default). */}
-        <Image
-          src="/world-globe.svg"
-          alt="A glowing world globe with connections linking cities across the continents"
-          width={600}
-          height={600}
-          priority
-          unoptimized
-          className="animate-float relative w-full drop-shadow-[0_0_60px_rgba(79,70,229,0.55)]"
-        />
-      </div>
-    </section>
+    </>
   );
 }

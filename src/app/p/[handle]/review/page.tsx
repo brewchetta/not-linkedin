@@ -95,13 +95,13 @@ export default async function ReviewCompanyPage({ params, searchParams }: PagePr
     <>
       {back}
       <h1>{existing ? `Edit your review of ${name}` : `Review ${name}`}</h1>
-      <p className="max-w-2xl text-white/70">
+      <p className="max-w-2xl text-muted">
         Reviews are <strong>anonymous</strong>. Readers see only whether you still work there, never your name or your
         job title. Please be honest and fair: describe your own experience.
       </p>
       {typeof error === "string" && (
         // role="alert" makes screen readers announce the problem right away.
-        <p role="alert" className="rounded-xl border border-red-400/40 bg-red-400/10 p-3 text-red-200">
+        <p role="alert" className="alert-punk">
           {error}
         </p>
       )}
@@ -112,7 +112,7 @@ export default async function ReviewCompanyPage({ params, searchParams }: PagePr
 
         {existing ? (
           // When editing, the job can't change (the database function has no such parameter).
-          <p className="text-sm text-white/60">Your job at {name} is already attached to this review.</p>
+          <p className="text-sm text-muted">Your job at {name} is already attached to this review.</p>
         ) : (
           <p>
             <label className="font-semibold">
@@ -164,7 +164,7 @@ export default async function ReviewCompanyPage({ params, searchParams }: PagePr
             Cons
             <textarea name="cons" rows={4} maxLength={MAX_PROS_CONS} defaultValue={existing?.cons ?? ""} placeholder="What could be better?" className="mt-1 block w-full" />
           </label>
-          <small className="text-white/50">Write at least one pro or one con.</small>
+          <small className="text-muted">Write at least one pro or one con.</small>
         </p>
 
         <button type="submit">{existing ? "Save changes" : "Post anonymous review"}</button>
@@ -175,7 +175,7 @@ export default async function ReviewCompanyPage({ params, searchParams }: PagePr
       {existing && (
         <form action={deleteCompanyReview} className="mt-8">
           <input type="hidden" name="company_id" value={account.id} />
-          <button type="submit" className="border border-red-400/60 bg-transparent text-red-300">
+          <button type="submit" className="btn-punk btn-ghost min-h-11 text-lg [--shadow:var(--color-signal)]">
             Delete my review
           </button>
         </form>

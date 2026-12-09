@@ -67,7 +67,7 @@ export default function ScreeningChat({
   }
 
   return (
-    <div className="rounded-2xl border border-white/15 bg-ink-soft p-4 sm:p-6">
+    <div className="panel p-4 sm:p-6">
       {/* aria-live makes screen readers announce new messages as they arrive. */}
       <div role="log" aria-live="polite" className="max-h-[28rem] space-y-4 overflow-y-auto pr-1">
         {messages.map((m, i) => (
@@ -76,8 +76,8 @@ export default function ScreeningChat({
                 so nothing a candidate or the model writes can inject HTML. */}
             <p
               className={
-                "m-0 max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-relaxed " +
-                (m.role === "user" ? "bg-lime-pop text-ink" : "bg-white/10 text-white")
+                "m-0 max-w-[85%] whitespace-pre-wrap px-4 py-3 text-sm leading-relaxed " +
+                (m.role === "user" ? "bg-acid text-ink" : "border-2 border-bone bg-ink text-bone")
               }
             >
               <span className="sr-only">{m.role === "user" ? "You: " : "Screening assistant: "}</span>
@@ -85,18 +85,18 @@ export default function ScreeningChat({
             </p>
           </div>
         ))}
-        {pending && <p className="m-0 text-sm text-white/60">The assistant is typing&hellip;</p>}
+        {pending && <p className="m-0 text-sm text-muted">The assistant is typing&hellip;</p>}
         <div ref={bottomRef} />
       </div>
 
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-300">
+        <p role="alert" className="mt-3 text-sm text-signal">
           {error}
         </p>
       )}
 
       {done ? (
-        <p className="mb-0 mt-4 text-sm text-white/70">This interview is complete. Thank you for your time.</p>
+        <p className="mb-0 mt-4 text-sm text-muted">This interview is complete. Thank you for your time.</p>
       ) : (
         <form onSubmit={send} className="mt-4 flex flex-col gap-2">
           <label htmlFor="screening-answer" className="sr-only">
@@ -112,7 +112,7 @@ export default function ScreeningChat({
             placeholder="Type your answer…"
           />
           <div className="flex items-center justify-between gap-3">
-            <span className="text-xs text-white/50">
+            <span className="text-xs text-muted">
               {draft.length}/{MAX_MESSAGE_LENGTH}
             </span>
             <button type="submit" disabled={pending || !draft.trim()} className="disabled:opacity-50">

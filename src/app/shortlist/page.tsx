@@ -49,7 +49,7 @@ export default async function ShortlistPage() {
   const renderEntry = (e: (typeof rows)[number]) => {
     const person = personById.get(e.candidate_id);
     return (
-      <li key={e.id} className="list-none rounded-2xl border border-white/15 bg-ink-soft p-5">
+      <li key={e.id} className="list-none panel p-5">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
             <Avatar url={person?.avatar_url} name={person?.display_name ?? "Candidate"} size="sm" />
@@ -57,19 +57,19 @@ export default async function ShortlistPage() {
               <Link href={`/jobs/${e.job_id}/screening/${e.session_id}`} className="text-lg font-bold">
                 {person?.display_name ?? "Candidate"}
               </Link>
-              <p className="m-0 text-sm text-white/70">For: {titleById.get(e.job_id) ?? "a job"}</p>
+              <p className="m-0 text-sm text-muted">For: {titleById.get(e.job_id) ?? "a job"}</p>
             </div>
           </div>
           <span
             className={
-              "shrink-0 rounded-full px-3 py-1 text-sm font-bold " +
-              (e.status === "dismissed" ? "bg-white/10 text-white/60" : "bg-lime-pop text-ink")
+              "tag shrink-0 " +
+              (e.status === "dismissed" ? "tag-quiet" : "")
             }
           >
             {e.status === "flagged" ? "Recommended" : e.status === "shortlisted" ? "Shortlisted" : "Dismissed"}
           </span>
         </div>
-        <p className="mt-3 text-sm text-white/80">{e.reasoning}</p>
+        <p className="mt-3 text-sm text-muted">{e.reasoning}</p>
         <div className="flex gap-3">
           {(["shortlisted", "dismissed"] as const).map((status) => (
             <form key={status} action={setShortlistStatus}>
@@ -78,7 +78,7 @@ export default async function ShortlistPage() {
               <button
                 type="submit"
                 disabled={e.status === status}
-                className={status === "dismissed" ? "border border-white/25 bg-transparent text-white hover:bg-white/10" : ""}
+                className={status === "dismissed" ? "btn-punk btn-ghost min-h-11 text-lg" : "btn-punk min-h-11 text-lg"}
               >
                 {status === "shortlisted" ? "Shortlist" : "Dismiss"}
               </button>
@@ -92,7 +92,7 @@ export default async function ShortlistPage() {
   return (
     <>
       <h1>Shortlist</h1>
-      <p className="text-sm text-white/60">
+      <p className="text-sm text-muted">
         Candidates the screening assistant recommended after interviewing them. A recommendation is not a hiring
         decision: open each one to read the full conversation first.
       </p>

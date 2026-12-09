@@ -17,6 +17,17 @@ import { perAccountBudget } from "@/lib/api-limits";
 // (MatchResult.score can be null, but we only keep jobs that have a real score here).
 type Scored = { job: JobWithDescription; match: MatchResult; score: number };
 
+// The colours of a card's percentage block, by how good the match is: 70%+ yellow, 40%+ bone,
+// anything lower a black block with a bone outline. Ink text on yellow/bone and bone text on
+// black all pass contrast. (Pure decoration of a number the page also prints, so nothing is
+// lost if someone can't tell the colours apart.) The class names are written out in full
+// because Tailwind only generates classes it can find as complete strings in the source.
+function scoreBlock(score: number): string {
+  if (score >= 70) return "bg-acid text-ink";
+  if (score >= 40) return "bg-bone text-ink";
+  return "border-4 border-bone bg-ink text-bone";
+}
+
 export default async function MatchesPage({ searchParams }: PageProps<"/matches">) {
   // In Next.js 16, searchParams is a Promise, so we `await` it.
   const sp = await searchParams;
@@ -98,15 +109,25 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
 
   return (
     <>
-      <h1>Job matches</h1>
-      <p>
-        Postings ranked by how much of what the job asks for you already have. Skills a posting calls
-        &ldquo;required&rdquo; count more than &ldquo;nice to have&rdquo; ones.
-      </p>
+      {/* The page header is a full-width red poster block with a giant headline. The negative
+          margins (-mx-6 -mt-8) pull it out to the edges of the page column, cancelling the
+          padding the layout adds around <main>; the same px-6 puts the text back in line. */}
+      <section className="-mx-6 -mt-8 mb-12 border-b-[6px] border-ink bg-signal px-6 py-14 text-ink">
+        <p className="label-mono mb-4">Ranked by how much of the job you already cover</p>
+        <h1 className="m-0 text-[clamp(4rem,13vw,10rem)] leading-[0.85]">
+          Job
+          <br />
+          matches
+        </h1>
+        <p className="mb-0 mt-8 max-w-xl text-xl font-semibold leading-snug">
+          No vibes. Postings are ranked by how much of what the job asks for you already have. Skills a posting calls
+          &ldquo;required&rdquo; count more than &ldquo;nice to have&rdquo; ones.
+        </p>
+      </section>
 
       {skills.length === 0 ? (
         // Nothing to match against yet: point the person at the profile editor.
-        <p>
+        <p className="max-w-xl text-lg">
           You haven&apos;t added any skills yet. <Link href="/profile/edit">Add some on your profile</Link> and we&apos;ll
           match them to open jobs.
         </p>
@@ -114,9 +135,14 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
         <>
           {/* A plain GET form: submitting puts the text in the URL as ?q=..., which
               this page reads back above. No JavaScript needed. */}
-          <form>
-            <input name="q" defaultValue={q} placeholder="Job title, e.g. designer" />{" "}
-            <button type="submit">Search jobs</button>
+          <form className="flex flex-wrap items-center gap-4">
+            <label htmlFor="job-search" className="sr-only">
+              Job title
+            </label>
+            <input id="job-search" name="q" defaultValue={q} placeholder="Job title, e.g. designer" className="min-w-64 flex-1" />
+            <button type="submit" className="btn-punk [--shadow:var(--color-signal)]">
+              Search jobs
+            </button>
           </form>
 
           {searchedTooOften && (
@@ -127,49 +153,63 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
           )}
           {jobs && scored.length + unscored.length === 0 && <p>No postings found. Try a different search.</p>}
 
-          <ul className="mt-6 space-y-4">
-            {scored.map(({ job, match, score }) => (
-              <li key={job.id} className="list-none rounded-2xl border border-white/15 bg-ink-soft p-5">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <a href={job.url} target="_blank" rel="noopener noreferrer" className="text-lg font-bold">
-                      {job.title}
-                    </a>
-                    <p className="m-0 text-sm text-white/70">
-                      {job.company}
-                      {job.locations.length > 0 && ` · ${job.locations.join(", ")}`}
-                      {job.salary && ` · ${job.salary}`}
-                    </p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-lime-pop px-3 py-1 text-sm font-bold text-ink">
-                    {score}% match
+          {/* One card per job, best match first. Each card is a row: a big percentage "block" on
+              the left (yellow for strong matches, bone for middling, outlined for weak ones) and the
+              job details on the right. On hover the card lifts and a yellow hard shadow appears. */}
+          <ul className="mt-10 space-y-10 p-0">
+            {scored.map(({ job, match, score }, i) => (
+              <li
+                key={job.id}
+                className="flex list-none flex-wrap gap-x-9 gap-y-6 border-4 border-bone bg-ink p-6 transition hover:-translate-x-1 hover:-translate-y-1 hover:shadow-[12px_12px_0_var(--color-acid)] sm:p-8"
+              >
+                <div className={`flex w-full flex-col justify-between gap-3 p-4 sm:w-48 ${scoreBlock(score)}`}>
+                  {/* `i + 1` is the rank, because the list is already sorted best first. */}
+                  <span className="label-mono">#{i + 1} match</span>
+                  <span className="font-display text-[6.5rem] leading-[0.9]">
+                    {score}
+                    <span className="text-5xl">%</span>
                   </span>
                 </div>
-                {/* The JOB's skills, most important first: ones you have are green with a
-                    check; ones you lack are grey. "required" is spelled out so you can see
-                    which gaps matter most. */}
-                <p className="mt-3 flex flex-wrap gap-2">
-                  {match.covered.map((s) => (
-                    <span key={s.name} className="rounded-full bg-lime-pop/20 px-3 py-1 text-sm text-lime-pop">
-                      ✓ {s.name}
-                      {s.tier === "required" && " (required)"}
-                    </span>
-                  ))}
-                  {match.missing.map((s) => (
-                    <span key={s.name} className="rounded-full bg-white/10 px-3 py-1 text-sm text-white/60">
-                      {s.name}
-                      {s.tier === "required" && " (required)"}
-                      {s.tier === "preferred" && " (nice to have)"}
-                    </span>
-                  ))}
-                </p>
-                {job.applyUrl && (
-                  <p className="m-0 mt-2 text-sm">
-                    <a href={job.applyUrl} target="_blank" rel="noopener noreferrer">
+                <div className="min-w-0 flex-1 basis-80">
+                  <h2 className="m-0 text-[clamp(2.25rem,4.6vw,3.75rem)] leading-none">
+                    <a href={job.url} target="_blank" rel="noopener noreferrer" className="text-bone no-underline hover:text-acid">
+                      {job.title}
+                    </a>
+                  </h2>
+                  <p className="label-mono mb-0 mt-3 text-muted">
+                    {job.company}
+                    {job.locations.length > 0 && ` / ${job.locations.join(", ")}`}
+                    {job.salary && ` / ${job.salary}`}
+                  </p>
+                  {/* The JOB's skills, most important first: ones you have are solid yellow with a
+                      check; ones you lack are dashed outlines. "required" is spelled out in words (not
+                      only by style) so you can see which gaps matter most. */}
+                  <p className="mb-6 mt-5 flex flex-wrap gap-2.5">
+                    {match.covered.map((s) => (
+                      <span key={s.name} className="chip chip-on">
+                        ✓ {s.name}
+                        {s.tier === "required" && " (required)"}
+                      </span>
+                    ))}
+                    {match.missing.map((s) => (
+                      <span key={s.name} className="chip chip-off">
+                        {s.name}
+                        {s.tier === "required" && " (required)"}
+                        {s.tier === "preferred" && " (nice to have)"}
+                      </span>
+                    ))}
+                  </p>
+                  {job.applyUrl && (
+                    <a
+                      href={job.applyUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-punk [--shadow:var(--color-signal)]"
+                    >
                       Apply →
                     </a>
-                  </p>
-                )}
+                  )}
+                </div>
               </li>
             ))}
           </ul>
