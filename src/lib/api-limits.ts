@@ -46,6 +46,11 @@ export const SHARED_BUDGETS = {
   unsplashRequests: { key: "unsplash-requests", limit: 40, windowSeconds: HOUR },
   // Individual requests to JobYap (a free API with no published limit; stay polite).
   jobyapRequests: { key: "jobyap-requests", limit: 600, windowSeconds: HOUR },
+  // Emails asking Supabase to send a sign-in code ("Email me a code"). Hosted Supabase's own
+  // email sender allows only a handful per hour, and a real SMTP provider has a quota and
+  // reputation to protect, so this is a cap on that quota AND on someone using us to flood
+  // inboxes. 100 an hour is generous for real sign-ins; raise it when real traffic needs it.
+  emailsSent: { key: "emails-sent", limit: 100, windowSeconds: HOUR },
 } satisfies Record<string, BudgetSpec>;
 
 // ---------- Per-account budgets ----------

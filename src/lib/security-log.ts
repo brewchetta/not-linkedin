@@ -31,6 +31,12 @@ export const SECURITY_EVENT_TYPES = {
   "auth.signup_failed": "info",
   "auth.signup_rate_limited": "warn",
   "auth.signout": "info",
+  // "Email me a code" (email one-time password) login. Only the email's fingerprint
+  // (email_hash) is ever logged, never the address or the code. A successful code login is
+  // logged as `auth.signin_succeeded` with details.method = "email_code".
+  "auth.otp_sent": "info",
+  "auth.otp_failed": "warn",
+  "auth.otp_rate_limited": "warn",
   // A signed-in user tried something they aren't allowed to do (or that affected nothing).
   "access.denied": "warn",
   // A whole-app budget for an outside service is used up (see src/lib/api-limits.ts).
@@ -129,6 +135,7 @@ const FORBIDDEN_KEY_WORDS = [
   "key",
   "email",
   "ip",
+  "otp", // one-time passwords / sign-in codes (a key like "otp_code" or "otpToken")
   "seeking", // people.is_job_seeking (privacy rule in CLAUDE.md)
   "matches", // people.open_to_matches
   "reviewer",
@@ -210,6 +217,11 @@ export function formatLogLine(record: SecurityEventRecord): string {
 // "signin:ip:<ip address>" (sign-in limits). We keep only the first part ("family"), so the
 // log never copies an IP address or email fingerprint out of a key.
 const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening"]);
+
+// Budget families whose refusals src/app/actions.ts logs ITSELF (as `auth.*_rate_limited`
+// events, with proper fingerprints), so the generic logging in src/lib/api-budget.ts skips
+// them. Their keys contain an email fingerprint or an IP address.
+export const AUTH_BUDGET_FAMILIES = new Set(["signin", "signup", "otp-send", "otp-verify"]);
 export function describeBudgetKey(key: string): { family: string; shared: boolean; accountId: string | null } {
   const [family, ...rest] = key.split(":");
   const remainder = rest.join(":");

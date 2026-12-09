@@ -163,6 +163,7 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
       ["fec-requests", 800, 3600],
       ["unsplash-requests", 40, 3600],
       ["jobyap-requests", 600, 3600],
+      ["emails-sent", 100, 3600],
     ]);
   });
 
@@ -180,6 +181,11 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
     assert.deepEqual(own(perAccountBudget.jobSearch), [30, 3600]); // job searches per hour
     assert.deepEqual(own(perAccountBudget.screening), [40, 3600]); // interview messages per hour
     assert.deepEqual(own(perAccountBudget.companySettings), [5, 86_400]); // ticker/industry changes per DAY
+  });
+
+  it("the email cap for sign-in codes is 100 an hour, leaving room under a typical SMTP provider's hourly quota", () => {
+    assert.equal(SHARED_BUDGETS.emailsSent.limit, 100);
+    assert.equal(SHARED_BUDGETS.emailsSent.windowSeconds, 3600);
   });
 
   it("a per-account limit is lower than the shared one it draws from (one account can't use up everyone's share)", () => {

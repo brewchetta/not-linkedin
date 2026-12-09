@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { signIn } from "../actions";
+import { sendLoginCode } from "../otp-actions";
 
 // Login page. This is also the de facto front page: the proxy
 // (src/lib/supabase/proxy.ts) redirects every signed-out visitor here, so it
@@ -66,6 +67,26 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
               Log in
             </button>
           </form>
+
+          {/* The alternative login: a one-time code by email. Only works for accounts that already
+              exist (sendLoginCode never creates one) and the next page says the same thing whether
+              or not the email has an account. The password form above is unchanged. */}
+          <div className="mt-8 border-t border-white/10 pt-6">
+            <h3 className="mb-1 mt-0 text-lg font-extrabold">Or get a one-time code</h3>
+            <p className="mb-4 mt-0 text-sm text-white/70">We&apos;ll email you a code instead of using your password.</p>
+            <form action={sendLoginCode} className="space-y-4">
+              <label className="block text-sm font-semibold text-white/80">
+                Email
+                <input name="email" type="email" required autoComplete="email" className="mt-2 w-full" />
+              </label>
+              <button
+                type="submit"
+                className="w-full rounded-full border border-white/30 py-3 text-base font-extrabold text-white transition hover:-translate-y-0.5 hover:border-lime-pop hover:text-lime-pop"
+              >
+                Email me a code
+              </button>
+            </form>
+          </div>
 
           <p className="mb-0 mt-6 text-sm text-white/70">
             No account?{" "}

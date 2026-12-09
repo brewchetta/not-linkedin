@@ -173,6 +173,14 @@ an IDOR).
     `get_match_candidates` as a person) show up as events in the dev-server stdout JSON lines, and
     that none of them contains a raw email, IP, password, query string or the reviewed company.
     Note which alert rules your test traffic should have triggered (do NOT flood to trigger them).
+    Also cover the **email sign-in code flow** ("Email me a code": `signInWithOtp` / `verifyOtp` with
+    `type: "email"`, `src/app/otp-actions.ts`, `/login/verify`, migration 0018): check the page after
+    "Email me a code" reads the same for a registered and an unregistered email (no account-existence
+    oracle), that the email is only in the httpOnly `otp_email` cookie and never in a URL, that
+    `/login/verify` without the cookie bounces to `/login`, and that `auth.otp_*` events carry no raw
+    email or code. Do NOT guess codes (no brute-forcing): note the limits by reading
+    `otpSendBudgets` / `otpVerifyBudgets` instead. Report, as expected context rather than a new bug,
+    that the public Supabase Auth API can be called directly without our budgets.
 15. **Denial of service (analysis only).** Unbounded queries/pagination, huge request bodies vs. the 3 MB cap,
     regex catastrophic backtracking in `match.ts`/`tracer.ts`/`cnbc.ts`/`fec.ts` parsers (benchmark a single
     pathological input locally in a scratch script), missing rate limits on auth/search. Do not run
