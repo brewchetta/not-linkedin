@@ -38,6 +38,10 @@ export const SHARED_BUDGETS = {
   // counter from the headline one above on purpose: a busy interview day must not switch off
   // headline scoring, and the other way round. Each call costs real money.
   screeningCalls: { key: "screening-calls", limit: 300, windowSeconds: HOUR },
+  // Claude calls for the site chatbot (the pirate in the chat bubble). One chat message can make
+  // several calls (it asks for a look-up, then answers), so every CALL is counted, not every
+  // message. Its own counter again, so chat traffic can't switch off screening or headline scoring.
+  chatCalls: { key: "chat-calls", limit: 600, windowSeconds: HOUR },
   // Individual requests to the FEC. Its API key allows 1,000 per hour in total. (Only used by
   // the campaign-finance card on branch feature/company-political-giving; kept here so all
   // the numbers stay in one place.)
@@ -58,6 +62,10 @@ export const perAccountBudget = {
   // Messages one person may send to the screening assistant per hour. A full interview is at
   // most MAX_USER_TURNS (12) messages, so this allows a few interviews but not endless chatting.
   screening: (id: string): BudgetSpec => ({ key: `screening:${id}`, limit: 40, windowSeconds: HOUR }),
+  // Messages one signed-in user may send to the site chatbot per hour. At most MAX_TOOL_ROUNDS + 1
+  // (5) Claude calls each, so one account can cause at most 150 calls an hour: a quarter of the
+  // shared chat budget above.
+  chat: (id: string): BudgetSpec => ({ key: `chat:${id}`, limit: 30, windowSeconds: HOUR }),
   // How many times a COMPANY may change the settings that trigger outside requests (stock
   // ticker, industry) per day. Saving the profile WITHOUT changing them is free.
   companySettings: (id: string): BudgetSpec => ({ key: `company-settings:${id}`, limit: 5, windowSeconds: DAY }),
