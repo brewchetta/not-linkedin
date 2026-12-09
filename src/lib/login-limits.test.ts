@@ -178,7 +178,7 @@ describe("sign-in code attacks against the real counter", () => {
   const attempt = (budget: MemoryBudget, specs: BudgetSpec[], now: number) => takeAll(specs, (spec) => budget.take(spec, 1, now));
 
   it("guessing one email's code is stopped after 10 tries, even from a new IP each time", async () => {
-    // 6 digits = 1,000,000 codes; 10 guesses in 15 minutes is a 10 / 1,000,000 = 0.001% chance per window.
+    // 8 digits = 100,000,000 codes; 10 guesses in 15 minutes is a 10 / 100,000,000 = 0.00001% chance per window.
     const b = new MemoryBudget();
     let allowed = 0;
     for (let i = 0; i < 40; i++) if (await attempt(b, otpVerifyBudgets("ada@example.com", `203.0.113.${i}`), i * 1000)) allowed++;

@@ -2,9 +2,9 @@
 //
 // THE FEATURE IN ONE PARAGRAPH
 // Besides email + password, an EXISTING account can sign in by asking for a one-time code: we
-// email a 6-digit code (Supabase Auth sends it, see supabase/config.jsonc and
-// supabase/templates/magic_link.html) and the person types it on our page. Nobody can CREATE an
-// account this way (the action sends `shouldCreateUser: false`), and the page says the same
+// email an 8-digit code (Supabase Auth makes and checks it, our server emails it through
+// Resend, see src/lib/login-email.ts) and the person types it on our page. Nobody can CREATE an
+// account this way (the action first asks whether the email has one, migration 0019), and the page says the same
 // thing whether or not the email has an account, so it can't be used to find out who is
 // registered. The Server Actions are in src/app/otp-actions.ts; this file holds the small pure
 // rules they share.
@@ -44,12 +44,13 @@ export function maskEmail(email: string | null | undefined): string {
 // ---------- The code ----------
 
 // Supabase's `auth.email.otp_length` (supabase/config.jsonc) and the hosted project's setting
-// decide how long codes are; ours are 6 digits. If it is changed there, change it here too (it
+// decide how long codes are; ours are 8 digits (the hosted project's default, and 100 million values are
+// much harder to guess than a million). If it is changed there, change it here too (it
 // only decides what we accept before asking Supabase, so a mistyped code doesn't cost a verify
 // attempt). src/lib/otp.test.ts checks this against the config file.
-export const OTP_CODE_LENGTH = 6;
+export const OTP_CODE_LENGTH = 8;
 
-// Cleans a typed code ("123 456" -> "123456"). Returns null unless it is exactly
+// Cleans a typed code ("1234 5678" -> "12345678"). Returns null unless it is exactly
 // OTP_CODE_LENGTH digits.
 export function normalizeOtpCode(input: string): string | null {
   const code = (input ?? "").replace(/\s+/g, "");
