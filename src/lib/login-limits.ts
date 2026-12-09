@@ -89,3 +89,31 @@ export function signUpBudgets(email: string, ip: string | null): BudgetSpec[] {
   if (ip) specs.push({ key: `signup:ip:${ip}`, limit: 10, windowSeconds: HOUR });
   return specs;
 }
+
+// ---------- "Email me a code" (email one-time password) logins ----------
+// Two different attacks need two different families of budgets:
+//   SENDING a code costs us an email (our email provider has a sending quota, and a bad actor
+//   could also flood one person's inbox), so the limits are low, and the caller ALSO takes a
+//   whole-app cap (SHARED_BUDGETS.emailsSent in api-limits.ts).
+//   CHECKING a code is where guessing happens: a code has only a million possible values, so
+//   we allow just a handful of tries per email. Supabase's own limits can't do this job for us:
+//   they see our server's single IP (the same reason as the sign-in limits above).
+//
+// `email` is what normalizeOtpEmail returned (trimmed, lower-case); only its fingerprint goes
+// into a key (emailKey above). As with sign-in, a budget that needs the IP is left out when the
+// IP is unknown, but the per-email one always applies, because it must not depend on a header
+// anyone can fake.
+// The families are "otp-send" and "otp-verify" (the part before the first ":"). They are
+// listed in AUTH_BUDGET_FAMILIES (src/lib/security-log.ts) so refusals are logged by the action,
+// with fingerprints, instead of by the generic budget code.
+export function otpSendBudgets(email: string, ip: string | null): BudgetSpec[] {
+  const specs: BudgetSpec[] = [{ key: `otp-send:email:${emailKey(email)}`, limit: 5, windowSeconds: HOUR }];
+  if (ip) specs.push({ key: `otp-send:ip:${ip}`, limit: 10, windowSeconds: HOUR });
+  return specs;
+}
+
+export function otpVerifyBudgets(email: string, ip: string | null): BudgetSpec[] {
+  const specs: BudgetSpec[] = [{ key: `otp-verify:email:${emailKey(email)}`, limit: 10, windowSeconds: 15 * MINUTE }];
+  if (ip) specs.push({ key: `otp-verify:ip:${ip}`, limit: 40, windowSeconds: 15 * MINUTE });
+  return specs;
+}

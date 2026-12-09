@@ -213,6 +213,7 @@ describe("the local stack", () => {
     ["0016_screening_chats", "screening_sessions"],
     ["0016_screening_chats", "screening_messages"],
     ["0016_screening_chats", "shortlist_entries"],
+    ["0017_chat_messages", "chat_messages"],
   ];
 
   it("has the tables of every migration (so every migration applied)", async () => {
@@ -234,7 +235,7 @@ describe("the local stack", () => {
     assert.ok(buckets.some((b) => b.id === "avatars"), `buckets: ${buckets.map((b) => b.id).join(", ")}`);
   });
 
-  it("has the nine starting alert rules from migration 0015", async () => {
+  it("has the starting alert rules from migrations 0015 (nine) and 0018 (three sign-in-code rules)", async () => {
     // The names come from the migration. (Rules can be added or tuned later, so the check is "these are present".)
     const expected = [
       "access_denied_spike",
@@ -243,6 +244,9 @@ describe("the local stack", () => {
       "budget_exhausted",
       "candidate_harvest",
       "company_mapping_churn",
+      "otp_brute_force_account",
+      "otp_brute_force_source",
+      "otp_send_flood",
       "outside_api_failures",
       "server_error_spike",
       "signup_burst",

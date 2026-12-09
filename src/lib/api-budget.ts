@@ -11,7 +11,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { MemoryBudget, isMissingFunctionError, takeAll, type BudgetSpec } from "@/lib/api-limits";
 import { logSecurityEvent } from "@/lib/security-events";
-import { describeBudgetKey } from "@/lib/security-log";
+import { AUTH_BUDGET_FAMILIES, describeBudgetKey } from "@/lib/security-log";
 
 // Used when the database version isn't available (see MemoryBudget for the trade-offs).
 const memory = new MemoryBudget();
@@ -52,12 +52,13 @@ async function askBudget(spec: BudgetSpec, cost: number): Promise<"yes" | "no" |
 // so no feature can forget to log them.
 //
 // Privacy: budget keys can contain an IP address or an email fingerprint (the sign-in
-// limits), so we log only the key's first part ("family"), see describeBudgetKey. Sign-in and
-// sign-up refusals are skipped here: src/app/actions.ts logs those itself as
-// `auth.signin_rate_limited` / `auth.signup_rate_limited`, with proper fingerprints.
+// limits), so we log only the key's first part ("family"), see describeBudgetKey. Sign-in,
+// sign-up and text-code (OTP) refusals are skipped here (AUTH_BUDGET_FAMILIES): src/app/actions.ts
+// logs those itself as `auth.signin_rate_limited`, `auth.signup_rate_limited` or
+// `auth.otp_rate_limited`, with proper fingerprints.
 async function logRefusal(spec: BudgetSpec, answer: "no" | "error"): Promise<void> {
   const { family, shared, accountId } = describeBudgetKey(spec.key);
-  if (family === "signin" || family === "signup") return;
+  if (AUTH_BUDGET_FAMILIES.has(family)) return;
   await logSecurityEvent({
     type: shared ? "budget.shared_exhausted" : "budget.account_limited",
     actorId: accountId,

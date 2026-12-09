@@ -6,7 +6,8 @@
 // database counter to it), not a copy written for the test, so they can't drift apart.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { clientIp, emailKey, signInBudgets, signUpBudgets } from "./login-limits.ts";
+import { clientIp, emailKey, otpSendBudgets, otpVerifyBudgets, signInBudgets, signUpBudgets } from "./login-limits.ts";
+import { normalizeOtpEmail } from "./otp.ts";
 import { MemoryBudget, takeAll, type BudgetSpec } from "./api-limits.ts";
 
 describe("clientIp", () => {
@@ -129,6 +130,92 @@ describe("signUpBudgets", () => {
     assert.deepEqual(signUpBudgets("ada@example.com", null).map((s) => s.key.split(":")[1]), ["email"]);
     assert.deepEqual(signUpBudgets("", "203.0.113.7").map((s) => s.key.split(":")[1]), ["ip"]);
     assert.deepEqual(signUpBudgets("", null), []);
+  });
+});
+
+describe("otpSendBudgets", () => {
+  it("has two limits: per email (5 per hour) and per IP (10 per hour)", () => {
+    const who = emailKey("ada@example.com");
+    assert.deepEqual(otpSendBudgets("ada@example.com", "203.0.113.7"), [
+      { key: `otp-send:email:${who}`, limit: 5, windowSeconds: 3600 },
+      { key: "otp-send:ip:203.0.113.7", limit: 10, windowSeconds: 3600 },
+    ]);
+  });
+
+  it("without a known IP the per-email limit still applies (it must not depend on a header anyone can fake)", () => {
+    assert.deepEqual(otpSendBudgets("ada@example.com", null).map((s) => s.key.split(":")[1]), ["email"]);
+  });
+
+  it("never puts the email in a key, only its fingerprint", () => {
+    for (const spec of otpSendBudgets("ada@example.com", "203.0.113.7")) assert.ok(!spec.key.includes("ada"), spec.key);
+  });
+});
+
+describe("otpVerifyBudgets", () => {
+  it("has two limits: per email (10 per 15 minutes) and per IP (40 per 15 minutes)", () => {
+    const who = emailKey("ada@example.com");
+    assert.deepEqual(otpVerifyBudgets("ada@example.com", "203.0.113.7"), [
+      { key: `otp-verify:email:${who}`, limit: 10, windowSeconds: 900 },
+      { key: "otp-verify:ip:203.0.113.7", limit: 40, windowSeconds: 900 },
+    ]);
+  });
+
+  it("without a known IP the per-email limit still applies", () => {
+    assert.deepEqual(otpVerifyBudgets("ada@example.com", null).map((s) => s.key.split(":")[1]), ["email"]);
+  });
+
+  it("sending, checking and password sign-in use separate counters (one can't block or refill another)", () => {
+    const keys = [
+      ...otpSendBudgets("ada@example.com", "1.2.3.4"),
+      ...otpVerifyBudgets("ada@example.com", "1.2.3.4"),
+      ...signInBudgets("ada@example.com", "1.2.3.4"),
+    ].map((s) => s.key);
+    assert.equal(new Set(keys).size, 7); // 2 + 2 + 3
+  });
+});
+
+describe("sign-in code attacks against the real counter", () => {
+  const attempt = (budget: MemoryBudget, specs: BudgetSpec[], now: number) => takeAll(specs, (spec) => budget.take(spec, 1, now));
+
+  it("guessing one email's code is stopped after 10 tries, even from a new IP each time", async () => {
+    // 6 digits = 1,000,000 codes; 10 guesses in 15 minutes is a 10 / 1,000,000 = 0.001% chance per window.
+    const b = new MemoryBudget();
+    let allowed = 0;
+    for (let i = 0; i < 40; i++) if (await attempt(b, otpVerifyBudgets("ada@example.com", `203.0.113.${i}`), i * 1000)) allowed++;
+    assert.equal(allowed, 10); // the per-email limit
+  });
+
+  it("trying many emails from one IP is stopped at 40 by the per-IP limit", async () => {
+    const b = new MemoryBudget();
+    let allowed = 0;
+    for (let i = 0; i < 100; i++) if (await attempt(b, otpVerifyBudgets(`u${i}@example.com`, "203.0.113.7"), i * 1000)) allowed++;
+    assert.equal(allowed, 40);
+  });
+
+  it("asking for emails is stopped at 5 per address per hour, so one victim's inbox can't be flooded", async () => {
+    const b = new MemoryBudget();
+    let allowed = 0;
+    for (let i = 0; i < 30; i++) if (await attempt(b, otpSendBudgets("ada@example.com", `203.0.113.${i}`), i * 1000)) allowed++;
+    assert.equal(allowed, 5);
+  });
+
+  it("one IP asking for emails to many addresses is stopped at 10 per hour", async () => {
+    const b = new MemoryBudget();
+    let allowed = 0;
+    for (let i = 0; i < 30; i++) if (await attempt(b, otpSendBudgets(`u${i}@example.com`, "203.0.113.7"), i * 1000)) allowed++;
+    assert.equal(allowed, 10);
+  });
+
+  it("differently typed spellings of one address share one budget (after normalizeOtpEmail)", async () => {
+    const b = new MemoryBudget();
+    const spellings = ["ada@example.com", "ADA@example.com", "  Ada@Example.com ", "ada@EXAMPLE.COM", "aDa@example.com", "ADA@EXAMPLE.COM"];
+    let allowed = 0;
+    for (const [i, spelling] of spellings.entries()) {
+      const email = normalizeOtpEmail(spelling);
+      assert.ok(email, spelling);
+      if (await attempt(b, otpSendBudgets(email, `203.0.113.${i}`), i * 1000)) allowed++;
+    }
+    assert.equal(allowed, 5); // the 6th spelling is refused: same address
   });
 });
 

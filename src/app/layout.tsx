@@ -7,6 +7,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "./actions";
 import Avatar from "./_components/Avatar";
+import ChatWidget from "./_components/ChatWidget";
 // Importing the global stylesheet here (in the root layout) applies it to every
 // page. It contains the Tailwind import, our colors and the base styles.
 import "./globals.css";
@@ -112,6 +113,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             as on <body>: on a phone the crooked stickers, tape and the banner strip poke past the
             screen edge, and body's clip alone doesn't stop the browser from adding a sideways scrollbar. */}
         <main className="mx-auto w-full max-w-6xl overflow-x-clip px-6 pb-16 pt-8">{children}</main>
+        {/* The pirate chat bubble: only for signed-in users. The Server Actions behind it check
+            the login again, so hiding it here is a convenience, not the protection. */}
+        {data.user && <ChatWidget />}
       </body>
     </html>
   );

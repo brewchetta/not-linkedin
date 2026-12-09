@@ -475,3 +475,16 @@ body {
     animation: none;
   }
 }
+
+/*
+  The pirate-ship intro (src/app/_components/ShipIntro.tsx). Every drawing layer is an SVG the
+  same size as the 1920 x 1080 canvas, stacked on top of each other. `overflow: visible` lets
+  the slowly zooming layers spill past their own edge instead of being clipped.
+*/
+.si-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}

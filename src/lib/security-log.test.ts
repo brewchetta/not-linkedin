@@ -12,6 +12,7 @@ import {
   SECURITY_EVENT_TYPES,
   buildEventRecord,
   currentEnvironment,
+  AUTH_BUDGET_FAMILIES,
   describeBudgetKey,
   formatLogLine,
   hashIdentifier,
@@ -20,7 +21,7 @@ import {
   type SecurityEventType,
 } from "./security-log.ts";
 import { SHARED_BUDGETS, perAccountBudget } from "./api-limits.ts";
-import { emailKey, signInBudgets, signUpBudgets } from "./login-limits.ts";
+import { emailKey, otpSendBudgets, otpVerifyBudgets, signInBudgets, signUpBudgets } from "./login-limits.ts";
 
 const SECRET = "test-secret";
 const USER = "5eed0000-0000-4000-9000-000000000001";
@@ -96,7 +97,7 @@ describe("sanitizeDetails: which keys are dropped", () => {
   // The words that must never appear as a key (see FORBIDDEN_KEY_WORDS in security-log.ts).
   const forbiddenWords = [
     "password", "passwd", "token", "secret", "cookie", "authorization", "apikey", "key",
-    "email", "ip", "seeking", "matches", "reviewer", "review", "company",
+    "email", "ip", "otp", "seeking", "matches", "reviewer", "review", "company",
   ];
   const capitalised = (w: string) => w[0].toUpperCase() + w.slice(1);
 
@@ -130,6 +131,15 @@ describe("sanitizeDetails: which keys are dropped", () => {
     const keys = ["status", "code", "reason", "limit", "paused", "bytes", "declaredType", "turns", "decision", "count", "changed"];
     const out = sanitizeDetails(Object.fromEntries(keys.map((k) => [k, 1])));
     assert.deepEqual(Object.keys(out), keys);
+  });
+
+  it("keeps the keys the site chatbot logs: how many rounds it took and which tools ran (names only)", () => {
+    // Separate from the list above because the filter keeps at most 12 keys in total.
+    assert.deepEqual(sanitizeDetails({ rounds: 2, tools: "search_companies,get_company", history: 12 }), {
+      rounds: 2,
+      tools: "search_companies,get_company",
+      history: 12,
+    });
   });
 
   it("matches whole words only, so 'monkey' and 'ipad' are fine", () => {
@@ -204,6 +214,24 @@ describe("buildEventRecord", () => {
   });
 });
 
+describe("buildEventRecord: sign-in code events", () => {
+  it("records only the email's fingerprint, never the address (so 'N failures for one email' can be counted)", () => {
+    const rec = buildEventRecord({ type: "auth.otp_failed", email: "ana@example.com", ip: "203.0.113.9", details: { step: "verify" } }, production);
+    assert.equal(rec.email_hash, "37793c34fcf781813a1db62b9a30caca"); // the same fingerprint as for a failed password sign-in
+    assert.deepEqual(rec.details, { step: "verify" });
+    assert.ok(!formatLogLine(rec).includes("ana@example.com"), "the email must not be in the log line");
+  });
+
+  it("a code or one-time password in the details is dropped, whatever the key is called", () => {
+    const rec = buildEventRecord(
+      { type: "auth.otp_failed", details: { otp: "123456", otp_code: "123456", otpToken: "1", OTP: "1", step: "verify", code: "otp_expired" } },
+      production,
+    );
+    // `code` alone stays: it is the error CODE Supabase returns (e.g. "otp_expired"), which the other auth events log too.
+    assert.deepEqual(rec.details, { step: "verify", code: "otp_expired" });
+  });
+});
+
 describe("the event types", () => {
   it("each has the area.what shape the database CHECK expects", () => {
     for (const type of Object.keys(SECURITY_EVENT_TYPES)) assert.match(type, /^[a-z_]+\.[a-z_]+$/, type);
@@ -214,6 +242,8 @@ describe("the event types", () => {
       (Object.keys(SECURITY_EVENT_TYPES) as SecurityEventType[]).filter((t) => SECURITY_EVENT_TYPES[t] === severity).sort();
     assert.deepEqual(bySeverity("warn"), [
       "access.denied",
+      "auth.otp_failed",
+      "auth.otp_rate_limited",
       "auth.signin_failed",
       "auth.signin_rate_limited",
       "auth.signup_rate_limited",
@@ -222,7 +252,11 @@ describe("the event types", () => {
       "upload.rejected",
     ]);
     assert.deepEqual(bySeverity("error"), ["app.error"]);
-    assert.equal(bySeverity("info").length, Object.keys(SECURITY_EVENT_TYPES).length - 8);
+    // The site chatbot's events are for reconstruction only (info): they carry counts and tool names.
+    assert.equal(SECURITY_EVENT_TYPES["chat.message"], "info");
+    assert.equal(SECURITY_EVENT_TYPES["chat.cleared"], "info");
+    // 9 warn types (the list above) + 1 error type are not info.
+    assert.equal(bySeverity("info").length, Object.keys(SECURITY_EVENT_TYPES).length - 10);
   });
 });
 
@@ -283,6 +317,27 @@ describe("describeBudgetKey", () => {
       assert.deepEqual(JSON.parse(described).accountId, null);
     }
     assert.deepEqual(describeBudgetKey("signin:ip-email:abc123:203.0.113.9"), { family: "signin", shared: false, accountId: null });
+  });
+});
+
+describe("describeBudgetKey: sign-in code budgets", () => {
+  it("otp keys contain an email fingerprint and an IP: only the family survives, and they are 'auth' families the actions log themselves", () => {
+    const ip = "203.0.113.9";
+    const specs = [...otpSendBudgets("ana@example.com", ip), ...otpVerifyBudgets("ana@example.com", ip)];
+    assert.equal(specs.length, 4); // 2 send + 2 verify
+    for (const spec of specs) {
+      const described = JSON.stringify(describeBudgetKey(spec.key));
+      assert.ok(!described.includes(ip), `${spec.key}: the IP leaked`);
+      assert.ok(!described.includes(emailKey("ana@example.com")), `${spec.key}: the email fingerprint leaked`);
+      assert.ok(AUTH_BUDGET_FAMILIES.has(describeBudgetKey(spec.key).family), `${spec.key} should be an AUTH_BUDGET_FAMILY`);
+    }
+  });
+
+  it("AUTH_BUDGET_FAMILIES lists exactly the families whose refusals actions.ts logs itself", () => {
+    assert.deepEqual([...AUTH_BUDGET_FAMILIES].sort(), ["otp-send", "otp-verify", "signin", "signup"]);
+    // The budgets nobody else logs must NOT be skipped, or their refusals would vanish from the log.
+    for (const spec of Object.values(SHARED_BUDGETS)) assert.ok(!AUTH_BUDGET_FAMILIES.has(spec.key), spec.key);
+    for (const make of Object.values(perAccountBudget)) assert.ok(!AUTH_BUDGET_FAMILIES.has(describeBudgetKey(make(USER).key).family));
   });
 });
 

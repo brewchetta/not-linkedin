@@ -1,5 +1,7 @@
 import { signIn } from "../actions";
+import { sendLoginCode } from "../otp-actions";
 import AlbumCover from "../_components/AlbumCover";
+import ShipIntro from "../_components/ShipIntro";
 
 // Login page. This is also the de facto front page: the proxy
 // (src/lib/supabase/proxy.ts) redirects every signed-out visitor here, so it
@@ -11,7 +13,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   // read the `?error=...` message that signIn adds when a login fails.
   const { error } = await searchParams;
   return (
-    <>
+    // ShipIntro plays the full-screen pirate-ship intro and then fades into everything inside it
+    // (the login page). It skips itself when the page was reloaded with an error (a failed
+    // password), so the visitor goes straight back to the form.
+    <ShipIntro skipFirstPlay={Boolean(error)}>
       {/* Two columns on large screens (text + form on the left, the album cover on the right);
           a single column on phones. `items-start` keeps the left column at the top while the
           cover sits beside it. `gap-y` only matters when the columns stack. */}
@@ -73,6 +78,24 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
               </button>
             </form>
 
+            {/* The alternative login: a one-time code by email. Only works for accounts that already
+                exist (sendLoginCode never creates one), and the next page says the same thing whether
+                or not the email has an account. The password form above is unchanged. */}
+            <div className="mt-8 border-t-4 border-bone pt-6">
+              <h3 className="mb-1 mt-0 text-2xl">Or get a one-time code</h3>
+              <p className="mb-4 mt-0 text-sm font-semibold text-muted">We&apos;ll email you a code instead of using your password.</p>
+              <form action={sendLoginCode} className="space-y-4">
+                <label className="label-mono block">
+                  Email
+                  <input name="email" type="email" required autoComplete="email" className="mt-2 w-full text-base normal-case tracking-normal" />
+                </label>
+                {/* The quiet option: an outlined (ghost) button, so "Log in" stays the loud one. */}
+                <button type="submit" className="btn-punk btn-ghost w-full min-h-12 text-xl [--shadow:var(--color-acid)]">
+                  Email me a code
+                </button>
+              </form>
+            </div>
+
             <p className="mb-0 mt-6 font-mono text-sm font-bold uppercase tracking-wide text-muted">
               No account?{" "}
               <a href="/signup" className="text-acid">
@@ -111,6 +134,6 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </span>
         </div>
       </div>
-    </>
+    </ShipIntro>
   );
 }
