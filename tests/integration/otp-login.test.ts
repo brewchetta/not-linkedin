@@ -6,15 +6,16 @@
 // everything underneath them, through the same HTTP APIs the actions (and an attacker) use:
 //   * the real code login: a valid code gives a session for exactly that user, once;
 //   * who may NOT log in this way (wrong code, another user's code, an email with no account);
-//   * that asking for a code for an unknown email creates no account (`shouldCreateUser: false`);
+//   * that asking Supabase's own sender for a code for an unknown email creates no account (`shouldCreateUser: false`),
+//     and the account lookup (`login_account_exists`, migration 0019) our action runs before asking for a code;
 //   * the security log: the three new alert rules, at, and one below, their thresholds.
 //
 // WHERE THE CODE COMES FROM
-// The local stack does not catch emails, so a test can't read the code out of an inbox. Instead it asks Supabase
-// for a code with the ADMIN API (`generateLink`, which returns the one-time code without sending any email) and
-// then checks it exactly as the app does (`verifyOtp` with type "email"). That tests the checking half for real. The
-// SENDING half (`signInWithOtp` for an existing account) needs a mail server and is not run here; what we can run is
-// the half that must NOT send: an unknown email gets refused, and no account appears.
+// The app asks Supabase for a code with the ADMIN API (`generateLink`, which returns the one-time code without
+// sending any email) and emails it itself through Resend, so the tests do the same first half and then check the code
+// exactly as the app does (`verifyOtp` with type "email"). The EMAIL half (Resend) needs the real service and is
+// covered by unit tests with a stubbed `fetch` (src/lib/login-email.test.ts); the Server Action that joins the two
+// needs Next's runtime and is checked by hand.
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -29,7 +30,7 @@ async function codeFor(email: string): Promise<string> {
   const { data, error } = await adminClient().auth.admin.generateLink({ type: "magiclink", email });
   assert.equal(error, null, `generating a code: ${error?.message}`);
   const code = data.properties?.email_otp;
-  assert.match(code ?? "", /^\d{6}$/, "Supabase should return a 6-digit code (auth.email.otp_length in supabase/config.jsonc)");
+  assert.match(code ?? "", /^\d{8}$/, "Supabase should return an 8-digit code (auth.email.otp_length in supabase/config.jsonc)");
   return code as string;
 }
 
@@ -106,6 +107,33 @@ describe("signing in with an emailed code", () => {
     const viaPassword = await anonClient().auth.signInWithPassword({ email: user.email, password: user.password });
     assert.equal(viaPassword.error, null, `password sign-in after a code sign-in: ${viaPassword.error?.message}`);
     assert.equal(viaPassword.data.user?.id, user.id);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// migration 0019: the yes/no lookup our server uses BEFORE asking Supabase for a code. It matters because the
+// admin API's `generateLink` CREATES an account for an unknown email, and "Email me a code" must never do that.
+describe("login_account_exists (migration 0019)", () => {
+  const exists = async (email: string) =>
+    assertOk<boolean>(await adminClient().rpc("login_account_exists", { p_email: email }), `looking up ${email}`);
+
+  it("says yes for a real account, whatever the capitals or stray spaces typed around the email", async () => {
+    const user = await createPerson();
+    assert.equal(await exists(user.email), true);
+    assert.equal(await exists(user.email.toUpperCase()), true, "capitals");
+    assert.equal(await exists(`  ${user.email}  `), true, "spaces");
+  });
+
+  it("says no for an email with no account, and looking it up creates nothing", async () => {
+    const unknown = `it-nobody-${randomBytes(4).toString("hex")}@integration.test`;
+    assert.equal(await exists(unknown), false);
+    assert.equal(await userWithEmail(unknown), null, "a lookup must not create an account");
+  });
+
+  it("is closed to everyone but the server: a stranger and a signed-in user are both refused (it would be an account-existence oracle)", async () => {
+    const user = await createPerson();
+    assertNoPrivilege(await anonClient().rpc("login_account_exists", { p_email: user.email }), "a stranger calling the lookup");
+    assertNoPrivilege(await user.client.rpc("login_account_exists", { p_email: user.email }), "a signed-in user calling the lookup");
   });
 });
 

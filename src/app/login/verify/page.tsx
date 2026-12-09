@@ -27,7 +27,7 @@ export default async function LoginVerifyPage({ searchParams }: PageProps<"/logi
         {/* Deliberately NOT "we sent a code to your email": we say the same thing whether or not
             the email has an account, so this page can't be used to find out who is registered. */}
         <p className="mb-6 text-sm text-white/70">
-          If {maskEmail(email)} has an account, we just emailed it a {OTP_CODE_LENGTH}-digit code. It expires in
+          If {maskEmail(email)} has an account, we just emailed it a code of {OTP_CODE_LENGTH} digits. It expires in
           10 minutes and works once.
         </p>
 

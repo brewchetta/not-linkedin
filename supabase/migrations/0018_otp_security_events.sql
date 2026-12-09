@@ -1,8 +1,8 @@
 -- "Email me a code" (email one-time password) logins: alert rules for the security log.
 --
 -- WHAT THIS MIGRATION DOES, AND WHAT IT DELIBERATELY DOES NOT
--- Signing in with a code uses Supabase Auth's built-in email OTP: Supabase generates the code,
--- emails it, and checks it (supabase/config.jsonc, supabase/templates/magic_link.html). That needs
+-- Signing in with a code uses Supabase Auth's built-in email OTP: Supabase generates and checks
+-- the code (our server emails it, see src/lib/login-email.ts and migration 0019). That needs
 -- NO new table and NO new column: the person is identified by the email they already have, and
 -- the security log (0015) already has an `email_hash` column for fingerprints of emails.
 --

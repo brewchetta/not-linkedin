@@ -3,14 +3,17 @@
 // Server Actions for "Email me a code" (email one-time-password) sign-in, in their own file like
 // screening-actions.ts because actions.ts is already long.
 //
-//   sendLoginCode   -> emails a 6-digit code, if the email has an account
+//   sendLoginCode   -> emails an 8-digit code, if the email has an account
 //   verifyLoginCode -> checks the code and signs the visitor in
 //   startOverLoginCode -> forgets the email so the visitor can type a different one
 //
-// Supabase Auth generates, emails and checks the codes (its built-in email OTP), so this app never
-// handles a code except to pass what the visitor typed straight to Supabase. Password login
-// (signIn in actions.ts) stays exactly as it was; this is an ALTERNATIVE way in, and only for
-// accounts that already exist.
+// Supabase Auth generates and CHECKS the codes (its built-in email OTP: `generateLink` makes one,
+// `verifyOtp` checks it), but OUR server emails them, through Resend (src/lib/login-email.ts).
+// Why: on a hosted Supabase project, a code-only email template needs your own SMTP server, and
+// Supabase's built-in sender is limited to a couple of emails an hour. The code exists only
+// between Supabase, this function and the email; it is never stored, logged or put in a URL.
+// Password login (signIn in actions.ts) stays exactly as it was; this is an ALTERNATIVE way in,
+// and only for accounts that already exist.
 //
 // THE RULES EVERY ACTION FOLLOWS
 //   1. Ask for BUDGET before doing anything (src/lib/login-limits.ts, api-limits.ts). Every email
@@ -25,8 +28,10 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { takeAllBudgets } from "@/lib/api-budget";
 import { SHARED_BUDGETS } from "@/lib/api-limits";
+import { sendLoginCodeEmail } from "@/lib/login-email";
 import { clientIp, otpSendBudgets, otpVerifyBudgets } from "@/lib/login-limits";
 import {
   OTP_EMAIL_COOKIE,
@@ -42,8 +47,12 @@ const TOO_MANY_ATTEMPTS = "Too many attempts. Please wait a few minutes and try 
 // Shown for EVERY failed code, whatever the reason (wrong, expired, no such account...): a more
 // specific message would tell a guesser which emails are registered.
 const CODE_DIDNT_WORK = "That code didn't work. It may be wrong or expired. Request a new one and try again.";
-const ENTER_CODE = "Enter the 6-digit code from the email.";
+const ENTER_CODE = "Enter the 8-digit code from the email.";
 const ENTER_EMAIL = "Enter a valid email address.";
+// Shown when the feature itself is not set up or broken (no Resend key, no service key, the
+// account lookup failed). It does not depend on the email typed, so it reveals nothing about
+// accounts. (Failures AFTER we know the account exists are NOT shown, see sendLoginCode.)
+const CODES_UNAVAILABLE = "Sign-in codes are not available right now. Please log in with your password.";
 
 const str = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
 
@@ -57,38 +66,66 @@ async function visitorIp(): Promise<string | null> {
 //
 // THE ORACLE PROBLEM: if this said "no account with that email" for unknown emails, anyone could
 // test which emails are registered. So the screen after this step is the same whether or not the
-// email has an account, and Supabase's answer (it refuses an unknown email because we pass
-// `shouldCreateUser: false`) is logged but never shown. Only a badly typed email, or a refusal
-// for asking too often (both depend on the request, not on who has an account), shows an error.
-// (Known limit: sending an email takes slightly longer than refusing, so timing could still hint.)
+// email has an account. Anything that goes wrong AFTER we know the account exists (Supabase can't
+// make a code, Resend refuses the email) is therefore logged but never shown either: an error
+// that only appears for real accounts would be the same leak. Only things that don't depend on
+// the typed email show an error: a badly typed email, asking too often, or the feature not being
+// set up at all. (Known limit: sending takes longer than refusing, so timing could still hint.)
 export async function sendLoginCode(formData: FormData) {
   const email = normalizeOtpEmail(str(formData, "email"));
   if (!email) redirect(`/login?error=${encodeURIComponent(ENTER_EMAIL)}`);
 
   // Budgets: this email, this visitor's IP, and the whole app's email cap. Checked BEFORE calling
-  // Supabase, so the answer can't depend on whether the account exists.
+  // anyone, so the answer can't depend on whether the account exists.
   const allowed = await takeAllBudgets([...otpSendBudgets(email, await visitorIp()), SHARED_BUDGETS.emailsSent]);
   if (!allowed) {
     await logSecurityEvent({ type: "auth.otp_rate_limited", email, details: { step: "send" } });
     redirect(`/login?error=${encodeURIComponent(TOO_MANY_ATTEMPTS)}`);
   }
 
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    // false = never create an account from this form. Only an existing user gets a code. (Without
-    // it Supabase would create a brand-new account for any email typed here.)
-    options: { shouldCreateUser: false },
-  });
-  if (error) {
-    // Counted by the `otp_brute_force_*` alerts (migration 0018). An unknown email ends up here
-    // too, which is what makes probing for registered emails visible.
-    await logSecurityEvent({ type: "auth.otp_failed", email, details: { step: "send", code: error.code ?? null } });
-  } else {
-    await logSecurityEvent({ type: "auth.otp_sent", email });
+  // The admin client (service-role key) is needed to ask for a code and to look an account up;
+  // the Resend key is needed to mail it. Missing either = the feature isn't set up. No budget is
+  // wasted on it: this check is the same for every email.
+  const admin = createAdminClient();
+  const resendKey = process.env.RESEND_API_KEY;
+  if (!admin || !resendKey) {
+    await logSecurityEvent({ type: "external.failed", subject: "otp.not_configured" });
+    redirect(`/login?error=${encodeURIComponent(CODES_UNAVAILABLE)}`);
   }
 
-  // Same next screen either way: "if that email has an account, we sent a code".
+  // Does the email have an account? `generateLink` below would CREATE one for an unknown email,
+  // so ask first (migration 0019; callable only with the service-role key).
+  const { data: exists, error: lookupError } = await admin.rpc("login_account_exists", { p_email: email });
+  if (lookupError) {
+    // The lookup itself failed (not "no"). Fail closed, and say so: this doesn't depend on the email.
+    await logSecurityEvent({ type: "external.failed", subject: "supabase.otp_lookup", details: { code: lookupError.code ?? null } });
+    redirect(`/login?error=${encodeURIComponent(CODES_UNAVAILABLE)}`);
+  }
+
+  if (exists !== true) {
+    // No account: send nothing, create nothing. Counted by the `otp_brute_force_*` alerts
+    // (migration 0018), which is what makes probing for registered emails visible.
+    await logSecurityEvent({ type: "auth.otp_failed", email, details: { step: "send", reason: "no_account" } });
+  } else {
+    // An existing account: have Supabase make a code WITHOUT emailing it (the admin API returns it
+    // to us instead). Supabase keeps the code's hash and expiry, and checks it later in
+    // verifyLoginCode. We email it ourselves; it is never stored or logged here.
+    const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email });
+    const code = data?.properties?.email_otp;
+    if (error || !code) {
+      await logSecurityEvent({ type: "external.failed", subject: "supabase.otp_generate", details: { code: error?.code ?? null } });
+    } else {
+      const sent = await sendLoginCodeEmail({ apiKey: resendKey, from: process.env.RESEND_FROM_EMAIL, to: email, code });
+      if (sent.ok) {
+        await logSecurityEvent({ type: "auth.otp_sent", email });
+      } else {
+        // Counted by the `outside_api_failures` alert (5 per service per hour, migration 0015).
+        await logSecurityEvent({ type: "external.failed", subject: "resend", details: { reason: sent.reason } });
+      }
+    }
+  }
+
+  // Same next screen in every case: "if that email has an account, we sent a code".
   // httpOnly = JavaScript on the page can't read the cookie; sameSite "lax" = other sites can't
   // make the browser send it; "secure" = HTTPS only in production (local dev uses plain http).
   (await cookies()).set(OTP_EMAIL_COOKIE, email, {

@@ -16,6 +16,7 @@ import {
   normalizeOtpCode,
   normalizeOtpEmail,
 } from "./otp.ts";
+import { CODE_VALID_MINUTES } from "./login-email.ts";
 import { SECURITY_EVENT_TYPES } from "./security-log.ts";
 
 describe("normalizeOtpEmail", () => {
@@ -78,27 +79,28 @@ describe("maskEmail", () => {
 });
 
 describe("normalizeOtpCode", () => {
-  it("accepts exactly six digits, ignoring spaces typed in the middle or around them", () => {
-    assert.equal(normalizeOtpCode("123456"), "123456");
-    assert.equal(normalizeOtpCode("123 456"), "123456");
-    assert.equal(normalizeOtpCode("  123456  "), "123456");
-    assert.equal(normalizeOtpCode("000000"), "000000"); // leading zeros are kept (it is text, not a number)
+  it("accepts exactly eight digits, ignoring spaces typed in the middle or around them", () => {
+    assert.equal(normalizeOtpCode("12345678"), "12345678");
+    assert.equal(normalizeOtpCode("1234 5678"), "12345678");
+    assert.equal(normalizeOtpCode("  12345678  "), "12345678");
+    assert.equal(normalizeOtpCode("00000000"), "00000000"); // leading zeros are kept (it is text, not a number)
   });
 
-  it("refuses 5 digits and 7 digits (both sides of the length)", () => {
-    assert.equal(normalizeOtpCode("12345"), null);
+  it("refuses 7 digits and 9 digits (both sides of the length), and the old 6-digit length", () => {
     assert.equal(normalizeOtpCode("1234567"), null);
+    assert.equal(normalizeOtpCode("123456789"), null);
+    assert.equal(normalizeOtpCode("123456"), null);
   });
 
   it("refuses anything that isn't plain digits", () => {
-    for (const value of ["", "      ", "12345a", "abcdef", "123-456", "12.456", "+23456", "１２３４５６", "123456\n7"]) {
+    for (const value of ["", "        ", "1234567a", "abcdefgh", "1234-5678", "1234.5678", "+2345678", "１２３４５６７８", "12345678\n9"]) {
       assert.equal(normalizeOtpCode(value), null, JSON.stringify(value));
     }
     assert.equal(normalizeOtpCode(undefined as unknown as string), null);
   });
 
-  it("the policy numbers are pinned: 6 digits, a 10-minute email cookie", () => {
-    assert.equal(OTP_CODE_LENGTH, 6);
+  it("the policy numbers are pinned: 8 digits, a 10-minute email cookie", () => {
+    assert.equal(OTP_CODE_LENGTH, 8);
     assert.equal(OTP_EMAIL_COOKIE_SECONDS, 600);
   });
 });
@@ -109,7 +111,7 @@ describe("normalizeOtpCode", () => {
 // length our form rejects, an alert rule that counts an event nobody writes).
 const readProjectFile = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 
-describe("drift: the cookie, pages, config, email template and migration agree", () => {
+describe("drift: the cookie, pages, config, email and migrations agree", () => {
   it("the cookie path is a real page (a Server Action posts to the page it is on, so that's where the cookie must go)", () => {
     assert.equal(OTP_EMAIL_COOKIE_PATH, "/login/verify");
     assert.ok(existsSync(new URL("../app/login/verify/page.tsx", import.meta.url)), "src/app/login/verify/page.tsx");
@@ -131,16 +133,32 @@ describe("drift: the cookie, pages, config, email template and migration agree",
     assert.equal(Number(email[2]), OTP_EMAIL_COOKIE_SECONDS, "auth.email.otp_expiry must equal OTP_EMAIL_COOKIE_SECONDS");
   });
 
-  it("the email Supabase sends contains the CODE and not the sign-in link", () => {
+  it("the email we send says the code lasts as long as Supabase keeps it valid (600 seconds), and Resend is the only sender", () => {
+    // The wording lives in login-email.ts (CODE_VALID_MINUTES, pinned in login-email.test.ts); here we
+    // check it against the config file's otp_expiry, the number Supabase really enforces.
     const config = readProjectFile("supabase/config.jsonc");
-    const path = /"magic_link": \{[^}]*"content_path": "\.\/([^"]+)"/.exec(config);
-    assert.ok(path, "the magic_link template is not set in config.jsonc");
-    const html = readProjectFile(path[1]);
-    assert.ok(html.includes("{{ .Token }}"), "the template must show {{ .Token }}, the code");
-    // Comments in the file mention the link variable on purpose; look only at the markup.
-    const markup = html.replace(/<!--[\s\S]*?-->/g, "");
-    assert.ok(!markup.includes("ConfirmationURL"), "the template must not contain a clickable sign-in link");
-    assert.ok(html.includes("10 minutes"), "the email says how long the code lasts: keep it equal to otp_expiry (600 seconds)");
+    const expiry = /"otp_expiry": (\d+)/.exec(config);
+    assert.ok(expiry, "otp_expiry not found");
+    assert.equal(CODE_VALID_MINUTES * 60, Number(expiry[1]), "the email's '10 minutes' must equal otp_expiry");
+    // Supabase must NOT also be set up to send the code email (a leftover template or SMTP block
+    // would mean two emails, or a code-less link email, going out).
+    const markup = config.replace(/\/\/.*$/gm, "");
+    assert.ok(!/"magic_link"/.test(markup), "no magic_link template should be configured: our server sends the email");
+    assert.ok(!existsSync(new URL("../../supabase/templates/magic_link.html", import.meta.url)), "the old template file is gone");
+  });
+
+  it("migration 0019: login_account_exists is a security definer function only the service role may run", () => {
+    const sql = readProjectFile("supabase/migrations/0019_login_account_exists.sql");
+    const code = sql.replace(/--.*$/gm, ""); // look only at the SQL, not the comments
+    assert.ok(/create or replace function login_account_exists\(p_email text\)/.test(code));
+    assert.ok(/security definer/.test(code), "must run with its owner's rights to read auth.users");
+    assert.ok(/set search_path = ''/.test(code), "must pin search_path (a security definer function without it can be hijacked)");
+    assert.ok(/revoke execute on function login_account_exists\(text\) from public, anon, authenticated;/.test(code), "must revoke the default execute grant");
+    assert.ok(/grant execute on function login_account_exists\(text\) to service_role;/.test(code));
+    assert.ok(!/grant execute[^;]*\b(anon|authenticated|public)\b/.test(code), "must not be granted to anyone but the service role");
+    // The action calls it by this exact name and parameter.
+    const action = readProjectFile("src/app/otp-actions.ts");
+    assert.ok(action.includes('rpc("login_account_exists", { p_email: email })'), "otp-actions.ts must call it by this name and parameter");
   });
 
   it("migration 0018's alert rules only count event types the app actually writes, and group by columns that exist", () => {
