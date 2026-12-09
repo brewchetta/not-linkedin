@@ -14,6 +14,11 @@
        for things that really are circles.
     5. Red text is only used on black (it fails contrast on bone); yellow text is only used
        on black. On yellow, red or bone backgrounds the text is ink black.
+    6. ONE deliberate exception to rules 3 and 4: the floating chat window
+       (src/app/_components/ChatWidget.tsx, "Night Deck") uses rounded message bubbles and soft,
+       layered shadows so it reads as a conversation. Nothing else should copy that; it is
+       written with arbitrary values (`rounded-[16px]`, `shadow-[...]`) because the radius tokens
+       below are zero.
 */
 
 /*
