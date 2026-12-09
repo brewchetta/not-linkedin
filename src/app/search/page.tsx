@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { safeSearchTerm } from "@/lib/search-terms";
 import Avatar from "../_components/Avatar";
 
 export default async function SearchPage({ searchParams }: PageProps<"/search">) {
@@ -16,7 +17,8 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   if (type) query = query.eq("account_type", type);
   if (q) {
     // strip characters that have meaning in PostgREST filter syntax / LIKE patterns
-    const safe = q.replace(/[%_,()*\\]/g, " ").trim();
+    // (the same rule the chatbot's look-up tools use, see src/lib/search-terms.ts)
+    const safe = safeSearchTerm(q);
     if (safe) query = query.or(`display_name.ilike.%${safe}%,handle.ilike.%${safe}%`);
   }
   const { data: results } = await query;

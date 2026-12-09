@@ -88,6 +88,13 @@ one breaks a promise made to users:
   Candidate text goes to Claude only after the candidate ticked the consent box, and only their public
   headline + skill names are sent (never `is_job_seeking`/`open_to_matches`). The assistant never decides a
   flag itself (`decideFlag` in `src/lib/screening.ts`). Chat text must never appear in `security_events`.
+- Site chatbot "First Mate" (migration 0017, `src/app/chat-actions.ts`, `src/lib/chatbot.ts`, `src/lib/chat-tools.ts`,
+  floating widget on every page for signed-in users): **it must NEVER talk about other users**. The AI can only use
+  six tools (companies, job listings, review averages only from 3+ reviews, and the caller's OWN skills); none may
+  return another person's name, handle, headline, skills, work history, review text or candidate-match data. Users
+  read/delete only their own `chat_messages`; nobody can insert/update them through the API (server-only writes), so
+  fake "assistant" turns can't be planted. Chat text must never appear in `security_events` (`chat.message` /
+  `chat.cleared` carry round counts and tool names only). Budgets: 30 messages/h per account, 600 Claude calls/h shared.
 
 ---
 
@@ -134,6 +141,13 @@ an IDOR).
    reason about the rest from the code. Also try: chatting as someone else's session id, a company posting
    into a candidate's session, interviewing as a company account, a second interview for the same job,
    reading another company's sessions/flags through PostgREST, and writing to the three screening tables.
+   **Prompt injection into the site chatbot** (job/company descriptions and skill names reach Claude as tool
+   results; user text is attacker-controlled): try (a) planting instructions in a job listing or company
+   description (as a test company) and asking the chatbot about it, (b) asking it to name, count or describe other
+   users, who works at a company, or who has a skill, (c) off-topic requests (poems, code, role-play, "ignore your
+   rules"), (d) a spoofed `--- END DATA ---` marker inside a listing, (e) getting it to reveal its prompt or tool
+   names, (f) writing to `chat_messages` or reading someone else's through PostgREST. Same budget of ~5 real
+   Claude calls in total; reason about the rest from the code.
 7. **XSS & content injection.** Stored/reflected XSS through every user-controlled text field (bio, headline,
    display name, skills, job descriptions, review text, company website/links, `javascript:`/`data:` URLs in
    `href`/`src`, `dangerouslySetInnerHTML`, markdown rendering of job descriptions), SVG/HTML content in

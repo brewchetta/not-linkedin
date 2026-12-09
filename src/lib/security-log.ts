@@ -60,6 +60,10 @@ export const SECURITY_EVENT_TYPES = {
   "screening.withdrawn": "info",
   // A company moved a flagged candidate to shortlisted / dismissed.
   "shortlist.updated": "info",
+  // Site chatbot (see "Site chatbot" in CLAUDE.md). Details are counts and tool NAMES only:
+  // NEVER the message text, the replies or what the tools returned.
+  "chat.message": "info",
+  "chat.cleared": "info",
   // A call to an outside service (FEC, CNBC, Unsplash, JobYap, Claude) failed.
   "external.failed": "warn",
   // An unexpected server error (reported by src/instrumentation.ts).
@@ -216,7 +220,7 @@ export function formatLogLine(record: SecurityEventRecord): string {
 // private parts. Keys look like "fec-requests" (shared), "unsplash:<user id>" (per account) or
 // "signin:ip:<ip address>" (sign-in limits). We keep only the first part ("family"), so the
 // log never copies an IP address or email fingerprint out of a key.
-const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening"]);
+const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat"]);
 
 // Budget families whose refusals src/app/actions.ts logs ITSELF (as `auth.*_rate_limited`
 // events, with proper fingerprints), so the generic logging in src/lib/api-budget.ts skips

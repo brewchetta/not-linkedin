@@ -160,6 +160,7 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
       ["cnbc-scrapes", 60, 3600],
       ["anthropic-calls", 60, 3600],
       ["screening-calls", 300, 3600],
+      ["chat-calls", 600, 3600],
       ["fec-requests", 800, 3600],
       ["unsplash-requests", 40, 3600],
       ["jobyap-requests", 600, 3600],
@@ -180,6 +181,7 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
     assert.deepEqual(own(perAccountBudget.unsplash), [20, 3600]); // photo searches per hour
     assert.deepEqual(own(perAccountBudget.jobSearch), [30, 3600]); // job searches per hour
     assert.deepEqual(own(perAccountBudget.screening), [40, 3600]); // interview messages per hour
+    assert.deepEqual(own(perAccountBudget.chat), [30, 3600]); // chatbot messages per hour
     assert.deepEqual(own(perAccountBudget.companySettings), [5, 86_400]); // ticker/industry changes per DAY
   });
 
@@ -191,6 +193,8 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
   it("a per-account limit is lower than the shared one it draws from (one account can't use up everyone's share)", () => {
     assert.ok(perAccountBudget.unsplash("x").limit < SHARED_BUDGETS.unsplashRequests.limit);
     assert.ok(perAccountBudget.screening("x").limit < SHARED_BUDGETS.screeningCalls.limit);
+    // A chat message can make up to 5 Claude calls (MAX_TOOL_ROUNDS + 1), so compare calls: 30 x 5 = 150 < 600.
+    assert.ok(perAccountBudget.chat("x").limit * 5 < SHARED_BUDGETS.chatCalls.limit);
   });
 
   it("per-account budgets are keyed by account, so accounts can't share or reset each other's", () => {
@@ -207,6 +211,11 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
 
   it("screening has its own counter, separate from the headline-scoring Claude budget", () => {
     assert.notEqual(SHARED_BUDGETS.screeningCalls.key, SHARED_BUDGETS.anthropicCalls.key);
+  });
+
+  it("the chatbot has its own counter, separate from the other two Claude budgets", () => {
+    assert.notEqual(SHARED_BUDGETS.chatCalls.key, SHARED_BUDGETS.screeningCalls.key);
+    assert.notEqual(SHARED_BUDGETS.chatCalls.key, SHARED_BUDGETS.anthropicCalls.key);
   });
 });
 

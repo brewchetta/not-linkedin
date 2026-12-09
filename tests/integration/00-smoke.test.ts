@@ -213,6 +213,7 @@ describe("the local stack", () => {
     ["0016_screening_chats", "screening_sessions"],
     ["0016_screening_chats", "screening_messages"],
     ["0016_screening_chats", "shortlist_entries"],
+    ["0017_chat_messages", "chat_messages"],
   ];
 
   it("has the tables of every migration (so every migration applied)", async () => {

@@ -133,6 +133,15 @@ describe("sanitizeDetails: which keys are dropped", () => {
     assert.deepEqual(Object.keys(out), keys);
   });
 
+  it("keeps the keys the site chatbot logs: how many rounds it took and which tools ran (names only)", () => {
+    // Separate from the list above because the filter keeps at most 12 keys in total.
+    assert.deepEqual(sanitizeDetails({ rounds: 2, tools: "search_companies,get_company", history: 12 }), {
+      rounds: 2,
+      tools: "search_companies,get_company",
+      history: 12,
+    });
+  });
+
   it("matches whole words only, so 'monkey' and 'ipad' are fine", () => {
     assert.deepEqual(Object.keys(sanitizeDetails({ monkey: 1, ipad: 2, reviewed: 3 })), ["monkey", "ipad", "reviewed"]);
   });
@@ -243,6 +252,9 @@ describe("the event types", () => {
       "upload.rejected",
     ]);
     assert.deepEqual(bySeverity("error"), ["app.error"]);
+    // The site chatbot's events are for reconstruction only (info): they carry counts and tool names.
+    assert.equal(SECURITY_EVENT_TYPES["chat.message"], "info");
+    assert.equal(SECURITY_EVENT_TYPES["chat.cleared"], "info");
     // 9 warn types (the list above) + 1 error type are not info.
     assert.equal(bySeverity("info").length, Object.keys(SECURITY_EVENT_TYPES).length - 10);
   });
