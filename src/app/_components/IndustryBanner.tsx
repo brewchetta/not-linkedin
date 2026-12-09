@@ -26,7 +26,7 @@ export default function IndustryBanner({
   if (!photo) return <div>{children}</div>;
 
   return (
-    <header className="relative mb-8 flex min-h-56 flex-col justify-end overflow-hidden rounded-3xl bg-ink-soft p-6 sm:min-h-72 sm:p-10">
+    <header className="relative mb-8 flex min-h-56 flex-col justify-end overflow-hidden rounded-3xl border-4 border-bone bg-ink-soft p-6 shadow-[10px_10px_0_var(--color-signal)] sm:min-h-72 sm:p-10">
       {/*
         A plain <img> instead of next/image on purpose: Unsplash's rules ask us
         to hotlink their image URLs directly (that is how they count views), and

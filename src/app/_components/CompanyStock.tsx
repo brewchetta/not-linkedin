@@ -20,7 +20,7 @@ import { cnbcQuoteUrl, type NewsItem, type StockQuote } from "@/lib/cnbc";
 import { getCompanyStockSnapshot } from "@/lib/stock-snapshot";
 
 // Shared look for the card, so the empty, loading and filled states line up.
-const CARD = "rounded-2xl border border-white/10 bg-ink-soft p-6";
+const CARD = "panel p-6";
 
 // The part the profile page uses. `ticker` is companies.stock_ticker (null if unset).
 export default function CompanyStock({ ticker, companyName }: { ticker: string | null; companyName: string }) {
@@ -35,7 +35,7 @@ export default function CompanyStock({ ticker, companyName }: { ticker: string |
       ) : (
         // Situation 1: nothing to scrape, so we never call CNBC for this company.
         <div className={`${CARD} flex min-h-40 items-center justify-center text-center`}>
-          <p className="m-0 text-white/60">
+          <p className="m-0 text-muted">
             {companyName} isn&apos;t publicly traded, so there&apos;s no stock data or market news to show.
           </p>
         </div>
@@ -49,11 +49,11 @@ export default function CompanyStock({ ticker, companyName }: { ticker: string |
 function LoadingCard({ ticker }: { ticker: string }) {
   return (
     <div className={CARD} role="status">
-      <p className="text-white/60">Loading {ticker} stock data…</p>
+      <p className="text-muted">Loading {ticker} stock data…</p>
       <div className="animate-pulse space-y-3">
-        <div className="h-10 w-48 rounded-lg bg-white/10" />
-        <div className="h-4 w-full rounded bg-white/10" />
-        <div className="h-4 w-2/3 rounded bg-white/10" />
+        <div className="h-10 w-48 bg-bone/15" />
+        <div className="h-4 w-full bg-bone/15" />
+        <div className="h-4 w-2/3 bg-bone/15" />
       </div>
     </div>
   );
@@ -99,7 +99,7 @@ async function StockDetails({ ticker }: { ticker: string }) {
   if (!data?.quote) {
     return (
       <div className={`${CARD} flex min-h-40 items-center justify-center text-center`}>
-        <p className="m-0 text-white/60">
+        <p className="m-0 text-muted">
           {data?.error
             ? explainError(data.error, ticker)
             : `Stock data for ${ticker} is being fetched. Refresh in a moment.`}
@@ -117,7 +117,7 @@ async function StockDetails({ ticker }: { ticker: string }) {
       {/* Credit the source, and say how fresh the numbers are. We cache for up to a
           day, so visitors should know this isn't a live price. Linking with
           quote.symbol (CNBC's own spelling, e.g. BRK.B) means the link always works. */}
-      <p className="m-0 text-sm text-white/50">
+      <p className="m-0 text-sm text-muted">
         Market data and headlines from{" "}
         <a href={cnbcQuoteUrl(quote.symbol)} target="_blank" rel="noopener noreferrer">
           CNBC
@@ -132,30 +132,30 @@ async function StockDetails({ ticker }: { ticker: string }) {
 
 // Big price, coloured daily change, and what/where the stock is.
 function QuoteSummary({ quote }: { quote: StockQuote }) {
-  // Lime for up, red for down, grey for unchanged: the usual market colours.
+  // Yellow for up, red for down, grey for unchanged (yellow and red both read on the black card). The arrow below carries the direction too.
   const changeColor =
-    quote.direction === "UP" ? "text-lime-pop" : quote.direction === "DOWN" ? "text-red-400" : "text-white/60";
+    quote.direction === "UP" ? "text-lime-pop" : quote.direction === "DOWN" ? "text-signal" : "text-muted";
   // An arrow as well as colour, so the direction is clear to colour-blind readers too.
   const arrow = quote.direction === "UP" ? "▲" : quote.direction === "DOWN" ? "▼" : "";
   return (
     <div>
-      <p className="m-0 text-sm uppercase tracking-wide text-white/60">
+      <p className="label-mono m-0 text-muted">
         {quote.name} · {quote.symbol}
         {quote.exchange && <> · {quote.exchange}</>}
       </p>
       <div className="flex flex-wrap items-baseline gap-x-4">
-        <span className="text-5xl font-extrabold tracking-tight">
+        <span className="font-display text-7xl leading-none">
           {quote.last ?? "—"}
-          {quote.currency && <span className="ml-2 text-xl font-semibold text-white/60">{quote.currency}</span>}
+          {quote.currency && <span className="label-mono ml-2 text-muted">{quote.currency}</span>}
         </span>
         {quote.change && (
-          <span className={`text-xl font-bold ${changeColor}`}>
+          <span className={`font-display text-3xl ${changeColor}`}>
             {arrow} {quote.change}
             {quote.changePct && <> ({quote.changePct})</>}
           </span>
         )}
       </div>
-      {quote.lastTime && <p className="m-0 text-sm text-white/50">As of {formatWith(quoteTime, quote.lastTime)}</p>}
+      {quote.lastTime && <p className="m-0 text-sm text-muted">As of {formatWith(quoteTime, quote.lastTime)}</p>}
     </div>
   );
 }
@@ -181,7 +181,7 @@ function QuoteStats({ quote }: { quote: StockQuote }) {
     <dl className="m-0 grid grid-cols-2 gap-4 sm:grid-cols-4">
       {shown.map(([label, value]) => (
         <div key={label}>
-          <dt className="text-xs uppercase tracking-wide text-white/50">{label}</dt>
+          <dt className="label-mono text-muted">{label}</dt>
           <dd className="m-0 font-semibold">{value}</dd>
         </div>
       ))}
@@ -191,10 +191,10 @@ function QuoteStats({ quote }: { quote: StockQuote }) {
 
 // Recent headlines, each linking to the full article on its own site.
 function NewsList({ news }: { news: NewsItem[] }) {
-  if (news.length === 0) return <p className="m-0 text-white/60">No recent stories.</p>;
+  if (news.length === 0) return <p className="m-0 text-muted">No recent stories.</p>;
   return (
     <div>
-      <h3 className="mb-3 text-lg font-bold">Recent stories</h3>
+      <h3 className="mb-3 text-3xl">Recent stories</h3>
       <ul className="m-0 list-none space-y-3 p-0">
         {news.map((n) => (
           <li key={n.url}>
@@ -204,12 +204,12 @@ function NewsList({ news }: { news: NewsItem[] }) {
             <a href={n.url} target="_blank" rel="noopener noreferrer" className="font-semibold">
               {n.title}
             </a>
-            <p className="m-0 text-sm text-white/50">
+            <p className="m-0 text-sm text-muted">
               {n.source}
               {n.publishedAt && <> · {formatWith(newsDate, n.publishedAt)}</>}
               {/* CNBC Pro stories need a paid subscription to read in full. */}
               {n.premium && (
-                <span className="ml-2 rounded-full bg-electric px-2 py-0.5 text-xs font-bold text-white">Pro</span>
+                <span className="tag ml-2">Pro</span>
               )}
             </p>
           </li>

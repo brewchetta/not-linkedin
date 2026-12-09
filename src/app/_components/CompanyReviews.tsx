@@ -24,7 +24,9 @@ import {
 // How many reviews the profile shows. (The database function returns newest first.)
 const RECENT_REVIEW_COUNT = 5;
 
-const CARD = "rounded-2xl border border-white/10 bg-ink-soft p-6";
+// The look of the panels (averages, "no reviews yet" notes): black with a thick bone border and
+// a hard yellow shadow. Individual reviews use the paper-receipt look instead (see ReviewCard).
+const CARD = "border-4 border-bone bg-ink p-6 shadow-[8px_8px_0_var(--color-acid)]";
 
 // Months only ("Mar 2026"): enough to see how fresh a review is. UTC so the date
 // doesn't shift depending on the server's time zone.
@@ -83,24 +85,21 @@ export default async function CompanyReviews({
         <h2 id="reviews-heading" className="m-0">Reviews</h2>
         {/* Only people can review. Companies and logged-out visitors see no button. */}
         {viewer?.account_type === "person" && (
-          <Link
-            href={`/p/${companyHandle}/review`}
-            className="rounded-full bg-lime-pop px-5 py-2 text-sm font-bold text-ink no-underline hover:bg-white hover:text-ink"
-          >
+          <Link href={`/p/${companyHandle}/review`} className="btn-punk [--shadow:var(--color-signal)]">
             {hasMine ? "Edit your review" : "Write a review"}
           </Link>
         )}
       </div>
 
       {justReviewed && (
-        <p role="status" className="mt-4 rounded-xl border border-lime-pop/40 bg-lime-pop/10 p-3 text-lime-pop">
+        <p role="status" className="mt-4 border-4 border-acid p-3 font-semibold text-acid">
           Thanks! Your anonymous review is saved.
         </p>
       )}
 
       {total === 0 ? (
         <div className={`${CARD} mt-4 flex min-h-40 items-center justify-center text-center`}>
-          <p className="m-0 text-white/60">
+          <p className="m-0 text-muted">
             No reviews of {companyName} yet.
             {viewer?.account_type === "person" && " If you've worked there, be the first to share your experience."}
           </p>
@@ -113,19 +112,26 @@ export default async function CompanyReviews({
           {reviews.length === 0 && (
             // The database returns no individual reviews until there are enough of them
             // (see MIN_REVIEWS_TO_SHOW), so a small company's reviewers can't be picked out.
-            <p role="note" className={`${CARD} m-0 text-white/70`}>
+            <p role="note" className={`${CARD} m-0 text-muted`}>
               Individual reviews appear once {companyName} has at least {MIN_REVIEWS_TO_SHOW} reviews, so that no one
               can work out who wrote them. The averages above already include every review.
             </p>
           )}
-          <ul className="m-0 list-none space-y-4 p-0">
-            {reviews.map((r) => (
-              <li key={r.id}>
+          {/* Reviews are paper receipts. clip-path (which cuts the zigzag edge) also cuts off box-shadows,
+              so the hard shadow is a `drop-shadow` filter on this wrapper: filters are applied AFTER the
+              clip, so the shadow follows the zigzag. Each card is tilted a little the other way
+              (odd/even) and gets a different shadow colour, so the pile looks hand-stuck. */}
+          <ul className="m-0 grid list-none gap-10 p-0 pb-4 pt-2 md:grid-cols-2">
+            {reviews.map((r, i) => (
+              <li
+                key={r.id}
+                className={`${RECEIPT_STYLES[i % RECEIPT_STYLES.length]} ${i % 2 === 0 ? "-rotate-[0.8deg]" : "rotate-[0.7deg]"}`}
+              >
                 <ReviewCard review={r} />
               </li>
             ))}
           </ul>
-          <p className="m-0 text-sm text-white/50">
+          <p className="m-0 text-sm text-muted">
             {reviews.length > 0 && total > reviews.length
               ? `Showing the ${reviews.length} most recent of ${total} reviews. `
               : ""}
@@ -140,14 +146,23 @@ export default async function CompanyReviews({
 
 // ---------- Pieces ----------
 
+// The drop-shadow colour for each receipt in turn (red, yellow, cyan, then around again).
+// Written in full so Tailwind finds the class names.
+const RECEIPT_STYLES = [
+  "drop-shadow-[9px_9px_0_var(--color-signal)]",
+  "drop-shadow-[9px_9px_0_var(--color-acid)]",
+  "drop-shadow-[9px_9px_0_var(--color-focus)]",
+] as const;
+
 // "★★★★☆" for a whole number. The text is hidden from screen readers (aria-hidden),
-// which read the real number from the label instead.
-function Stars({ value }: { value: number }) {
+// which read the real number from the label instead. `onPaper` is for stars drawn on the
+// bone-coloured receipts: yellow stars would be invisible on bone, so they are drawn in ink.
+function Stars({ value, onPaper = false }: { value: number; onPaper?: boolean }) {
   const full = Math.round(value);
   return (
-    <span aria-hidden="true" className="tracking-wider text-lime-pop">
+    <span aria-hidden="true" className={`tracking-wider ${onPaper ? "text-ink" : "text-acid"}`}>
       {"★".repeat(full)}
-      <span className="text-white/25">{"★".repeat(5 - full)}</span>
+      <span className={onPaper ? "text-ink/25" : "text-bone/25"}>{"★".repeat(5 - full)}</span>
     </span>
   );
 }
@@ -160,12 +175,12 @@ function Averages({ summary, total }: { summary: Record<string, number | string 
   return (
     <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
       <div>
-        <p className="m-0 text-5xl font-extrabold tracking-tight">
+        <p className="m-0 font-display text-8xl leading-[0.9]">
           {overall?.toFixed(1) ?? "—"}
-          <span className="ml-1 text-xl font-semibold text-white/60">/ 5</span>
+          <span className="label-mono ml-2 text-muted">/ 5</span>
         </p>
         {overall !== null && <Stars value={overall} />}
-        <p className="m-0 text-sm text-white/60">
+        <p className="label-mono m-0 text-muted">
           {total} {total === 1 ? "review" : "reviews"}
         </p>
       </div>
@@ -173,10 +188,10 @@ function Averages({ summary, total }: { summary: Record<string, number | string 
       <dl className="m-0 grid flex-1 grid-cols-2 gap-4 sm:grid-cols-5">
         {RATING_CATEGORIES.filter((c) => c.key !== "overall").map((c) => (
           <div key={c.key}>
-            <dt className="text-xs uppercase tracking-wide text-white/50" title={c.description}>
+            <dt className="label-mono text-muted" title={c.description}>
               {c.label}
             </dt>
-            <dd className="m-0 font-semibold">{avg(c.key)?.toFixed(1) ?? "—"}</dd>
+            <dd className="m-0 font-display text-3xl">{avg(c.key)?.toFixed(1) ?? "—"}</dd>
           </div>
         ))}
       </dl>
@@ -189,42 +204,47 @@ function ReviewCard({ review: r }: { review: Review }) {
   // Only categories whose reviewer wrote an explanation get listed under the review.
   const notes = COMMENT_CATEGORIES.filter((c) => r[commentField(c.key)]);
   return (
-    <article className={`${CARD} space-y-3`}>
+    // `.receipt` (globals.css) = bone paper, ink text, zigzag bottom edge.
+    <article className="receipt space-y-3 p-6 pb-11">
+      <p className="label-mono m-0 flex flex-wrap justify-between gap-2">
+        <span className="bg-ink px-2 py-1 text-bone">{describeReviewer(r.is_current_employee)}</span>
+        <span>
+          {monthYear.format(new Date(r.created_at))}
+          {r.was_edited && " (edited)"}
+        </span>
+      </p>
       <div className="flex flex-wrap items-center gap-x-3">
         <span aria-label={`${overall} out of 5`}>
-          <Stars value={overall} />
+          <Stars value={overall} onPaper />
         </span>
-        <h3 className="m-0 text-lg font-bold">{r.headline}</h3>
       </div>
-      <p className="m-0 text-sm text-white/50">
-        {describeReviewer(r.is_current_employee)} · {monthYear.format(new Date(r.created_at))}
-        {r.was_edited && " (edited)"}
-      </p>
-      {/* whitespace-pre-line keeps the line breaks the reviewer typed. React escapes the text, so it can't inject HTML. */}
+      <h3 className="m-0 text-[2rem]">{r.headline}</h3>
+      {/* whitespace-pre-line keeps the line breaks the reviewer typed. React escapes the text, so it can't inject HTML.
+          "+ PROS" / "- CONS" use symbols as well as words, so the two sections never rely on colour. */}
       {r.pros && (
         <div>
-          <p className="m-0 text-xs font-bold uppercase tracking-wide text-lime-pop">Pros</p>
-          <p className="m-0 whitespace-pre-line">{r.pros}</p>
+          <p className="label-mono mb-1">+ Pros</p>
+          <p className="m-0 whitespace-pre-line text-base leading-snug">{r.pros}</p>
         </div>
       )}
       {r.cons && (
         <div>
-          <p className="m-0 text-xs font-bold uppercase tracking-wide text-red-300">Cons</p>
-          <p className="m-0 whitespace-pre-line">{r.cons}</p>
+          <p className="label-mono mb-1">- Cons</p>
+          <p className="m-0 whitespace-pre-line text-base leading-snug">{r.cons}</p>
         </div>
       )}
       <details className="text-sm">
-        <summary className="cursor-pointer text-cyan-glow">Ratings by category</summary>
-        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-5">
+        <summary className="label-mono cursor-pointer underline">Ratings by category</summary>
+        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
           {RATING_CATEGORIES.filter((c) => c.key !== "overall").map((c) => (
             <div key={c.key}>
-              <dt className="text-xs uppercase tracking-wide text-white/50">{c.label}</dt>
+              <dt className="label-mono text-ink/70">{c.label}</dt>
               <dd className="m-0 font-semibold">{Number(r[ratingField(c.key)])} / 5</dd>
             </div>
           ))}
         </dl>
         {notes.length > 0 && (
-          <ul className="m-0 mt-3 list-none space-y-2 p-0 text-white/80">
+          <ul className="m-0 mt-3 list-none space-y-2 p-0">
             {notes.map((c) => (
               <li key={c.key}>
                 <strong>{c.label}:</strong> <span className="whitespace-pre-line">{String(r[commentField(c.key)])}</span>

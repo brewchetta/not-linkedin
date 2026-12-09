@@ -20,6 +20,12 @@ import { MAX_MESSAGE_LENGTH, splitLinks } from "@/lib/chatbot";
 
 type Message = { role: "user" | "assistant"; content: string };
 
+// The little buttons in the panel header (Clear chat, Expand, Close, Yes/No). One shared string so
+// they all look the same: a bone outline, transparent inside, mono caps. `bg-transparent` is
+// needed because the global button style (globals.css) paints every <button> yellow.
+const SMALL_BTN =
+  "border-2 border-bone bg-transparent px-3 py-1 font-mono text-xs font-bold uppercase tracking-wide text-bone shadow-none hover:bg-bone hover:text-ink";
+
 // An assistant reply as text, with company and listing paths (/p/acme, /jobs/<id>) turned into
 // links. React escapes all text, so nothing the AI writes can inject HTML, and splitLinks only
 // ever makes links to those two kinds of path on OUR site.
@@ -140,28 +146,28 @@ export default function ChatWidget() {
           // minus room for the page margin and the round button underneath. Expanded gets a fixed
           // height (not just a maximum) so it really is bigger even when the chat is short.
           className={
-            "flex flex-col rounded-2xl border border-white/15 bg-ink-soft shadow-2xl " +
+            "panel flex flex-col [--shadow:var(--color-signal)] " +
             (expanded
               ? "h-[min(46rem,calc(100vh-7rem))] w-[min(48rem,calc(100vw-2rem))]"
               : "max-h-[min(36rem,calc(100vh-7rem))] w-[min(24rem,calc(100vw-2rem))]")
           }
         >
-          <header className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
-            <h2 className="m-0 text-base font-bold">First Mate</h2>
+          <header className="flex items-center justify-between gap-2 border-b-4 border-bone px-4 py-3">
+            <h2 className="m-0 text-2xl">First Mate</h2>
             <div className="flex items-center gap-2">
               {messages.length > 0 &&
                 (confirmingClear ? (
                   <>
-                    <span className="text-xs text-white/70">Clear chat?</span>
-                    <button type="button" onClick={clear} className="px-3 py-1 text-xs">
+                    <span className="font-mono text-xs font-bold uppercase text-muted">Clear chat?</span>
+                    <button type="button" onClick={clear} className="border-2 border-acid bg-acid px-3 py-1 font-mono text-xs font-bold uppercase text-ink shadow-none">
                       Yes
                     </button>
-                    <button type="button" onClick={() => setConfirmingClear(false)} className="bg-white/10 px-3 py-1 text-xs text-white">
+                    <button type="button" onClick={() => setConfirmingClear(false)} className={SMALL_BTN}>
                       No
                     </button>
                   </>
                 ) : (
-                  <button type="button" onClick={() => setConfirmingClear(true)} className="bg-white/10 px-3 py-1 text-xs text-white">
+                  <button type="button" onClick={() => setConfirmingClear(true)} className={SMALL_BTN}>
                     Clear chat
                   </button>
                 ))}
@@ -173,7 +179,7 @@ export default function ChatWidget() {
                 aria-label={expanded ? "Shrink chat window" : "Expand chat window"}
                 aria-pressed={expanded}
                 title={expanded ? "Shrink" : "Expand"}
-                className="flex items-center bg-white/10 px-2 py-1 text-white"
+                className={SMALL_BTN + " flex items-center !px-2"}
               >
                 {/* Two small inline icons (arrows pointing out / in). aria-hidden: the button's
                     label already says what it does. */}
@@ -194,7 +200,7 @@ export default function ChatWidget() {
                   openButtonRef.current?.focus();
                 }}
                 aria-label="Close chat"
-                className="bg-white/10 px-3 py-1 text-xs text-white"
+                className={SMALL_BTN}
               >
                 Close
               </button>
@@ -204,7 +210,7 @@ export default function ChatWidget() {
           {/* aria-live makes screen readers announce new messages as they arrive. */}
           <div role="log" aria-live="polite" className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
             {messages.length === 0 && !pending && (
-              <p className="m-0 text-sm text-white/70">
+              <p className="m-0 text-sm text-muted">
                 Ahoy! I&apos;m First Mate, an AI that talks like a pirate. Ask me about companies and job listings on
                 NotLinkedIn, or which companies fit your skills.
               </p>
@@ -214,9 +220,13 @@ export default function ChatWidget() {
                 {/* whitespace-pre-wrap keeps the line breaks. React escapes the text. */}
                 <p
                   className={
-                    "m-0 max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 leading-relaxed " +
+                    "m-0 max-w-[85%] whitespace-pre-wrap border-2 px-3 py-2 leading-relaxed " +
                     (expanded ? "text-base " : "text-sm ") +
-                    (m.role === "user" ? "bg-lime-pop text-ink" : "bg-white/10 text-white")
+                    // You: a yellow block with a red hard shadow. First Mate: a dark panel with a bone border
+                    // (so the yellow links inside it stay readable).
+                    (m.role === "user"
+                      ? "border-ink bg-acid text-ink shadow-[4px_4px_0_var(--color-signal)]"
+                      : "border-bone bg-ink-soft text-bone")
                   }
                 >
                   <span className="sr-only">{m.role === "user" ? "You: " : "First Mate: "}</span>
@@ -224,17 +234,17 @@ export default function ChatWidget() {
                 </p>
               </div>
             ))}
-            {pending && <p className="m-0 text-sm text-white/60">First Mate is thinking&hellip;</p>}
+            {pending && <p className="m-0 font-mono text-sm uppercase text-muted">First Mate is thinking&hellip;</p>}
             <div ref={bottomRef} />
           </div>
 
           {error && (
-            <p role="alert" className="mx-4 mb-2 mt-0 text-sm text-red-300">
+            <p role="alert" className="alert-punk mx-4 mb-2 mt-0 text-sm">
               {error}
             </p>
           )}
 
-          <form onSubmit={send} className="flex flex-col gap-2 border-t border-white/10 p-3">
+          <form onSubmit={send} className="flex flex-col gap-2 border-t-4 border-bone p-3">
             <label htmlFor="chat-input" className="sr-only">
               Your message to First Mate
             </label>
@@ -254,14 +264,14 @@ export default function ChatWidget() {
               className="resize-none"
             />
             <div className="flex items-center justify-between gap-3">
-              <span className="text-xs text-white/50">
+              <span className="font-mono text-xs text-muted">
                 {draft.length}/{MAX_MESSAGE_LENGTH}
               </span>
               <button type="submit" disabled={pending || !draft.trim()} className="disabled:opacity-50">
                 {pending ? "Sending…" : "Send"}
               </button>
             </div>
-            <p className="m-0 text-xs text-white/50">AI assistant: it can make mistakes. It only knows companies and job listings, never other users.</p>
+            <p className="m-0 text-xs text-muted">AI assistant: it can make mistakes. It only knows companies and job listings, never other users.</p>
           </form>
         </section>
       )}
@@ -275,7 +285,8 @@ export default function ChatWidget() {
         }}
         aria-expanded={open}
         aria-controls="chat-panel"
-        className="shadow-xl"
+        // The same yellow punk button as everywhere else, with a red hard shadow.
+        className="btn-punk [--shadow:var(--color-signal)]"
       >
         {open ? "Hide chat" : "\u{1F3F4}‍☠️ Ask First Mate"}
       </button>

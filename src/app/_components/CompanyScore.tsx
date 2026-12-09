@@ -13,7 +13,8 @@ import { summarizeSentiment } from "@/lib/sentiment";
 import { stockTrend } from "@/lib/stock-trend";
 import { getCompanyStockSnapshot } from "@/lib/stock-snapshot";
 
-const CARD = "rounded-2xl border border-white/10 bg-ink-soft p-6";
+// The look shared by every panel on this card: black, a thick bone border and a hard yellow shadow.
+const CARD = "border-4 border-bone bg-ink p-6 shadow-[8px_8px_0_var(--color-acid)]";
 
 export default function CompanyScore({ companyId, ticker }: { companyId: string; ticker: string | null }) {
   return (
@@ -22,7 +23,7 @@ export default function CompanyScore({ companyId, ticker }: { companyId: string;
       <Suspense
         fallback={
           <div className={CARD} role="status">
-            <p className="m-0 text-white/60">Working out the score…</p>
+            <p className="m-0 text-muted">Working out the score…</p>
           </div>
         }
       >
@@ -67,7 +68,7 @@ async function ScoreDetails({ companyId, ticker }: { companyId: string; ticker: 
   if (!score) {
     return (
       <div className={`${CARD} flex min-h-32 items-center justify-center text-center`}>
-        <p className="m-0 text-white/60">
+        <p className="m-0 text-muted">
           There aren&apos;t any reviews yet, so there&apos;s no score. It appears once someone who worked here reviews the
           company.
         </p>
@@ -77,46 +78,62 @@ async function ScoreDetails({ companyId, ticker }: { companyId: string; ticker: 
   return <ScoreCard score={score} />;
 }
 
-// Colour the big number by band: lime = good, yellow = middling, red = poor.
-const bandColor = (n: number) => (n >= 65 ? "text-lime-pop" : n >= 45 ? "text-yellow-300" : "text-red-400");
-const barColor = (n: number) => (n >= 65 ? "bg-lime-pop" : n >= 45 ? "bg-yellow-300" : "bg-red-400");
+// Colour the fill by band: yellow = good (65+), bone = middling (45+), red = poor. The big
+// number sits on a starburst of the same colour with ink text (ink passes contrast on all
+// three). The number is always printed too, so the colour is never the only signal.
+// Class names are written out in full so Tailwind can find them.
+const band = (n: number) =>
+  n >= 65
+    ? { burst: "bg-acid", bar: "bg-acid" }
+    : n >= 45
+      ? { burst: "bg-bone", bar: "bg-bone" }
+      : { burst: "bg-signal", bar: "bg-signal" };
 
 function ScoreCard({ score }: { score: Score }) {
   return (
     <div className={`${CARD} space-y-6`}>
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
-        <div>
-          <p className={`m-0 text-6xl font-extrabold tracking-tight ${bandColor(score.score)}`}>
-            {score.score}
-            <span className="ml-1 text-xl font-semibold text-white/60">/ 100</span>
-          </p>
-          <p className="m-0 text-sm text-white/60">Combined from {score.parts.length} of 3 signals</p>
+      <div className="flex flex-col items-center gap-8 sm:flex-row">
+        {/* The score sticker: a starburst (shape from `.starburst` in globals.css) tilted 5 degrees.
+            clip-path cuts away any shadow, so the "shadow" is a second, red starburst underneath,
+            shifted down and right. */}
+        <div className="relative size-60 shrink-0 rotate-[5deg]">
+          <div aria-hidden className="starburst absolute inset-0 translate-x-2.5 translate-y-2.5 bg-signal" />
+          <div
+            className={`starburst absolute inset-0 flex flex-col items-center justify-center text-center text-ink ${band(score.score).burst}`}
+          >
+            <span className="label-mono">The score</span>
+            <span className="font-display text-[6.5rem] leading-[0.95]">{score.score}</span>
+            <span className="label-mono">out of 100</span>
+          </div>
         </div>
+        <div className="w-full flex-1">
+          <p className="label-mono mb-4 text-muted">Combined from {score.parts.length} of 3 signals</p>
         {/* One row per part: label + share of the score, a bar, and a plain explanation. */}
-        <ul className="m-0 flex-1 list-none space-y-4 p-0">
+        <ul className="m-0 list-none space-y-5 p-0">
           {score.parts.map((p) => (
             <li key={p.key}>
               <div className="flex items-baseline justify-between gap-4">
-                <span className="font-semibold">
-                  {p.label} <span className="text-sm font-normal text-white/50">· {Math.round(p.weight * 100)}% of score</span>
+                <span className="font-display text-2xl uppercase">
+                  {p.label} <span className="label-mono text-muted">/ {Math.round(p.weight * 100)}% of score</span>
                 </span>
-                <span className="font-bold">{Math.round(p.value)}</span>
+                <span className="font-display text-2xl">{Math.round(p.value)}</span>
               </div>
               {/* role="img" + aria-label: the bar is decorative, the number says it all. */}
-              <div className="my-1 h-2 overflow-hidden rounded-full bg-white/10" role="img" aria-label={`${Math.round(p.value)} out of 100`}>
-                <div className={`h-full rounded-full ${barColor(p.value)}`} style={{ width: `${Math.round(p.value)}%` }} />
+              <div className="my-1.5 h-5 border-[3px] border-bone" role="img" aria-label={`${Math.round(p.value)} out of 100`}>
+                <div className={`h-full ${band(p.value).bar}`} style={{ width: `${Math.round(p.value)}%` }} />
               </div>
-              <p className="m-0 text-sm text-white/60">{p.detail}</p>
+              <p className="m-0 text-sm text-muted">{p.detail}</p>
             </li>
           ))}
           {score.missing.map((m) => (
-            <li key={m.key} className="text-sm text-white/50">
+            <li key={m.key} className="text-sm text-muted">
               <span className="font-semibold">{m.label}:</span> not included. {m.reason}
             </li>
           ))}
         </ul>
+        </div>
       </div>
-      <p className="m-0 text-xs text-white/50">
+      <p className="m-0 text-xs text-muted">
         An experimental summary, not advice. Share price and news don&apos;t tell you what a company is like to work at,
         and reviews are anonymous and self-reported. When a signal is missing, the others are re-weighted to fill the gap.
       </p>

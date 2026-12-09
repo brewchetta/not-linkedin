@@ -71,9 +71,9 @@ export default async function InterviewPage({ params, searchParams }: PageProps<
         <p>
           {listing.title} at {companyName}
         </p>
-        <section className="rounded-2xl border border-white/15 bg-ink-soft p-6">
+        <section className="panel p-6">
           <h2 className="mt-0">Before you start</h2>
-          <ul className="list-disc space-y-2 pl-5 text-white/80">
+          <ul className="list-disc space-y-2 pl-5 text-muted">
             <li>
               You will chat with an <strong>AI assistant</strong> working for {companyName}. It asks about the skills
               this role needs, up to {MAX_USER_TURNS} questions.
@@ -91,7 +91,7 @@ export default async function InterviewPage({ params, searchParams }: PageProps<
             <li>You can withdraw at any time, which deletes the conversation and the assessment.</li>
           </ul>
           {message && (
-            <p role="alert" className="text-red-300">
+            <p role="alert" className="text-signal">
               {message}
             </p>
           )}
@@ -140,7 +140,7 @@ export default async function InterviewPage({ params, searchParams }: PageProps<
         <section>
           <h2>Assessment shared with {companyName}</h2>
           <p>{assessment.summary}</p>
-          <ul className="space-y-1 text-sm text-white/80">
+          <ul className="space-y-1 text-sm text-muted">
             {assessment.ratings.map((r) => (
               <li key={r.skill}>
                 <strong>{r.skill}</strong>: {r.rating}/5. {r.evidence}
@@ -154,7 +154,7 @@ export default async function InterviewPage({ params, searchParams }: PageProps<
         <input type="hidden" name="session_id" value={session.id} />
         <button
           type="submit"
-          className="border border-white/25 bg-transparent text-sm text-white hover:bg-white/10"
+          className="btn-punk btn-ghost min-h-11 text-base"
         >
           Withdraw and delete this interview
         </button>

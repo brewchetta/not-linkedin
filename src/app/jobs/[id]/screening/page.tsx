@@ -56,7 +56,7 @@ export default async function JobScreeningPage({ params }: PageProps<"/jobs/[id]
       <p>
         <Link href={`/jobs/${listing.id}`}>{listing.title}</Link>
       </p>
-      <p className="text-sm text-white/60">
+      <p className="text-sm text-muted">
         Candidates talk to the AI screening assistant from this job&apos;s page. It may recommend candidates it
         found strong, but it never rejects anyone: you read the conversation and make every hiring decision.
       </p>
@@ -68,7 +68,7 @@ export default async function JobScreeningPage({ params }: PageProps<"/jobs/[id]
           const person = personById.get(s.candidate_id);
           const flag = statusBySession.get(s.id);
           return (
-            <li key={s.id} className="list-none rounded-2xl border border-white/15 bg-ink-soft p-5">
+            <li key={s.id} className="list-none panel p-5">
               <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <Avatar url={person?.avatar_url} name={person?.display_name ?? "Candidate"} size="sm" />
@@ -77,14 +77,14 @@ export default async function JobScreeningPage({ params }: PageProps<"/jobs/[id]
                   </Link>
                 </div>
                 <span className="flex shrink-0 gap-2 text-sm">
-                  <span className="rounded-full bg-white/10 px-3 py-1">
+                  <span className="tag tag-quiet">
                     {s.status === "completed" ? "Completed" : "In progress"}
                   </span>
                   {flag && (
                     <span
                       className={
-                        "rounded-full px-3 py-1 font-bold " +
-                        (flag === "dismissed" ? "bg-white/10 text-white/60" : "bg-lime-pop text-ink")
+                        "tag " +
+                        (flag === "dismissed" ? "tag-quiet" : "")
                       }
                     >
                       {STATUS_LABEL[flag] ?? flag}

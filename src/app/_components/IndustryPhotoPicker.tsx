@@ -46,7 +46,7 @@ export default function IndustryPhotoPicker({
   }
 
   return (
-    <fieldset className="my-4 rounded-2xl border border-white/15 p-4">
+    <fieldset className="my-4 border-4 border-bone p-4">
       <legend className="px-2 font-bold">Industry &amp; background photo</legend>
 
       <p>
@@ -116,7 +116,7 @@ function PhotoOption({
 }) {
   const selected = chosen === id;
   return (
-    <label className={`relative block cursor-pointer overflow-hidden rounded-xl border-2 ${selected ? "border-lime-pop" : "border-transparent"}`}>
+    <label className={`relative block cursor-pointer overflow-hidden border-4 ${selected ? "border-acid" : "border-transparent"}`}>
       {/* sr-only hides the radio dot visually but keeps it usable by keyboard and screen readers. */}
       <input type="radio" name="bg_photo_id" value={id} checked={selected} onChange={() => onChoose(id)} className="sr-only" />
       {/* eslint-disable-next-line @next/next/no-img-element */}
