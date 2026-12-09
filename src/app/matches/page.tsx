@@ -112,7 +112,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
       {/* The page header is a full-width red poster block with a giant headline. The negative
           margins (-mx-6 -mt-8) pull it out to the edges of the page column, cancelling the
           padding the layout adds around <main>; the same px-6 puts the text back in line. */}
-      <section className="-mx-6 -mt-8 mb-12 border-b-[6px] border-ink bg-signal px-6 py-14 text-ink">
+      <section className="on-light -mx-6 -mt-8 mb-12 border-b-[6px] border-ink bg-signal px-6 py-14 text-ink">
         <p className="label-mono mb-4">Ranked by how much of the job you already cover</p>
         <h1 className="m-0 text-[clamp(4rem,13vw,10rem)] leading-[0.85]">
           Job

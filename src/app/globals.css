@@ -35,7 +35,7 @@
   --color-bone: #f1ebdd; /* "paper": text on ink, and light panels */
   --color-signal: #ff2a1f; /* union-poster red */
   --color-acid: #ffe500; /* highlighter yellow */
-  --color-focus: #19c9ff; /* cyan used ONLY for keyboard focus rings (visible on every colour above) */
+  --color-focus: #19c9ff; /* cyan used ONLY for keyboard focus rings, and only on ink (10:1; on bone/yellow/red it is 1.5-1.9:1, see `.on-light`) */
   --color-ink-soft: #1c1b17; /* a slightly lighter black for panels on the page background */
   --color-muted: #c9c2af; /* secondary text on ink (9:1 contrast) */
 
@@ -144,15 +144,18 @@ body {
   input[type="radio"] {
     accent-color: var(--color-acid);
   }
-  /* One keyboard-focus ring for everything. Cyan is the only colour that shows on
-     ink, bone, yellow AND red backgrounds, so it is reserved for this job. */
+  /* One keyboard-focus ring for everything. It is drawn 3px OUTSIDE the control, so what
+     it needs contrast against is the surface around the control. Cyan is 10:1 on ink, but
+     only 1.5 to 1.9:1 on bone, yellow and red, so inside those light surfaces the ring turns
+     ink instead: any element with the `.on-light` class (or a `.receipt`) sets `--focus-ring`
+     to ink, and every control inside inherits it. Without that variable the cyan is used. */
   a:focus-visible,
   button:focus-visible,
   input:focus-visible,
   textarea:focus-visible,
   select:focus-visible,
   summary:focus-visible {
-    outline: 4px solid var(--color-focus);
+    outline: 4px solid var(--focus-ring, var(--color-focus));
     outline-offset: 3px;
   }
   /* Plain buttons: flat yellow, square, shouty. The "punch" version with the hard
@@ -230,6 +233,16 @@ body {
   below Tailwind's utility classes, so `className="btn-punk mt-4"` works as expected.
 */
 @layer components {
+  /*
+    Put `.on-light` on any container whose background is bone, yellow or red (a receipt, a red
+    hero band, a yellow panel). Controls inside it get an ink focus ring instead of cyan, which
+    would be almost invisible there. See the focus rule in the base layer above.
+  */
+  .on-light,
+  .receipt {
+    --focus-ring: var(--color-ink);
+  }
+
   /*
     The signature button: a flat block with a hard shadow. On hover it "presses" toward the
     shadow; on click it sits right on it. Set the shadow colour per button with the
