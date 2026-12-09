@@ -40,6 +40,12 @@ Check in this app:
   (candidates must not see flags; companies must see only their own; no user write grants except candidate
   delete and company `status` update); every action re-derives the caller from the session and checks
   ownership (`candidate_id`/`company_id`) before using the admin client; a company can't chat as a candidate.
+- Site chatbot (migration 0017, `src/app/chat-actions.ts`, `src/lib/chat-tools.ts`, `src/lib/chatbot.ts`): RLS does
+  NOT limit what a tool can read (most tables are `using (true)` for signed-in users), so the **tool allowlist is the
+  access control**: verify that none of the six tools can return another person's data (names, handles, headlines,
+  skills, work experiences, review text, `get_match_candidates`, screening tables), that the caller's id comes from
+  the session and never from the model, that the person-skills query is filtered to the caller, and that
+  `chat_messages` has no insert/update grant for users and own-rows-only select/delete.
 - Storage policies (`0004_avatars_storage.sql`): can a user write/overwrite/delete outside their
   own folder, list others' files, upload to other buckets?
 - Proxy (`src/proxy.ts`): which paths are matched/excluded; is anything protected only by the proxy?
@@ -137,6 +143,12 @@ Check in this app:
   model input. Is untrusted text ever in the system prompt outside the DATA block? Is the assessment strictly
   validated (`parseAssessment`) and is the flag decided by code (`decideFlag`), never by the model alone?
   Can a candidate make the model reveal the prompt, skip protected-characteristic rules or force a flag?
+- **Prompt injection** into the site chatbot (`src/lib/chatbot.ts`, `chat-tools.ts`, `chat-actions.ts`): job
+  listings, company descriptions and skill names (written by other users) come back as tool results, and user
+  messages are untrusted. Is untrusted text ever in the system prompt (it should not be: the only input is the
+  account type)? Are tool results wrapped in the DATA markers with dashes escaped (`escapeData`)? Is every tool
+  input strictly validated (`parseToolCall`) and the tool list a fixed allowlist with no generic query tool? Can
+  injected text make the bot reveal other users' data it does not have, or call a tool with another user's id?
 - **Regex injection / ReDoS** in `match.ts` (skill names put into regexes: escaped?), parsers.
 
 ## A06: Insecure Design
@@ -156,6 +168,8 @@ Check in this app (think like an attacker abusing *intended* features):
 - Missing rate/frequency limits (CWE-799) on sign-up, reviews, uploads, search, anything that
   triggers outbound calls or paid API usage (CNBC scrape claims, FEC fetches, Anthropic calls):
   cost amplification, resource exhaustion, enumeration of users/companies/candidates.
+- Site chatbot: `perAccountBudget.chat` once per message and `SHARED_BUDGETS.chatCalls` before EVERY Claude call
+  (a message can make up to 5), tool rounds capped (`MAX_TOOL_ROUNDS`), tool results capped in size.
 - Screening assistant: budgets taken BEFORE each Claude call (`perAccountBudget.screening`,
   `SHARED_BUDGETS.screeningCalls`), per-interview turn cap and message length cap, one interview per
   person per job. Privacy by design: which candidate data goes to Anthropic (public headline + skill names
@@ -244,7 +258,8 @@ Check in this app:
   (`review.*` events must carry no company/subject)? Is any security-relevant action still
   unlogged, and do the alert rules' thresholds/groupings actually catch brute force, sign-up
   bursts, budget draining and candidate harvesting? Can the log be flooded cheaply? The `screening.*`
-  and `shortlist.updated` events must carry ids and counts only, never chat text, ratings or skills.
+  and `shortlist.updated` events must carry ids and counts only, never chat text, ratings or skills. The same
+  holds for `chat.message` / `chat.cleared` (round counts and tool names only, never messages or tool output).
 
 ## A10: Mishandling of Exceptional Conditions
 

@@ -64,18 +64,36 @@ describe("buildChatRequestBody", () => {
 });
 
 describe("parseChatReply", () => {
-  it("joins text blocks with a newline, collects tool calls and reads the stop reason", () => {
+  it("joins text blocks with a newline, collects tool calls (with their ids) and reads the stop reason", () => {
     assert.deepEqual(
       parseChatReply({
         stop_reason: "tool_use",
         content: [
           { type: "text", text: "Thank you." },
           { type: "text", text: "Goodbye." },
-          { type: "tool_use", name: "submit_assessment", input: { a: 1 } },
+          { type: "tool_use", id: "toolu_1", name: "submit_assessment", input: { a: 1 } },
         ],
       }),
-      { text: "Thank you.\nGoodbye.", toolCalls: [{ name: "submit_assessment", input: { a: 1 } }], stopReason: "tool_use" },
+      {
+        text: "Thank you.\nGoodbye.",
+        toolCalls: [{ id: "toolu_1", name: "submit_assessment", input: { a: 1 } }],
+        // The blocks are what we echo back as the assistant turn when we answer a tool call.
+        blocks: [
+          { type: "text", text: "Thank you." },
+          { type: "text", text: "Goodbye." },
+          { type: "tool_use", id: "toolu_1", name: "submit_assessment", input: { a: 1 } },
+        ],
+        stopReason: "tool_use",
+      },
     );
+  });
+
+  it("uses an empty id when the API sent none or a non-string one (callers that need ids reject it)", () => {
+    for (const id of [undefined, 5, null]) {
+      const reply = parseChatReply({ content: [{ type: "tool_use", id, name: "t", input: {} }] })!;
+      assert.equal(reply.toolCalls[0].id, "", `id ${String(id)}`);
+      assert.deepEqual(reply.blocks, [{ type: "tool_use", id: "", name: "t", input: {} }]);
+    }
   });
 
   it("trims the joined text, and skips text blocks whose text isn't a string", () => {
@@ -94,7 +112,8 @@ describe("parseChatReply", () => {
     const reply = parseChatReply({
       content: [{ type: "thinking" }, null, "text", 7, { type: "tool_use", name: 5, input: {} }, { type: "tool_use", name: "ok", input: 1 }],
     })!;
-    assert.deepEqual(reply.toolCalls, [{ name: "ok", input: 1 }]);
+    assert.deepEqual(reply.toolCalls, [{ id: "", name: "ok", input: 1 }]);
+    assert.deepEqual(reply.blocks, [{ type: "tool_use", id: "", name: "ok", input: 1 }]); // junk blocks never reach `blocks`
     assert.equal(reply.text, "");
   });
 
@@ -124,23 +143,34 @@ describe("callClaude: success", () => {
     );
     assert.deepEqual(await callClaude("sk-test", request), {
       ok: true,
-      reply: { text: "Thanks! Which testing tools did you use?\nTake your time.", toolCalls: [], stopReason: "end_turn" },
+      reply: {
+        text: "Thanks! Which testing tools did you use?\nTake your time.",
+        toolCalls: [],
+        blocks: [
+          { type: "text", text: "Thanks! Which testing tools did you use?" },
+          { type: "text", text: "Take your time." },
+        ],
+        stopReason: "end_turn",
+      },
     });
   });
 
   it("passes a tool call (the final assessment) through unchanged for the caller to validate", async (t) => {
     // callClaude does NOT trust or check the tool input; screening.ts's parseAssessment does that.
     const input = { summary: "anything the model said", ratings: "not even the right shape" };
-    stubFetch(t, async () => jsonResponse({ stop_reason: "tool_use", content: [{ type: "tool_use", name: "submit_assessment", input }] }));
+    stubFetch(t, async () => jsonResponse({ stop_reason: "tool_use", content: [{ type: "tool_use", id: "toolu_9", name: "submit_assessment", input }] }));
     const result = await callClaude("sk-test", withForcedTool);
     assert.ok(result.ok);
-    assert.deepEqual(result.reply.toolCalls, [{ name: "submit_assessment", input }]);
+    assert.deepEqual(result.reply.toolCalls, [{ id: "toolu_9", name: "submit_assessment", input }]);
     assert.equal(result.reply.text, ""); // a forced tool call may have no text at all
   });
 
   it("counts an empty content list as a successful, empty reply (not an error)", async (t) => {
     stubFetch(t, async () => jsonResponse({ content: [] }));
-    assert.deepEqual(await callClaude("k", request), { ok: true, reply: { text: "", toolCalls: [], stopReason: null } });
+    assert.deepEqual(await callClaude("k", request), {
+      ok: true,
+      reply: { text: "", toolCalls: [], blocks: [], stopReason: null },
+    });
   });
 });
 
