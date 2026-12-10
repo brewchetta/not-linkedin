@@ -12,7 +12,9 @@ export const config = {
   // Without the image rule, a signed-out visitor's request for the login
   // page's globe image would be treated like a protected page and redirected
   // to /login, so the picture would never load.
+  // `api/cron/` is skipped too: a scheduler (GitHub Actions) has no login, and those routes
+  // protect themselves with a secret instead (see src/app/api/cron/*/route.ts).
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|api/cron/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

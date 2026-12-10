@@ -64,6 +64,9 @@ export const SECURITY_EVENT_TYPES = {
   // NEVER the message text, the replies or what the tools returned.
   "chat.message": "info",
   "chat.cleared": "info",
+  // The daily job-match email (see "Job-match email" in CLAUDE.md): one event per email sent.
+  // Details are counts only (how many jobs), never the address, job text or skills.
+  "digest.sent": "info",
   // A call to an outside service (FEC, CNBC, Unsplash, JobYap, Claude) failed.
   "external.failed": "warn",
   // An unexpected server error (reported by src/instrumentation.ts).

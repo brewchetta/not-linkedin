@@ -1,0 +1,71 @@
+# JOB-MATCH EMAIL SCHEDULE
+#
+# WHAT THIS FILE IS
+# A GitHub Actions "scheduled workflow" (a cron job that lives in GitHub). Every 15 minutes GitHub starts a tiny
+# virtual machine that makes ONE web request to our app: POST /api/cron/job-match-digest. The app does the real
+# work (finds job matches, sends the emails through Resend); this file only rings the doorbell.
+#
+# WHY IT ONLY NEEDS A SECRET, NOT OUR DATABASE KEYS
+# The workflow knows just two things: the app's public address and a shared password (CRON_SECRET). It never sees
+# the Supabase service key or the Resend key; those stay on the server. If this repo's secrets leaked, the worst
+# case is that someone could trigger an email run, and the app still only mails the allowlist in
+# src/lib/job-digest.ts.
+#
+# ONE-TIME SETUP (GitHub: Settings > Secrets and variables > Actions)
+#   - Secret   CRON_SECRET : any long random string (>= 16 characters), the SAME value as the CRON_SECRET env var
+#                            on the server. Make one with:  node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+#   - Variable APP_URL     : the app's public https address, e.g. https://notlinkedin.example (no trailing slash needed).
+#   The server also needs RESEND_API_KEY, SUPABASE_SERVICE_ROLE_KEY (and optionally SITE_URL, RESEND_FROM_EMAIL).
+#
+# THINGS TO KNOW ABOUT GITHUB'S SCHEDULER
+#   - It only runs the version of this file on the DEFAULT branch (main), so nothing fires until this is merged.
+#   - The fastest it allows is every 5 minutes, and runs are best-effort: they are often a few minutes late and
+#     sometimes skipped when GitHub is busy. Fine for "email about jobs", not for anything to-the-minute.
+#   - GitHub switches scheduled workflows off after 60 days without any repository activity (you get an email).
+#   - To go to once a day, change the cron line to e.g. "0 14 * * *" (14:00 UTC). Times are always UTC.
+#   - "Run workflow" in the Actions tab (workflow_dispatch) starts a run by hand, handy for testing.
+
+name: Job-match email
+
+on:
+  schedule:
+    # Every 15 minutes while we are testing (96 emails a day to one person; Resend's free plan allows 100 a day).
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+# This workflow doesn't touch the repository, so it needs no permissions at all.
+permissions: {}
+
+# Never run two at once: if a run is slow, the next one waits instead of mailing twice.
+concurrency:
+  group: job-match-email
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask the app to send the emails
+        env:
+          # Secrets are passed through env vars (never pasted into the script text) so they can't be
+          # printed by accident or injected into the command.
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CRON_SECRET:-}" ] || [ -z "${APP_URL:-}" ]; then
+            echo "Set the CRON_SECRET secret and the APP_URL variable (see the top of this file)." >&2
+            exit 1
+          fi
+          case "$APP_URL" in
+            https://*) ;;
+            *) echo "APP_URL must start with https:// (the secret would travel in the clear otherwise)." >&2; exit 1 ;;
+          esac
+          # --fail-with-body: a 401 or 503 from the app makes this step (and the run) go red, and prints
+          # the app's short JSON answer (counts only, no addresses) in the log.
+          curl --fail-with-body --silent --show-error --max-time 120 \
+            --request POST \
+            --header "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/cron/job-match-digest"
+          echo

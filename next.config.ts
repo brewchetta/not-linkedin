@@ -16,6 +16,13 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // `npm run ngrok` (see CLAUDE.md) gives the dev server a public https address like
+  // https://something.ngrok-free.dev. Next's dev server refuses requests for its dev-only files
+  // (scripts, hot reload) from any hostname other than localhost, so without this the page loads
+  // but never becomes interactive. Only the HOSTNAME is matched (`*` = exactly one label), and
+  // this setting is ignored in production builds. These are ngrok's own domains, which anyone can
+  // get an address on, so keep ngrok stopped when you aren't testing.
+  allowedDevOrigins: ["*.ngrok-free.app", "*.ngrok-free.dev", "*.ngrok.app", "*.ngrok.dev"],
   experimental: {
     serverActions: {
       // Profile photo uploads are sent to a Server Action, and Next.js rejects

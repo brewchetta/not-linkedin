@@ -202,6 +202,12 @@ an IDOR).
     email or code. Do NOT guess codes (no brute-forcing): note the limits by reading
     `otpSendBudgets` / `otpVerifyBudgets` instead. Report, as expected context rather than a new bug,
     that the public Supabase Auth API can be called directly without our budgets.
+14b. **Job-match email cron route** (`POST /api/cron/job-match-digest`, `src/app/api/cron/job-match-digest/route.ts`,
+    `src/lib/job-digest.ts`; skipped by the proxy on purpose so a scheduler without a login can call it). The only lock is
+    the `Authorization: Bearer <CRON_SECRET>` check (constant-time, a secret under 16 characters counts as "not set").
+    Try: no header, wrong secret, other methods (GET must be 405), and confirm every refusal is the same 401 and logs
+    `access.denied` (`subject: cron.job_match_digest`). Do NOT supply a real secret or trigger a real send. Read the
+    code to confirm only the allowlist in `job-digest.ts` can receive mail and that responses hold counts only.
 15. **Denial of service (analysis only).** Unbounded queries/pagination, huge request bodies vs. the 3 MB cap,
     regex catastrophic backtracking in `match.ts`/`tracer.ts`/`cnbc.ts`/`fec.ts` parsers (benchmark a single
     pathological input locally in a scratch script), missing rate limits on auth/search. Do not run
