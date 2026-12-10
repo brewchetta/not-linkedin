@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [interview, question-types, strategy, preparation]
 summary: A guide that maps the wording of an interview question to its type, so you can pick the right answer strategy quickly.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 ---
 
 # Which kind of question is this?

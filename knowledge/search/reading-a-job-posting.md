@@ -6,9 +6,9 @@ audience: person
 level: all
 tags: [job-postings, requirements, red-flags, matching, search]
 summary: How to separate required from nice-to-have, decode vague phrases, spot red and green flags, and understand how NotLinkedIn reads a posting.
-status: draft
+status: reviewed
 site_links: [/matches]
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-10
 ---
 
 # Reading a job posting

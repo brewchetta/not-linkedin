@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [interview, situational, hypothetical, judgment]
 summary: How to answer "what would you do if..." questions by stating assumptions, priorities, a first step and a way to check the result.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 question_type: situational
 ---
 

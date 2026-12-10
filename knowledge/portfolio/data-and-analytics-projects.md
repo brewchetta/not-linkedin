@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [portfolio, data-analysis, analytics, sql, projects]
 summary: Seven realistic project ideas for a data or analytics portfolio using public data, each in three sizes, with what to deliver, a common mistake and the skills it shows.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 portfolio_applicability: expected
 ---
 

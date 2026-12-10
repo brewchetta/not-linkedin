@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [resume, bullets, achievements, metrics]
 summary: How to turn a list of duties into resume bullets that show action, scale and result, even when you have no hard numbers.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 ---
 
 # Writing achievement bullets

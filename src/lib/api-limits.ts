@@ -55,6 +55,11 @@ export const SHARED_BUDGETS = {
   // protect, so this caps that quota AND someone using us to flood inboxes. 100 an hour is
   // generous for real sign-ins; raise it when real traffic needs it.
   emailsSent: { key: "emails-sent", limit: 100, windowSeconds: HOUR },
+  // Voyage AI embedding requests made while the app runs (one per chatbot knowledge search; each
+  // embeds one short question). The one-off sync of the library is run by a person with
+  // `npm run knowledge:sync` and does not use this budget. Voyage's free allowance is large, so this
+  // mainly stops a runaway loop or abuse, not a bill: 300 an hour is far above real chat traffic.
+  embeddingRequests: { key: "embedding-requests", limit: 300, windowSeconds: HOUR },
 } satisfies Record<string, BudgetSpec>;
 
 // ---------- Per-account budgets ----------

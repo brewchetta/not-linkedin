@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [interview, inappropriate, discrimination, boundaries]
 summary: How candidates can recognise interview questions about protected characteristics and respond or redirect calmly and professionally.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 question_type: inappropriate
 ---
 

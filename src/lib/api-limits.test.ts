@@ -165,6 +165,7 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
       ["unsplash-requests", 40, 3600],
       ["jobyap-requests", 600, 3600],
       ["emails-sent", 100, 3600],
+      ["embedding-requests", 300, 3600],
     ]);
   });
 
@@ -188,6 +189,12 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
   it("the email cap for sign-in codes is 100 an hour, a cap on our Resend quota", () => {
     assert.equal(SHARED_BUDGETS.emailsSent.limit, 100);
     assert.equal(SHARED_BUDGETS.emailsSent.windowSeconds, 3600);
+  });
+
+  it("the Voyage embedding cap is 300 requests an hour", () => {
+    assert.equal(SHARED_BUDGETS.embeddingRequests.key, "embedding-requests");
+    assert.equal(SHARED_BUDGETS.embeddingRequests.limit, 300);
+    assert.equal(SHARED_BUDGETS.embeddingRequests.windowSeconds, 3600);
   });
 
   it("a per-account limit is lower than the shared one it draws from (one account can't use up everyone's share)", () => {

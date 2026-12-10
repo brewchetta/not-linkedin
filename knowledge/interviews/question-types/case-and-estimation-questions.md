@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [interview, case, estimation, business-reasoning]
 summary: How to handle case and estimation questions by stating assumptions, breaking the problem into parts and sanity checking the result.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 question_type: case-estimation
 ---
 

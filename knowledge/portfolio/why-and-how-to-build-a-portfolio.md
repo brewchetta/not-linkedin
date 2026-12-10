@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [portfolio, projects, case-study, skills, career-change]
 summary: When a portfolio helps, what makes a project convincing, how to present it honestly, how to pick projects from a job's skills, and how to write a short case study.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 site_links: [/matches, /profile/edit]
 ---
 

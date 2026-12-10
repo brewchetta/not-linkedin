@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [offers, negotiation, compensation, benefits, scripts]
 summary: What a job offer is made of, how to prepare, word-for-word scripts for asking, countering and declining, and when not to push. Mostly US norms.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 ---
 
 # Negotiating a job offer

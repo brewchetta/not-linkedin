@@ -1,13 +1,15 @@
 // The tools of the site chatbot: the code that actually looks things up when the AI asks.
 //
 // WHY THESE ARE THE ONLY WINDOW THE AI HAS
-// The AI cannot reach our database. It can only ask for one of the six look-ups in chatbot.ts
+// The AI cannot reach our database. It can only ask for one of the seven look-ups in chatbot.ts
 // (CHAT_TOOLS), and this file decides what each one returns. That makes this the file that keeps
 // the promise "the chatbot never talks about other users": every query below reads ONLY
 //   - `companies` and `accounts` rows of type 'company',
 //   - `job_listings`,
 //   - the `get_company_review_summary` function (averages, never a single review),
-//   - and, for the recommendation, the signed-in person's OWN skills.
+//   - and, for the recommendation, the signed-in person's OWN skills,
+//   - and the knowledge library (our own advice documents), through the `search_knowledge_chunks`
+//     function that only the service role may call (see knowledge-search.ts).
 // There is deliberately no query on `people`, `person_skills` (for anyone else), `work_experiences`,
 // `company_reviews`, `get_match_candidates()` or the screening tables, and no tool that takes a
 // table name or SQL. Row Level Security would NOT stop such a query (any signed-in user may read
@@ -23,6 +25,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { analyzeJob, scoreJob } from "./match.ts";
 import { MIN_REVIEWS_TO_SHOW } from "./reviews.ts";
+import { LIBRARY_UNAVAILABLE, runKnowledgeSearch, type KnowledgeSearchDeps } from "./knowledge-search.ts";
 import {
   clip,
   COMPANY_DESCRIPTION_CHARS,
@@ -319,11 +322,16 @@ async function recommendCompanies(db: SupabaseClient, userId: string, accountTyp
 
 // Runs one already-validated tool request for the signed-in user. Never throws for database
 // problems (they become a short error the AI can read); the caller also catches anything else.
+//
+// `knowledge` is how the knowledge search reaches the outside world (budget, Voyage, the database
+// function that only the service role may call). It is passed in, never built here, so this file
+// never holds a key or an admin client. Without it the tool answers "unavailable".
 export async function executeChatTool(
   db: SupabaseClient,
   userId: string,
   accountType: ChatAccountType,
   call: ParsedTool,
+  knowledge?: KnowledgeSearchDeps,
 ): Promise<ToolOutcome> {
   switch (call.name) {
     case "search_companies":
@@ -338,5 +346,9 @@ export async function executeChatTool(
       return getReviewSummary(db, call);
     case "recommend_companies_for_me":
       return recommendCompanies(db, userId, accountType);
+    case "search_knowledge":
+      // Only the question and the audience (from the caller's account type) are used: the library
+      // holds our own advice text, and the search has no way to name a user.
+      return knowledge ? runKnowledgeSearch(knowledge, call.query, accountType) : { ok: false, error: LIBRARY_UNAVAILABLE };
   }
 }

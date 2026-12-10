@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [interview, technical, coding, system-design, problem-solving]
 summary: How to approach coding, system design and domain questions by clarifying, structuring, solving and checking while thinking aloud.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 question_type: technical
 ---
 
