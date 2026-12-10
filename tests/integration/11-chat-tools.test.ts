@@ -6,7 +6,7 @@
 // every person's skills and work history), so the protection is the tools themselves: they only read
 // companies, job listings, review averages and the caller's OWN skills. These tests run every tool as a
 // real signed-in user, exactly as the app does (the tool gets that user's own database client), and check
-// that nothing about any other person comes back. The seed gives us 40 fictional employees to look for,
+// that nothing about any other person comes back. The seeds give us 190 fictional people to look for,
 // and we add a second test person with a recognisable skill and name.
 //
 // What the tests can NOT prove: how the AI itself behaves (pirate voice, refusing off-topic requests).
@@ -39,10 +39,14 @@ async function data(user: TestUser, name: string, input: unknown): Promise<any> 
 }
 
 const suffix = randomBytes(3).toString("hex");
-// A skill only the OTHER person has, and one only the caller has. Both are in the built-in skill
-// list (common-skills.ts), so the listing below mentions them and they are recognised.
-const CALLER_SKILL = "Python";
-const OTHER_SKILL = "Kubernetes";
+// A skill only the OTHER person has, and one only the caller has. They are made up and unique to
+// this run on purpose: the seed holds 100 job listings that ask for real skills like Python, and the
+// recommendation tool only returns the 5 best-scoring companies, so with a real skill name the test
+// company's listing could be pushed out of the top 5 by seeded listings. A made-up skill can only be
+// asked for by this test's own listing. (addSkill puts the name in the skills table, which is what
+// makes the matcher recognise it in the listing text.) These rows stay in `skills` until a db reset.
+const CALLER_SKILL = `Callerskill${suffix}`;
+const OTHER_SKILL = `Otherskill${suffix}`;
 
 let caller: TestUser; // a person
 let other: TestUser; // another person, who must never show up
@@ -86,15 +90,16 @@ before(async () => {
   );
   listingId = created[0].id;
 
-  // Everything about OTHER people that must never appear: the seed's 40 employees (names, handles,
-  // headlines) plus the other test person (name, handle, headline).
+  // Everything about OTHER people that must never appear: the seed's fictional people (the 40
+  // employees of seed.sql and the 150 people of seed-more.sql: names, handles, headlines) plus the
+  // other test person (name, handle, headline).
   const admin = adminClient();
   const accounts = assertOk<{ id: string; handle: string; display_name: string }[]>(
     await admin.from("accounts").select("id, handle, display_name").eq("account_type", "person"),
     "list person accounts",
   );
   const seedPeople = accounts.filter((a) => a.id.startsWith("5eed0000-0000-4000-9000-"));
-  assert.equal(seedPeople.length, 40, "the seed should hold 40 fictional employees (run `npm run db:reset` if not)");
+  assert.equal(seedPeople.length, 190, "the seeds should hold 40 + 150 fictional people (run `npm run db:reset` if not)");
   const headlines = assertOk<{ account_id: string; headline: string | null }[]>(
     await admin.from("people").select("account_id, headline"),
     "list headlines",
@@ -162,9 +167,9 @@ describe("recommend_companies_for_me uses the caller's OWN skills only", () => {
   it("lists the caller's skill as 'have' and the other person's skill as 'to build', never as 'have'", async () => {
     const result = await data(caller, "recommend_companies_for_me", {});
     const mine = result.recommendations.find((r: { path: string }) => r.path === `/p/${company.handle}`);
-    assert.ok(mine, "the test company's listing mentions Python, so it should be recommended");
+    assert.ok(mine, "the test company's listing asks for the caller's skill, so it should be recommended");
     assert.deepEqual(mine.skillsYouHave, [CALLER_SKILL]);
-    assert.ok(mine.skillsToBuild.includes(OTHER_SKILL), "Kubernetes is something the CALLER lacks");
+    assert.ok(mine.skillsToBuild.includes(OTHER_SKILL), "the other person's skill is something the CALLER lacks");
     assert.equal(mine.bestListing.path, `/jobs/${listingId}`);
     assert.equal(typeof mine.matchScore, "number");
   });
