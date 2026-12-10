@@ -90,7 +90,10 @@
       "enabled": true,
       // Specifies an ordered list of seed files to load during db reset.
       // Supports glob patterns relative to supabase directory: "./seeds/*.sql"
-      "sql_paths": ["./seed.sql"]
+      // seed.sql = the first four companies and their 40 reviewed employees;
+      // seed-more.sql = 50 more companies, 150 more people and 100 job listings (it needs
+      // nothing from the first file, but runs after it so the ids never clash).
+      "sql_paths": ["./seed.sql", "./seed-more.sql"]
     },
 
     "network_restrictions": {
