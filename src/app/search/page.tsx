@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { clampPage, pageRange, parsePage, searchHref, totalPages } from "@/lib/pagination";
 import { safeSearchTerm } from "@/lib/search-terms";
 import Avatar from "../_components/Avatar";
 
@@ -8,20 +10,48 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const type = sp.type === "person" || sp.type === "company" ? sp.type : "";
 
+  // Which page of results? `?page=2` in the address bar; anything odd means page 1 (see pagination.ts).
+  const requestedPage = parsePage(sp.page);
+
   const supabase = await createClient();
+
+  // The text filter, built once because two queries below need it (the page of results and, if the
+  // page number is too high, a count). `safe` has the characters that mean something in PostgREST
+  // filter syntax / LIKE patterns stripped out (the same rule the chatbot's look-up tools use, see
+  // src/lib/search-terms.ts).
+  const safe = q ? safeSearchTerm(q) : "";
+  const textFilter = `display_name.ilike.%${safe}%,handle.ilike.%${safe}%`;
+
+  // Only one page of rows is fetched (`.range`), never the whole table. `count: "exact"` also asks
+  // the database how many rows match in total, which is what "Page 2 of 5" needs.
+  // Ordering by handle after the name makes the order stable: two people with the same display name
+  // would otherwise come back in any order and could appear on two pages, or on neither.
+  const { from, to } = pageRange(requestedPage);
   let query = supabase
     .from("accounts")
-    .select("handle, display_name, account_type, avatar_url")
+    .select("handle, display_name, account_type, avatar_url", { count: "exact" })
     .order("display_name")
-    .limit(50);
+    .order("handle")
+    .range(from, to);
   if (type) query = query.eq("account_type", type);
-  if (q) {
-    // strip characters that have meaning in PostgREST filter syntax / LIKE patterns
-    // (the same rule the chatbot's look-up tools use, see src/lib/search-terms.ts)
-    const safe = safeSearchTerm(q);
-    if (safe) query = query.or(`display_name.ilike.%${safe}%,handle.ilike.%${safe}%`);
+  if (safe) query = query.or(textFilter);
+  const { data: results, count } = await query;
+
+  // A page past the end (an old bookmark, or someone editing the URL) comes back empty and without
+  // a count. Count the matches separately and send them to the last real page instead of showing
+  // "No results" for a search that has results.
+  if (requestedPage > 1 && !results?.length) {
+    let countQuery = supabase.from("accounts").select("handle", { count: "exact", head: true });
+    if (type) countQuery = countQuery.eq("account_type", type);
+    if (safe) countQuery = countQuery.or(textFilter);
+    const { count: matches } = await countQuery;
+    const last = clampPage(requestedPage, totalPages(matches ?? 0));
+    if (last !== requestedPage) redirect(searchHref({ q, type, page: last }));
   }
-  const { data: results } = await query;
+
+  const total = count ?? results?.length ?? 0;
+  const pages = totalPages(total);
+  const page = clampPage(requestedPage, pages);
 
   return (
     <>
@@ -69,6 +99,34 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
         ))}
       </ul>
       {results?.length === 0 && <p className="text-lg text-muted">No results. Try fewer words.</p>}
+      {/* Paging controls: only when there is more than one page. They are plain links (the page
+          number is in the URL), so they work without JavaScript and keep the search text and filter.
+          At the first/last page the unavailable button is a greyed-out span, not a dead link. */}
+      {pages > 1 && (
+        <nav aria-label="Search result pages" className="mt-12 flex flex-wrap items-center justify-between gap-4">
+          {page > 1 ? (
+            <Link href={searchHref({ q, type, page: page - 1 })} rel="prev" className="btn-punk btn-ghost min-h-11 text-lg">
+              Previous
+            </Link>
+          ) : (
+            <span aria-disabled="true" className="btn-punk btn-ghost min-h-11 text-lg opacity-40">
+              Previous
+            </span>
+          )}
+          <p className="label-mono m-0 text-muted" aria-live="polite">
+            Page {page} of {pages} · {total} results
+          </p>
+          {page < pages ? (
+            <Link href={searchHref({ q, type, page: page + 1 })} rel="next" className="btn-punk min-h-11 text-lg [--shadow:var(--color-signal)]">
+              Next
+            </Link>
+          ) : (
+            <span aria-disabled="true" className="btn-punk min-h-11 text-lg opacity-40">
+              Next
+            </span>
+          )}
+        </nav>
+      )}
     </>
   );
 }
