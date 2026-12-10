@@ -1,7 +1,7 @@
 # JOB-MATCH EMAIL SCHEDULE
 #
 # WHAT THIS FILE IS
-# A GitHub Actions "scheduled workflow" (a cron job that lives in GitHub). Every 15 minutes GitHub starts a tiny
+# A GitHub Actions "scheduled workflow" (a cron job that lives in GitHub). Once a day GitHub starts a tiny
 # virtual machine that makes ONE web request to our app: POST /api/cron/job-match-digest. The app does the real
 # work (finds job matches, sends the emails through Resend); this file only rings the doorbell.
 #
@@ -22,15 +22,20 @@
 #   - The fastest it allows is every 5 minutes, and runs are best-effort: they are often a few minutes late and
 #     sometimes skipped when GitHub is busy. Fine for "email about jobs", not for anything to-the-minute.
 #   - GitHub switches scheduled workflows off after 60 days without any repository activity (you get an email).
-#   - To go to once a day, change the cron line to e.g. "0 14 * * *" (14:00 UTC). Times are always UTC.
+#   - The time is in UTC, always. 15:30 UTC is 10:30 AM US Eastern in winter (EST, until
+#     March) and 11:30 AM in summer (EDT). :30 is a busy minute for GitHub's scheduler, so expect the run to start a
+#     few minutes late (or, rarely, not at all: start it by hand with "Run workflow").
+#   - We first ran this every 15 minutes while testing, and GitHub never started a single scheduled run in two
+#     hours (only the manual "Run workflow" worked). Busy, high-frequency schedules are the ones it skips most.
+#     If a daily run is ever missed, start one by hand with "Run workflow" in the Actions tab.
 #   - "Run workflow" in the Actions tab (workflow_dispatch) starts a run by hand, handy for testing.
 
 name: Job-match email
 
 on:
   schedule:
-    # Every 15 minutes while we are testing (96 emails a day to one person; Resend's free plan allows 100 a day).
-    - cron: "*/15 * * * *"
+    # Once a day at 15:30 UTC (10:30 AM US Eastern in winter).
+    - cron: "30 15 * * *"
   workflow_dispatch:
 
 # This workflow doesn't touch the repository, so it needs no permissions at all.
