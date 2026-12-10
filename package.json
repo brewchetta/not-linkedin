@@ -14,6 +14,7 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "test:integration": "node --experimental-strip-types scripts/run-integration.ts",
+    "chunk:knowledge": "node --experimental-strip-types scripts/chunk-knowledge.ts",
     "scrape:cnbc": "node --experimental-strip-types scripts/scrape-cnbc.ts",
     "security:report": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/security-report.ts"
   },

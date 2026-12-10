@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [portfolio, marketing, content, seo, projects]
 summary: Seven realistic project ideas for a marketing or content portfolio using invented businesses or your own site, with sizes, deliverables, a common mistake and skills shown.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 portfolio_applicability: helpful
 ---
 

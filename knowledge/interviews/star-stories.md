@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [interview, star, stories, preparation, behavioral]
 summary: How to build five or six reusable STAR stories, structure each one, and adapt a single story to many different interview questions.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 ---
 
 # Building a bank of STAR stories

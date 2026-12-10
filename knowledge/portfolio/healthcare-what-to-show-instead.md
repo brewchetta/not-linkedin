@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [portfolio, healthcare, licences, certifications, clinical]
 summary: Licensed clinical roles rarely use portfolios. This explains what to show instead, and how a small portfolio can help in non-clinical healthcare work, without real patient data.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 portfolio_applicability: rare
 ---
 

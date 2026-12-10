@@ -6,8 +6,8 @@ audience: both
 level: all
 tags: [privacy, reviews, matches, screening, chat]
 summary: Who can see what on NotLinkedIn, in plain words: the private job-seeking setting, opt-in matching, anonymous reviews, the AI interview and the chat.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 site_links: [/profile/edit, /matches]
 ---
 
