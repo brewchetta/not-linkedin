@@ -6,8 +6,8 @@ audience: both
 level: all
 tags: [matches, skills, scoring, job-search]
 summary: How the Job matches page finds the skills a posting asks for, weighs them, and turns them into a percentage.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 site_links: [/matches, /profile/edit]
 ---
 

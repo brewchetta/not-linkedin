@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [interview, behavioral, star, stories]
 summary: How to answer "tell me about a time when..." questions with a clear story, using the STAR framework plus a short lesson.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 question_type: behavioral
 ---
 

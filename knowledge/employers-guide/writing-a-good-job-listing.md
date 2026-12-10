@@ -6,9 +6,9 @@ audience: company
 level: all
 tags: [job-listings, hiring, requirements, inclusive-language, matching]
 summary: Advice for companies on writing clear, honest, inclusive job listings, and how NotLinkedIn reads a listing to match candidates.
-status: draft
+status: reviewed
 site_links: [/profile/edit]
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-10
 ---
 
 # Writing a good job listing

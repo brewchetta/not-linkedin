@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [interview, introduction, pitch, motivation]
 summary: How to answer "tell me about yourself" and "why this role or company" with a short present, past and future pitch.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 question_type: introduction
 ---
 

@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [interview, weakness, failure, conflict, self-awareness]
 summary: How to answer questions about your weaknesses, mistakes and conflicts honestly and specifically while showing what you learned.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 question_type: weakness-failure-conflict
 ---
 

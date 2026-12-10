@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [portfolio, software, web-development, projects, programming]
 summary: Seven realistic project ideas for a software or web developer portfolio, each in three sizes, with what to deliver, a common mistake and the skills it shows.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 portfolio_applicability: expected
 ---
 

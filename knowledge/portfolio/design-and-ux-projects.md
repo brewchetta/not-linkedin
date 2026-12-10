@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [portfolio, design, ux, ui, projects]
 summary: Seven realistic project ideas for a design or UX portfolio using free tools and invented or public material, with sizes, deliverables, a common mistake and skills shown.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 portfolio_applicability: expected
 ---
 

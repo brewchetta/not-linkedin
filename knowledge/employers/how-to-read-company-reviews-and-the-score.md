@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [reviews, company-score, employers, research]
 summary: How to read anonymous reviews critically, what the NotLinkedIn company score is made of, and what it cannot tell you.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 site_links: [/search]
 ---
 

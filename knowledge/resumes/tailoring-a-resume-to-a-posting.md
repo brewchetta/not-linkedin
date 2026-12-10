@@ -6,9 +6,9 @@ audience: person
 level: all
 tags: [resume, tailoring, keywords, job-postings, skills]
 summary: How to read a posting, mirror its honest wording, order your skills and avoid keyword stuffing, plus how the Job matches page helps.
-status: draft
+status: reviewed
 site_links: [/matches, /profile/edit]
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-10
 ---
 
 # Tailoring a resume to a job posting

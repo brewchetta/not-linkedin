@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [glossary, job-postings, offers, compensation, contracts]
 summary: Plain-language definitions of common job posting, hiring and offer terms, with why each matters and one practical tip. Mostly US usage.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 ---
 
 # Job posting and offer terms

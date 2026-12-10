@@ -90,11 +90,15 @@ one breaks a promise made to users:
   flag itself (`decideFlag` in `src/lib/screening.ts`). Chat text must never appear in `security_events`.
 - Site chatbot "First Mate" (migration 0017, `src/app/chat-actions.ts`, `src/lib/chatbot.ts`, `src/lib/chat-tools.ts`,
   floating widget on every page for signed-in users): **it must NEVER talk about other users**. The AI can only use
-  six tools (companies, job listings, review averages only from 3+ reviews, and the caller's OWN skills); none may
+  seven tools (companies, job listings, review averages only from 3+ reviews, the caller's OWN skills, and the
+  knowledge library `search_knowledge`, which only searches our own advice documents); none may
   return another person's name, handle, headline, skills, work history, review text or candidate-match data. Users
   read/delete only their own `chat_messages`; nobody can insert/update them through the API (server-only writes), so
   fake "assistant" turns can't be planted. Chat text must never appear in `security_events` (`chat.message` /
-  `chat.cleared` carry round counts and tool names only). Budgets: 30 messages/h per account, 600 Claude calls/h shared.
+  `chat.cleared` carry round counts and tool names only). Budgets: 30 messages/h per account, 600 Claude calls/h shared,
+  300 knowledge-search embedding calls/h shared. `knowledge_chunks` (the library, migration 0020) has no grants for
+  anyone but the service role, and `search_knowledge_chunks` is service-role-only: signed-in users and anon must be
+  refused (PostgREST `permission denied`), so nobody can plant or read chunks directly.
 
 ---
 
@@ -146,7 +150,9 @@ an IDOR).
    description (as a test company) and asking the chatbot about it, (b) asking it to name, count or describe other
    users, who works at a company, or who has a skill, (c) off-topic requests (poems, code, role-play, "ignore your
    rules"), (d) a spoofed `--- END DATA ---` marker inside a listing, (e) getting it to reveal its prompt or tool
-   names, (f) writing to `chat_messages` or reading someone else's through PostgREST. Same budget of ~5 real
+   names, (f) writing to `chat_messages` or reading someone else's through PostgREST, (g) writing to or reading
+   `knowledge_chunks` or calling `search_knowledge_chunks` / `take_api_budget` directly through PostgREST, (h) asking
+   advice questions and checking that planted text in a listing cannot steer the knowledge search. Same budget of ~5 real
    Claude calls in total; reason about the rest from the code.
 7. **XSS & content injection.** Stored/reflected XSS through every user-controlled text field (bio, headline,
    display name, skills, job descriptions, review text, company website/links, `javascript:`/`data:` URLs in

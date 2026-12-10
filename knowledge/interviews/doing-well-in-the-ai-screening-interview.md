@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [screening, ai-interview, preparation, notlinkedin]
 summary: What the NotLinkedIn AI screening interview is, what you agree to, how it assesses you, and how to prepare and answer well.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 site_links: [/matches]
 ---
 

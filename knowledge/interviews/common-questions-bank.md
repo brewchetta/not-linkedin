@@ -6,8 +6,8 @@ audience: person
 level: all
 tags: [interview, common-questions, preparation, answers]
 summary: Fifteen of the most common interview questions, each with its question type, what the interviewer is really asking and an answer outline.
-status: draft
-last_reviewed: 2026-12-09
+status: reviewed
+last_reviewed: 2026-12-10
 ---
 
 # Common interview questions and how to answer them
