@@ -23,6 +23,8 @@ import { takeBudget } from "@/lib/api-budget";
 import { SHARED_BUDGETS, perAccountBudget } from "@/lib/api-limits";
 import { logSecurityEvent } from "@/lib/security-events";
 import { callClaude } from "@/lib/claude-chat";
+import { embedQuery } from "@/lib/embeddings";
+import type { KnowledgeSearchDeps } from "@/lib/knowledge-search";
 import { executeChatTool } from "@/lib/chat-tools";
 import {
   CHAT_MAX_TOKENS,
@@ -87,8 +89,34 @@ export async function sendChatMessage(text: string): Promise<ChatSendResult> {
   if (historyError) return { ok: false, error: UNAVAILABLE };
   const history = (rows ?? []).reverse() as StoredMessage[];
 
-  const tools = chatToolsFor(accountType);
-  const system = buildChatSystemPrompt({ accountType });
+  // The knowledge library needs the Voyage key (to embed the question). Without it the tool is not
+  // offered and the prompt says the library is closed, so the AI never promises what it can't do.
+  const voyageKey = process.env.VOYAGE_API_KEY;
+  const knowledgeAvailable = Boolean(voyageKey);
+  const tools = chatToolsFor(accountType, knowledgeAvailable);
+  const system = buildChatSystemPrompt({ accountType, knowledgeAvailable });
+
+  // How the knowledge search reaches the outside world. Built here, where the keys and the admin
+  // client live, and handed to the tool as plain functions (chat-tools.ts never sees a key).
+  const knowledge: KnowledgeSearchDeps = {
+    // Taken BEFORE the Voyage call, like every outside call; a refusal is logged by takeBudget.
+    allowEmbedding: () => takeBudget(SHARED_BUDGETS.embeddingRequests),
+    embedQuery: (query) => embedQuery({ apiKey: voyageKey, query }),
+    // `search_knowledge_chunks` is service-role only, hence the admin client.
+    searchChunks: async ({ vector, limit, audience }) => {
+      const { data, error } = await admin.rpc("search_knowledge_chunks", {
+        p_embedding: vector,
+        p_limit: limit,
+        p_audience: audience,
+        p_area: null,
+      });
+      // Pass on only the error CODE: its message could hold table or column names.
+      return { data, error: error ? { code: error.code } : null };
+    },
+    // Reason only (a short fixed word): never the question, never an error body.
+    reportFailure: (subject, reason) =>
+      logSecurityEvent({ type: "external.failed", actorId: user.id, subject, details: { reason } }),
+  };
   let budgetRefused = false;
 
   const result = await runChatTurn(
@@ -101,7 +129,7 @@ export async function sendChatMessage(text: string): Promise<ChatSendResult> {
         return allowed;
       },
       // The look-ups run with the caller's own client and the id from the session.
-      runTool: (call) => executeChatTool(supabase, user.id, accountType, call),
+      runTool: (call) => executeChatTool(supabase, user.id, accountType, call, knowledge),
     },
     toChatApiMessages(history, message.text),
   );

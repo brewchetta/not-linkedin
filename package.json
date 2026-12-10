@@ -15,6 +15,8 @@
     "db:reset": "supabase db reset",
     "test:integration": "node --experimental-strip-types scripts/run-integration.ts",
     "chunk:knowledge": "node --experimental-strip-types scripts/chunk-knowledge.ts",
+    "knowledge:sync": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/sync-knowledge.ts",
+    "knowledge:eval": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/eval-knowledge.ts",
     "scrape:cnbc": "node --experimental-strip-types scripts/scrape-cnbc.ts",
     "security:report": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/security-report.ts"
   },

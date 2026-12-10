@@ -22,15 +22,18 @@ import {
   CHAT_TOOLS,
   chatToolsFor,
   clip,
+  cleanKnowledgeQuery,
   CONFIDENTIAL_RULE,
   DATA_END_MARKER,
   DATA_START_MARKER,
   escapeData,
   formatToolResult,
   HONESTY_RULE,
+  KNOWLEDGE_RULE,
   LINK_RULE,
   MAX_DISPLAYED_MESSAGES,
   MAX_HISTORY_MESSAGES,
+  MAX_KNOWLEDGE_QUERY_LENGTH,
   MAX_MESSAGE_LENGTH,
   MAX_STORED_MESSAGE_LENGTH,
   MAX_STORED_MESSAGES,
@@ -69,6 +72,7 @@ describe("the settings", () => {
     assert.equal(MAX_TOOL_ROUNDS, 4);
     assert.equal(MAX_TOOL_CALLS_PER_ROUND, 4);
     assert.equal(MAX_TOOL_RESULT_LENGTH, 6000);
+    assert.equal(MAX_KNOWLEDGE_QUERY_LENGTH, 300);
   });
 });
 
@@ -97,11 +101,22 @@ describe("the system prompt", () => {
     assert.doesNotMatch(company, /signed-in user is a PERSON/);
   });
 
-  it("says the knowledge documents are not installed yet, until they are", () => {
+  it("says the library is closed when it is switched off, and how to use it when it is on", () => {
     assert.ok(person.includes(NO_KNOWLEDGE_NOTE));
+    assert.equal(person.includes(KNOWLEDGE_RULE), false);
     const withKnowledge = buildChatSystemPrompt({ accountType: "person", knowledgeAvailable: true });
     assert.equal(withKnowledge.includes(NO_KNOWLEDGE_NOTE), false);
-    assert.match(withKnowledge, /KNOWLEDGE: you may give job-hunting advice/);
+    assert.ok(withKnowledge.includes(KNOWLEDGE_RULE));
+    // Same for a company account.
+    assert.ok(buildChatSystemPrompt({ accountType: "company", knowledgeAvailable: true }).includes(KNOWLEDGE_RULE));
+  });
+
+  it("the library rules name the tool, forbid answering from memory and forbid personal details in the query", () => {
+    assert.match(KNOWLEDGE_RULE, /search_knowledge/);
+    assert.match(KNOWLEDGE_RULE, /ONLY on the passages/);
+    assert.match(KNOWLEDGE_RULE, /never put names, employers or personal details/);
+    assert.match(KNOWLEDGE_RULE, /do not answer from your own memory/);
+    assert.match(NO_KNOWLEDGE_NOTE, /Do not answer such questions from your own memory/);
   });
 
   it("the rules come in a sensible order, and the data markers are only ever described, once each", () => {
@@ -122,7 +137,15 @@ describe("the tool list (the privacy allowlist)", () => {
   it("pins the exact tools. Adding one must be a reviewed decision: none may read other users", () => {
     assert.deepEqual(
       CHAT_TOOLS.map((t) => t.name),
-      ["search_companies", "get_company", "search_job_listings", "get_job_listing", "get_company_review_summary", "recommend_companies_for_me"],
+      [
+        "search_companies",
+        "get_company",
+        "search_job_listings",
+        "get_job_listing",
+        "get_company_review_summary",
+        "recommend_companies_for_me",
+        "search_knowledge",
+      ],
     );
     assert.deepEqual(Object.values(TOOL_NAMES).sort(), CHAT_TOOLS.map((t) => t.name).sort());
   });
@@ -143,11 +166,30 @@ describe("the tool list (the privacy allowlist)", () => {
     }
   });
 
-  it("company accounts are not offered the recommendation tool; people get all of them", () => {
-    assert.equal(chatToolsFor("person").length, 6);
-    const forCompany = chatToolsFor("company").map((t) => t.name);
-    assert.equal(forCompany.length, 5);
+  it("search_knowledge takes ONLY a query (the AI can't choose an audience, area or user)", () => {
+    const tool = CHAT_TOOLS.find((t) => t.name === "search_knowledge");
+    assert.ok(tool, "the tool exists");
+    assert.deepEqual(Object.keys(tool.input_schema.properties as object), ["query"]);
+    assert.deepEqual(tool.input_schema.required, ["query"]);
+    assert.match(tool.description, /never\s+include names, employers or personal details/);
+  });
+
+  it("company accounts are not offered the recommendation tool; people get all the others", () => {
+    assert.equal(chatToolsFor("person", true).length, 7);
+    const forCompany = chatToolsFor("company", true).map((t) => t.name);
+    assert.equal(forCompany.length, 6);
     assert.equal(forCompany.includes("recommend_companies_for_me"), false);
+    assert.equal(forCompany.includes("search_knowledge"), true);
+  });
+
+  it("nobody is offered search_knowledge while the library is switched off", () => {
+    const person = chatToolsFor("person", false).map((t) => t.name);
+    assert.equal(person.length, 6);
+    assert.equal(person.includes("search_knowledge"), false);
+    assert.equal(person.includes("recommend_companies_for_me"), true);
+    const company = chatToolsFor("company", false).map((t) => t.name);
+    assert.equal(company.length, 5);
+    assert.equal(company.includes("search_knowledge"), false);
   });
 });
 
@@ -188,6 +230,56 @@ describe("parseToolCall: accepting", () => {
   it("get_job_listing: a listing id, in any letter case", () => {
     const id = "0A1B2C3D-0000-4000-8000-123456789ABC";
     assert.deepEqual(parseToolCall("get_job_listing", { id }), { ok: true, call: { name: "get_job_listing", id: id.toLowerCase() } });
+  });
+});
+
+describe("cleanKnowledgeQuery", () => {
+  it("folds whitespace and newlines into single spaces and trims", () => {
+    assert.equal(cleanKnowledgeQuery("  how do I \n\n answer\t'tell me about yourself'?  "), "how do I answer 'tell me about yourself'?");
+  });
+
+  it("keeps punctuation (it matters to meaning and the text never goes into a database filter)", () => {
+    assert.equal(cleanKnowledgeQuery("what's a 50% raise, (really)?"), "what's a 50% raise, (really)?");
+  });
+
+  it("allows exactly 300 characters and cuts 301 to 300", () => {
+    assert.equal(cleanKnowledgeQuery("a".repeat(300)).length, 300);
+    assert.equal(cleanKnowledgeQuery("a".repeat(301)).length, 300);
+    assert.equal(cleanKnowledgeQuery("a".repeat(5000)), "a".repeat(300));
+  });
+
+  it("does not leave a trailing space when the cut lands after a space", () => {
+    // 299 letters, a space, then more text: the cut at 300 ends on the space, which is trimmed.
+    assert.equal(cleanKnowledgeQuery(`${"a".repeat(299)} bbb`), "a".repeat(299));
+  });
+
+  it("returns an empty string when only whitespace is given", () => {
+    assert.equal(cleanKnowledgeQuery(" \n\t "), "");
+  });
+});
+
+describe("parseToolCall: search_knowledge", () => {
+  it("accepts a question, cleaned, and copies nothing else (no audience, area, user...)", () => {
+    assert.deepEqual(parseToolCall("search_knowledge", { query: "  how to  write a resume  ", audience: "company", area: "x", user_id: "u" }), {
+      ok: true,
+      call: { name: "search_knowledge", query: "how to write a resume" },
+    });
+  });
+
+  it("cuts a long question to 300 characters instead of refusing it", () => {
+    const parsed = parseToolCall("search_knowledge", { query: "q".repeat(400) });
+    assert.ok(parsed.ok);
+    assert.equal(parsed.call.name === "search_knowledge" && parsed.call.query.length, 300);
+  });
+
+  it("refuses a missing, non-text or blank query, naming the problem", () => {
+    for (const bad of [undefined, null, 5, {}, ["a"], "", "   ", "\n\t"]) {
+      const r = parseToolCall("search_knowledge", { query: bad });
+      assert.equal(r.ok, false, JSON.stringify(bad));
+      assert.match(r.ok ? "" : r.error, /^Invalid input for search_knowledge: query must be a short question/, JSON.stringify(bad));
+    }
+    assert.equal(parseToolCall("search_knowledge", {}).ok, false);
+    assert.equal(parseToolCall("search_knowledge", "just text").ok, false);
   });
 });
 

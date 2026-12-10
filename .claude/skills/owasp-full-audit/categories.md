@@ -42,10 +42,19 @@ Check in this app:
   ownership (`candidate_id`/`company_id`) before using the admin client; a company can't chat as a candidate.
 - Site chatbot (migration 0017, `src/app/chat-actions.ts`, `src/lib/chat-tools.ts`, `src/lib/chatbot.ts`): RLS does
   NOT limit what a tool can read (most tables are `using (true)` for signed-in users), so the **tool allowlist is the
-  access control**: verify that none of the six tools can return another person's data (names, handles, headlines,
+  access control**: verify that none of the seven tools can return another person's data (names, handles, headlines,
   skills, work experiences, review text, `get_match_candidates`, screening tables), that the caller's id comes from
   the session and never from the model, that the person-skills query is filtered to the caller, and that
   `chat_messages` has no insert/update grant for users and own-rows-only select/delete.
+- Knowledge library (migration 0020, `src/lib/knowledge-search.ts`, `src/lib/embeddings.ts`, tool `search_knowledge`):
+  `knowledge_chunks` must have RLS on and NO grants for anon/authenticated (a user who could write rows could plant
+  fake "advice" the chatbot repeats to everyone), and `search_knowledge_chunks` (`security definer`, pinned
+  `search_path`) must be executable by the service role only. The tool takes ONLY `{ query }` (audience comes from
+  the caller's account type), the admin client is never handed to `chat-tools.ts` (a search function is passed in),
+  results are wrapped as DATA and escaped, and the budget `SHARED_BUDGETS.embeddingRequests` is taken BEFORE the
+  Voyage call. The question text (written by the model from the user's message) goes to Voyage AI: check that no
+  user id, profile data or key goes with it and that nothing from it is logged (`external.failed` subjects `voyage`
+  and `supabase.knowledge_search` carry fixed reason words only).
 - Storage policies (`0004_avatars_storage.sql`): can a user write/overwrite/delete outside their
   own folder, list others' files, upload to other buckets?
 - Proxy (`src/proxy.ts`): which paths are matched/excluded; is anything protected only by the proxy?
