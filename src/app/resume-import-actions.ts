@@ -22,13 +22,11 @@ import { createClient } from "@/lib/supabase/server";
 import { takeAllBudgets } from "@/lib/api-budget";
 import { SHARED_BUDGETS, perAccountBudget } from "@/lib/api-limits";
 import { logSecurityEvent } from "@/lib/security-events";
-import { SCREENING_MODEL, callClaude, pdfDocumentBlock } from "@/lib/claude-chat";
+import { callClaude, pdfDocumentBlock } from "@/lib/claude-chat";
 import { MAX_RESUME_BYTES, looksLikePdf } from "@/lib/resume";
 import {
   IMPORT_TOOL_NAME,
-  IMPORT_USER_INSTRUCTION,
-  buildImportSystemPrompt,
-  buildImportTool,
+  buildImportRequest,
   buildPreview,
   countPreview,
   hasAnyItems,
@@ -43,12 +41,6 @@ import {
   type ExtractState,
   type ImportErrorCode,
 } from "@/lib/resume-import";
-
-// Reading a long resume and writing up to 20 jobs takes longer than a chat turn, so ask for 90 seconds
-// (claude-chat.ts keeps the request inside its own ceiling). The token cap is generous: 20 jobs with a
-// short description each, 30 skills and 10 schools come to a few thousand tokens.
-const IMPORT_TIMEOUT_MS = 90_000;
-const IMPORT_MAX_TOKENS = 8000;
 
 // The signed-in person's client and id, or a redirect to the login page.
 async function requireUser() {
@@ -129,17 +121,10 @@ export async function extractResumeData(_previous: ExtractState, formData: FormD
   // Budget BEFORE the paid call: per person first, then the whole app. (A refusal is logged in takeAllBudgets.)
   if (!(await takeAllBudgets([perAccountBudget.resumeImport(user.id), SHARED_BUDGETS.resumeImportCalls]))) return fail("rate_limited");
 
-  // The PDF goes in the user turn as a document block; the rules are in the system prompt; and the model
-  // MUST answer by calling our tool, so there is no free text to parse.
-  const result = await callClaude(apiKey, {
-    model: SCREENING_MODEL,
-    system: buildImportSystemPrompt(categories),
-    messages: [{ role: "user", content: [pdfDocumentBlock(bytes), { type: "text", text: IMPORT_USER_INSTRUCTION }] }],
-    maxTokens: IMPORT_MAX_TOKENS,
-    tools: [buildImportTool(categories)],
-    toolChoice: { type: "tool", name: IMPORT_TOOL_NAME },
-    timeoutMs: IMPORT_TIMEOUT_MS,
-  });
+  // The PDF goes in the user turn as a document block, the rules are in the system prompt, and the model answers
+  // by calling our one tool, so there is no free text to parse. (How the request is built, and why the tool call is
+  // asked for in words rather than forced, is explained at `buildImportRequest`.)
+  const result = await callClaude(apiKey, buildImportRequest(categories, pdfDocumentBlock(bytes)));
   if (!result.ok) {
     // The reason and HTTP status only: nothing from the resume.
     await logSecurityEvent({ type: "external.failed", actorId: user.id, subject: "anthropic", details: { reason: result.reason, status: result.status ?? null } });

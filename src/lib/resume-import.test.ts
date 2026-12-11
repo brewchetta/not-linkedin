@@ -5,6 +5,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { SCREENING_MODEL, buildChatRequestBody, pdfDocumentBlock } from "./claude-chat.ts";
 import {
   CATEGORY_FIELDS,
   CATEGORY_RULES,
@@ -22,6 +23,9 @@ import {
   MAX_JOB_DESCRIPTION_LENGTH,
   MAX_JOB_TEXT_LENGTH,
   RESUME_CATEGORIES,
+  IMPORT_MAX_TOKENS,
+  IMPORT_TIMEOUT_MS,
+  buildImportRequest,
   buildImportSystemPrompt,
   buildImportTool,
   buildPreview,
@@ -134,6 +138,58 @@ describe("the tool", () => {
     assert.deepEqual([...EMPLOYMENT_TYPES], inDb);
     const experience = (buildImportTool(["experience"]).input_schema as { properties: { experience: { items: { properties: { employment_type: { enum: unknown[] } } } } } }).properties.experience;
     assert.deepEqual(experience.items.properties.employment_type.enum, [...inDb, null]);
+  });
+});
+
+describe("buildImportRequest", () => {
+  const pdf = pdfDocumentBlock(Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d]));
+
+  it("does NOT force the tool call: the API answers a forced tool choice with HTTP 400 for this model", () => {
+    // This was the first version's bug: `toolChoice: { type: "tool", name }` made every real import fail with a
+    // 400 from Anthropic (claude-sonnet-5-5 rejects forced tool use). The model is offered the tool and told to
+    // call it in words; a plain-text answer simply has no tool call and is reported as unreadable.
+    const request = buildImportRequest(["experience"], pdf);
+    assert.deepEqual(request.toolChoice, { type: "auto" });
+    // The same fact, as the JSON the API would receive:
+    const body = buildChatRequestBody(request) as { tool_choice: { type: string } };
+    assert.equal(body.tool_choice.type, "auto");
+    assert.notEqual(body.tool_choice.type, "tool");
+    assert.notEqual(body.tool_choice.type, "any");
+  });
+
+  it("uses the screening model, the PDF followed by the instruction text, and exactly one tool", () => {
+    const request = buildImportRequest(["skills", "education"], pdf);
+    assert.equal(request.model, SCREENING_MODEL);
+    assert.deepEqual(request.messages, [{ role: "user", content: [pdf, { type: "text", text: IMPORT_USER_INSTRUCTION }] }]);
+    assert.equal(request.tools?.length, 1);
+    assert.equal(request.tools?.[0].name, IMPORT_TOOL_NAME);
+  });
+
+  it("offers only the allowed categories in both the prompt and the tool", () => {
+    const request = buildImportRequest(["skills"], pdf);
+    assert.equal(request.system, buildImportSystemPrompt(["skills"]));
+    assert.deepEqual(Object.keys((request.tools?.[0].input_schema as { properties: object }).properties), ["skills"]);
+  });
+
+  it("asks in words for the tool call, in the system prompt and next to the PDF", () => {
+    assert.match(IMPORT_OUTPUT_RULE, /must answer by calling/);
+    assert.match(IMPORT_OUTPUT_RULE, /Never answer in plain text/);
+    assert.match(IMPORT_USER_INSTRUCTION, /call submit_resume_data/);
+  });
+
+  it("allows 90 seconds and 16,000 tokens (current models think first, and thinking counts against max_tokens)", () => {
+    assert.equal(IMPORT_TIMEOUT_MS, 90_000);
+    assert.equal(IMPORT_MAX_TOKENS, 16_000);
+    const request = buildImportRequest(["experience"], pdf);
+    assert.equal(request.timeoutMs, 90_000);
+    assert.equal(request.maxTokens, 16_000);
+  });
+
+  it("the Server Action asks for the request through buildImportRequest and never forces a tool itself", () => {
+    const action = readProjectFile("src/app/resume-import-actions.ts");
+    assert.match(action, /buildImportRequest\(categories, pdfDocumentBlock\(bytes\)\)/);
+    assert.doesNotMatch(action, /type:\s*"tool"/);
+    assert.doesNotMatch(action, /type:\s*"any"/);
   });
 });
 
