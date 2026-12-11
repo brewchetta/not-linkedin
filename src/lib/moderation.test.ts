@@ -11,6 +11,7 @@ import {
   ADMIN_NOTICES,
   ADMIN_TABS,
   DISABLED_PER_PAGE,
+  FLAG_ACTIONS,
   MAX_NOTE_LENGTH,
   QUEUE_PER_PAGE,
   RESOLVE_ACTIONS,
@@ -20,11 +21,14 @@ import {
   adminHref,
   adminNoticeMessage,
   adminUsersHref,
+  isFlagAction,
   isResolveAction,
   parseAccountId,
   parseAdminSearch,
   parseAdminTab,
   parseDisableForm,
+  parseFlagId,
+  parseFlagResolveForm,
   parseResolveForm,
   postStateLabel,
 } from "./moderation.ts";
@@ -66,6 +70,44 @@ describe("parseResolveForm", () => {
     assert.deepEqual(Object.keys(RESOLVE_ACTIONS), ["dismiss", "hide_post"]);
     assert.equal(isResolveAction("dismiss"), true);
     for (const bad of ["", "toString", "delete", null, 1]) assert.equal(isResolveAction(bad), false, String(bad));
+  });
+});
+
+describe("language flags (migration 0029)", () => {
+  it("offers exactly two actions", () => {
+    assert.deepEqual(Object.keys(FLAG_ACTIONS), ["dismiss", "handled"]);
+    assert.equal(isFlagAction("handled"), true);
+    for (const bad of ["", "hide_post", "toString", "constructor", null, 1]) assert.equal(isFlagAction(bad), false, String(bad));
+  });
+
+  it("a flag id is 1-16 digits with no leading zero", () => {
+    for (const ok of ["1", "42", "9007199254740991", "1".repeat(16)]) assert.equal(parseFlagId(ok), ok, ok);
+    for (const bad of ["", "0", "01", "-1", "1.5", "1e3", " 1", "1 ", "1".repeat(17), "abc", null, undefined, 5]) {
+      assert.equal(parseFlagId(bad), null, String(bad));
+    }
+  });
+
+  it("parseFlagResolveForm needs a flag id and an action; the note is optional and trimmed", () => {
+    const ok = parseFlagResolveForm(form({ flag_id: "7", action: "handled", note: "  disabled him  " }));
+    assert.ok(ok.ok);
+    assert.deepEqual(ok.value, { flagId: "7", action: "handled", note: "disabled him" });
+    const blank = parseFlagResolveForm(form({ flag_id: "7", action: "dismiss", note: "  " }));
+    assert.ok(blank.ok);
+    assert.equal(blank.value.note, null);
+    assert.deepEqual(parseFlagResolveForm(form({ flag_id: "x", action: "dismiss" })), { ok: false, error: "gone" });
+    assert.deepEqual(parseFlagResolveForm(form({ flag_id: "7", action: "hide_post" })), { ok: false, error: "bad_action" });
+  });
+
+  it("note: exactly 1000 characters pass, 1001 are refused", () => {
+    assert.ok(parseFlagResolveForm(form({ flag_id: "7", action: "dismiss", note: "n".repeat(1000) })).ok);
+    assert.deepEqual(parseFlagResolveForm(form({ flag_id: "7", action: "dismiss", note: "n".repeat(1001) })), { ok: false, error: "note_too_long" });
+  });
+
+  it("the flag notices exist, and the Language flags tab links back with tab=flags", () => {
+    assert.equal(adminNoticeMessage("flag_dismissed"), ADMIN_NOTICES.flag_dismissed);
+    assert.equal(adminNoticeMessage("flag_handled"), ADMIN_NOTICES.flag_handled);
+    assert.equal(adminHref({ tab: "flags" }), "/admin?tab=flags");
+    assert.equal(parseAdminTab("flags"), "flags");
   });
 });
 
@@ -155,7 +197,7 @@ describe("addresses", () => {
   });
 
   it("parseAdminTab falls back to the open reports", () => {
-    assert.deepEqual(Object.keys(ADMIN_TABS), ["open", "resolved", "disabled"]);
+    assert.deepEqual(Object.keys(ADMIN_TABS), ["open", "flags", "resolved", "disabled"]);
     assert.equal(parseAdminTab("resolved"), "resolved");
     for (const bad of ["", "constructor", "toString", null, undefined, 5]) assert.equal(parseAdminTab(bad), "open", String(bad));
   });

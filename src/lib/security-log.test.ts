@@ -215,7 +215,7 @@ describe("buildEventRecord", () => {
   });
 
   it("report and admin events are info and keep only the details given (never text, notes or ids)", () => {
-    for (const type of ["board.post_reported", "admin.reports_resolved", "admin.account_disabled", "admin.account_enabled", "moderation.email_sent"] as const) {
+    for (const type of ["board.post_reported", "admin.reports_resolved", "admin.account_disabled", "admin.account_enabled", "moderation.email_sent", "board.post_blocked", "admin.language_flag_resolved"] as const) {
       assert.equal(SECURITY_EVENT_TYPES[type], "info", type);
     }
     const rec = buildEventRecord({ type: "admin.reports_resolved", actorId: USER, details: { action: "hide_post" } }, production);

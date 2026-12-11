@@ -94,12 +94,17 @@ export const SECURITY_EVENT_TYPES = {
   "board.post_archived": "info",
   // A user reported a board post (details: the reason word only, never the post, its text or author).
   "board.post_reported": "info",
+  // The language screen refused a post (migration 0029). Details: the KIND only (thread / post /
+  // story_post), never the text, the matched word or its category.
+  "board.post_blocked": "info",
   // Admin panel (see "Admin panel" in CLAUDE.md). The ADMIN is the actor. Details are fixed words
   // and counts (the action taken), never post text, notes or reasons; `subject` is empty because a
   // target id would identify one person's account in the log.
   "admin.reports_resolved": "info",
   "admin.account_disabled": "info",
   "admin.account_enabled": "info",
+  // An admin closed an automatic language flag (details: the action word only).
+  "admin.language_flag_resolved": "info",
   // A moderation email (post removed / account disabled) was handed to Resend. Details: `kind` and
   // `rerouted` only, never the address, the text or who it was about.
   "moderation.email_sent": "info",

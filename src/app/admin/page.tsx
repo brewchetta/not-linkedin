@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import {
   ADMIN_TABS,
   DISABLED_PER_PAGE,
+  FLAG_ACTIONS,
   QUEUE_PER_PAGE,
   RESOLVE_ACTIONS,
   MAX_NOTE_LENGTH,
@@ -16,12 +17,13 @@ import {
   parseAdminTab,
   postStateLabel,
   type DisabledRow,
+  type FlagRow,
   type QueueRow,
 } from "@/lib/moderation";
 import { REPORT_REASONS, threadHref } from "@/lib/board";
 import { clampPage, pageRange, parsePage, totalPages } from "@/lib/pagination";
 import { createClient } from "@/lib/supabase/server";
-import { resolveReports } from "../admin-actions";
+import { resolveLanguageFlag, resolveReports } from "../admin-actions";
 import { boardTime, firstParam } from "../happy-hour/shared";
 
 const SMALL_BUTTON =
@@ -41,14 +43,24 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
   // One call per tab. Each returns nothing to a non-admin (the layout already stopped them).
   let queue: QueueRow[] = [];
   let disabled: DisabledRow[] = [];
+  let flags: FlagRow[] = [];
+  let openFlags = 0; // shown as a hint on the Open reports tab
   if (tab === "disabled") {
     const { data } = await supabase.rpc("admin_get_disabled_accounts", { p_limit: perPage, p_offset: from });
     disabled = (data ?? []) as DisabledRow[];
+  } else if (tab === "flags") {
+    const { data } = await supabase.rpc("admin_get_language_flags", { p_limit: perPage, p_offset: from });
+    flags = (data ?? []) as FlagRow[];
   } else {
     const { data } = await supabase.rpc("admin_get_report_queue", { p_status: tab, p_limit: perPage, p_offset: from });
     queue = (data ?? []) as QueueRow[];
+    if (tab === "open") {
+      // Automatic reports from the language screen live on their own tab; say if any are waiting.
+      const { data: f } = await supabase.rpc("admin_get_language_flags", { p_limit: 1, p_offset: 0 });
+      openFlags = Number(((f ?? []) as FlagRow[])[0]?.total_count ?? 0);
+    }
   }
-  const rows = tab === "disabled" ? disabled : queue;
+  const rows = tab === "disabled" ? disabled : tab === "flags" ? flags : queue;
   const total = Number(rows[0]?.total_count ?? 0);
   const pages = totalPages(total, perPage);
   // A page past the end (an old bookmark, or the last report on a page was just resolved): go back to the last real page.
@@ -74,7 +86,67 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
       {error && <p role="alert" className="alert-punk">{error}</p>}
       {notice && <p role="status" className="tag">{notice}</p>}
 
-      {tab === "disabled" ? (
+      {tab === "open" && openFlags > 0 && (
+        <p role="status" className="tag">
+          {openFlags} {openFlags === 1 ? "account is" : "accounts are"} flagged for repeated blocked language.{" "}
+          <Link href={adminHref({ tab: "flags" })}>Review the language flags</Link>
+        </p>
+      )}
+
+      {tab === "flags" ? (
+        flags.length === 0 ? (
+          <p>No open language flags. An account is flagged automatically after repeated blocked posts.</p>
+        ) : (
+          <ul className="m-0 list-none space-y-6 p-0">
+            {flags.map((f) => (
+              <li key={f.flag_id} className="panel p-5">
+                <p className="m-0 text-xl">
+                  <Link href={adminAccountHref(f.account_id)}>{f.display_name}</Link>{" "}
+                  <span className="label-mono text-muted">@{f.handle} · {f.account_type}</span>
+                  {f.account_disabled && <span className="tag ml-2">Account disabled</span>}
+                </p>
+                <p className="label-mono mb-0 mt-2 text-muted">
+                  {Number(f.attempt_count)} blocked {Number(f.attempt_count) === 1 ? "attempt" : "attempts"} · first {boardTime(f.first_attempt_at)} · latest{" "}
+                  {boardTime(f.last_attempt_at)}
+                </p>
+                <h2 className="mb-2 mt-5 text-xl">What they tried to post (newest first)</h2>
+                <ul className="m-0 list-none space-y-3 p-0">
+                  {(f.attempts ?? []).map((a, i) => (
+                    <li key={i} className="text-sm">
+                      <span className="tag mr-2">{a.category}</span>
+                      <span className="label-mono text-muted">{a.kind.replace("_", " ")} · {boardTime(a.created_at)}</span>
+                      <span className="mt-1 block whitespace-pre-wrap break-words border-l-4 border-bone/40 pl-3 text-base">{a.body}</span>
+                    </li>
+                  ))}
+                </ul>
+                <form action={resolveLanguageFlag} className="mt-5 space-y-3 border-t-2 border-bone/30 pt-4">
+                  <input type="hidden" name="flag_id" value={String(f.flag_id)} />
+                  <input type="hidden" name="page" value={String(page)} />
+                  <fieldset className="m-0 border-0 p-0">
+                    <legend className="label-mono text-muted">Decision</legend>
+                    {(Object.keys(FLAG_ACTIONS) as (keyof typeof FLAG_ACTIONS)[]).map((a, i) => (
+                      <label key={a} className="mt-1 flex items-center gap-2 text-base">
+                        <input type="radio" name="action" value={a} required defaultChecked={i === 0} />
+                        {FLAG_ACTIONS[a]}
+                      </label>
+                    ))}
+                  </fieldset>
+                  <div>
+                    <label htmlFor={`flag-note-${f.flag_id}`} className="label-mono block text-muted">
+                      Note for the record (optional, not emailed)
+                    </label>
+                    <textarea id={`flag-note-${f.flag_id}`} name="note" rows={2} maxLength={MAX_NOTE_LENGTH} className="w-full" />
+                  </div>
+                  <button type="submit" className={SMALL_BUTTON}>
+                    Close this flag
+                  </button>
+                  <p className="m-0 text-sm text-muted">Closing a flag does not change the account. To switch it off, open their page. New blocked attempts count from now.</p>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )
+      ) : tab === "disabled" ? (
         disabled.length === 0 ? (
           <p>No accounts are disabled.</p>
         ) : (

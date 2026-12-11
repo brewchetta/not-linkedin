@@ -109,6 +109,13 @@ one breaks a promise made to users:
   `report_board_post` must refuse your own post, an archived post and a second report on the same post; a disabled
   account must not be able to post, start threads or report (NL001) and must not be able to sign in. IP tracking and
   blocking is NOT built yet (out of scope until it is).
+- Language screen (migration 0029): as a normal account try to post blocked language to `create_board_post`,
+  `create_board_thread` and `create_board_story_post` over the API (the function must return NULL and save nothing),
+  evasions (leetspeak, repeated letters, spaced letters, accents; changed letters and lookalike alphabets are KNOWN
+  gaps), the Scunthorpe cases (innocent words containing a blocked word must be allowed), reading `blocked_terms`,
+  `board_blocked_attempts` and `language_flags` directly (no grant), calling `screen_text` / `record_blocked_attempt`
+  (closed), and the admin flag functions (`admin_get_language_flags`, `admin_resolve_language_flag`) as a non-admin.
+  Three blocked attempts in 24 hours must open exactly one flag.
 - `accounts.avatar_url`, `bg_*`, `handle`, `account_type` must not be user-writable.
 - Cache/snapshot tables (`job_postings`, `company_stock_*`, `company_political_snapshots`,
   `state_giving_summaries`, `state_data_loads`) and the `claim_*` functions are service-role only.

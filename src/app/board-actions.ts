@@ -110,7 +110,9 @@ export async function startThread(formData: FormData) {
   });
   if (error || typeof threadId !== "string") {
     await logRefusal(user.id, "create_board_thread", error?.code);
-    back(boardErrorFromDb(error?.code));
+    // No error but no id either: the language screen refused the text (migration 0029). Nothing was saved.
+    if (!error) await logSecurityEvent({ type: "board.post_blocked", actorId: user.id, details: { kind: "thread" } });
+    back(error ? boardErrorFromDb(error.code) : "blocked");
   }
   // The actor is logged (the log is for admins, who may know who is behind an alias); the title,
   // text and alias are not.
@@ -142,9 +144,14 @@ export async function replyToThread(formData: FormData) {
     await logRefusal(user.id, "create_board_post", error.code);
     back(boardErrorFromDb(error.code));
   }
+  // No error but no id: the language screen refused the text (migration 0029). Nothing was saved.
+  if (typeof postId !== "string") {
+    await logSecurityEvent({ type: "board.post_blocked", actorId: user.id, details: { kind: "post" } });
+    back("blocked");
+  }
   await logSecurityEvent({ type: "board.post_created", actorId: user.id, details: { anonymous } });
   refreshBoard();
-  await goToNewPost(supabase, threadId, typeof postId === "string" ? postId : undefined);
+  await goToNewPost(supabase, threadId, postId);
 }
 
 // ---------- Discuss a news story ----------
@@ -170,7 +177,8 @@ export async function discussStory(formData: FormData) {
   });
   if (error || typeof threadId !== "string") {
     await logRefusal(user.id, "create_board_story_post", error?.code);
-    back(boardErrorFromDb(error?.code));
+    if (!error) await logSecurityEvent({ type: "board.post_blocked", actorId: user.id, details: { kind: "story_post" } });
+    back(error ? boardErrorFromDb(error.code) : "blocked");
   }
   await logSecurityEvent({ type: "board.post_created", actorId: user.id, details: { anonymous } });
   refreshBoard();

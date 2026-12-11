@@ -44,6 +44,37 @@ export function parseResolveForm(get: FormGetter): Parsed<ResolveInput> {
   return { ok: true, value: { postId, action, note: note === "" ? null : note } };
 }
 
+// What an admin can do with an automatic language flag (the `p_action` of admin_resolve_language_flag).
+export const FLAG_ACTIONS = {
+  dismiss: "Dismiss (nothing to do)",
+  handled: "Handled (I dealt with it)",
+} as const;
+export type FlagAction = keyof typeof FLAG_ACTIONS;
+
+export function isFlagAction(value: unknown): value is FlagAction {
+  return typeof value === "string" && Object.hasOwn(FLAG_ACTIONS, value);
+}
+
+// A flag id is a bigint: digits only, no leading zero, at most 16 digits (safely inside JavaScript's
+// exact integers). Kept as a string so it never passes through a lossy number.
+const FLAG_ID = /^[1-9][0-9]{0,15}$/;
+export function parseFlagId(value: unknown): string | null {
+  return typeof value === "string" && FLAG_ID.test(value) ? value : null;
+}
+
+export type FlagResolveInput = { flagId: string; action: FlagAction; note: string | null };
+
+// Checks the form under a language flag: which flag, what to do, an optional note.
+export function parseFlagResolveForm(get: FormGetter): Parsed<FlagResolveInput> {
+  const flagId = parseFlagId(text(get, "flag_id"));
+  if (!flagId) return { ok: false, error: "gone" };
+  const action = text(get, "action");
+  if (!isFlagAction(action)) return { ok: false, error: "bad_action" };
+  const note = text(get, "note");
+  if (note.length > MAX_NOTE_LENGTH) return { ok: false, error: "note_too_long" };
+  return { ok: true, value: { flagId, action, note: note === "" ? null : note } };
+}
+
 export type DisableInput = { accountId: string; reason: string };
 
 // Checks the "disable this account" form. A reason is REQUIRED: it is the record of why.
@@ -102,6 +133,8 @@ export function adminErrorFromDb(dbCode: string | undefined, whenForbidden: Admi
 
 export const ADMIN_NOTICES = {
   dismissed: "Reports dismissed. The post stays up.",
+  flag_dismissed: "Flag dismissed.",
+  flag_handled: "Flag closed as handled.",
   hidden: "Post hidden from everyone (we keep a copy) and its reports closed.",
   hidden_emailed: "Post hidden from everyone (we keep a copy) and its reports closed. The author was emailed (while testing, the email went to the test inbox).",
   hidden_email_failed: "Post hidden from everyone (we keep a copy) and its reports closed, but the email to the author could not be sent.",
@@ -122,6 +155,7 @@ export const ADMIN_HOME = "/admin";
 // The three lists on the main panel page.
 export const ADMIN_TABS = {
   open: "Open reports",
+  flags: "Language flags",
   resolved: "Resolved",
   disabled: "Disabled accounts",
 } as const;
@@ -204,6 +238,23 @@ export type QueueRow = {
   open_count: number | string;
   latest_report_at: string;
   reports: ReportEntry[] | null;
+};
+
+// One blocked attempt shown under a language flag.
+export type FlagAttempt = { kind: string; category: string; body: string; created_at: string };
+
+export type FlagRow = {
+  flag_id: number | string;
+  total_count: number | string;
+  account_id: string;
+  handle: string;
+  display_name: string;
+  account_type: string;
+  account_disabled: boolean;
+  attempt_count: number | string;
+  first_attempt_at: string;
+  last_attempt_at: string;
+  attempts: FlagAttempt[] | null;
 };
 
 export type AccountRow = {

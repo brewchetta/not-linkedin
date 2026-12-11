@@ -16,6 +16,10 @@ import { isUuid } from "./security-log.ts";
 export const MAX_TITLE_LENGTH = 120; // board_threads.title check
 export const MAX_POST_LENGTH = 3000; // board_posts.body check
 export const MAX_REPORT_DETAILS_LENGTH = 500; // board_post_reports.details check (migration 0028)
+// The language screen's automatic report (migration 0029, record_blocked_attempt): this many blocked
+// attempts inside this many hours open a flag for the admins. A drift test reads the migration.
+export const LANGUAGE_FLAG_ATTEMPTS = 3;
+export const LANGUAGE_FLAG_WINDOW_HOURS = 24;
 // How many rows one page shows. get_board_threads clamps its page size to 1-50 and
 // get_board_posts to 1-100, so these are well inside what the database allows.
 export const THREADS_PER_PAGE = 20;
@@ -98,6 +102,8 @@ export const BOARD_ERRORS = {
   report_reason: "Pick a reason for your report.",
   details_too_long: `Report details can be at most ${MAX_REPORT_DETAILS_LENGTH} characters.`,
   already_reported: "You have already reported that post. Our admins will look at it.",
+  blocked:
+    "That wasn't published: it contains language that isn't allowed here. Please rewrite it. We keep a record of blocked posts, and repeated attempts are reported to the site admins.",
   banned: "Your account can't post on the board right now.",
   gone: "That thread, story or post is no longer available.",
   not_allowed: "You can't do that here.",

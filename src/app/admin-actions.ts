@@ -39,6 +39,7 @@ import {
   parseAccountId,
   parseAdminTab,
   parseDisableForm,
+  parseFlagResolveForm,
   parseResolveForm,
   type AdminErrorCode,
   type AdminNotice,
@@ -197,4 +198,28 @@ export async function enableAccount(formData: FormData) {
   await logSecurityEvent({ type: "admin.account_enabled", actorId: user.id });
   refreshAdmin();
   redirect(adminAccountHref(accountId, { notice: "enabled" }));
+}
+
+// ---------- Close an automatic language flag ----------
+// The language screen (migration 0029) opens a flag by itself when an account makes repeated blocked
+// attempts. An admin looks at what they tried to post and closes it: "dismiss" or "handled".
+// Disabling the account, if warranted, is a separate step on the account's page.
+export async function resolveLanguageFlag(formData: FormData) {
+  const { supabase, user } = await adminOnly();
+
+  const page = parsePage(str(formData, "page"));
+  const back: Back = (error) => redirect(adminHref({ tab: "flags", page, error }));
+
+  const parsed = parseFlagResolveForm((name) => formData.get(name));
+  if (!parsed.ok) back(parsed.error);
+  const { flagId, action, note } = parsed.value;
+
+  if (!(await takeBudget(perAccountBudget.adminAction(user.id)))) back("rate_limited");
+
+  const { error } = await supabase.rpc("admin_resolve_language_flag", { p_flag_id: flagId, p_action: action, p_note: note });
+  if (error) back(adminErrorFromDb(error.code));
+
+  await logSecurityEvent({ type: "admin.language_flag_resolved", actorId: user.id, details: { action } });
+  refreshAdmin();
+  redirect(adminHref({ tab: "flags", page, notice: action === "dismiss" ? "flag_dismissed" : "flag_handled" }));
 }

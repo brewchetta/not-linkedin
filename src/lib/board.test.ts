@@ -11,6 +11,8 @@ import {
   ARCHIVE_THREAD_NOTE,
   BOARD_ERRORS,
   BOARD_NOTICES,
+  LANGUAGE_FLAG_ATTEMPTS,
+  LANGUAGE_FLAG_WINDOW_HOURS,
   MAX_POST_LENGTH,
   MAX_REPORT_DETAILS_LENGTH,
   MAX_STORIES_PER_LOOKUP,
@@ -417,5 +419,79 @@ describe("matches the database (migration 0028: reports)", () => {
 
   it("the details limit is the same number", () => {
     assert.match(sql, new RegExp(`char_length\\(details\\) between 1 and ${MAX_REPORT_DETAILS_LENGTH}\\)`));
+  });
+});
+
+describe("the language screen (migration 0029)", () => {
+  const sql = readFileSync(new URL("../../supabase/migrations/0029_language_screen.sql", import.meta.url), "utf8");
+
+  // The terms from the INSERT, as [term, category] pairs.
+  const insertBlock = sql.slice(sql.indexOf("insert into blocked_terms"), sql.indexOf("-- ---------- 3. The matcher"));
+  const terms = [...insertBlock.matchAll(/\('([a-z0-9 ]+)', '([a-z]+)'\)/g)].map((m) => ({ term: m[1], category: m[2] }));
+  const has = (t: string) => terms.some((x) => x.term === t);
+
+  it("the flag policy is 3 attempts in 24 hours, the same numbers as the database", () => {
+    assert.equal(LANGUAGE_FLAG_ATTEMPTS, 3);
+    assert.equal(LANGUAGE_FLAG_WINDOW_HOURS, 24);
+    assert.match(sql, new RegExp(`v_threshold constant int := ${LANGUAGE_FLAG_ATTEMPTS};`));
+    assert.match(sql, new RegExp(`v_window constant interval := interval '${LANGUAGE_FLAG_WINDOW_HOURS} hours';`));
+  });
+
+  it("the blocked message explains what happened, that a record is kept, and never says 'delete'", () => {
+    assert.match(BOARD_ERRORS.blocked, /isn't allowed|not allowed/i);
+    assert.match(BOARD_ERRORS.blocked, /record/i);
+    assert.match(BOARD_ERRORS.blocked, /admins/i);
+    assert.doesNotMatch(BOARD_ERRORS.blocked, /delet/i);
+  });
+
+  it("the list has terms in every category, each written the way the table requires", () => {
+    assert.ok(terms.length >= 90, `found ${terms.length} terms`);
+    assert.deepEqual([...new Set(terms.map((t) => t.category))].sort(), ["hate", "profanity", "sexual", "slur", "threat"]);
+    for (const { term } of terms) {
+      assert.match(term, /^[a-z0-9]+( [a-z0-9]+)*$/, term);
+      assert.ok(term.length <= 60, term);
+    }
+    assert.equal(new Set(terms.map((t) => t.term)).size, terms.length, "no duplicate terms");
+  });
+
+  it("CALIBRATION: the strongest words are on the list", () => {
+    for (const t of ["fuck", "fucking", "motherfucker", "cunt", "nigger", "faggot", "kill yourself", "kys", "heil hitler", "blowjob"]) {
+      assert.ok(has(t), `${t} should be blocked`);
+    }
+  });
+
+  it("CALIBRATION: mild profanity and words with innocent uses are NOT on the list", () => {
+    // Venting about a bad job is allowed ("damn", "shit", "asshole"), and these are also ordinary words,
+    // names, places or CV language that whole-word matching would hit: "cum" (magna cum laude),
+    // "chink" (a chink in the armour), "coon" (Coon Rapids), "dyke", "ass" (as in the animal).
+    for (const t of ["damn", "hell", "crap", "shit", "bullshit", "ass", "asshole", "bitch", "piss", "bastard", "cum", "chink", "coon", "dyke", "dick", "porn", "rape"]) {
+      assert.equal(has(t), false, `${t} must stay allowed`);
+    }
+  });
+
+  it("the new tables have RLS on and no grants; the matcher helpers are closed; only the two admin functions are granted", () => {
+    for (const table of ["blocked_terms", "board_blocked_attempts", "language_flags"]) {
+      assert.match(sql, new RegExp(`alter table ${table} enable row level security`), table);
+    }
+    assert.match(sql, /revoke all on blocked_terms from anon, authenticated;/);
+    assert.match(sql, /revoke all on board_blocked_attempts, language_flags from anon, authenticated;/);
+    for (const fn of ["screen_text(text)", "screen_normalize(text)", "screen_term_pattern(text)", "record_blocked_attempt(uuid, text, text, text)"]) {
+      assert.ok(sql.includes(`revoke execute on function ${fn} from public, anon, authenticated;`), fn);
+    }
+    const grant = sql.match(/grant execute on function ([^;]*) to authenticated;/);
+    assert.ok(grant);
+    assert.equal(grant[1], "admin_get_language_flags(int, int), admin_resolve_language_flag(bigint, text, text)");
+  });
+
+  it("the three write functions return NULL (not an error) for blocked text, and screen before writing", () => {
+    for (const fn of ["create_board_thread", "create_board_post", "create_board_story_post"]) {
+      const start = sql.indexOf(`create or replace function ${fn}(`);
+      assert.ok(start > 0, fn);
+      const body = sql.slice(start, sql.indexOf("\n$$;", start));
+      assert.match(body, /v_blocked := screen_text\(/, fn);
+      assert.match(body, /perform record_blocked_attempt\(v_uid,/, fn);
+      assert.match(body, /return null;/, fn);
+      assert.ok(body.indexOf("screen_text(") < body.search(/insert into board_(threads|posts)|add_board_post\(/), `${fn} screens before it writes`);
+    }
   });
 });
