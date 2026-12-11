@@ -49,6 +49,10 @@ export const SECURITY_EVENT_TYPES = {
   // NEVER the file name, its contents or its size.
   "resume.uploaded": "info",
   "resume.deleted": "info",
+  // Education entries added or removed by hand (see "Education" in CLAUDE.md). The actor only: NEVER the
+  // school, degree or years.
+  "education.added": "info",
+  "education.deleted": "info",
   "job_listing.created": "info",
   "job_listing.deleted": "info",
   "review.created": "info",
