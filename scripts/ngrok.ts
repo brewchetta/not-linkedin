@@ -2,7 +2,7 @@
 // address into the GitHub Actions variable APP_URL.
 //
 // WHY THIS EXISTS
-// The scheduled job-match email (.github/workflows/job-match-digest.yml) calls our app at the
+// The scheduled job-match email (.github/workflows/job-match-email.yml) calls our app at the
 // address stored in the repository variable APP_URL. A free ngrok address changes every time ngrok
 // starts, so without this you had to copy it into GitHub's settings by hand before each test, and
 // a forgotten update means the scheduled run hits a dead address.

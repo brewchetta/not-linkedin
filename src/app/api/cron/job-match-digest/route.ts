@@ -1,5 +1,5 @@
 // The web address a scheduler calls to send the job-match emails: POST /api/cron/job-match-digest.
-// A GitHub Actions schedule calls it (.github/workflows/job-match-digest.yml).
+// A GitHub Actions schedule calls it (.github/workflows/job-match-email.yml).
 //
 // WHY A ROUTE HANDLER (and not a Server Action)
 // Server Actions are for forms in our own pages. A scheduler is an outside caller with no page and
