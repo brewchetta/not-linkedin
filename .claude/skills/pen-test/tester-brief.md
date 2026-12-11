@@ -179,6 +179,13 @@ an IDOR).
    Storage API with your JWT, overwriting/deleting others' files, listing the bucket, other buckets,
    `upsert` abuse, stored-file content-type served back (XSS via served file), setting `avatar_url`
    to an arbitrary URL, Unsplash image URL handling (`src/lib/image-url.ts`, `unsplash.ts`).
+   **Resumes (private):** the `resumes` bucket and `person_resumes` (migration 0025) and `GET /resume`: a resume
+   must be readable ONLY by its owner. Try reading/listing/signing/overwriting/deleting another person's file
+   (as a person, a company and signed out), a public URL for the bucket, writing `person_resumes` directly (no
+   user write privilege), a row pointing into another folder, non-PDF or renamed files with a PDF content type
+   (the server checks the `%PDF-` bytes), files over 5 MB (and up to the 6 MB body cap), a company account calling
+   `uploadResume`, header injection through the file name (the `/resume` response uses a fixed name), and the
+   per-person upload budget (10/hour).
 9. **SSRF & outbound-request abuse.** Anywhere the server fetches a URL or host influenced by users
    (image URLs, tickers, employer names, company websites): internal IPs, redirects, DNS tricks,
    scheme tricks. Cost/abuse amplification: can a user make the server hit CNBC/FEC/Anthropic

@@ -98,7 +98,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   }
 
   // NOTE: never select people.is_job_seeking here — it is private to the owner.
-  const [{ data: p }, { data: experiences }, { data: skills }, { data: prefs }] = await Promise.all([
+  const [{ data: p }, { data: experiences }, { data: skills }, { data: prefs }, { data: resume }] = await Promise.all([
     supabase
       .from("people")
       .select("headline, bio, looking_for, location, industry, bg_image_url, bg_photographer_name, bg_photographer_url, bg_photo_page_url")
@@ -111,6 +111,10 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
       .order("start_date", { ascending: false }),
     supabase.from("person_skills").select("skills(id, name)").eq("person_id", account.id),
     supabase.from("work_preferences").select("id, kind, label").eq("person_id", account.id),
+    // The resume is PRIVATE: row level security (migration 0025) only returns a row to the person
+    // it belongs to, so this is null for every other visitor, whatever profile they are looking at.
+    // We need no "is this my profile?" check here: the database is the check.
+    supabase.from("person_resumes").select("file_name").eq("person_id", account.id).maybeSingle(),
   ]);
 
   const likes = prefs?.filter((x) => x.kind === "like") ?? [];
@@ -148,6 +152,17 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
 
       {p?.bio && (<><h2>About</h2><p className="max-w-3xl text-xl leading-snug text-muted">{p.bio}</p></>)}
       {p?.looking_for && (<><h2>Working toward</h2><p className="max-w-3xl text-xl leading-snug text-muted">{p.looking_for}</p></>)}
+
+      {/* Only drawn for the owner (see the query above). Visitors never learn a resume exists. */}
+      {resume && (
+        <>
+          <h2>Your resume</h2>
+          <p className="text-muted">
+            <a href="/resume" target="_blank" rel="noopener">{resume.file_name}</a>{" "}
+            <span className="label-mono">Only you can see this</span>
+          </p>
+        </>
+      )}
 
       <h2>Experience</h2>
       {experiences?.length ? (

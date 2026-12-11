@@ -10,21 +10,27 @@ import {
   deleteJobListing,
   deletePreference,
   removeAvatar,
+  removeResume,
   removeSkill,
   saveCompanyProfile,
   savePersonProfile,
   uploadAvatar,
+  uploadResume,
 } from "../../actions";
 import Avatar from "../../_components/Avatar";
 import AvatarFileInput from "../../_components/AvatarFileInput";
+import ResumeFileInput from "../../_components/ResumeFileInput";
 import IndustryPhotoPicker from "../../_components/IndustryPhotoPicker";
 import { INDUSTRIES } from "@/lib/industries";
+import { MAX_RESUME_BYTES, formatFileSize, resumeErrorMessage } from "@/lib/resume";
 
 export default async function EditProfilePage({ searchParams }: PageProps<"/profile/edit">) {
   // `error` is set by the avatar Server Actions when an upload is rejected.
   // `listing_error` is set by the job-posting Server Action when a posting is rejected.
   // `ticker_error` is set by saveCompanyProfile when the stock ticker isn't valid.
-  const { saved, error, listing_error: listingError, ticker_error: tickerError } = await searchParams;
+  // `resume_error` is a short CODE set by the resume Server Actions; it is turned into text only
+  // through the fixed list in src/lib/resume.ts, never shown as it is.
+  const { saved, error, listing_error: listingError, ticker_error: tickerError, resume_error: resumeErrorCode } = await searchParams;
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/login");
@@ -168,7 +174,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
     );
   }
 
-  const [{ data: p }, { data: seeking }, { data: openToMatches }, { data: experiences }, { data: skills }, { data: prefs }] =
+  const [{ data: p }, { data: seeking }, { data: openToMatches }, { data: experiences }, { data: skills }, { data: prefs }, { data: resume }] =
     await Promise.all([
       supabase
         .from("people")
@@ -184,13 +190,56 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         .order("start_date", { ascending: false }),
       supabase.from("person_skills").select("skills(id, name)").eq("person_id", uid),
       supabase.from("work_preferences").select("id, kind, label").eq("person_id", uid),
+      // The current resume's description (row level security: you can only read your own).
+      // Only the display facts are selected here, never the file itself.
+      supabase.from("person_resumes").select("file_name, size_bytes, uploaded_at").eq("person_id", uid).maybeSingle(),
     ]);
+
+  // The resume section: people only, and PRIVATE for now (only you can open it). It has its own
+  // <form>s for the same reason as the photo: a file upload is a different Server Action from
+  // the profile save. The anchor id lets the Server Actions send you back to this spot.
+  const resumeErrorMsg = resumeErrorMessage(typeof resumeErrorCode === "string" ? resumeErrorCode : undefined);
+  const resumeSection = (
+    <section id="resume">
+      <h2>Resume</h2>
+      <p>
+        <small>Only you can see your resume. Nobody else can open it, and companies can&apos;t see it.</small>
+      </p>
+      {resumeErrorMsg && <p role="alert">{resumeErrorMsg}</p>}
+      {resume ? (
+        <p>
+          {/* A plain link to the /resume route, which checks who is asking and streams the PDF. A
+              new tab keeps this page open. The file name is text from the user: React escapes it. */}
+          <a href="/resume" target="_blank" rel="noopener">{resume.file_name}</a>{" "}
+          <small>
+            ({formatFileSize(resume.size_bytes)}, uploaded {new Date(resume.uploaded_at).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" })})
+          </small>
+        </p>
+      ) : (
+        <p>No resume uploaded yet.</p>
+      )}
+      <form action={uploadResume}>
+        <p>
+          <ResumeFileInput />
+        </p>
+        <button type="submit">{resume ? "Replace resume" : "Upload resume"}</button>
+        <br />
+        <small>PDF only, up to {MAX_RESUME_BYTES / (1024 * 1024)} MB. A new upload replaces the old one.</small>
+      </form>
+      {resume && (
+        <form action={removeResume}>
+          <button type="submit">Remove resume</button>
+        </form>
+      )}
+    </section>
+  );
 
   return (
     <>
       <h1>Edit profile</h1>
       {savedMsg}
       {photoSection}
+      {resumeSection}
 
       <h2>About you</h2>
       <form action={savePersonProfile}>

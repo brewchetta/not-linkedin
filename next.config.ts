@@ -25,12 +25,16 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["*.ngrok-free.app", "*.ngrok-free.dev", "*.ngrok.app", "*.ngrok.dev"],
   experimental: {
     serverActions: {
-      // Profile photo uploads are sent to a Server Action, and Next.js rejects
-      // Server Action requests bigger than 1 MB by default. Photos are often
-      // larger, so we allow 3 MB. Our own check in `uploadAvatar` (actions.ts)
-      // still enforces the real, stricter 2 MB limit with a friendly message;
-      // the extra headroom covers the small overhead of the form encoding.
-      bodySizeLimit: "3mb",
+      // Profile photo and resume uploads are sent to Server Actions, and Next.js rejects
+      // Server Action requests bigger than 1 MB by default. The biggest file we accept is
+      // a 5 MB resume (MAX_RESUME_BYTES in src/lib/resume.ts), so we allow 6 MB: the extra
+      // headroom covers the small overhead of the form encoding and lets a file just over
+      // the limit reach our own check, which answers with a friendly message instead of
+      // Next's generic error page. Our checks in `uploadAvatar` (2 MB for photos) and
+      // `uploadResume` (5 MB) enforce the real limits. Note this cap is app-wide, so a
+      // hand-made request can send up to 6 MB to ANY Server Action before it is refused.
+      // The format must stay "<number>mb": two drift tests read it (avatar.test.ts, resume.test.ts).
+      bodySizeLimit: "6mb",
     },
   },
 };
