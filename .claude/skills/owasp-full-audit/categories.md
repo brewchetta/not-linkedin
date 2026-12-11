@@ -70,6 +70,10 @@ Check in this app:
   own folder, list others' files, upload to other buckets? Same for the PRIVATE `resumes` bucket and
   `person_resumes` (`0025_resumes.sql`, `GET /resume`): only the owner may read a resume; no signed URLs, no
   public bucket, no user write grant on the table; companies get access only later through a server check.
+- Resume import (`src/app/resume-import-actions.ts`, `src/lib/resume-import.ts`) and education (`0026_education.sql`):
+  the import runs on the user's own session (no admin client), re-checks consent and every row server-side, and
+  must never log resume text or rows; check the `education` RLS (anyone signed in reads, only the owner writes,
+  `anon` nothing) and that skills added from a resume can't carry `ilike` wildcards or control characters.
 - Proxy (`src/proxy.ts`): which paths are matched/excluded; is anything protected only by the proxy?
 - SSRF: any server-side fetch whose URL/host/path is influenced by a user or by stored data
   (`image-url.ts`, `unsplash.ts`, tickers into `cnbc.ts` URLs, employer names into `fec.ts`), redirects followed.
