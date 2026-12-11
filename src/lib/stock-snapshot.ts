@@ -23,7 +23,8 @@ import { cache } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchCnbcSnapshot, normalizeTicker, type NewsItem, type StockQuote } from "@/lib/cnbc";
 import { scoreHeadlines, type SentimentData } from "@/lib/sentiment";
-import { parseNumber, TREND_WINDOW_DAYS, type HistoryPoint } from "@/lib/stock-trend";
+import { TREND_WINDOW_DAYS, type HistoryPoint } from "@/lib/stock-trend";
+import { saveScrape, saveScrapeFailure } from "@/lib/stock-store";
 import { takeBudget } from "@/lib/api-budget";
 import { SHARED_BUDGETS, TtlCache, isMissingFunctionError } from "@/lib/api-limits";
 import { logSecurityEvent } from "@/lib/security-events";
@@ -123,12 +124,6 @@ async function releaseClaim(admin: NonNullable<ReturnType<typeof createAdminClie
   await admin.from("company_stock_snapshots").update({ scraped_at: scrapedAt, error: "busy" }).eq("ticker", ticker);
 }
 
-// The market day a quote belongs to, "YYYY-MM-DD". We use the date CNBC says the price
-// is from (so a weekend scrape records Friday), falling back to today's date.
-function quoteDay(quote: StockQuote): string {
-  return (quote.lastTime ?? new Date().toISOString()).slice(0, 10);
-}
-
 // Finds the stored story (id) behind each current headline. Normally the scrape has already
 // stored them (sync_news_stories, above); this also covers headlines scraped BEFORE migration
 // 0022 existed: the first page view after it finds a headline with no story row and syncs.
@@ -189,27 +184,15 @@ async function loadCompanyStockSnapshot(tickerInput: string): Promise<CompanySto
     // temporary CNBC hiccup doesn't wipe out yesterday's (still useful) data.
     if (!result.ok) {
       await logScrapeFailure(ticker, result.error);
-      await admin.from("company_stock_snapshots").update({ error: result.error }).eq("ticker", ticker);
+      await saveScrapeFailure(admin, ticker, result.error);
     } else {
       const { quote, news } = result.snapshot;
       // Score the new headlines now, as part of this refresh (with Claude if its budget
       // has room, otherwise with the word list).
       const sentiment = await scoreHeadlines(quote.name, news, await claudeKeyIfBudget());
-      // If the sentiment column doesn't exist yet (migration 0010 not applied) this
-      // update fails; so we save quote + news first, then sentiment separately, and an
-      // old database keeps working exactly as before.
-      await admin.from("company_stock_snapshots").update({ quote, news, error: null }).eq("ticker", ticker);
-      await admin.from("company_stock_snapshots").update({ sentiment }).eq("ticker", ticker);
-      // Keep the stored stories (the things comments hang on) in step with this new list:
-      // new headlines get a story row, headlines that dropped off get ARCHIVED, never deleted
-      // (see migration 0022). Errors are ignored: before migration 0022 this simply doesn't exist.
-      await admin.rpc("sync_news_stories", { p_ticker: ticker, p_items: news });
-      // Record today's price for the trend. upsert = insert, or update the row if we
-      // already recorded this ticker for this market day.
-      const last = parseNumber(quote.last);
-      if (last !== null && last > 0) {
-        await admin.from("company_stock_history").upsert({ ticker, day: quoteDay(quote), last }, { onConflict: "ticker,day" });
-      }
+      // Save the quote, sentiment, stories and today's price. These writes are shared with the
+      // re-scrape script, so both record a scrape identically (see src/lib/stock-store.ts).
+      await saveScrape(admin, ticker, quote, news, sentiment);
     }
   }
 

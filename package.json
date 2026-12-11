@@ -20,6 +20,7 @@
     "knowledge:sync": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/sync-knowledge.ts",
     "knowledge:eval": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/eval-knowledge.ts",
     "scrape:cnbc": "node --experimental-strip-types scripts/scrape-cnbc.ts",
+    "stock:rescrape": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/rescrape-stock.ts",
     "security:report": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/security-report.ts"
   },
   "dependencies": {
