@@ -1,8 +1,16 @@
-# JOB-MATCH EMAIL SCHEDULE
+# JOB-MATCH EMAIL (the schedule is currently OFF, see the next block)
+#
+# STATUS (Dec 11 2026): THE SCHEDULE IS SWITCHED OFF. Only the manual "Run workflow" button works.
+# We tried four schedules ("*/15 * * * *", "30 15 * * *", "3-58/5 * * * *", and the same one again after renaming
+# this file) and GitHub never started a single scheduled run, although the workflow was active on the default
+# branch, Actions was enabled and GitHub reported no outage; only manual runs ever happened. We stopped chasing it
+# for now. Everything else (the route, the email, the secret, this workflow's request step) still works: the manual
+# runs succeeded. TO TURN THE SCHEDULE BACK ON, put the `schedule:` block shown in the comment under `on:` below
+# back in, merge it to main, and (if it still never fires) open a GitHub support ticket or use another scheduler.
 #
 # WHAT THIS FILE IS
-# A GitHub Actions "scheduled workflow" (a cron job that lives in GitHub). Once a day GitHub starts a tiny
-# virtual machine that makes ONE web request to our app: POST /api/cron/job-match-digest. The app does the real
+# A GitHub Actions workflow. When started (by hand today; by a schedule when it is turned back on) GitHub starts a
+# tiny virtual machine that makes ONE web request to our app: POST /api/cron/job-match-digest. The app does the real
 # work (finds job matches, sends the emails through Resend); this file only rings the doorbell.
 #
 # WHY IT ONLY NEEDS A SECRET, NOT OUR DATABASE KEYS
@@ -33,12 +41,12 @@
 name: Job-match email
 
 on:
-  schedule:
-    # TEMPORARY DIAGNOSTIC (Dec 11 2026): every 5 minutes, at :03, :08, :13 ... (an off-minute pattern, because
-    # GitHub is busiest at :00 and :30), to find out whether GitHub registers this schedule at all: neither the
-    # old "*/15 * * * *" nor the daily "30 15 * * *" ever produced a scheduled run. Each run emails the allowlisted
-    # person, so REVERT TO THE DAILY SCHEDULE ("30 15 * * *") as soon as it has been seen to fire.
-    - cron: "3-58/5 * * * *"
+  # The schedule is OFF (see STATUS at the top). To turn it on again, un-comment these lines (cron times are UTC):
+  #
+  # schedule:
+  #   # Once a day at 15:30 UTC (10:30 AM US Eastern in winter). Each run emails the allowlisted person; the
+  #   # Resend free plan allows 100 emails a day, so do not run it more often than that while testing.
+  #   - cron: "30 15 * * *"
   workflow_dispatch:
 
 # This workflow doesn't touch the repository, so it needs no permissions at all.
