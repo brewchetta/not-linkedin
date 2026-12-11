@@ -67,6 +67,12 @@ export const SECURITY_EVENT_TYPES = {
   // The daily job-match email (see "Job-match email" in CLAUDE.md): one event per email sent.
   // Details are counts only (how many jobs), never the address, job text or skills.
   "digest.sent": "info",
+  // Comments on news stories (see "News comments" in CLAUDE.md). The actor is logged (this log
+  // is for admins, who are allowed to know who is behind an alias) but NEVER the comment text,
+  // the alias, the story or the comment id. `comment.created` has details.anonymous (true/false).
+  "comment.created": "info",
+  "comment.deleted": "info",
+  "comment.reported": "info",
   // A call to an outside service (FEC, CNBC, Unsplash, JobYap, Claude) failed.
   "external.failed": "warn",
   // An unexpected server error (reported by src/instrumentation.ts).
@@ -223,7 +229,7 @@ export function formatLogLine(record: SecurityEventRecord): string {
 // private parts. Keys look like "fec-requests" (shared), "unsplash:<user id>" (per account) or
 // "signin:ip:<ip address>" (sign-in limits). We keep only the first part ("family"), so the
 // log never copies an IP address or email fingerprint out of a key.
-const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat"]);
+const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report"]);
 
 // Budget families whose refusals src/app/actions.ts logs ITSELF (as `auth.*_rate_limited`
 // events, with proper fingerprints), so the generic logging in src/lib/api-budget.ts skips

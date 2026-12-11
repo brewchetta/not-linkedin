@@ -293,6 +293,16 @@ body {
     color: var(--color-bone);
   }
 
+  /*
+    A bigger heading for the main sections of the company profile (Company score, Stock & news,
+    Reviews, Open positions). The plain `h2` above tops out at 2.75rem; this one goes up to 3.5rem.
+    It only sets the size, so the heading keeps the shouting font and spacing from the base layer.
+    Used with a class (not by changing `h2`) so every other page keeps its current heading size.
+  */
+  .section-heading {
+    font-size: clamp(2.4rem, 5vw, 3.5rem);
+  }
+
   /* Small monospace label, e.g. "VOL. 1 / THE WORKER-OWNED JOB NETWORK". */
   .label-mono {
     font-family: var(--font-mono);
@@ -492,4 +502,18 @@ body {
   width: 100%;
   height: 100%;
   overflow: visible;
+}
+
+/*
+  Full-width pages. The page content normally sits in a centred column (`<main>` has
+  `max-w-6xl`, and so does the nav bar, see layout.tsx). A page that contains an element marked
+  `data-full-width` (today only the company profile) lifts that limit for itself, so the page
+  uses the whole width of the screen, still with the 1.5rem side gutters. `:has()` looks "up" from
+  the marker, which is what lets one page change the layout around it without every page needing
+  its own layout file. These rules are deliberately OUTSIDE any @layer: unlayered CSS beats
+  Tailwind's utility classes, which is what lets them override `max-w-6xl`.
+*/
+main:has([data-full-width]),
+body:has([data-full-width]) nav[aria-label="Main"] {
+  max-width: none;
 }

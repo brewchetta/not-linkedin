@@ -18,16 +18,20 @@
 import { Suspense } from "react";
 import { cnbcQuoteUrl, type NewsItem, type StockQuote } from "@/lib/cnbc";
 import { getCompanyStockSnapshot } from "@/lib/stock-snapshot";
+import NewsCarousel from "./NewsCarousel";
+import StoryPicture from "./StoryPicture";
 
 // Shared look for the card, so the empty, loading and filled states line up.
-const CARD = "panel p-6";
+// No `.panel` class on purpose: that class draws the bone border and the hard yellow offset
+// shadow, and the stock & news block is meant to sit on the page without a frame.
+const CARD = "p-6";
 
 // The part the profile page uses. `ticker` is companies.stock_ticker (null if unset).
 export default function CompanyStock({ ticker, companyName }: { ticker: string | null; companyName: string }) {
   return (
     // aria-labelledby ties the section to its heading for screen readers.
     <section aria-labelledby="stock-heading" className="my-8">
-      <h2 id="stock-heading">Stock &amp; news</h2>
+      <h2 id="stock-heading" className="section-heading">Stock &amp; news</h2>
       {ticker ? (
         <Suspense fallback={<LoadingCard ticker={ticker} />}>
           <StockDetails ticker={ticker} />
@@ -189,32 +193,57 @@ function QuoteStats({ quote }: { quote: StockQuote }) {
   );
 }
 
-// Recent headlines, each linking to the full article on its own site.
+// Recent headlines as story cards in a sideways-scrolling carousel (NewsCarousel.tsx draws the
+// row and its arrows; the cards below are plain server-rendered HTML passed to it). Comments used
+// to live in an accordion on each card; they were taken off the cards for now. A forum with a
+// thread per story is planned, and each card will link to its thread. The stored stories and
+// comment tables behind that are still in the database, see "News comments" in CLAUDE.md.
 function NewsList({ news }: { news: NewsItem[] }) {
   if (news.length === 0) return <p className="m-0 text-muted">No recent stories.</p>;
   return (
     <div>
-      <h3 className="mb-3 text-3xl">Recent stories</h3>
-      <ul className="m-0 list-none space-y-3 p-0">
+      {/* `mt-10`: space above, so the heading doesn't sit tight under the stock numbers. */}
+      <h3 className="mb-4 mt-10 text-4xl">Recent stories</h3>
+      <NewsCarousel label="Recent stories">
         {news.map((n) => (
-          <li key={n.url}>
-            {/* target="_blank" opens the article in a new tab; rel="noopener noreferrer"
-                stops that outside page from controlling or seeing our tab. The URL is
-                always https (checked by the scraper), so it can't run script. */}
-            <a href={n.url} target="_blank" rel="noopener noreferrer" className="font-semibold">
-              {n.title}
-            </a>
-            <p className="m-0 text-sm text-muted">
-              {n.source}
-              {n.publishedAt && <> · {formatWith(newsDate, n.publishedAt)}</>}
-              {/* CNBC Pro stories need a paid subscription to read in full. */}
+          // A card with no border: a slightly lighter block set apart by its fill and the gap. Every
+          // card is the same size (500px wide, or the row's width minus a sliver of the next card on
+          // a narrow screen, so there is always a hint that more is to the right), `shrink-0` stops the
+          // row squeezing it, and `snap-start` makes it stop at the left edge when scrolling.
+          <li key={n.url} className="flex h-[500px] w-[min(500px,calc(100%-2rem))] shrink-0 snap-start flex-col overflow-hidden bg-ink-soft">
+            <StoryPicture image={n.image} source={n.source} />
+            <div className="flex flex-1 flex-col px-5 pb-5 pt-4">
+              {/* target="_blank" opens the article in a new tab; rel="noopener noreferrer"
+                  stops that outside page from controlling or seeing our tab. The URL is
+                  always https (checked by the scraper), so it can't run script. */}
+              <a href={n.url} target="_blank" rel="noopener noreferrer" className="line-clamp-3 text-2xl font-bold leading-snug">
+                {n.title}
+              </a>
+              {/* A paywalled story says so right above its summary, in words (not only a colour), so
+                  nobody clicks through and hits a login wall by surprise. CNBC marks its own Pro
+                  stories with `premium`; it does NOT mark paywalls on partner sites, so those can't
+                  be flagged (the text only claims what the data says). */}
               {n.premium && (
-                <span className="tag ml-2">Pro</span>
+                <p className="tag m-0 mt-3 w-fit">
+                  {n.source === "CNBC" ? "CNBC Pro: subscription needed" : "Subscription needed"} to read the full story
+                </p>
               )}
-            </p>
+              {/* CNBC's own short summary (plain text; React escapes it). Four lines at most,
+                  so every card keeps the same shape. It is not the article. */}
+              {n.summary && (
+                // Three lines instead of four when the card also carries the paywall notice, so the
+                // longest case (three-line headline + notice + summary + source line) still fits
+                // the card's fixed 500px height. (A headline is cut at three lines for the same reason.)
+                <p className={`m-0 mt-3 text-base leading-normal ${n.premium ? "line-clamp-3" : "line-clamp-4"}`}>{n.summary}</p>
+              )}
+              <p className="m-0 mt-3 text-base text-muted">
+                {n.source}
+                {n.publishedAt && <> · {formatWith(newsDate, n.publishedAt)}</>}
+              </p>
+            </div>
           </li>
         ))}
-      </ul>
+      </NewsCarousel>
     </div>
   );
 }

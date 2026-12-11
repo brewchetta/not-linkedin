@@ -27,6 +27,17 @@ Check in this app:
 - Every `security definer` function: who can execute it (`grant execute`; the default PUBLIC
   execute!), `set search_path`, whether it re-checks `auth.uid()`/account type, what it returns.
   Service-role-only functions (`claim_*`) must not be executable by users.
+- Front-page scoreboard (migration 0024, `src/lib/scoreboard-data.ts`, `src/app/_components/Scoreboard.tsx`): signed-out
+  visitors can see aggregate scores. `get_scoreboard_inputs()` must be service-role only (revoked from public, anon,
+  authenticated), return aggregates only for companies with 3+ reviews and nothing that points at a reviewer; the loader
+  must never call `getCompanyStockSnapshot` (it scrapes) and must fail closed (no board) rather than fall back to a
+  user client.
+- News comments (migration 0022, `src/app/news-comment-actions.ts`, `src/app/_components/NewsComments.tsx`): the six
+  `news_*` tables have RLS on and no user grants; the `security definer` RPCs re-check `auth.uid()`, account type
+  (companies may not use an alias), bans (NL001) and visibility (hidden comments / archived stories);
+  `get_news_comments` must never return `author_id` or the author of an anonymous comment; `sync_news_stories`
+  and `news_comment_report_queue` are service-role only; the actions take the signed-in user from the session
+  and re-look-up the company and story.
 - The privacy promises: `people.is_job_seeking`, `people.open_to_matches`,
   `company_reviews.reviewer_id` (and what reviewer metadata other columns/RPCs reveal that could
   re-identify a reviewer by joining with other readable tables such as `work_experiences`),

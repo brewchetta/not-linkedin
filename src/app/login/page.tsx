@@ -2,6 +2,7 @@ import { signIn } from "../actions";
 import { sendLoginCode } from "../otp-actions";
 import AlbumCover from "../_components/AlbumCover";
 import ShipIntro from "../_components/ShipIntro";
+import Scoreboard from "../_components/Scoreboard";
 
 // Login page. This is also the de facto front page: the proxy
 // (src/lib/supabase/proxy.ts) redirects every signed-out visitor here, so it
@@ -116,6 +117,11 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <AlbumCover className="block h-auto w-full border-[5px] border-bone shadow-[20px_20px_0_var(--color-acid)]" />
         </div>
       </section>
+
+      {/* The scoreboard: the top 10 companies by company score. It is inside ShipIntro, so it stays
+          hidden (and inert) while the intro plays and fades in with the rest of the page. It reads
+          only stored data and is cached for an hour (see Scoreboard.tsx), so it never scrapes anything. */}
+      <Scoreboard />
 
       {/* A banner strip across the page, slightly tilted. It holds the text twice and slides
           left by half its width (see `.animate-marquee` in globals.css), so it loops

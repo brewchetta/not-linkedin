@@ -195,6 +195,16 @@ describe("buildEventRecord", () => {
     }
   });
 
+  it("comment events are logged with the actor (admins may know who is behind an alias) and only the details given", () => {
+    const rec = buildEventRecord({ type: "comment.created", actorId: USER, details: { anonymous: true } }, production);
+    assert.equal(rec.actor_id, USER);
+    assert.equal(rec.severity, "info");
+    assert.deepEqual(rec.details, { anonymous: true });
+    for (const type of ["comment.created", "comment.deleted", "comment.reported"] as const) {
+      assert.equal(SECURITY_EVENT_TYPES[type], "info", type);
+    }
+  });
+
   it("other events do keep their subject and details", () => {
     const rec = buildEventRecord({ type: "access.denied", actorId: USER, subject: "/jobs/1", details: { status: 403 } }, production);
     assert.equal(rec.subject, "/jobs/1");

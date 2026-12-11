@@ -12,6 +12,10 @@
 --     have already left it, one is an internship), usually one earlier job, and 4-6 skills.
 --     About half have turned on "let companies find me" (`open_to_matches`), so a company
 --     owner looking at one of its job pages sees candidates.
+--   * 3 to 6 anonymous company reviews for EVERY company (about 170 in all, generated from phrase
+--     pools, see section 9), so every company has the 3 reviews it needs for a company score and a
+--     place on the front-page scoreboard. Reviewers are existing people: the 18 companies that had
+--     only two employees get one more reviewer, a person who used to work there (section 6b).
 --   * 100 job listings (every company has at least one) whose descriptions follow the layout
 --     the matcher understands ("## Requirements" / "## Nice to have"), so /matches, the
 --     candidate ranking on /jobs/<id> and the chatbot's recommendations work on them.
@@ -1139,6 +1143,76 @@ on conflict (id) do update
       start_date = excluded.start_date,
       end_date = excluded.end_date;
 
+-- ---------- 6b. Extra former jobs (so every company has enough people who can review it) ----------
+-- Reviews (section 9) are written by people who worked at the company, and a company needs 3 of
+-- them to show a score on the front-page scoreboard. 18 of the companies above have only two
+-- employees in `seed_people`, so each of them gets one more reviewer: an EXISTING person (never
+-- a new one: the integration tests count exactly 150 + 40 seeded people) who used to work there
+-- before their earlier jobs. Everything is derived from `seed_people`, so the dates always fit:
+--   - the stint ENDS the day before the person's earlier job began (or, with no earlier job,
+--     the day before their main job began), so no two jobs of one person overlap;
+--   - it lasted `years` years.
+-- The roles are chosen to be believable for the person's career and for the company's trade.
+drop table if exists pg_temp.seed_extra_jobs;
+create temp table seed_extra_jobs (
+  person_n int primary key,       -- the existing person (a seed_people.n)
+  company_n int not null,         -- the company they used to work for (a seed_companies.n)
+  title text not null,
+  years int not null,
+  experience_id uuid generated always as (('5eed0000-0000-4000-a200-' || lpad(person_n::text, 12, '0'))::uuid) stored
+);
+
+insert into seed_extra_jobs (person_n, company_n, title, years) values
+  (632, 27, 'Associate Broker', 3),                 -- CBRE            <- a commercial broker
+  (647, 30, 'Line Cook', 2),                        -- Cedar & Sage    <- a line cook
+  (541, 32, 'Fabrication Technician', 3),           -- Ironbridge      <- a manufacturing supervisor
+  (577, 33, 'Truck Driver', 3),                     -- Tidewater       <- a delivery driver
+  (582, 34, 'Instructional Designer', 2),           -- Lumen Labs      <- an instructional designer
+  (579, 35, 'Motion Graphics Artist', 2),           -- Paperkite       <- a video editor
+  (562, 36, 'Marketing Associate', 2),              -- Quillfeather    <- a brand manager
+  (559, 38, 'Solar Analyst', 2),                    -- Gridline Solar  <- a grid operations analyst
+  (535, 39, 'Credit Analyst', 3),                   -- Copperline CU   <- a risk analyst
+  (635, 40, 'Legal Assistant', 2),                  -- Marlowe & Finch <- a compliance analyst
+  (609, 43, 'Quality Assurance Technician', 2),     -- Nimbus Bakery   <- a food safety coordinator
+  (584, 44, 'Program Coordinator', 3),              -- Open Door       <- a partnerships manager
+  (561, 46, 'Assistant Project Manager', 3),        -- Stonebrook      <- a project manager
+  (585, 47, 'Leasing Consultant', 2),               -- Vantage Row     <- a property manager
+  (537, 51, 'Network Analyst', 2),                  -- Summit Ridge    <- a cybersecurity analyst
+  (518, 52, 'Data Analyst', 2),                     -- Fieldnote       <- a data engineer
+  (573, 53, 'Front Desk Agent', 2),                 -- Driftwood Inn   <- a hotel front office manager
+  (639, 54, 'Wellness Coach', 2);                   -- Peak Form       <- a nurse
+
+-- The same company can't be both their main job and a former one (the review rule is "one review
+-- per person per company"), and every id must exist. Fail loudly instead of seeding nonsense.
+do $$
+begin
+  if exists (
+    select 1 from seed_extra_jobs x
+    left join seed_people p on p.n = x.person_n
+    left join seed_companies c on c.n = x.company_n
+    where p.n is null or c.n is null or p.company_n = x.company_n
+  ) then
+    raise exception 'seed_extra_jobs points at a missing person/company, or at the person''s own company';
+  end if;
+end $$;
+
+insert into work_experiences
+  (id, person_id, company_name, title, employment_type, start_date, end_date)
+select
+  x.experience_id, p.person_id, c.name, x.title, 'full_time',
+  -- end = the day before the earlier job started (main start minus prev_years, minus one day);
+  -- start = `years` before that end. `date - integer` subtracts days; make_interval does years.
+  (((p.start_date - make_interval(years => coalesce(p.prev_years, 0)))::date - 1) - make_interval(years => x.years))::date,
+  ((p.start_date - make_interval(years => coalesce(p.prev_years, 0)))::date - 1)::date
+from seed_extra_jobs x
+join seed_people p on p.n = x.person_n
+join seed_companies c on c.n = x.company_n
+on conflict (id) do update
+  set company_name = excluded.company_name,
+      title = excluded.title,
+      start_date = excluded.start_date,
+      end_date = excluded.end_date;
+
 -- ---------- 7. Skills ----------
 -- Every skill named by a person or a job goes into the shared `skills` table (a name that
 -- already exists is skipped). The matcher reads this table as its vocabulary, so a skill
@@ -1194,7 +1268,283 @@ on conflict (id) do update
       description = excluded.description,
       created_at = excluded.created_at;
 
--- ---------- 9. Clean up ----------
+-- ---------- 9. Company reviews (3 to 6 per company, so every company gets a score) ----------
+-- Every company needs at least 3 reviews to appear on the front-page scoreboard (migration 0024),
+-- and the score card on its profile needs reviews to show anything. The 4 companies in seed.sql
+-- have 10 hand-written reviews each; for these 50 the reviews are GENERATED from small pools of
+-- phrases, deterministically (no random(): a re-run, or a teammate's database, gets identical
+-- rows). The recipe:
+--   1. Each company has a "mood" from 1 (grim) to 5 (glowing), spread across the whole range.
+--      The REAL companies never get mood 1: all of this is invented, and we don't put the harshest
+--      invented reviews on real names.
+--   2. Each reviewer's own tier is the company's mood, nudged up or down one step for about a
+--      third of them (a glowing company can have a lukewarm review, a rough one a happy review).
+--   3. The six ratings are the tier's base rating plus a little jitter taken from a hash of
+--      (company, person, category), then clamped to 1-5.
+--   4. Headline, pros and cons are picked from the tier's phrase pool by the same kind of hash.
+--      `{company}` and `{role}` in a phrase are replaced by the company's name and the reviewer's job title.
+--   5. Reviewers are the people who worked there: the main-job people of section 2 plus the former
+--      employees of section 6b. A company with more than 3 of them keeps each extra one only when
+--      its hash says so, and never more than 6, so companies end up with 3-6 reviews (the ones that
+--      started with exactly 3 sit right on the scoreboard's boundary).
+-- Like seed.sql, this file runs with database-owner rights, so it inserts straight into
+-- `company_reviews` instead of going through create_my_company_review(); the work experience is
+-- there for realism (that function requires one whose company name matches).
+
+-- A stable "random" number from any text: the first 8 hex digits of its md5, as a number. It lives
+-- in the session's private pg_temp schema and disappears with it (so it must be called as
+-- pg_temp.seed_hash(...)).
+create or replace function pg_temp.seed_hash(text) returns bigint
+language sql immutable as $$ select ('x' || substr(md5($1), 1, 8))::bit(32)::bigint $$;
+
+drop table if exists pg_temp.seed_company_mood;
+create temp table seed_company_mood (
+  company_n int primary key,
+  mood int not null check (mood between 1 and 5)   -- 1 grim, 2 rough, 3 mixed, 4 good, 5 glowing
+);
+insert into seed_company_mood (company_n, mood) values
+  -- the real companies (5-28): no mood 1
+  (5, 4), (6, 4), (7, 3), (8, 3), (9, 5), (10, 3), (11, 2), (12, 3), (13, 5), (14, 4), (15, 2), (16, 3),
+  (17, 2), (18, 2), (19, 4), (20, 4), (21, 3), (22, 4), (23, 3), (24, 2), (25, 4), (26, 5), (27, 3), (28, 4),
+  -- the fictional ones (29-54): the full range
+  (29, 5), (30, 4), (31, 5), (32, 3), (33, 1), (34, 4), (35, 5), (36, 2), (37, 4), (38, 5), (39, 4), (40, 2),
+  (41, 3), (42, 4), (43, 5), (44, 3), (45, 1), (46, 2), (47, 1), (48, 5), (49, 4), (50, 3), (51, 2), (52, 4),
+  (53, 1), (54, 3);
+
+-- The phrase pools: tier x kind x seven phrases (idx 0-6). Headlines stay under 120 characters.
+drop table if exists pg_temp.seed_review_phrases;
+create temp table seed_review_phrases (
+  tier int not null,
+  kind text not null check (kind in ('headline', 'pros', 'cons')),
+  idx int not null,
+  body text not null,
+  primary key (tier, kind, idx)
+);
+insert into seed_review_phrases (tier, kind, idx, body) values
+  -- ===== tier 5: glowing =====
+  (5, 'headline', 0, 'Genuinely the best job I''ve had'),
+  (5, 'headline', 1, '{company} treats people like adults'),
+  (5, 'headline', 2, 'I''d recommend {company} to anyone'),
+  (5, 'headline', 3, 'Great people, real growth, fair pay'),
+  (5, 'headline', 4, 'A team that actually has your back'),
+  (5, 'headline', 5, 'Proud to work here'),
+  (5, 'headline', 6, 'Wish I''d joined {company} years earlier'),
+  (5, 'pros', 0, 'My manager invests in my growth and gives honest, kind feedback.'),
+  (5, 'pros', 1, 'Pay and benefits are clearly above what I was offered elsewhere.'),
+  (5, 'pros', 2, 'Colleagues share credit and help each other without being asked.'),
+  (5, 'pros', 3, 'Flexible schedule that people really respect, including after hours.'),
+  (5, 'pros', 4, 'As a {role} I learn something new every month and am trusted with real responsibility.'),
+  (5, 'pros', 5, 'Leadership explains decisions and answers hard questions in the open.'),
+  (5, 'pros', 6, 'Promotions are based on the work, and I have seen it happen.'),
+  (5, 'cons', 0, 'Busy periods can run long, though the team always makes up the time.'),
+  (5, 'cons', 1, 'Growth is fast, so processes sometimes lag behind.'),
+  (5, 'cons', 2, 'Some internal tools could be better.'),
+  (5, 'cons', 3, 'Popular teams are competitive to join.'),
+  (5, 'cons', 4, 'The office gets noisy on busy days.'),
+  (5, 'cons', 5, 'I wish there were even more chances to learn from other teams.'),
+  (5, 'cons', 6, 'The occasional meeting that could have been an email.'),
+  -- ===== tier 4: good =====
+  (4, 'headline', 0, 'A solid place to build a career'),
+  (4, 'headline', 1, 'Good people and good work, with small gripes'),
+  (4, 'headline', 2, 'Mostly great, seen from the {role} seat'),
+  (4, 'headline', 3, 'Fair, steady and supportive'),
+  (4, 'headline', 4, 'I''m glad I joined {company}'),
+  (4, 'headline', 5, 'Better than most places I''ve worked'),
+  (4, 'headline', 6, 'Happy here, with room to improve'),
+  (4, 'pros', 0, 'Supportive team and a manager who gives useful feedback.'),
+  (4, 'pros', 1, 'Competitive pay, good benefits and sensible working hours.'),
+  (4, 'pros', 2, 'Interesting work with plenty of room to take initiative.'),
+  (4, 'pros', 3, 'The training budget is real and people are encouraged to use it.'),
+  (4, 'pros', 4, 'Friendly culture where people collaborate across teams.'),
+  (4, 'pros', 5, 'Time off is easy to take and nobody makes it awkward.'),
+  (4, 'pros', 6, 'Clear expectations and fair reviews.'),
+  (4, 'cons', 0, 'Crunch periods happen a couple of times a year.'),
+  (4, 'cons', 1, 'Some decisions take longer than they should.'),
+  (4, 'cons', 2, 'Pay rises are fair but not generous.'),
+  (4, 'cons', 3, 'Communication between teams could be clearer.'),
+  (4, 'cons', 4, 'Career paths past mid-level are less defined.'),
+  (4, 'cons', 5, 'Tools and systems are a little dated in places.'),
+  (4, 'cons', 6, 'The workload is uneven between teams.'),
+  -- ===== tier 3: mixed =====
+  (3, 'headline', 0, 'It''s a job: some good, some not'),
+  (3, 'headline', 1, 'Depends heavily on your team'),
+  (3, 'headline', 2, 'Okay pay, okay hours, okay culture'),
+  (3, 'headline', 3, 'Decent, but not what I expected'),
+  (3, 'headline', 4, 'Mixed feelings after my time as a {role}'),
+  (3, 'headline', 5, 'Fine for a stepping stone'),
+  (3, 'headline', 6, 'Good colleagues, slow decisions'),
+  (3, 'pros', 0, 'My direct teammates are great to work with.'),
+  (3, 'pros', 1, 'Pay is about average for the area and the benefits are fine.'),
+  (3, 'pros', 2, 'Stable work and predictable hours most weeks.'),
+  (3, 'pros', 3, 'Some interesting projects if you are willing to look for them.'),
+  (3, 'pros', 4, 'Reasonable flexibility for appointments and family needs.'),
+  (3, 'pros', 5, 'A recognisable name that looks good on a resume.'),
+  (3, 'pros', 6, 'Colleagues are friendly even when the process is slow.'),
+  (3, 'cons', 0, 'Raises are small and promotions feel slow.'),
+  (3, 'cons', 1, 'Priorities change often, so projects get dropped.'),
+  (3, 'cons', 2, 'Too many layers of approval for simple decisions.'),
+  (3, 'cons', 3, 'Your experience depends heavily on which manager you land with.'),
+  (3, 'cons', 4, 'Workload swings between very quiet and overwhelming.'),
+  (3, 'cons', 5, 'Limited training budget and little mentoring.'),
+  (3, 'cons', 6, 'Communication from leadership is patchy.'),
+  -- ===== tier 2: rough =====
+  (2, 'headline', 0, 'Tiring and underappreciated'),
+  (2, 'headline', 1, 'Promising on paper, frustrating in practice'),
+  (2, 'headline', 2, 'Too much work for too few people'),
+  (2, 'headline', 3, 'Leadership isn''t listening'),
+  (2, 'headline', 4, 'I stayed for my team, not for {company}'),
+  (2, 'headline', 5, 'Not what was promised in the interview'),
+  (2, 'headline', 6, 'Hard to recommend right now'),
+  (2, 'pros', 0, 'A few genuinely good colleagues who make the days bearable.'),
+  (2, 'pros', 1, 'The pay arrives on time and the basic benefits are there.'),
+  (2, 'pros', 2, 'You can learn a lot about the industry if you stay curious.'),
+  (2, 'pros', 3, 'The location and the commute are convenient.'),
+  (2, 'pros', 4, 'Some flexibility on hours when things are quiet.'),
+  (2, 'pros', 5, 'Plenty of work, so you are never bored.'),
+  (2, 'pros', 6, 'A brand name that opens doors afterwards.'),
+  (2, 'cons', 0, 'Understaffing means a lot of overtime and little recognition.'),
+  (2, 'cons', 1, 'Pay has not kept up with the cost of living.'),
+  (2, 'cons', 2, 'Managers are stretched thin and rarely give feedback.'),
+  (2, 'cons', 3, 'Reorganisations every year leave everyone unsure of their role.'),
+  (2, 'cons', 4, 'Promises about promotions and raises are quietly forgotten.'),
+  (2, 'cons', 5, 'Little investment in training or tools.'),
+  (2, 'cons', 6, 'Leadership is hard to reach and slow to react to problems.'),
+  -- ===== tier 1: grim =====
+  (1, 'headline', 0, 'I wouldn''t go back'),
+  (1, 'headline', 1, 'Burnout is the business model'),
+  (1, 'headline', 2, 'Constant turnover, constant chaos'),
+  (1, 'headline', 3, 'Great on the website, grim on the floor'),
+  (1, 'headline', 4, 'Do your research before accepting a {role} job here'),
+  (1, 'headline', 5, 'Left as soon as I could'),
+  (1, 'headline', 6, 'Underpaid, overworked and ignored'),
+  (1, 'pros', 0, 'A handful of kind coworkers.'),
+  (1, 'pros', 1, 'The paycheck is reliable.'),
+  (1, 'pros', 2, 'You learn very quickly what you do not want in a workplace.'),
+  (1, 'pros', 3, 'Not much else to say in its favour.'),
+  (1, 'pros', 4, 'Some of the equipment is decent.'),
+  (1, 'pros', 5, 'Parking is free and the building is close to transit.'),
+  (1, 'pros', 6, 'It looks fine on a resume for about a month.'),
+  (1, 'cons', 0, 'Chronic understaffing and constant overtime with no extra pay.'),
+  (1, 'cons', 1, 'Management blames staff first and listens last.'),
+  (1, 'cons', 2, 'Pay is below market and raises are rare.'),
+  (1, 'cons', 3, 'High turnover means you keep training people who then leave.'),
+  (1, 'cons', 4, 'Schedules change at short notice and time off is discouraged.'),
+  (1, 'cons', 5, 'Feedback is ignored and problems are never fixed.'),
+  (1, 'cons', 6, 'Morale is very low and good people leave quickly.');
+
+-- Everyone who can review a company: the people whose MAIN job is there (section 2) and the former
+-- employees of section 6b. `key` is the text every hash below is taken from, so one reviewer's
+-- numbers never depend on anyone else's.
+drop table if exists pg_temp.seed_reviews;
+create temp table seed_reviews as
+with candidates as (
+  select p.n as person_n, p.person_id, p.company_n, p.experience_id, p.title, p.start_date, p.end_date
+  from seed_people p
+  union all
+  select x.person_n, p.person_id, x.company_n, x.experience_id, x.title,
+         (((p.start_date - make_interval(years => coalesce(p.prev_years, 0)))::date - 1) - make_interval(years => x.years))::date,
+         ((p.start_date - make_interval(years => coalesce(p.prev_years, 0)))::date - 1)::date
+  from seed_extra_jobs x
+  join seed_people p on p.n = x.person_n
+),
+ranked as (
+  select c.*,
+         c.company_n || '-' || c.person_n as key,
+         -- 1, 2, 3... within each company, in a stable but scrambled order
+         row_number() over (partition by c.company_n order by pg_temp.seed_hash(c.company_n || '-' || c.person_n || '-order')) as rn
+  from candidates c
+),
+kept as (
+  -- The first 3 always review; the rest only when their hash says so (about 3 in 4), up to 6 in all.
+  select * from ranked
+  where rn <= 3 or (rn <= 6 and pg_temp.seed_hash(key || '-keep') % 4 <> 0)
+),
+tiered as (
+  select k.*, m.mood,
+         -- The reviewer's tier: the company's mood, nudged one step for about a third of them,
+         -- never below 2 for a real company (companies 5-28) and always within 1-5.
+         greatest(
+           case when k.company_n <= 28 then 2 else 1 end,
+           least(5, m.mood + case pg_temp.seed_hash(k.key || '-shift') % 6 when 0 then -1 when 1 then 1 else 0 end)
+         ) as tier
+  from kept k
+  join seed_company_mood m on m.company_n = k.company_n
+)
+select
+  ('5eed0000-0000-4000-b000-' || lpad(t.company_n::text, 4, '0') || lpad(t.person_n::text, 8, '0'))::uuid as review_id,
+  c.company_id,
+  t.person_id,
+  t.experience_id,
+  t.end_date is null as is_current,
+  -- Rating = tier base (1.5 / 2.3 / 3.1 / 3.9 / 4.6) + jitter of -0.9 to +0.9 in steps of 0.45, rounded, clamped 1-5.
+  -- One expression per category, each with its own hash so the six ratings differ from each other.
+  greatest(1, least(5, round((array[1.5, 2.3, 3.1, 3.9, 4.6])[t.tier] + ((pg_temp.seed_hash(t.key || '-overall') % 5) - 2) * 0.45)::int)) as overall,
+  greatest(1, least(5, round((array[1.5, 2.3, 3.1, 3.9, 4.6])[t.tier] + ((pg_temp.seed_hash(t.key || '-culture') % 5) - 2) * 0.45)::int)) as culture,
+  greatest(1, least(5, round((array[1.5, 2.3, 3.1, 3.9, 4.6])[t.tier] + ((pg_temp.seed_hash(t.key || '-comp') % 5) - 2) * 0.45)::int)) as compensation,
+  greatest(1, least(5, round((array[1.5, 2.3, 3.1, 3.9, 4.6])[t.tier] + ((pg_temp.seed_hash(t.key || '-wlb') % 5) - 2) * 0.45)::int)) as work_life_balance,
+  greatest(1, least(5, round((array[1.5, 2.3, 3.1, 3.9, 4.6])[t.tier] + ((pg_temp.seed_hash(t.key || '-mgmt') % 5) - 2) * 0.45)::int)) as management,
+  greatest(1, least(5, round((array[1.5, 2.3, 3.1, 3.9, 4.6])[t.tier] + ((pg_temp.seed_hash(t.key || '-growth') % 5) - 2) * 0.45)::int)) as career_growth,
+  -- Text: one headline; pros and cons are one phrase, plus (for about two in three) a second,
+  -- different phrase from the same pool. `{company}` / `{role}` are filled in last.
+  replace(replace(
+    (select body from seed_review_phrases where tier = t.tier and kind = 'headline' and idx = pg_temp.seed_hash(t.key || '-hl') % 7),
+    '{company}', c.company_name), '{role}', lower(t.title)) as headline,
+  replace(replace(
+    (select body from seed_review_phrases where tier = t.tier and kind = 'pros' and idx = pg_temp.seed_hash(t.key || '-pro') % 7)
+    || case when pg_temp.seed_hash(t.key || '-pro2') % 3 <> 0 then ' ' ||
+         (select body from seed_review_phrases where tier = t.tier and kind = 'pros'
+            and idx = (pg_temp.seed_hash(t.key || '-pro') % 7 + 1 + pg_temp.seed_hash(t.key || '-pro3') % 6) % 7)
+       else '' end,
+    '{company}', c.company_name), '{role}', lower(t.title)) as pros,
+  replace(replace(
+    (select body from seed_review_phrases where tier = t.tier and kind = 'cons' and idx = pg_temp.seed_hash(t.key || '-con') % 7)
+    || case when pg_temp.seed_hash(t.key || '-con2') % 3 <> 0 then ' ' ||
+         (select body from seed_review_phrases where tier = t.tier and kind = 'cons'
+            and idx = (pg_temp.seed_hash(t.key || '-con') % 7 + 1 + pg_temp.seed_hash(t.key || '-con3') % 6) % 7)
+       else '' end,
+    '{company}', c.company_name), '{role}', lower(t.title)) as cons,
+  -- Written 60 days to ~10 months before 1 December 2026, but never earlier than 60 days after the
+  -- job started. The same instant is used for updated_at, so no review looks edited.
+  greatest(
+    timestamptz '2026-12-01 12:00:00+00' - make_interval(days => (pg_temp.seed_hash(t.key || '-when') % 300)::int),
+    (t.start_date + 60)::timestamptz
+  ) as reviewed_at
+from tiered t
+join (select a.id as company_id, co.name as company_name, sc.n as company_n
+      from seed_companies sc
+      join accounts a on a.id = sc.company_id
+      join companies co on co.account_id = a.id) c on c.company_n = t.company_n;
+
+insert into company_reviews
+  (id, company_id, reviewer_id, work_experience_id, is_current_employee,
+   overall_rating, culture_rating, compensation_rating,
+   work_life_balance_rating, management_rating, career_growth_rating,
+   headline, pros, cons, created_at, updated_at)
+select
+  r.review_id, r.company_id, r.person_id, r.experience_id, r.is_current,
+  r.overall, r.culture, r.compensation, r.work_life_balance, r.management, r.career_growth,
+  r.headline, r.pros, r.cons, r.reviewed_at, r.reviewed_at
+from seed_reviews r
+on conflict (id) do update
+  set is_current_employee = excluded.is_current_employee,
+      overall_rating = excluded.overall_rating,
+      culture_rating = excluded.culture_rating,
+      compensation_rating = excluded.compensation_rating,
+      work_life_balance_rating = excluded.work_life_balance_rating,
+      management_rating = excluded.management_rating,
+      career_growth_rating = excluded.career_growth_rating,
+      headline = excluded.headline,
+      pros = excluded.pros,
+      cons = excluded.cons,
+      created_at = excluded.created_at,
+      updated_at = excluded.updated_at;
+
+-- ---------- 10. Clean up ----------
+drop table seed_reviews;
+drop table seed_review_phrases;
+drop table seed_company_mood;
+drop table seed_extra_jobs;
+drop function pg_temp.seed_hash(text);
 drop table seed_jobs;
 drop table seed_people;
 drop table seed_companies;

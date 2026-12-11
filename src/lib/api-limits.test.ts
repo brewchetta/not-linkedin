@@ -184,6 +184,9 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
     assert.deepEqual(own(perAccountBudget.screening), [40, 3600]); // interview messages per hour
     assert.deepEqual(own(perAccountBudget.chat), [30, 3600]); // chatbot messages per hour
     assert.deepEqual(own(perAccountBudget.companySettings), [5, 86_400]); // ticker/industry changes per DAY
+    assert.deepEqual(own(perAccountBudget.newsComment), [20, 3600]); // news comments posted per hour
+    assert.deepEqual(own(perAccountBudget.newsCommentLike), [120, 3600]); // comment likes per hour
+    assert.deepEqual(own(perAccountBudget.newsCommentReport), [10, 3600]); // comment reports per hour
   });
 
   it("the email cap for sign-in codes is 100 an hour, a cap on our Resend quota", () => {
