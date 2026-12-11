@@ -11,7 +11,7 @@
 //
 // This file is pure: no `server-only`, no `@/` imports, no network, no clock (the current time is a
 // parameter). Node's test runner can load it (resume-import.test.ts).
-import type { ChatTool } from "./claude-chat.ts";
+import { SCREENING_MODEL, type ChatRequest, type ChatTool, type DocumentBlock } from "./claude-chat.ts";
 import { cleanLine, truncateText } from "./clean-text.ts";
 import { MAX_EDUCATION_TEXT_LENGTH, parseEducation, type EducationInput } from "./education.ts";
 
@@ -114,7 +114,8 @@ export const IMPORT_DATA_RULE =
 export const IMPORT_ACCURACY_RULE =
   "Copy only what the resume actually says. Never invent, guess or infer a job, school, skill, date or detail that is not written there. If a value is not stated, leave it out (use null).";
 
-export const IMPORT_OUTPUT_RULE = `Answer by calling the ${IMPORT_TOOL_NAME} tool exactly once, with only the categories the tool lists. Do not write any other text.`;
+// The model is not FORCED to call the tool (see buildImportRequest), so this rule is what makes it do so.
+export const IMPORT_OUTPUT_RULE = `You must answer by calling the ${IMPORT_TOOL_NAME} tool exactly once, with only the categories the tool lists. Never answer in plain text and do not write any other text.`;
 
 // One instruction per category; only the ticked ones go into the prompt.
 export const CATEGORY_RULES: Record<ResumeCategory, string> = {
@@ -130,6 +131,34 @@ export function buildImportSystemPrompt(categories: readonly ResumeCategory[]): 
 
 // The text that sits next to the PDF in the user turn.
 export const IMPORT_USER_INSTRUCTION = `Read the attached resume and call ${IMPORT_TOOL_NAME} with the details it contains.`;
+
+// Reading a long resume and writing up to 20 jobs takes longer than a chat turn, so the request asks for 90 seconds
+// (claude-chat.ts keeps it inside its own ceiling). The token cap is generous on purpose: current Claude models
+// think before they answer and that thinking counts against `max_tokens` (it once truncated every headline score
+// in sentiment.ts), and the answer itself, 20 jobs with a short description, 30 skills and 10 schools, is a few
+// thousand tokens.
+export const IMPORT_TIMEOUT_MS = 90_000;
+export const IMPORT_MAX_TOKENS = 16_000;
+
+// The whole request for "read this resume": the rules, the PDF, the one tool, and the limits.
+//
+// WHY THE TOOL IS NOT FORCED (`toolChoice: auto`): the Anthropic API REJECTS a forced tool choice
+// (`{ type: "tool" }` or `{ type: "any" }`) for claude-sonnet-5-5, the model SCREENING_MODEL names, with an
+// HTTP 400. The first version of this feature forced the call and every real import failed. So the model is only
+// OFFERED the tool and told, in the system prompt (IMPORT_OUTPUT_RULE) and next to the PDF
+// (IMPORT_USER_INSTRUCTION), that it must call it. If it answers in plain text anyway there is no tool call and
+// the Server Action reports "couldn't read your resume": nothing is ever parsed from free text. A test pins this.
+export function buildImportRequest(categories: readonly ResumeCategory[], pdf: DocumentBlock): ChatRequest {
+  return {
+    model: SCREENING_MODEL,
+    system: buildImportSystemPrompt(categories),
+    messages: [{ role: "user", content: [pdf, { type: "text", text: IMPORT_USER_INSTRUCTION }] }],
+    maxTokens: IMPORT_MAX_TOKENS,
+    tools: [buildImportTool(categories)],
+    toolChoice: { type: "auto" },
+    timeoutMs: IMPORT_TIMEOUT_MS,
+  };
+}
 
 // The tool the model must call (JSON Schema). Only the allowed categories are in it, so the model is not
 // even offered the others. (Our parser also ignores any category that was not asked for.)
