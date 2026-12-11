@@ -24,20 +24,17 @@ import { takeAllBudgets } from "@/lib/api-budget";
 import { SHARED_BUDGETS, perAccountBudget } from "@/lib/api-limits";
 import { logSecurityEvent } from "@/lib/security-events";
 import { analyzeJob } from "@/lib/match";
-import { callClaude, SCREENING_MODEL } from "@/lib/claude-chat";
+import { callClaude } from "@/lib/claude-chat";
 import {
-  ASSESSMENT_TOOL,
   ASSESSMENT_TOOL_NAME,
   MAX_USER_TURNS,
-  SCREENING_MAX_TOKENS,
-  buildSystemPrompt,
-  closingMessage,
+  buildScreeningRequest,
   countUserTurns,
   decideFlag,
   openingMessage,
   parseAssessment,
   pickScreenedSkills,
-  toApiMessages,
+  replyToShow,
   validateCandidateMessage,
   type ChatTurn,
 } from "@/lib/screening";
@@ -53,8 +50,6 @@ export type SendResult = { ok: true; reply: string; completed: boolean } | { ok:
 
 // Shown when we can't call Claude or save the conversation.
 const UNAVAILABLE = "The screening assistant is unavailable right now. Please try again later.";
-// Used when the model wrote no text of its own and the interview isn't over.
-const FOLLOW_UP = "Thank you. Is there anything else about your experience with these skills that you would like to add?";
 
 // ---------- 1. A candidate starts an interview ----------
 
@@ -199,22 +194,25 @@ export async function sendScreeningMessage(sessionId: string, text: string): Pro
     .map((r) => (r.skills as unknown as { name: string } | null)?.name)
     .filter((n): n is string => !!n);
 
-  // On the last allowed answer we FORCE the assessment so every interview ends.
+  // On the last allowed answer the prompt tells the assistant to submit the assessment now, so the interview
+  // ends. (The tool call is asked for in words, not forced: the API rejects a forced tool choice for this model.
+  // See buildScreeningRequest.)
   const lastTurn = userTurns >= MAX_USER_TURNS;
-  const result = await callClaude(apiKey, {
-    model: SCREENING_MODEL,
-    system: buildSystemPrompt({
-      companyName: company.display_name,
-      jobTitle: listing.title,
-      jobDescription: listing.description,
-      skills: screened,
-      profile: { headline: person?.headline ?? null, skills: mySkills },
+  const result = await callClaude(
+    apiKey,
+    buildScreeningRequest({
+      prompt: {
+        companyName: company.display_name,
+        jobTitle: listing.title,
+        jobDescription: listing.description,
+        skills: screened,
+        profile: { headline: person?.headline ?? null, skills: mySkills },
+      },
+      history,
+      message: message.text,
+      lastTurn,
     }),
-    messages: toApiMessages([...history, { role: "user", content: message.text }]),
-    maxTokens: SCREENING_MAX_TOKENS,
-    tools: [ASSESSMENT_TOOL],
-    toolChoice: lastTurn ? { type: "tool", name: ASSESSMENT_TOOL_NAME } : { type: "auto" },
-  });
+  );
   if (!result.ok) {
     // Reason and HTTP status only: nothing from the conversation.
     await logSecurityEvent({
@@ -232,13 +230,13 @@ export async function sendScreeningMessage(sessionId: string, text: string): Pro
   const assessment = call
     ? parseAssessment(call.input, screened.map((s) => s.name))
     : null;
-  // The interview ends when the model has tried to finish (it called the tool) or when we forced
-  // it on the last turn. It ends EVEN IF the assessment was unusable: the model has already told
-  // the candidate it is wrapping up, so leaving the chat open would strand them. The employer
+  // The interview ends when the model has tried to finish (it called the tool) or when this was the last
+  // allowed answer. It ends EVEN IF the assessment was unusable or missing: the candidate has been told it is
+  // wrapping up (or has run out of answers), so leaving the chat open would strand them. The employer
   // still gets the full transcript (and a note that no assessment could be produced), and
   // nothing is flagged without a valid assessment.
   const completed = call !== undefined || lastTurn;
-  const reply = completed ? result.reply.text || closingMessage() : result.reply.text || FOLLOW_UP;
+  const reply = replyToShow({ calledTool: call !== undefined, ended: completed, text: result.reply.text });
 
   // Store both messages together (one insert = all or nothing).
   const { error: saveError } = await admin.from("screening_messages").insert([

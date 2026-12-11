@@ -8,8 +8,17 @@
 // a rating of exactly 3), because an off-by-one there would silently flag or miss real people.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { SCREENING_MODEL, buildChatRequestBody } from "./claude-chat.ts";
 import {
+  ASSESSMENT_TOOL,
+  ASSESSMENT_TOOL_NAME,
   DATA_END_MARKER,
+  FINAL_TURN_RULE,
+  FOLLOW_UP_MESSAGE,
+  SCREENING_MAX_TOKENS,
+  buildScreeningRequest,
+  replyToShow,
   DATA_START_MARKER,
   INTERVIEW_START_LINE,
   MAX_EVIDENCE_LENGTH,
@@ -78,6 +87,8 @@ describe("the settings", () => {
     assert.equal(MAX_SUMMARY_LENGTH, 600);
     assert.equal(MAX_SCREENED_SKILLS, 8);
     assert.equal(MAX_HISTORY_MESSAGES, 30);
+    // 4000, not the 1500 it started at: current models think before answering and that counts against the cap.
+    assert.equal(SCREENING_MAX_TOKENS, 4000);
   });
 });
 
@@ -462,5 +473,113 @@ describe("openingMessage and closingMessage (fixed text, no Claude call)", () =>
     // The shortlist is invisible to candidates by design; this message is shown to EVERYONE the same
     // way, flagged or not, so it must not hint at a result.
     assert.doesNotMatch(closingMessage(), /shortlist|flag|reject|unfortunately|congratulations|selected|strong|recommend|hired/i);
+  });
+});
+
+describe("buildSystemPrompt: the final answer", () => {
+  const input = {
+    companyName: "Acme",
+    jobTitle: "Front-end Engineer",
+    jobDescription: "Build UIs with React.",
+    skills,
+    profile: { headline: "Engineer", skills: ["React"] } as { headline: string | null; skills: string[] } | null,
+  };
+
+  it("on the last allowed answer the prompt says so and tells the assistant to submit the assessment now", () => {
+    const prompt = buildSystemPrompt({ ...input, finalTurn: true });
+    assert.ok(prompt.includes(FINAL_TURN_RULE));
+    assert.match(FINAL_TURN_RULE, /LAST allowed answer/);
+    assert.match(FINAL_TURN_RULE, /Do not ask any further question/);
+    assert.match(FINAL_TURN_RULE, new RegExp(`call the ${ASSESSMENT_TOOL_NAME} tool now`));
+  });
+
+  it("on every other turn the prompt is exactly what it was before (the rule is absent)", () => {
+    assert.ok(!buildSystemPrompt(input).includes(FINAL_TURN_RULE));
+    assert.ok(!buildSystemPrompt({ ...input, finalTurn: false }).includes(FINAL_TURN_RULE));
+    assert.equal(buildSystemPrompt({ ...input, finalTurn: false }), buildSystemPrompt(input));
+  });
+
+  it("the rule sits with the instructions, BEFORE the untrusted data and after 'how to finish'", () => {
+    const prompt = buildSystemPrompt({ ...input, finalTurn: true });
+    const how = prompt.indexOf("HOW TO FINISH");
+    const rule = prompt.indexOf(FINAL_TURN_RULE);
+    const safety = prompt.indexOf("SAFETY");
+    const data = prompt.indexOf(DATA_START_MARKER);
+    assert.ok(how >= 0 && rule > how, "after HOW TO FINISH");
+    assert.ok(safety > rule, "before SAFETY");
+    assert.ok(data > safety, "and the data block stays last");
+  });
+});
+
+describe("buildScreeningRequest", () => {
+  const prompt = {
+    companyName: "Acme",
+    jobTitle: "Front-end Engineer",
+    jobDescription: "Build UIs with React.",
+    skills,
+    profile: null as { headline: string | null; skills: string[] } | null,
+  };
+  const history: ChatTurn[] = [
+    { role: "assistant", content: "Hello." },
+    { role: "user", content: "I built a checkout flow." },
+    { role: "assistant", content: "Tell me more." },
+  ];
+
+  it("NEVER forces the tool, on any turn: the API answers a forced tool choice with HTTP 400 for this model", () => {
+    // This was the bug: the last turn sent `{ type: "tool", name: "submit_assessment" }`, which the API rejects for
+    // claude-sonnet-5-5, so an interview failed on its final answer instead of ending.
+    for (const lastTurn of [false, true]) {
+      const request = buildScreeningRequest({ prompt, history, message: "Next.", lastTurn });
+      assert.deepEqual(request.toolChoice, { type: "auto" }, `lastTurn=${lastTurn}`);
+      const body = buildChatRequestBody(request) as { tool_choice: { type: string } };
+      assert.equal(body.tool_choice.type, "auto");
+    }
+  });
+
+  it("offers exactly the assessment tool, with the screening model and the token cap", () => {
+    const request = buildScreeningRequest({ prompt, history, message: "Next.", lastTurn: false });
+    assert.equal(request.model, SCREENING_MODEL);
+    assert.deepEqual(request.tools, [ASSESSMENT_TOOL]);
+    assert.equal(request.maxTokens, SCREENING_MAX_TOKENS);
+  });
+
+  it("sends the conversation through toApiMessages with the candidate's new message last", () => {
+    const request = buildScreeningRequest({ prompt, history, message: "My answer.", lastTurn: false });
+    assert.deepEqual(request.messages, toApiMessages([...history, { role: "user", content: "My answer." }]));
+    assert.deepEqual(request.messages[request.messages.length - 1], { role: "user", content: "My answer." });
+  });
+
+  it("the last turn's prompt carries the final-answer rule; the other turns' prompts don't", () => {
+    assert.ok(buildScreeningRequest({ prompt, history, message: "x", lastTurn: true }).system.includes(FINAL_TURN_RULE));
+    assert.ok(!buildScreeningRequest({ prompt, history, message: "x", lastTurn: false }).system.includes(FINAL_TURN_RULE));
+  });
+
+  it("the Server Action builds its request here and never forces a tool itself", () => {
+    const action = readFileSync(new URL("../app/screening-actions.ts", import.meta.url), "utf8");
+    assert.match(action, /buildScreeningRequest\(/);
+    assert.doesNotMatch(action, /type:\s*"tool"/);
+    assert.doesNotMatch(action, /type:\s*"any"/);
+  });
+});
+
+describe("replyToShow", () => {
+  it("the interview goes on: the model's text, or the fixed follow-up if it wrote none", () => {
+    assert.equal(replyToShow({ calledTool: false, ended: false, text: "What was your role?" }), "What was your role?");
+    assert.equal(replyToShow({ calledTool: false, ended: false, text: "" }), FOLLOW_UP_MESSAGE);
+  });
+
+  it("the model submitted the assessment: its closing words, or our fixed closing if it wrote none", () => {
+    assert.equal(replyToShow({ calledTool: true, ended: true, text: "Thank you, that's all." }), "Thank you, that's all.");
+    assert.equal(replyToShow({ calledTool: true, ended: true, text: "" }), closingMessage());
+  });
+
+  it("the interview ended on the last answer WITHOUT the tool: always our fixed closing, never the model's text (it may be a question)", () => {
+    assert.equal(replyToShow({ calledTool: false, ended: true, text: "One more thing: what about Docker?" }), closingMessage());
+    assert.equal(replyToShow({ calledTool: false, ended: true, text: "" }), closingMessage());
+  });
+
+  it("the fixed follow-up asks for more, and says nothing about outcomes", () => {
+    assert.match(FOLLOW_UP_MESSAGE, /anything else/);
+    assert.doesNotMatch(FOLLOW_UP_MESSAGE, /shortlist|flag|reject|unfortunately|congratulations|selected|strong|recommend|hired/i);
   });
 });
