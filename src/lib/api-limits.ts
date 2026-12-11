@@ -60,6 +60,10 @@ export const SHARED_BUDGETS = {
   // `npm run knowledge:sync` and does not use this budget. Voyage's free allowance is large, so this
   // mainly stops a runaway loop or abuse, not a bill: 300 an hour is far above real chat traffic.
   embeddingRequests: { key: "embedding-requests", limit: 300, windowSeconds: HOUR },
+  // Claude calls made by "import details from my resume" (each sends one PDF of up to 5 MB to Anthropic, the
+  // costliest call in the app). Its own counter, separate from chat and screening, so a burst of imports
+  // can't use up their allowances. 60 an hour is far above real use (people import once or twice).
+  resumeImportCalls: { key: "resume-import-calls", limit: 60, windowSeconds: HOUR },
 } satisfies Record<string, BudgetSpec>;
 
 // ---------- Per-account budgets ----------
@@ -86,6 +90,9 @@ export const perAccountBudget = {
   // every upload writes a file to Storage and replaces the previous one, so this stops a script
   // from filling and churning the bucket. A real person uploads a handful of times at most.
   resumeUpload: (id: string): BudgetSpec => ({ key: `resume-upload:${id}`, limit: 10, windowSeconds: HOUR }),
+  // Resume imports by one person (see "Resume import" in CLAUDE.md). Each one sends the PDF to Anthropic, so
+  // keep it small: a person might retry a couple of times after unticking a category, not much more.
+  resumeImport: (id: string): BudgetSpec => ({ key: `resume-import:${id}`, limit: 5, windowSeconds: HOUR }),
   // How many times a COMPANY may change the settings that trigger outside requests (stock
   // ticker, industry) per day. Saving the profile WITHOUT changing them is free.
   companySettings: (id: string): BudgetSpec => ({ key: `company-settings:${id}`, limit: 5, windowSeconds: DAY }),

@@ -11,15 +11,24 @@ describe("cleanLine", () => {
 
   it("collapses runs of spaces (and other whitespace) to one space", () => {
     assert.equal(cleanLine("a    b"), "a b");
-    assert.equal(cleanLine("a  b"), "a b"); // non-breaking spaces
+    assert.equal(cleanLine(`a${String.fromCharCode(0xa0)}${String.fromCharCode(0xa0)}b`), "a b"); // non-breaking spaces
   });
 
-  it("removes control characters entirely (a line break inside a word joins it)", () => {
+  it("turns tabs and line breaks into spaces, so words from separate lines don't glue together", () => {
+    assert.equal(cleanLine("end\nstart"), "end start");
+    assert.equal(cleanLine("a\tb"), "a b");
+    assert.equal(cleanLine("a\r\nb"), "a b"); // a Windows line break is ONE space, not two
+    assert.equal(cleanLine("a\u000bb"), "a b"); // vertical tab
+    assert.equal(cleanLine("a\u000cb"), "a b"); // form feed
+    assert.equal(cleanLine("line one\n\n\nline two"), "line one line two");
+  });
+
+  it("removes the other control characters entirely", () => {
     assert.equal(cleanLine("a\u0000b"), "ab");
-    assert.equal(cleanLine("a\nb"), "ab");
-    assert.equal(cleanLine("a\tb"), "ab");
+    assert.equal(cleanLine("a\u0007b"), "ab"); // bell
     assert.equal(cleanLine("a\u007fb"), "ab"); // DEL
     assert.equal(cleanLine("a\u001fb"), "ab"); // last control character
+    assert.equal(cleanLine("a\u0001b"), "ab"); // first one after NUL
   });
 
   it("removes the direction-override characters at both ends of both ranges, but not their neighbours", () => {
@@ -28,8 +37,9 @@ describe("cleanLine", () => {
     }
     // U+2029 and U+206A sit just outside the two ranges. U+2029 (paragraph separator) is whitespace and
     // collapses to a space; U+206A is a different formatting character that this helper leaves alone.
-    assert.equal(cleanLine("a b"), "a b");
-    assert.equal(cleanLine("a⁪b"), "a⁪b");
+    assert.equal(cleanLine(`a${String.fromCharCode(0x2029)}b`), "a b");
+    const neighbour = `a${String.fromCharCode(0x206a)}b`;
+    assert.equal(cleanLine(neighbour), neighbour);
   });
 
   it("returns '' for anything that is not a string, never the text of an object", () => {

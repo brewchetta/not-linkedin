@@ -91,7 +91,7 @@ describe("parseEducation: accepting", () => {
   it("cleans the text: control characters removed, spaces collapsed", () => {
     const result = parseEducation({ ...good, school_name: "  Univ\u0000ersity   of\nX " });
     assert.ok(result.ok);
-    assert.equal(result.value.school_name, "University ofX"); // the line break is removed, not turned into a space
+    assert.equal(result.value.school_name, "University of X"); // NUL removed; the line break becomes a space
   });
 });
 

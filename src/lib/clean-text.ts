@@ -7,13 +7,22 @@
 // is stored (a classic trick to disguise a name). None of them belong in a one-line profile field.
 const UNSAFE_CHARS = /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g;
 
-// Turns any value into one tidy line of text: control and direction-override characters removed,
-// runs of whitespace collapsed to one space, ends trimmed. Anything that isn't a string (a number, null,
+// Turns any value into one tidy line of text: tabs and line breaks turned into spaces, other control and
+// direction-override characters removed, runs of whitespace collapsed to one space, ends trimmed. Anything that isn't a string (a number, null,
 // an object from a hand-made request) becomes "" instead of "[object Object]", so callers never store
 // the text of an object by accident.
 export function cleanLine(value: unknown): string {
   if (typeof value !== "string") return "";
-  return value.replace(UNSAFE_CHARS, "").replace(/\s+/g, " ").trim();
+  return (
+    value
+      // Tab, line feed, vertical tab, form feed and carriage return become SPACES first: a resume's
+      // bullet points arrive separated by line breaks, and deleting those would glue words together
+      // ("end" + "start" = "endstart").
+      .replace(/[\t\n\v\f\r]/g, " ")
+      .replace(UNSAFE_CHARS, "")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
 
 // Cuts text to at most `max` whole characters (code points, so an emoji is never cut in half),

@@ -26,6 +26,7 @@ import IndustryPhotoPicker from "../../_components/IndustryPhotoPicker";
 import { INDUSTRIES } from "@/lib/industries";
 import { MAX_RESUME_BYTES, formatFileSize, resumeErrorMessage } from "@/lib/resume";
 import { describeStudy, describeYears, educationErrorMessage } from "@/lib/education";
+import { importNoticeText, parseNoticeCount } from "@/lib/resume-import";
 
 export default async function EditProfilePage({ searchParams }: PageProps<"/profile/edit">) {
   // `error` is set by the avatar Server Actions when an upload is rejected.
@@ -41,6 +42,11 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
     ticker_error: tickerError,
     resume_error: resumeErrorCode,
     education_error: educationErrorCode,
+    // After "Add selected" on the import page: `import=done` plus how many of each were added (numbers only).
+    import: importDone,
+    import_jobs: importJobs,
+    import_skills: importSkills,
+    import_schools: importSchools,
   } = await searchParams;
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
@@ -55,6 +61,12 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
   if (!account) redirect("/login");
 
   const savedMsg = saved ? <p role="status">Saved.</p> : null;
+  // The notice after an import is built from three whole numbers (parseNoticeCount turns anything else into 0),
+  // never from text in the URL.
+  const importMsg =
+    importDone === "done" ? (
+      <p role="status">{importNoticeText({ jobs: parseNoticeCount(importJobs), skills: parseNoticeCount(importSkills), schools: parseNoticeCount(importSchools) })}</p>
+    ) : null;
   // role="alert" makes screen readers announce the problem right away.
   const errorMsg = typeof error === "string" ? <p role="alert">{error}</p> : null;
 
@@ -250,6 +262,13 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
           <button type="submit">Remove resume</button>
         </form>
       )}
+      {/* Optional, and only ever started by the person: it opens a consent screen first (nothing is sent to
+          anyone until they agree there, and nothing is saved until they confirm what was found). */}
+      {resume && (
+        <p>
+          <Link href="/profile/edit/import-resume">Import work experience, skills and education from this resume</Link>
+        </p>
+      )}
     </section>
   );
 
@@ -257,6 +276,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
     <>
       <h1>Edit profile</h1>
       {savedMsg}
+      {importMsg}
       {photoSection}
       {resumeSection}
 

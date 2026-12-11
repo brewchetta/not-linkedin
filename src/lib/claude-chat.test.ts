@@ -15,7 +15,17 @@
 // - Nothing is written to the console (the file says "never log request or reply bodies").
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildChatRequestBody, callClaude, parseChatReply, SCREENING_MODEL, type ChatRequest } from "./claude-chat.ts";
+import {
+  buildChatRequestBody,
+  callClaude,
+  DEFAULT_TIMEOUT_MS,
+  MAX_TIMEOUT_MS,
+  parseChatReply,
+  pdfDocumentBlock,
+  SCREENING_MODEL,
+  timeoutFor,
+  type ChatRequest,
+} from "./claude-chat.ts";
 import { fetchCall, jsonResponse, stubFetch } from "./test-helpers.ts";
 
 // A normal interview request. Individual tests tweak it with `{ ...request, ... }`.
@@ -290,5 +300,67 @@ describe("callClaude: failures", () => {
     await callClaude("k", request);
 
     for (const spy of spies) assert.equal(spy.mock.callCount(), 0);
+  });
+});
+
+describe("pdfDocumentBlock and PDF messages (used by the resume import)", () => {
+  it("wraps the bytes as base64 in a document block", () => {
+    // "%PDF-" = 0x25 0x50 0x44 0x46 0x2d. Base64 works on 3-byte groups: 25 50 44 -> "JVBE", then
+    // 46 2d (2 bytes, padded) -> "Ri0=". So the five bytes encode to "JVBERi0=".
+    assert.deepEqual(pdfDocumentBlock(Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d])), {
+      type: "document",
+      source: { type: "base64", media_type: "application/pdf", data: "JVBERi0=" },
+    });
+  });
+
+  it("goes into the request body exactly as given, next to the instruction text", () => {
+    const block = pdfDocumentBlock(Uint8Array.from([1, 2, 3]));
+    const withPdf: ChatRequest = {
+      ...withForcedTool,
+      messages: [{ role: "user", content: [block, { type: "text", text: "Read this resume." }] }],
+    };
+    const body = buildChatRequestBody(withPdf) as { messages: { content: unknown[] }[] };
+    assert.deepEqual(body.messages[0].content, [block, { type: "text", text: "Read this resume." }]);
+  });
+
+  it("the reply is still read the same way when the request carried a document", async (t) => {
+    stubFetch(t, async () => jsonResponse({ content: [{ type: "tool_use", id: "tu_1", name: "submit_assessment", input: { ok: 1 } }], stop_reason: "tool_use" }));
+    const result = await callClaude("k", { ...withForcedTool, messages: [{ role: "user", content: [pdfDocumentBlock(Uint8Array.from([1]))] }] });
+    assert.ok(result.ok);
+    assert.deepEqual(result.reply.toolCalls, [{ id: "tu_1", name: "submit_assessment", input: { ok: 1 } }]);
+  });
+});
+
+describe("timeoutFor and the timeout actually used", () => {
+  it("the default is 45 seconds and the ceiling 2 minutes (pinned)", () => {
+    assert.equal(DEFAULT_TIMEOUT_MS, 45_000);
+    assert.equal(MAX_TIMEOUT_MS, 120_000);
+  });
+
+  it("no request value gives the default", () => {
+    assert.equal(timeoutFor(undefined), DEFAULT_TIMEOUT_MS);
+  });
+
+  it("a request value is used, kept between 1 second and the ceiling (both edges, and one beyond each)", () => {
+    assert.equal(timeoutFor(90_000), 90_000);
+    assert.equal(timeoutFor(1_000), 1_000); // exactly the floor
+    assert.equal(timeoutFor(999), 1_000); // one below: raised to the floor
+    assert.equal(timeoutFor(120_000), 120_000); // exactly the ceiling
+    assert.equal(timeoutFor(120_001), 120_000); // one above: cut to the ceiling
+    assert.equal(timeoutFor(Number.MAX_SAFE_INTEGER), 120_000);
+  });
+
+  it("anything that is not a usable positive number falls back to the default, never to 'no limit'", () => {
+    for (const bad of [0, -5, NaN, Infinity, -Infinity, "90000" as unknown as number, null as unknown as number]) {
+      assert.equal(timeoutFor(bad), DEFAULT_TIMEOUT_MS, `${String(bad)} must give the default`);
+    }
+  });
+
+  it("callClaude passes the chosen timeout to AbortSignal.timeout", async (t) => {
+    stubFetch(t, async () => jsonResponse({ content: [] }));
+    const spy = t.mock.method(AbortSignal, "timeout");
+    await callClaude("k", request);
+    await callClaude("k", { ...request, timeoutMs: 90_000 });
+    assert.deepEqual(spy.mock.calls.map((c) => c.arguments[0]), [45_000, 90_000]);
   });
 });
