@@ -15,15 +15,15 @@
 --      admin pages are not the only protection.
 --
 -- Decisions (project owner, Dec 2026)
---   - Admins are the accounts in `site_admins` (migration 0026). There is no way to become one
+--   - Admins are the accounts in `site_admins` (migration 0027). There is no way to become one
 --     from the app: add a row from the Supabase SQL editor.
 --   - Admins DO see who is behind an alias on a reported post. The alias hides a poster from other
 --     USERS; moderation needs the real account. The board's alias checkbox says so.
 --   - Nothing is deleted: "hide" a post sets `hidden_at` + `hidden_reason = 'removed_by_moderator'`
---     (the same archive columns as 0026), and "enable" an account keeps its disable history.
+--     (the same archive columns as 0027), and "enable" an account keeps its disable history.
 --   - IP address tracking and blocking is NOT part of this step (a later one).
 --
--- Same privacy approach as 0022 / 0026: RLS on, no policy, no grants for users on either table;
+-- Same privacy approach as 0022 / 0027: RLS on, no policy, no grants for users on either table;
 -- everything goes through `security definer` functions with a pinned search_path.
 
 -- ---------- 1. Tables ----------

@@ -5,7 +5,7 @@
 // works without JavaScript. What readers see of each author: the real name (linked to the
 // profile) when the author chose to be named, or a generated alias (e.g. "Quiet Falcon 41")
 // when they didn't. Nothing here can reveal who is behind an alias: the data comes from
-// get_board_posts() (migration 0026), which never returns the author of an anonymous post.
+// get_board_posts() (migration 0027), which never returns the author of an anonymous post.
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {

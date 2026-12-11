@@ -1,4 +1,4 @@
-// Integration tests for migration 0027: reports on board posts and the admin panel's database side.
+// Integration tests for migration 0028: reports on board posts and the admin panel's database side.
 // Run with `npm run test:integration -- admin` (needs the local Supabase stack, see CLAUDE.md "Testing").
 //
 // THE PROMISES TESTED HERE

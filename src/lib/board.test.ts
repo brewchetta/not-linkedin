@@ -1,7 +1,7 @@
 // Tests for src/lib/board.ts. Run with `npm test` (Node's built-in test runner).
 //
 // The limits (120-character titles, 3000-character posts) are promises the DATABASE also enforces
-// (migration 0026). The numbers here are written out by hand on purpose, and the "matches the
+// (migration 0027). The numbers here are written out by hand on purpose, and the "matches the
 // database" tests at the bottom read the SQL file, so a change on only one side fails.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -323,8 +323,8 @@ describe("indexStoryThreads", () => {
   });
 });
 
-describe("matches the database (migration 0026)", () => {
-  const sql = readFileSync(new URL("../../supabase/migrations/0026_happy_hour_board.sql", import.meta.url), "utf8");
+describe("matches the database (migration 0027)", () => {
+  const sql = readFileSync(new URL("../../supabase/migrations/0027_happy_hour_board.sql", import.meta.url), "utf8");
 
   it("the title limit is the CHECK on board_threads.title", () => {
     assert.match(sql, new RegExp(`char_length\\(title\\) between 1 and ${MAX_TITLE_LENGTH} and`));
@@ -405,8 +405,8 @@ describe("matches the database (migration 0026)", () => {
   });
 });
 
-describe("matches the database (migration 0027: reports)", () => {
-  const sql = readFileSync(new URL("../../supabase/migrations/0027_admin_panel_reports.sql", import.meta.url), "utf8");
+describe("matches the database (migration 0028: reports)", () => {
+  const sql = readFileSync(new URL("../../supabase/migrations/0028_admin_panel_reports.sql", import.meta.url), "utf8");
 
   it("the report reasons are the same four words as the CHECK", () => {
     const check = sql.match(/reason text not null check \(reason in \(([^)]*)\)\)/);

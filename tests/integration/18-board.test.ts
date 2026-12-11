@@ -1,4 +1,4 @@
-// Integration tests for migration 0026: the Happy Hour posting board (categories, threads, posts).
+// Integration tests for migration 0027: the Happy Hour posting board (categories, threads, posts).
 // Run with `npm run test:integration -- board` (needs the local Supabase stack, see CLAUDE.md "Testing").
 //
 // THE PROMISES TESTED HERE

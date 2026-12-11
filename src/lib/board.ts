@@ -1,21 +1,21 @@
-// Shared rules for the Happy Hour posting board (migration 0026): categories, threads, posts.
+// Shared rules for the Happy Hour posting board (migration 0027): categories, threads, posts.
 //
 // Why a separate file with no `@/` or `server-only` imports? Like news-comments.ts and reviews.ts:
 //   1. The Server Actions (validation), the pages (labels, links) and the news cards (the
 //      "Discuss" link) all need the SAME rules; one source of truth means the wording and the
 //      limits can't drift apart.
 //   2. Plain TypeScript can be unit-tested with Node's built-in runner (`npm test`), see
-//      board.test.ts. Drift tests there also read migration 0026 to check the limits below equal
+//      board.test.ts. Drift tests there also read migration 0027 to check the limits below equal
 //      the database's own CHECKs.
 //
-// The database (migration 0026) is the real gatekeeper: who may start a thread in a staff-only
+// The database (migration 0027) is the real gatekeeper: who may start a thread in a staff-only
 // category, the alias rule for companies, bans. This file only gives friendly early answers.
 import { isUuid } from "./security-log.ts";
 
-// ---------- Limits (each equals a number in migration 0026) ----------
+// ---------- Limits (each equals a number in migration 0027) ----------
 export const MAX_TITLE_LENGTH = 120; // board_threads.title check
 export const MAX_POST_LENGTH = 3000; // board_posts.body check
-export const MAX_REPORT_DETAILS_LENGTH = 500; // board_post_reports.details check (migration 0027)
+export const MAX_REPORT_DETAILS_LENGTH = 500; // board_post_reports.details check (migration 0028)
 // How many rows one page shows. get_board_threads clamps its page size to 1-50 and
 // get_board_posts to 1-100, so these are well inside what the database allows.
 export const THREADS_PER_PAGE = 20;
@@ -58,7 +58,7 @@ export function parseThreadForm(get: FormGetter): Parsed<ThreadInput> {
   return { ok: true, value: { title, ...post.value } };
 }
 
-// ---------- Reporting a post (migration 0027) ----------
+// ---------- Reporting a post (migration 0028) ----------
 // The reasons a reporter can pick, in the order the form lists them. The database has a CHECK with
 // the same four words (a drift test reads the migration). The labels are what people read.
 export const REPORT_REASONS = {
@@ -112,7 +112,7 @@ export function boardErrorMessage(code: unknown): string | null {
   return typeof code === "string" && Object.hasOwn(BOARD_ERRORS, code) ? BOARD_ERRORS[code as BoardErrorCode] : null;
 }
 
-// Turns a database error code (see the functions in migration 0026) into one of our codes.
+// Turns a database error code (see the functions in migration 0027) into one of our codes.
 export function boardErrorFromDb(dbCode: string | undefined): BoardErrorCode {
   switch (dbCode) {
     case "NL001":
@@ -121,7 +121,7 @@ export function boardErrorFromDb(dbCode: string | undefined): BoardErrorCode {
     case "22P02": // the id sent was not a valid uuid
       return "gone";
     case "23505":
-      return "already_reported"; // the one-report-per-person-per-post rule (migration 0027)
+      return "already_reported"; // the one-report-per-person-per-post rule (migration 0028)
     case "23514":
       return "too_long"; // a length CHECK; our own checks run first, so this is a backstop
     case "42501":

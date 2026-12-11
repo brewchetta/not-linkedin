@@ -1,6 +1,6 @@
 // Happy Hour: the community board's front page, a list of its categories.
 //
-// Server Component: it asks the database (get_board_categories, migration 0026) for every
+// Server Component: it asks the database (get_board_categories, migration 0027) for every
 // category with its thread count and latest activity, then draws one panel per category. The
 // board is for signed-in accounts only.
 import Link from "next/link";

@@ -1,6 +1,6 @@
 "use server";
 
-// Server Actions for the Happy Hour posting board (migration 0026): start a thread, reply,
+// Server Actions for the Happy Hour posting board (migration 0027): start a thread, reply,
 // discuss a news story, and archive your own post.
 //
 // Why Server Actions and plain <form>s? The project's convention (see CLAUDE.md): data changes go
@@ -207,7 +207,7 @@ export async function archiveBoardPost(formData: FormData) {
 
 // ---------- Report a post ----------
 // Any signed-in member can report someone else's post (spam, inappropriate, harassment, other).
-// The report goes into a queue only the site admins can read (migration 0027, see the admin panel
+// The report goes into a queue only the site admins can read (migration 0028, see the admin panel
 // in src/app/admin-actions.ts). The database refuses your own post, a post that isn't visible and
 // a second report on the same post by the same person. We tell the reporter that admins can see who
 // wrote the post, so nobody is surprised by that.

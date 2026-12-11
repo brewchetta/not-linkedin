@@ -1,4 +1,4 @@
-// Shared rules for the admin panel (migration 0027): resolving reports and disabling accounts.
+// Shared rules for the admin panel (migration 0028): resolving reports and disabling accounts.
 //
 // Same idea as board.ts: no `server-only` or `@/` imports, so the Server Actions, the pages and the
 // unit tests (moderation.test.ts, which also reads the migration to check the limits below) all use
@@ -7,7 +7,7 @@
 import { parseBoardId } from "./board.ts";
 import { MAX_SEARCH_TERM_LENGTH } from "./search-terms.ts";
 
-// ---------- Limits (each equals a number in migration 0027) ----------
+// ---------- Limits (each equals a number in migration 0028) ----------
 export const MAX_NOTE_LENGTH = 1000; // board_post_reports.resolution_note and account_disables.reason
 // Rows per page. The database clamps its page sizes to 1-50, so these sit inside what it allows.
 export const QUEUE_PER_PAGE = 10;

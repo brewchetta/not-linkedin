@@ -1,6 +1,6 @@
 "use server";
 
-// Server Actions for the admin panel (migration 0027): resolve the reports on a post, disable an
+// Server Actions for the admin panel (migration 0028): resolve the reports on a post, disable an
 // account, enable it again.
 //
 // Three layers keep this admin-only, so no single mistake opens it up:

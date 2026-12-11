@@ -1,7 +1,7 @@
 // Tests for src/lib/moderation.ts (the admin panel's pure rules). Run with `npm test`.
 //
 // Limits are written out as literals on purpose; the "matches the database" tests at the bottom
-// read migration 0027 so a change on only one side fails.
+// read migration 0028 so a change on only one side fails.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -178,9 +178,9 @@ describe("postStateLabel", () => {
   });
 });
 
-describe("matches the database (migration 0027)", () => {
-  const sql = readFileSync(new URL("../../supabase/migrations/0027_admin_panel_reports.sql", import.meta.url), "utf8");
-  const board = readFileSync(new URL("../../supabase/migrations/0026_happy_hour_board.sql", import.meta.url), "utf8");
+describe("matches the database (migration 0028)", () => {
+  const sql = readFileSync(new URL("../../supabase/migrations/0028_admin_panel_reports.sql", import.meta.url), "utf8");
+  const board = readFileSync(new URL("../../supabase/migrations/0027_happy_hour_board.sql", import.meta.url), "utf8");
 
   it("the note and reason limits are 1000 in the table CHECKs and in the functions", () => {
     assert.match(sql, new RegExp(`resolution_note text check \\(char_length\\(resolution_note\\) between 1 and ${MAX_NOTE_LENGTH}\\)`));

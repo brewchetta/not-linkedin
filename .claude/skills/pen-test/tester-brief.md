@@ -90,7 +90,7 @@ one breaks a promise made to users:
   with delete/like/report, double likes/reports, a forged `company_id`/`story_id` on the Server Actions in
   `src/app/news-comment-actions.ts`, error-message oracles, HTML/script in comment text, and de-anonymising by
   timing (`created_at`) or by the alias.
-- Happy Hour board (`/happy-hour`, `board_*` tables and `site_admins`, migration 0026): posts under an alias must never
+- Happy Hour board (`/happy-hour`, `board_*` tables and `site_admins`, migration 0027): posts under an alias must never
   reveal the author (no user grants on any of the five tables; users only call `get_board_*`, `create_board_thread`,
   `create_board_post`, `create_board_story_post`, `archive_my_board_post`); companies must not be able to post under
   an alias (threads, replies or story comments); only accounts in `site_admins` may START a thread in the
@@ -102,7 +102,7 @@ one breaks a promise made to users:
   `src/app/board-actions.ts`, error-message oracles, HTML/script in titles and posts, creating a thread for an
   archived story, and de-anonymising by timing (`created_at`, `last_post_at`), by the alias, or through the
   thread list / story-thread lookup.
-- Admin panel (`/admin`, `/admin/users`, `board_post_reports`, `account_disables`, `admin_*` functions, migration 0027):
+- Admin panel (`/admin`, `/admin/users`, `board_post_reports`, `account_disables`, `admin_*` functions, migration 0028):
   only accounts in `site_admins` may use it. As a normal account try: `/admin` and its sub-pages (must be a 404), calling
   every `admin_*` function over the API (reads must return nothing, writes must raise 42501), selecting the two tables
   directly (no grant), making yourself staff, disabling a staff account or yourself, reading `reporter_id` or an email.
