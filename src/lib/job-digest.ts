@@ -30,7 +30,7 @@ export function isAllowedDigestRecipient(email: string | null | undefined): bool
 export const MIN_CRON_SECRET_LENGTH = 16;
 
 // Checks the `Authorization: Bearer <secret>` header of the request that starts the run (GitHub
-// Actions sends it, see .github/workflows/job-match-digest.yml). The route is on the public
+// Actions sends it, see .github/workflows/job-match-email.yml). The route is on the public
 // internet, so this check is the only thing stopping a stranger from making us send emails.
 export function isCronAuthorized(authorizationHeader: string | null, secret: string | undefined): boolean {
   if (typeof secret !== "string" || secret.length < MIN_CRON_SECRET_LENGTH) return false;
