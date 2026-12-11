@@ -29,6 +29,13 @@ export type SentimentData = {
 // Cheapest/fastest Claude model: classifying ten headlines is an easy job.
 export const CLAUDE_MODEL = "claude-haiku-5-5";
 const CLAUDE_TIMEOUT_MS = 15000;
+
+// How many tokens Claude may use in one reply. The answer itself is tiny (ten numbers), but the model
+// "thinks" first and that thinking counts against this limit: at 200 the thinking alone used it all
+// for ten headlines, the reply had no text block, and every score silently fell back to the word list
+// (found when re-scraping the stock data, Dec 2026: stop_reason "max_tokens", answer used about 300).
+// 1024 leaves room; a reply that still runs out is simply treated as "no scores" (word list).
+export const CLAUDE_MAX_TOKENS = 1024;
 // Newer headlines count more: a story's weight halves every this-many days.
 const RECENCY_HALF_LIFE_DAYS = 7;
 // Headlines with no date still count, but less than a fresh one.
@@ -126,7 +133,7 @@ export async function scoreWithClaude(
       },
       body: JSON.stringify({
         model: CLAUDE_MODEL,
-        max_tokens: 200,
+        max_tokens: CLAUDE_MAX_TOKENS,
         messages: [{ role: "user", content: prompt }],
       }),
       signal: AbortSignal.timeout(CLAUDE_TIMEOUT_MS),

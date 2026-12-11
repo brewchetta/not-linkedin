@@ -30,7 +30,7 @@ export default async function Scoreboard() {
 
       {/* The chart: a black panel with a bone border and a hard yellow shadow (`.panel`), tilted a hair. */}
       <div className="panel -rotate-[0.6deg] p-3 sm:p-6">
-        {/* An ordered list: screen readers announce "list, 10 items", and the rank is real text. */}
+        {/* An ordered list, best first: screen readers announce "list, 10 items" and the position of each, even though no numbers are drawn. */}
         <ol className="m-0 list-none space-y-3 p-0">
           {board.map((entry) => (
             <Row key={entry.handle} entry={entry} />
@@ -39,8 +39,7 @@ export default async function Scoreboard() {
 
         <p className="mb-0 mt-6 text-xs text-muted">
           Scores combine anonymous employee reviews, the share-price trend and the tone of recent headlines. A company
-          only appears once it has {MIN_SCOREBOARD_REVIEWS} or more reviews, and companies with the same score share a
-          rank. An experimental summary, not advice.{" "}
+          only appears once it has {MIN_SCOREBOARD_REVIEWS} or more reviews. An experimental summary, not advice.{" "}
           <a href="/signup" className="text-acid">
             Join the crew
           </a>{" "}
@@ -51,7 +50,8 @@ export default async function Scoreboard() {
   );
 }
 
-// One line of the chart: rank, photo, name + facts, score.
+// One line of the chart: photo, name + facts, score. No rank numbers are drawn; the order says it. The
+// company(ies) in first place get a yellow outline.
 function Row({ entry }: { entry: ScoreboardEntry }) {
   const first = entry.rank === 1;
   return (
@@ -60,16 +60,6 @@ function Row({ entry }: { entry: ScoreboardEntry }) {
         first ? "border-acid bg-ink-soft" : "border-bone/30"
       }`}
     >
-      {/* The rank. Big Anton numerals; yellow for first place (yellow text is fine on ink). */}
-      <span
-        className={`w-8 shrink-0 text-center font-display text-3xl leading-none sm:w-16 sm:text-6xl ${
-          first ? "text-acid" : "text-bone"
-        }`}
-      >
-        <span className="sr-only">Rank </span>
-        {entry.rank}
-      </span>
-
       {/* The photo is dropped on phones: the name needs the room more than the picture does. */}
       <div className="hidden sm:block">
         <Avatar url={entry.avatarUrl} name={entry.name} size="md" />

@@ -232,6 +232,18 @@ describe("scoreWithClaude (fetch stubbed)", () => {
     assert.equal(body.messages[0].role, "user");
   });
 
+  it("allows 1024 reply tokens: the model thinks first, and 200 ran out before the answer for ten headlines", async (t) => {
+    const stub = stubFetch(t, async () => claudeReply("[0.7, -0.4]"));
+    await scoreWithClaude("Acme", twoHeadlines.map((h) => h.title), "k");
+    // A literal on purpose: lowering this brings back the silent fall-back to the word list.
+    assert.equal(JSON.parse(String(fetchCall(stub).init.body)).max_tokens, 1024);
+  });
+
+  it("treats a reply that ran out of tokens while thinking (no text block) as 'no scores'", async (t) => {
+    stubFetch(t, async () => jsonResponse({ content: [{ type: "thinking" }], stop_reason: "max_tokens" }));
+    assert.equal(await scoreWithClaude("Acme", ["x"], "k"), null);
+  });
+
   it("puts the company, the numbered headlines and the required answer length in the prompt", async (t) => {
     const stub = stubFetch(t, async () => claudeReply("[0, 0]"));
     await scoreWithClaude("Acme", twoHeadlines.map((h) => h.title), "k");
