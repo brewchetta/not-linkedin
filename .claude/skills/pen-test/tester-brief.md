@@ -76,6 +76,20 @@ one breaks a promise made to users:
 - `people.is_job_seeking` must be visible only to its owner (column privileges + owner-only RPCs).
 - `people.open_to_matches` is opt-in, only exposed through `get_match_candidates()` to company accounts.
 - Company reviews are anonymous: `company_reviews.reviewer_id` must never be readable by users.
+- Front-page scoreboard (`/login`, migration 0024): signed-out visitors see the top 10 company scores. The only data
+  path is `get_scoreboard_inputs()`, executable by the SERVICE ROLE ONLY: try to call it as anon and as signed-in
+  person/company (it must be refused), and check the page and any response never expose a reviewer, a review text or a
+  company with fewer than 3 reviews. The page must never trigger a CNBC scrape (it only reads stored data).
+- News comments (`news_*` tables, migration 0022; NOT shown on the site at the moment, but the database functions are still callable through the API, so test them there): comments under an alias must never reveal the author
+  (`news_comments.author_id`, `news_comment_aliases`, likers and reporters have no user grants; only the RPCs
+  `create_news_comment`, `get_news_comments`, `delete_my_news_comment`, `set_my_comment_like`,
+  `report_news_comment` are open to users); companies must not be able to post under an alias; a banned
+  account (`news_comment_bans`, SQLSTATE NL001) must not comment, like or report; archived stories and hidden
+  comments must not be readable; `news_comment_report_queue` and `sync_news_stories` are service-role only.
+  Try: reading/writing the tables directly, a crafted `p_anonymous` as a company, ids of other people's comments
+  with delete/like/report, double likes/reports, a forged `company_id`/`story_id` on the Server Actions in
+  `src/app/news-comment-actions.ts`, error-message oracles, HTML/script in comment text, and de-anonymising by
+  timing (`created_at`) or by the alias.
 - `accounts.avatar_url`, `bg_*`, `handle`, `account_type` must not be user-writable.
 - Cache/snapshot tables (`job_postings`, `company_stock_*`, `company_political_snapshots`,
   `state_giving_summaries`, `state_data_loads`) and the `claim_*` functions are service-role only.

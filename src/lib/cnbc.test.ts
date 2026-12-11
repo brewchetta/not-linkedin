@@ -9,7 +9,13 @@
 // To check the REAL page, run the live script instead:  npm run scrape:cnbc -- XEL
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
+  ALLOWED_IMAGE_HOSTS,
+  MAX_IMAGE_URL_LENGTH,
+  MAX_SUMMARY_LENGTH,
+  cleanSummary,
+  safeImageUrl,
   cnbcAlternateSpelling,
   cnbcQuoteUrl,
   dedupeNews,
@@ -143,7 +149,7 @@ test("cnbcAlternateSpelling: dash share classes get a dot, foreign markets don't
 test("same title at different links: keep only the most recent version", () => {
   // Shorthand for a CNBC headline.
   const item = (title: string, url: string, publishedAt: string | null) => ({
-    title, url: `https://www.cnbc.com/${url}`, publishedAt, source: "CNBC", premium: false,
+    title, url: `https://www.cnbc.com/${url}`, publishedAt, source: "CNBC", premium: false, image: null, summary: null,
   });
   const result = dedupeNews([
     item("TechCheck Evening Edition", "older", "2026-09-11T18:26:22.000Z"),
@@ -323,4 +329,103 @@ test("fetchCnbcSnapshot: an unreadable page after the dot-spelling retry is repo
     url.endsWith("/BRK-B") ? new Response("nope", { status: 404 }) : unreadablePage(),
   );
   assert.deepEqual(await fetchCnbcSnapshot("BRK-B"), { ok: false, error: "could not read CNBC page" });
+});
+
+// ---------- Story pictures and summaries ----------
+// Expected values are written by hand. The sample items below mimic the real page's shapes
+// (a CNBC story has promoImage { url } + thumbnail + description; a partner story has no picture and a
+// shorterDescription) without copying real CNBC text.
+const IMG = "https://image.cnbcfm.com/api/v1/image/1-test.jpg?v=1";
+const newsFrom = (cnbc: object[], partner: object[] = []) => {
+  const snap = parseCnbcQuotePage(page({ quote: { ...sample.quote, news: { latestNews: cnbc, latestPartnerNews: partner } } }));
+  assert.ok(snap, "the page parses");
+  return snap.news;
+};
+
+test("pictures and summaries: a CNBC story keeps promoImage.url and description", () => {
+  const [n] = newsFrom([{ headline: "H", url: "https://www.cnbc.com/a.html", promoImage: { url: IMG }, thumbnail: "https://image.cnbcfm.com/other.jpg", description: "  A short summary.  " }]);
+  assert.equal(n.image, IMG, "promoImage.url wins over thumbnail");
+  assert.equal(n.summary, "A short summary.", "trimmed");
+});
+
+test("pictures and summaries: the thumbnail is the fallback picture", () => {
+  const [n] = newsFrom([{ headline: "H", url: "https://www.cnbc.com/a.html", promoImage: null, thumbnail: IMG }]);
+  assert.equal(n.image, IMG);
+});
+
+test("pictures and summaries: a partner story has no picture and uses shorterDescription", () => {
+  const [n] = newsFrom([], [{ title: "T", url: "https://www.tipranks.com/x", promoImage: null, shorterDescription: "Partner summary." }]);
+  assert.equal(n.image, null);
+  assert.equal(n.summary, "Partner summary.");
+});
+
+test("pictures and summaries: `description` wins over `shorterDescription`; both missing gives null", () => {
+  const [a, b] = newsFrom([
+    { headline: "A", url: "https://www.cnbc.com/a.html", description: "long one", shorterDescription: "short one" },
+    { headline: "B", url: "https://www.cnbc.com/b.html" },
+  ]);
+  assert.equal(a.summary, "long one");
+  assert.equal(b.summary, null);
+  assert.equal(b.image, null);
+});
+
+test("safeImageUrl: only an https link on CNBC's image host survives", () => {
+  assert.equal(safeImageUrl(IMG), IMG);
+  const refused: [string, unknown][] = [
+    ["http instead of https", "http://image.cnbcfm.com/a.jpg"],
+    ["another host", "https://evil.example/a.jpg"],
+    ["a look-alike host (suffix)", "https://image.cnbcfm.com.evil.example/a.jpg"],
+    ["a look-alike host (prefix)", "https://evilimage.cnbcfm.com/a.jpg"],
+    ["a sub-domain of the host", "https://x.image.cnbcfm.com/a.jpg"],
+    ["the host inside the user-name part", "https://image.cnbcfm.com@evil.example/a.jpg"],
+    ["a user name and password", "https://user:pw@image.cnbcfm.com/a.jpg"],
+    ["javascript:", "javascript:alert(1)"],
+    ["data:", "data:image/png;base64,AAAA"],
+    ["a relative path", "/api/v1/image/a.jpg"],
+    ["not a string", 5],
+    ["null", null],
+    ["empty", ""],
+  ];
+  for (const [why, value] of refused) assert.equal(safeImageUrl(value), null, why);
+});
+
+test("safeImageUrl: the length limit is exact (1000 allowed, 1001 refused)", () => {
+  const prefix = "https://image.cnbcfm.com/";
+  const atLimit = prefix + "a".repeat(1000 - prefix.length);
+  assert.equal(atLimit.length, 1000);
+  assert.equal(safeImageUrl(atLimit), atLimit);
+  assert.equal(safeImageUrl(atLimit + "a"), null);
+});
+
+test("cleanSummary: strips tags, collapses whitespace, and is null when nothing is left", () => {
+  assert.equal(cleanSummary("One <b>bold</b>   claim\n\n and  more"), "One bold claim and more");
+  assert.equal(cleanSummary("<script>x</script>"), "x", "tags are removed (never kept), the text between them is plain text");
+  assert.equal(cleanSummary("   "), null);
+  assert.equal(cleanSummary("<br><p></p>"), null);
+  assert.equal(cleanSummary(undefined), null);
+  assert.equal(cleanSummary(null), null);
+});
+
+test("cleanSummary: allows exactly 300 characters and cuts 301 down to 300", () => {
+  assert.equal(MAX_SUMMARY_LENGTH, 300);
+  assert.equal(cleanSummary("a".repeat(300))!.length, 300);
+  assert.equal(cleanSummary("a".repeat(301))!.length, 300);
+});
+
+test("cleanSummary: counts whole characters, so an emoji is never cut in half", () => {
+  // 299 letters + one emoji (2 UTF-16 units, 1 character) = 300 characters: kept whole.
+  const kept = cleanSummary("a".repeat(299) + "\u{1F600}");
+  assert.equal(Array.from(kept!).length, 300);
+  assert.ok(kept!.endsWith("\u{1F600}"));
+  // 300 letters + an emoji: the emoji is the 301st character, so it is cut off completely.
+  assert.equal(cleanSummary("a".repeat(300) + "\u{1F600}"), "a".repeat(300));
+});
+
+test("pictures and summaries: the limits match migration 0023", () => {
+  const sql = readFileSync(new URL("../../supabase/migrations/0023_news_story_image_summary.sql", import.meta.url), "utf8");
+  assert.deepEqual([...ALLOWED_IMAGE_HOSTS], ["image.cnbcfm.com"], "pinned");
+  assert.match(sql, /image_url ~ '\^https:\/\/image\\\.cnbcfm\\\.com\/'/, "the same host in the CHECK");
+  assert.match(sql, new RegExp(`char_length\\(image_url\\) <= ${MAX_IMAGE_URL_LENGTH}\\)`));
+  assert.match(sql, new RegExp(`char_length\\(summary\\) between 1 and ${MAX_SUMMARY_LENGTH}\\)`));
+  assert.match(sql, new RegExp(`left\\(btrim\\(i ->> 'summary'\\), ${MAX_SUMMARY_LENGTH}\\)`), "the sync function cuts at the same number");
 });

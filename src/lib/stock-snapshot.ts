@@ -27,6 +27,7 @@ import { parseNumber, TREND_WINDOW_DAYS, type HistoryPoint } from "@/lib/stock-t
 import { takeBudget } from "@/lib/api-budget";
 import { SHARED_BUDGETS, TtlCache, isMissingFunctionError } from "@/lib/api-limits";
 import { logSecurityEvent } from "@/lib/security-events";
+import { matchStories } from "@/lib/news-comments";
 
 // Records a failed CNBC scrape in the security log (audit F8), so repeated failures raise the
 // `outside_api_failures` alert (migration 0015): CNBC may be blocking us or have changed its
@@ -60,13 +61,17 @@ export type CompanyStockData = {
   history: HistoryPoint[];
   // How positive/negative each headline is; null until scored.
   sentiment: SentimentData | null;
+  // The id of the stored story (migration 0022) behind each headline, keyed by the headline's
+  // link. Comments hang on these ids. A headline missing from here (no database, or migration
+  // 0022 not applied) simply has no comments section.
+  storyIds: Record<string, string>;
 };
 
 // What a page gets when we can't or may not scrape right now (budget used up, or the
 // database is in an unexpected state). The card shows its normal "couldn't load, try
 // again later" message, and nothing outside is called.
 function busyResult(ticker: string): CompanyStockData {
-  return { ticker, quote: null, news: [], scrapedAt: null, error: "busy", history: [], sentiment: null };
+  return { ticker, quote: null, news: [], scrapedAt: null, error: "busy", history: [], sentiment: null, storyIds: {} };
 }
 
 // With no database to remember scrapes in, remember them in memory for a few minutes, so
@@ -89,12 +94,12 @@ async function scrapeUncached(ticker: string): Promise<CompanyStockData> {
   let data: CompanyStockData;
   if (!result.ok) {
     await logScrapeFailure(ticker, result.error);
-    data = { ticker, quote: null, news: [], scrapedAt: new Date().toISOString(), error: result.error, history: [], sentiment: null };
+    data = { ticker, quote: null, news: [], scrapedAt: new Date().toISOString(), error: result.error, history: [], sentiment: null, storyIds: {} };
   } else {
     // No database here, so nothing is stored. We deliberately score with the word list
     // only (no API key passed): otherwise every page view would call Claude.
     const sentiment = await scoreHeadlines(result.snapshot.quote.name, result.snapshot.news, undefined);
-    data = { ticker, ...result.snapshot, scrapedAt: new Date().toISOString(), error: null, history: [], sentiment };
+    data = { ticker, ...result.snapshot, scrapedAt: new Date().toISOString(), error: null, history: [], sentiment, storyIds: {} };
   }
   uncachedResults.set(ticker, data);
   return data;
@@ -122,6 +127,32 @@ async function releaseClaim(admin: NonNullable<ReturnType<typeof createAdminClie
 // is from (so a weekend scrape records Friday), falling back to today's date.
 function quoteDay(quote: StockQuote): string {
   return (quote.lastTime ?? new Date().toISOString()).slice(0, 10);
+}
+
+// Finds the stored story (id) behind each current headline. Normally the scrape has already
+// stored them (sync_news_stories, above); this also covers headlines scraped BEFORE migration
+// 0022 existed: the first page view after it finds a headline with no story row and syncs.
+// If the table can't be read (migration 0022 not applied) comments are simply off: {}.
+async function loadStoryIds(
+  admin: NonNullable<ReturnType<typeof createAdminClient>>,
+  ticker: string,
+  news: NewsItem[],
+): Promise<Record<string, string>> {
+  if (news.length === 0) return {};
+  const read = () => admin.from("news_stories").select("id, url").eq("ticker", ticker).is("archived_at", null);
+  const first = await read();
+  if (first.error) return {};
+  let matched = matchStories(news, first.data ?? []);
+  if (matched.missing) {
+    // sync_news_stories returns the listed stories itself. (Do NOT read the table a second time
+    // here: inside one page render Next.js reuses the answer to an identical GET request, so a
+    // repeat read would return the stale first answer. An RPC is a POST and is never reused.)
+    const synced = await admin.rpc("sync_news_stories", { p_ticker: ticker, p_items: news });
+    if (!synced.error) {
+      matched = matchStories(news, (synced.data ?? []).map((r: { story_id: string; story_url: string }) => ({ id: r.story_id, url: r.story_url })));
+    }
+  }
+  return matched.ids;
 }
 
 // Returns the stock data for a ticker, scraping CNBC only if the cached copy is more
@@ -169,6 +200,10 @@ async function loadCompanyStockSnapshot(tickerInput: string): Promise<CompanySto
       // old database keeps working exactly as before.
       await admin.from("company_stock_snapshots").update({ quote, news, error: null }).eq("ticker", ticker);
       await admin.from("company_stock_snapshots").update({ sentiment }).eq("ticker", ticker);
+      // Keep the stored stories (the things comments hang on) in step with this new list:
+      // new headlines get a story row, headlines that dropped off get ARCHIVED, never deleted
+      // (see migration 0022). Errors are ignored: before migration 0022 this simply doesn't exist.
+      await admin.rpc("sync_news_stories", { p_ticker: ticker, p_items: news });
       // Record today's price for the trend. upsert = insert, or update the row if we
       // already recorded this ticker for this market day.
       const last = parseNumber(quote.last);
@@ -185,10 +220,14 @@ async function loadCompanyStockSnapshot(tickerInput: string): Promise<CompanySto
     .select("ticker, quote, news, scraped_at, error")
     .eq("ticker", ticker)
     .maybeSingle();
-  if (!row) return { ticker, quote: null, news: [], scrapedAt: null, error: null, history: [], sentiment: null };
+  if (!row) return { ticker, quote: null, news: [], scrapedAt: null, error: null, history: [], sentiment: null, storyIds: {} };
 
   const quote = (row.quote as StockQuote | null) ?? null;
-  const news = Array.isArray(row.news) ? (row.news as NewsItem[]) : [];
+  // Rows saved before pictures and summaries existed have neither field; give them null so
+  // the rest of the code can rely on both being present until the next refresh fills them in.
+  const news = Array.isArray(row.news)
+    ? (row.news as Partial<NewsItem>[]).map((n) => ({ ...n, image: n.image ?? null, summary: n.summary ?? null }) as NewsItem)
+    : [];
   // Read separately from the columns above: if migration 0010 isn't applied, this query
   // errors (data = null) and only the sentiment is lost, not the whole stock card.
   const { data: sentimentRow, error: sentimentError } = await admin
@@ -219,6 +258,8 @@ async function loadCompanyStockSnapshot(tickerInput: string): Promise<CompanySto
     .order("day", { ascending: true });
   const history: HistoryPoint[] = (historyRows ?? []).map((r) => ({ day: r.day as string, last: Number(r.last) }));
 
+  const storyIds = await loadStoryIds(admin, ticker, news);
+
   return {
     ticker: row.ticker,
     // jsonb comes back as plain JS values; we wrote them ourselves from the shapes in
@@ -229,6 +270,7 @@ async function loadCompanyStockSnapshot(tickerInput: string): Promise<CompanySto
     error: row.error,
     history,
     sentiment,
+    storyIds,
   };
 }
 

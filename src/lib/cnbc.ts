@@ -61,7 +61,24 @@ export type NewsItem = {
   source: string;
   // CNBC Pro stories are behind a paywall; the UI can mark them.
   premium: boolean;
+  // A picture for the story: only a LINK (we never download the file), always https on one of
+  // ALLOWED_IMAGE_HOSTS. CNBC's own stories have one; partner stories don't (null).
+  image: string | null;
+  // CNBC's own short summary of the story (plain text, at most MAX_SUMMARY_LENGTH characters),
+  // or null. It is not the article. Partner summaries are cut to a fixed length by CNBC, so
+  // they may stop mid-sentence.
+  summary: string | null;
 };
+
+// Where a story picture may come from. The links go into <img src> on our pages, so we only
+// accept CNBC's own image host (seen on every CNBC story in the page data). Migration 0023 has
+// the same rule as a CHECK; a drift test compares them.
+export const ALLOWED_IMAGE_HOSTS = ["image.cnbcfm.com"] as const;
+// The longest summary we keep, in characters (the real ones are 62-290). Same number as the
+// CHECK in migration 0023.
+export const MAX_SUMMARY_LENGTH = 300;
+// The longest picture link we keep (same as the CHECK in migration 0023).
+export const MAX_IMAGE_URL_LENGTH = 1000;
 
 export type StockSnapshot = {
   quote: StockQuote;
@@ -193,6 +210,13 @@ type CnbcNewsItem = {
   url?: unknown;
   datePublished?: unknown;
   premium?: unknown;
+  // CNBC's own stories: `promoImage` is an object like { url: "https://image.cnbcfm.com/..." }
+  // and `thumbnail` repeats the same link as a string; `description` is the summary.
+  promoImage?: unknown;
+  thumbnail?: unknown;
+  description?: unknown;
+  // Partner stories have no picture; their summary is `shorterDescription`.
+  shorterDescription?: unknown;
 };
 type CnbcPageData = {
   quote?: {
@@ -232,6 +256,29 @@ function safeHttpsUrl(v: unknown): URL | null {
   }
 }
 
+// The picture link of a story, or null. Accepts only an https link on ALLOWED_IMAGE_HOSTS (no
+// user name or password in it, not longer than MAX_IMAGE_URL_LENGTH). The link is outside text
+// that ends up in an <img src>, so anything else (another host, http, "javascript:") is dropped.
+export function safeImageUrl(v: unknown): string | null {
+  const u = safeHttpsUrl(v);
+  if (!u) return null;
+  if (!(ALLOWED_IMAGE_HOSTS as readonly string[]).includes(u.hostname)) return null;
+  if (u.username || u.password) return null;
+  const link = u.toString();
+  return link.length <= MAX_IMAGE_URL_LENGTH ? link : null;
+}
+
+// A story summary as plain text, or null: any HTML tags are removed, runs of whitespace become
+// one space, and it is cut to MAX_SUMMARY_LENGTH characters. The cut counts whole characters
+// (Array.from), so it can never split an emoji in half, and equals Postgres' char_length.
+export function cleanSummary(v: unknown): string | null {
+  const t = text(v);
+  if (!t) return null;
+  const plain = t.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  if (!plain) return null;
+  return Array.from(plain).slice(0, MAX_SUMMARY_LENGTH).join("").trim();
+}
+
 function toNewsItem(item: CnbcNewsItem, fromCnbc: boolean): NewsItem | null {
   const url = safeHttpsUrl(item.url);
   const title = text(item.headline) ?? text(item.title);
@@ -242,6 +289,11 @@ function toNewsItem(item: CnbcNewsItem, fromCnbc: boolean): NewsItem | null {
     publishedAt: isoDate(item.datePublished),
     source: fromCnbc ? "CNBC" : url.hostname.replace(/^www\./, ""),
     premium: item.premium === true,
+    // `promoImage.url` first, then `thumbnail` (the same link on every story seen so far).
+    image:
+      safeImageUrl((item.promoImage as { url?: unknown } | null | undefined)?.url) ?? safeImageUrl(item.thumbnail),
+    // CNBC's stories say `description`, partner stories `shorterDescription`.
+    summary: cleanSummary(item.description) ?? cleanSummary(item.shorterDescription),
   };
 }
 

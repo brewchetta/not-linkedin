@@ -40,6 +40,9 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
       .order("created_at", { ascending: false });
     return (
       <>
+        {/* Marker for globals.css: this page uses the full width of the screen instead of the
+            centred 72rem column. (An empty element: it draws nothing.) */}
+        <div data-full-width hidden />
         <IndustryBanner photo={photo}>
           {/* Big round logo/photo on the left, name and handle beside it. */}
           <div className="flex flex-wrap items-center gap-6">
@@ -74,7 +77,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
         />
         {listings && listings.length > 0 && (
           <section aria-labelledby="open-heading" className="my-8">
-            <h2 id="open-heading">Open positions</h2>
+            <h2 id="open-heading" className="section-heading">Open positions</h2>
             {/* Each job is a big clickable row; yellow on hover, like a track on a record sleeve. */}
             <ul className="m-0 list-none border-t-4 border-bone p-0">
               {listings.map((l) => (

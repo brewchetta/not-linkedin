@@ -9,8 +9,9 @@
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { computeCompanyScore, type CompanyScore as Score } from "@/lib/company-score";
-import { summarizeSentiment } from "@/lib/sentiment";
-import { stockTrend } from "@/lib/stock-trend";
+// The "gather the inputs" steps and the colour bands live in one shared file so this card and
+// the front-page scoreboard (Scoreboard.tsx) always show the same number for the same data.
+import { buildScoreInputs, reviewAverage, scoreBand as band, type SummaryRow } from "@/lib/company-score-inputs";
 import { getCompanyStockSnapshot } from "@/lib/stock-snapshot";
 
 // The look shared by every panel on this card: black, a thick bone border and a hard yellow shadow.
@@ -18,8 +19,10 @@ const CARD = "border-4 border-bone bg-ink p-6 shadow-[8px_8px_0_var(--color-acid
 
 export default function CompanyScore({ companyId, ticker }: { companyId: string; ticker: string | null }) {
   return (
-    <section aria-labelledby="score-heading" className="my-8">
-      <h2 id="score-heading">Company score</h2>
+    // More room around the whole score block (`my-14`, plus side margins from tablet width up so
+    // the card's hard shadow has space).
+    <section aria-labelledby="score-heading" className="my-14 sm:mx-6">
+      <h2 id="score-heading" className="section-heading">Company score</h2>
       <Suspense
         fallback={
           <div className={CARD} role="status">
@@ -43,27 +46,17 @@ async function ScoreDetails({ companyId, ticker }: { companyId: string; ticker: 
   ]);
 
   // The six averages (overall + five categories) -> one average on the 1-5 scale.
-  const summary = (summaryRows as Record<string, number | string | null>[] | null)?.[0];
-  const count = Number(summary?.review_count ?? 0);
-  const averages = summary
-    ? ["avg_overall", "avg_culture", "avg_compensation", "avg_work_life_balance", "avg_management", "avg_career_growth"]
-        .map((k) => summary[k])
-        .filter((v): v is number | string => v !== null && v !== undefined)
-        .map(Number)
-    : [];
-  const average = averages.length ? averages.reduce((a, b) => a + b, 0) / averages.length : 0;
+  const summary = (summaryRows as SummaryRow[] | null)?.[0];
+  const count = Number((summary as { review_count?: number | string } | undefined)?.review_count ?? 0);
 
-  const trend = stock?.quote ? stockTrend(stock.quote, stock.history) : null;
-  const sentiment = stock ? summarizeSentiment(stock.news, stock.sentiment) : null;
-
-  const score = computeCompanyScore({
-    reviews: count > 0 ? { count, average } : null,
-    // Pass the trend's basis along: a proxy-based trend gets a lower weight.
-    stock: trend,
-    sentiment,
-    stockMissingReason: ticker ? "Stock data isn't available right now." : "Not publicly traded.",
-    sentimentMissingReason: ticker ? "No scored headlines right now." : "Not publicly traded, so no market news.",
-  });
+  const score = computeCompanyScore(
+    buildScoreInputs({
+      reviewCount: count,
+      reviewAverage: reviewAverage(summary),
+      ticker,
+      market: stock ? { quote: stock.quote, news: stock.news, sentiment: stock.sentiment, history: stock.history } : null,
+    }),
+  );
 
   if (!score) {
     return (
@@ -78,17 +71,9 @@ async function ScoreDetails({ companyId, ticker }: { companyId: string; ticker: 
   return <ScoreCard score={score} />;
 }
 
-// Colour the fill by band: yellow = good (65+), bone = middling (45+), red = poor. The big
-// number sits on a starburst of the same colour with ink text (ink passes contrast on all
-// three). The number is always printed too, so the colour is never the only signal.
-// Class names are written out in full so Tailwind can find them.
-const band = (n: number) =>
-  n >= 65
-    ? { burst: "bg-acid", bar: "bg-acid" }
-    : n >= 45
-      ? { burst: "bg-bone", bar: "bg-bone" }
-      : { burst: "bg-signal", bar: "bg-signal" };
-
+// The big number sits on a starburst coloured by band (`band` = scoreBand in company-score-inputs.ts:
+// yellow 65+, bone 45+, red below; ink text passes contrast on all three). The number is always
+// printed too, so the colour is never the only signal.
 function ScoreCard({ score }: { score: Score }) {
   return (
     <div className={`${CARD} space-y-6`}>

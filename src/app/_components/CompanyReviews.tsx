@@ -82,7 +82,7 @@ export default async function CompanyReviews({
   return (
     <section id="reviews" aria-labelledby="reviews-heading" className="my-8 scroll-mt-6">
       <div className="flex flex-wrap items-baseline justify-between gap-4">
-        <h2 id="reviews-heading" className="m-0">Reviews</h2>
+        <h2 id="reviews-heading" className="section-heading m-0">Reviews</h2>
         {/* Only people can review. Companies and logged-out visitors see no button. */}
         {viewer?.account_type === "person" && (
           <Link href={`/p/${companyHandle}/review`} className="btn-punk [--shadow:var(--color-signal)]">

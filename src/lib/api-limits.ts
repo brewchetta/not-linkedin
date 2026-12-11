@@ -76,6 +76,12 @@ export const perAccountBudget = {
   // (5) Claude calls each, so one account can cause at most 150 calls an hour: a quarter of the
   // shared chat budget above.
   chat: (id: string): BudgetSpec => ({ key: `chat:${id}`, limit: 30, windowSeconds: HOUR }),
+  // Comments on news stories (see "News comments" in CLAUDE.md). These cost no outside quota; the limits
+  // exist to slow spam and "report everything" abuse by one account. A real person rarely posts
+  // more than a few comments an hour, likes are cheap clicks, and reports should be rare.
+  newsComment: (id: string): BudgetSpec => ({ key: `news-comment:${id}`, limit: 20, windowSeconds: HOUR }),
+  newsCommentLike: (id: string): BudgetSpec => ({ key: `news-like:${id}`, limit: 120, windowSeconds: HOUR }),
+  newsCommentReport: (id: string): BudgetSpec => ({ key: `news-report:${id}`, limit: 10, windowSeconds: HOUR }),
   // How many times a COMPANY may change the settings that trigger outside requests (stock
   // ticker, industry) per day. Saving the profile WITHOUT changing them is free.
   companySettings: (id: string): BudgetSpec => ({ key: `company-settings:${id}`, limit: 5, windowSeconds: DAY }),
