@@ -16,8 +16,11 @@
 // (sentiment.ts): interviewing needs better judgement and follow-up questions.
 export const SCREENING_MODEL = "claude-sonnet-5-5";
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
-// Give up after this long, so a stuck request can't hold a page open forever.
-const TIMEOUT_MS = 45_000;
+// Give up after this long, so a stuck request can't hold a page open forever. A request may ask
+// for longer with `timeoutMs` (reading a PDF takes longer than a chat turn), but never for less
+// than 1 second or more than MAX_TIMEOUT_MS: a bad value must not turn the limit off.
+export const DEFAULT_TIMEOUT_MS = 45_000;
+export const MAX_TIMEOUT_MS = 120_000;
 
 // ---------- Types ----------
 
@@ -28,7 +31,11 @@ const TIMEOUT_MS = 45_000;
 export type TextBlock = { type: "text"; text: string };
 export type ToolUseBlock = { type: "tool_use"; id: string; name: string; input: unknown };
 export type ToolResultBlock = { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean };
-export type ChatContentBlock = TextBlock | ToolUseBlock | ToolResultBlock;
+// A whole file for the model to read. Used by the resume import, which sends the person's PDF as base64
+// text and lets Claude read it (so scanned or oddly laid-out PDFs work too, with no extra npm package).
+// It only ever goes in a USER turn, and the model never sends one back.
+export type DocumentBlock = { type: "document"; source: { type: "base64"; media_type: "application/pdf"; data: string } };
+export type ChatContentBlock = TextBlock | ToolUseBlock | ToolResultBlock | DocumentBlock;
 
 export type ChatMessage = { role: "user" | "assistant"; content: string | ChatContentBlock[] };
 // A tool the model may "call" (really: fill in). `input_schema` is a JSON Schema.
@@ -46,6 +53,8 @@ export type ChatRequest = {
   maxTokens: number;
   tools?: ChatTool[];
   toolChoice?: ToolChoice;
+  // How long to wait before giving up, in milliseconds (see `timeoutFor`). Leave out for the default.
+  timeoutMs?: number;
 };
 
 export type ChatReply = {
@@ -80,6 +89,18 @@ export function buildChatRequestBody(req: ChatRequest): Record<string, unknown> 
     body.tool_choice = req.toolChoice ?? { type: "auto" };
   }
   return body;
+}
+
+// A PDF as a content block, from the file's bytes (a Buffer or Uint8Array). Pure: only wraps the data.
+export function pdfDocumentBlock(bytes: Uint8Array): DocumentBlock {
+  return { type: "document", source: { type: "base64", media_type: "application/pdf", data: Buffer.from(bytes).toString("base64") } };
+}
+
+// The timeout to use for a request: the default, or the request's own value kept between 1 second and
+// MAX_TIMEOUT_MS. Anything that isn't a usable number (NaN, 0, negative, a string from a bug) gives the default.
+export function timeoutFor(requested: number | undefined): number {
+  if (typeof requested !== "number" || !Number.isFinite(requested) || requested <= 0) return DEFAULT_TIMEOUT_MS;
+  return Math.min(Math.max(requested, 1_000), MAX_TIMEOUT_MS);
 }
 
 // ---------- 2. Read the reply ----------
@@ -129,7 +150,7 @@ export async function callClaude(apiKey: string, req: ChatRequest): Promise<Chat
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify(buildChatRequestBody(req)),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutFor(req.timeoutMs)),
       // Never let Next.js cache a conversation.
       cache: "no-store",
     });

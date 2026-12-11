@@ -22,6 +22,7 @@ import { takeAllBudgets, takeBudget } from "@/lib/api-budget";
 import { perAccountBudget } from "@/lib/api-limits";
 import { clientIp, signInBudgets, signUpBudgets } from "@/lib/login-limits";
 import { MAX_INDUSTRY_LENGTH } from "@/lib/industries";
+import { parseEducationForm } from "@/lib/education";
 // Security logging (audit F8). Each call below records one event; see src/lib/security-log.ts
 // for what an event may contain. Always log BEFORE redirect(): redirect() works by throwing,
 // so nothing after it runs.
@@ -447,6 +448,50 @@ export async function deleteExperience(formData: FormData) {
   const { supabase } = await requireUser();
   await supabase.from("work_experiences").delete().eq("id", str(formData, "id"));
   revalidatePath("/profile/edit");
+}
+
+// ---------- Education (people only; the table is in migration 0026) ----------
+//
+// Users write the `education` table with their OWN session: row level security (person_id = auth.uid())
+// is the protection, so there is no admin client here. All the checking lives in src/lib/education.ts so
+// the resume import applies exactly the same rules.
+
+// Sends the person back to the education section with a fixed error CODE (never free text).
+function educationError(code: string): never {
+  redirect(`/profile/edit?education_error=${code}#education`);
+}
+
+export async function addEducation(formData: FormData) {
+  const { supabase, user } = await requireUser();
+  const parsed = parseEducationForm(formData);
+  if (!parsed.ok) educationError(parsed.error);
+
+  const { error } = await supabase.from("education").insert({ person_id: user.id, ...parsed.value });
+  if (error) {
+    // The form is only shown to people. A company reaching this (foreign key to `people` fails) is someone
+    // calling the action by hand, so it is worth a log line. The subject is a fixed label, no values.
+    await logSecurityEvent({ type: "access.denied", actorId: user.id, subject: "education.insert", details: { code: error.code ?? null } });
+    educationError("save_failed");
+  }
+  await logSecurityEvent({ type: "education.added", actorId: user.id });
+  revalidatePath("/profile/edit");
+  redirect("/profile/edit?saved=1#education");
+}
+
+export async function deleteEducation(formData: FormData) {
+  const { supabase, user } = await requireUser();
+  // `.select("id")` returns the rows that were really deleted: RLS hides other people's rows, so a
+  // delete that touches nothing is either a stale page (already deleted in another tab) or someone
+  // targeting another person's entry. We can't tell which, so it is logged as a weak signal
+  // (`access.denied` is only an alert after 5 per hour from one person).
+  const { data: deleted } = await supabase.from("education").delete().eq("id", str(formData, "id")).select("id");
+  if (deleted && deleted.length > 0) {
+    await logSecurityEvent({ type: "education.deleted", actorId: user.id });
+  } else {
+    await logSecurityEvent({ type: "access.denied", actorId: user.id, subject: "education.delete" });
+  }
+  revalidatePath("/profile/edit");
+  redirect("/profile/edit#education");
 }
 
 export async function addSkill(formData: FormData) {

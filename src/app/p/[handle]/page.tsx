@@ -7,6 +7,7 @@ import Avatar from "../../_components/Avatar";
 import CompanyStock from "../../_components/CompanyStock";
 import CompanyReviews from "../../_components/CompanyReviews";
 import CompanyScore from "../../_components/CompanyScore";
+import { describeStudy, describeYears } from "@/lib/education";
 
 export default async function ProfilePage({ params, searchParams }: PageProps<"/p/[handle]">) {
   const { handle } = await params;
@@ -98,7 +99,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   }
 
   // NOTE: never select people.is_job_seeking here — it is private to the owner.
-  const [{ data: p }, { data: experiences }, { data: skills }, { data: prefs }, { data: resume }] = await Promise.all([
+  const [{ data: p }, { data: experiences }, { data: skills }, { data: prefs }, { data: resume }, { data: schools }] = await Promise.all([
     supabase
       .from("people")
       .select("headline, bio, looking_for, location, industry, bg_image_url, bg_photographer_name, bg_photographer_url, bg_photo_page_url")
@@ -115,6 +116,14 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
     // it belongs to, so this is null for every other visitor, whatever profile they are looking at.
     // We need no "is this my profile?" check here: the database is the check.
     supabase.from("person_resumes").select("file_name").eq("person_id", account.id).maybeSingle(),
+    // Education is public to signed-in users, like work experience (migration 0026). Open-ended entries
+    // (no end year, still studying) first, then newest end year.
+    supabase
+      .from("education")
+      .select("id, school_name, degree, field_of_study, start_year, end_year")
+      .eq("person_id", account.id)
+      .order("end_year", { ascending: false, nullsFirst: true })
+      .order("start_year", { ascending: false, nullsFirst: false }),
   ]);
 
   const likes = prefs?.filter((x) => x.kind === "like") ?? [];
@@ -180,6 +189,23 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
         </ul>
       ) : (
         <p className="text-muted">None listed.</p>
+      )}
+
+      {/* Education: only drawn when the person has entries (an empty "None listed" would just be noise). */}
+      {schools && schools.length > 0 && (
+        <>
+          <h2>Education</h2>
+          <ul className="m-0 grid list-none gap-6 p-0 md:grid-cols-2">
+            {schools.map((e) => (
+              <li key={e.id} className="panel p-5">
+                <p className="m-0 font-display text-3xl uppercase leading-none">{e.school_name}</p>
+                {/* Degree and field on one line, then the years, in the mono label style like experience dates. */}
+                {describeStudy(e) && <p className="mb-0 mt-2 text-muted">{describeStudy(e)}</p>}
+                {describeYears(e) && <p className="label-mono mb-0 mt-2 text-muted">{describeYears(e)}</p>}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
 
       <h2>Skills</h2>

@@ -49,6 +49,15 @@ export const SECURITY_EVENT_TYPES = {
   // NEVER the file name, its contents or its size.
   "resume.uploaded": "info",
   "resume.deleted": "info",
+  // "Import details from my resume" (see "Resume import" in CLAUDE.md): the resume was read by Claude
+  // (details: how many jobs / skills / schools were found) and the person added the chosen rows
+  // (details: how many of each). NEVER the resume text or any of the rows' contents.
+  "resume.import_read": "info",
+  "resume.import_applied": "info",
+  // Education entries added or removed by hand (see "Education" in CLAUDE.md). The actor only: NEVER the
+  // school, degree or years.
+  "education.added": "info",
+  "education.deleted": "info",
   "job_listing.created": "info",
   "job_listing.deleted": "info",
   "review.created": "info",
@@ -250,7 +259,7 @@ export function formatLogLine(record: SecurityEventRecord): string {
 // private parts. Keys look like "fec-requests" (shared), "unsplash:<user id>" (per account) or
 // "signin:ip:<ip address>" (sign-in limits). We keep only the first part ("family"), so the
 // log never copies an IP address or email fingerprint out of a key.
-const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "board-thread", "board-post", "board-report", "admin-action"]);
+const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "resume-import", "board-thread", "board-post", "board-report", "admin-action"]);
 
 // Budget families whose refusals src/app/actions.ts logs ITSELF (as `auth.*_rate_limited`
 // events, with proper fingerprints), so the generic logging in src/lib/api-budget.ts skips

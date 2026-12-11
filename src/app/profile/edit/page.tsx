@@ -2,10 +2,12 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import {
+  addEducation,
   addExperience,
   addJobListing,
   addPreference,
   addSkill,
+  deleteEducation,
   deleteExperience,
   deleteJobListing,
   deletePreference,
@@ -23,6 +25,8 @@ import ResumeFileInput from "../../_components/ResumeFileInput";
 import IndustryPhotoPicker from "../../_components/IndustryPhotoPicker";
 import { INDUSTRIES } from "@/lib/industries";
 import { MAX_RESUME_BYTES, formatFileSize, resumeErrorMessage } from "@/lib/resume";
+import { describeStudy, describeYears, educationErrorMessage } from "@/lib/education";
+import { importNoticeText, parseNoticeCount } from "@/lib/resume-import";
 
 export default async function EditProfilePage({ searchParams }: PageProps<"/profile/edit">) {
   // `error` is set by the avatar Server Actions when an upload is rejected.
@@ -30,7 +34,20 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
   // `ticker_error` is set by saveCompanyProfile when the stock ticker isn't valid.
   // `resume_error` is a short CODE set by the resume Server Actions; it is turned into text only
   // through the fixed list in src/lib/resume.ts, never shown as it is.
-  const { saved, error, listing_error: listingError, ticker_error: tickerError, resume_error: resumeErrorCode } = await searchParams;
+  // `education_error` is a short CODE too (see src/lib/education.ts).
+  const {
+    saved,
+    error,
+    listing_error: listingError,
+    ticker_error: tickerError,
+    resume_error: resumeErrorCode,
+    education_error: educationErrorCode,
+    // After "Add selected" on the import page: `import=done` plus how many of each were added (numbers only).
+    import: importDone,
+    import_jobs: importJobs,
+    import_skills: importSkills,
+    import_schools: importSchools,
+  } = await searchParams;
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/login");
@@ -44,6 +61,12 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
   if (!account) redirect("/login");
 
   const savedMsg = saved ? <p role="status">Saved.</p> : null;
+  // The notice after an import is built from three whole numbers (parseNoticeCount turns anything else into 0),
+  // never from text in the URL.
+  const importMsg =
+    importDone === "done" ? (
+      <p role="status">{importNoticeText({ jobs: parseNoticeCount(importJobs), skills: parseNoticeCount(importSkills), schools: parseNoticeCount(importSchools) })}</p>
+    ) : null;
   // role="alert" makes screen readers announce the problem right away.
   const errorMsg = typeof error === "string" ? <p role="alert">{error}</p> : null;
 
@@ -174,7 +197,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
     );
   }
 
-  const [{ data: p }, { data: seeking }, { data: openToMatches }, { data: experiences }, { data: skills }, { data: prefs }, { data: resume }] =
+  const [{ data: p }, { data: seeking }, { data: openToMatches }, { data: experiences }, { data: skills }, { data: prefs }, { data: resume }, { data: schools }] =
     await Promise.all([
       supabase
         .from("people")
@@ -193,12 +216,20 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
       // The current resume's description (row level security: you can only read your own).
       // Only the display facts are selected here, never the file itself.
       supabase.from("person_resumes").select("file_name, size_bytes, uploaded_at").eq("person_id", uid).maybeSingle(),
+      // This person's education, most recent first (open-ended entries, which have no end year, first).
+      supabase
+        .from("education")
+        .select("id, school_name, degree, field_of_study, start_year, end_year")
+        .eq("person_id", uid)
+        .order("end_year", { ascending: false, nullsFirst: true })
+        .order("start_year", { ascending: false, nullsFirst: false }),
     ]);
 
   // The resume section: people only, and PRIVATE for now (only you can open it). It has its own
   // <form>s for the same reason as the photo: a file upload is a different Server Action from
   // the profile save. The anchor id lets the Server Actions send you back to this spot.
   const resumeErrorMsg = resumeErrorMessage(typeof resumeErrorCode === "string" ? resumeErrorCode : undefined);
+  const educationErrorMsg = educationErrorMessage(typeof educationErrorCode === "string" ? educationErrorCode : undefined);
   const resumeSection = (
     <section id="resume">
       <h2>Resume</h2>
@@ -231,6 +262,13 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
           <button type="submit">Remove resume</button>
         </form>
       )}
+      {/* Optional, and only ever started by the person: it opens a consent screen first (nothing is sent to
+          anyone until they agree there, and nothing is saved until they confirm what was found). */}
+      {resume && (
+        <p>
+          <Link href="/profile/edit/import-resume">Import work experience, skills and education from this resume</Link>
+        </p>
+      )}
     </section>
   );
 
@@ -238,6 +276,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
     <>
       <h1>Edit profile</h1>
       {savedMsg}
+      {importMsg}
       {photoSection}
       {resumeSection}
 
@@ -284,7 +323,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         <button type="submit">Save</button>
       </form>
 
-      <h2>Experience</h2>
+      <h2 id="experience">Experience</h2>
       <ul>
         {experiences?.map((e) => (
           <li key={e.id}>
@@ -315,6 +354,31 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         <p><label>End (blank = current) <input name="end_date" type="date" /></label></p>
         <p><label>Description <br /><textarea name="description" rows={3} cols={50} /></label></p>
         <button type="submit">Add experience</button>
+      </form>
+
+      {/* Education: added by hand here, or imported from the resume (a person's choice, see the
+          resume section above). The anchor id lets the Server Actions send you back to this spot. */}
+      <h2 id="education">Education</h2>
+      {educationErrorMsg && <p role="alert">{educationErrorMsg}</p>}
+      <ul>
+        {schools?.map((e) => (
+          <li key={e.id}>
+            {e.school_name}
+            {describeStudy(e) && <>, {describeStudy(e)}</>}
+            {describeYears(e) && <> ({describeYears(e)})</>}
+            <form action={deleteEducation} style={{ display: "inline" }}>
+              <input type="hidden" name="id" value={e.id} /> <button type="submit">Remove</button>
+            </form>
+          </li>
+        ))}
+      </ul>
+      <form action={addEducation}>
+        <p><label>School <input name="school_name" maxLength={120} required /></label></p>
+        <p><label>Degree <input name="degree" maxLength={120} placeholder="e.g. B.S." /></label></p>
+        <p><label>Field of study <input name="field_of_study" maxLength={120} placeholder="e.g. Computer Science" /></label></p>
+        <p><label>Start year <input name="start_year" type="number" min={1950} max={2100} step={1} /></label></p>
+        <p><label>End year (blank = still studying) <input name="end_year" type="number" min={1950} max={2100} step={1} /></label></p>
+        <button type="submit">Add education</button>
       </form>
 
       <h2>Skills</h2>

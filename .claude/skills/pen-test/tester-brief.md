@@ -205,6 +205,15 @@ an IDOR).
    (the server checks the `%PDF-` bytes), files over 5 MB (and up to the 6 MB body cap), a company account calling
    `uploadResume`, header injection through the file name (the `/resume` response uses a fixed name), and the
    per-person upload budget (10/hour).
+   **Resume import** (`/profile/edit/import-resume`, `resume-import-actions.ts`): sends a person's private PDF to
+   a third party (Anthropic) only after a server-checked consent box. Try calling `extractResumeData` /
+   `applyResumeImport` without consent, with no categories, as a company, with no resume, past the budgets
+   (5/hour per person, 60/hour shared); `applyResumeImport` with hand-made rows (too many rows, over-long text,
+   impossible or out-of-range dates, end before start, bad employment types such as `constructor`, skill names
+   with `%` `_` `\` quotes or control characters, another person's ids, extra fields); whether another user can
+   learn anything about someone else's resume or import (they must not); that nothing from the resume is logged;
+   and that the model-controlled fields can't produce stored XSS (rows are shown on public profiles). The real
+   model call can't be controlled by the tester: reason about prompt injection from the code instead.
 9. **SSRF & outbound-request abuse.** Anywhere the server fetches a URL or host influenced by users
    (image URLs, tickers, employer names, company websites): internal IPs, redirects, DNS tricks,
    scheme tricks. Cost/abuse amplification: can a user make the server hit CNBC/FEC/Anthropic

@@ -166,6 +166,7 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
       ["jobyap-requests", 600, 3600],
       ["emails-sent", 100, 3600],
       ["embedding-requests", 300, 3600],
+      ["resume-import-calls", 60, 3600],
     ]);
   });
 
@@ -192,6 +193,7 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
     assert.deepEqual(own(perAccountBudget.boardPost), [30, 3600]); // Happy Hour posts (replies) per hour
     assert.deepEqual(own(perAccountBudget.boardReport), [10, 3600]); // reports on board posts per hour
     assert.deepEqual(own(perAccountBudget.adminAction), [120, 3600]); // admin panel actions per hour, per admin
+    assert.deepEqual(own(perAccountBudget.resumeImport), [5, 3600]); // resume imports (a Claude call each) per hour
   });
 
   it("the email cap for sign-in codes is 100 an hour, a cap on our Resend quota", () => {
@@ -210,6 +212,8 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
     assert.ok(perAccountBudget.screening("x").limit < SHARED_BUDGETS.screeningCalls.limit);
     // A chat message can make up to 5 Claude calls (MAX_TOOL_ROUNDS + 1), so compare calls: 30 x 5 = 150 < 600.
     assert.ok(perAccountBudget.chat("x").limit * 5 < SHARED_BUDGETS.chatCalls.limit);
+    // One person's imports can't use up the whole shared import allowance.
+    assert.ok(perAccountBudget.resumeImport("x").limit < SHARED_BUDGETS.resumeImportCalls.limit);
   });
 
   it("per-account budgets are keyed by account, so accounts can't share or reset each other's", () => {
