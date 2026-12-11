@@ -34,8 +34,11 @@ name: Job-match email
 
 on:
   schedule:
-    # Once a day at 15:30 UTC (10:30 AM US Eastern in winter).
-    - cron: "30 15 * * *"
+    # TEMPORARY DIAGNOSTIC (Dec 11 2026): every 5 minutes, at :03, :08, :13 ... (an off-minute pattern, because
+    # GitHub is busiest at :00 and :30), to find out whether GitHub registers this schedule at all: neither the
+    # old "*/15 * * * *" nor the daily "30 15 * * *" ever produced a scheduled run. Each run emails the allowlisted
+    # person, so REVERT TO THE DAILY SCHEDULE ("30 15 * * *") as soon as it has been seen to fire.
+    - cron: "3-58/5 * * * *"
   workflow_dispatch:
 
 # This workflow doesn't touch the repository, so it needs no permissions at all.
