@@ -82,6 +82,10 @@ export const perAccountBudget = {
   newsComment: (id: string): BudgetSpec => ({ key: `news-comment:${id}`, limit: 20, windowSeconds: HOUR }),
   newsCommentLike: (id: string): BudgetSpec => ({ key: `news-like:${id}`, limit: 120, windowSeconds: HOUR }),
   newsCommentReport: (id: string): BudgetSpec => ({ key: `news-report:${id}`, limit: 10, windowSeconds: HOUR }),
+  // Resume uploads by one person (see "Resumes" in CLAUDE.md). No outside service is called, but
+  // every upload writes a file to Storage and replaces the previous one, so this stops a script
+  // from filling and churning the bucket. A real person uploads a handful of times at most.
+  resumeUpload: (id: string): BudgetSpec => ({ key: `resume-upload:${id}`, limit: 10, windowSeconds: HOUR }),
   // How many times a COMPANY may change the settings that trigger outside requests (stock
   // ticker, industry) per day. Saving the profile WITHOUT changing them is free.
   companySettings: (id: string): BudgetSpec => ({ key: `company-settings:${id}`, limit: 5, windowSeconds: DAY }),

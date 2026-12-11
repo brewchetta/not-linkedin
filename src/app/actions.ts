@@ -5,6 +5,15 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { MAX_AVATAR_BYTES, avatarExtension } from "@/lib/avatar";
+import {
+  MAX_RESUME_BYTES,
+  RESUME_ERRORS,
+  RESUME_MIME_TYPE,
+  cleanResumeFileName,
+  isResumeType,
+  looksLikePdf,
+  resumeStoragePath,
+} from "@/lib/resume";
 import { getIndustryImage, getPhoto, searchPhotos, trackDownload, type Photo } from "@/lib/unsplash";
 import { normalizeTicker } from "@/lib/cnbc";
 import { parseReviewForm } from "@/lib/reviews";
@@ -222,6 +231,118 @@ export async function removeAvatar() {
 
   revalidatePath("/", "layout");
   redirect("/profile/edit?saved=1");
+}
+
+// ---------- Resume (people only, PRIVATE) ----------
+//
+// A person keeps ONE PDF resume. Only its owner can open it (through the /resume route); later
+// companies the person applies to will be allowed to as well. The file lives in the PRIVATE
+// Storage bucket "resumes" and a row in `person_resumes` describes it (both created by
+// migration 0025). As with the profile photo, the browser's own checks are only a convenience:
+// everything is re-checked here, on the server. Limits and rules: src/lib/resume.ts.
+
+// Sends the person back to the edit page's resume section with a fixed error CODE in the URL
+// (never free text: the page only shows messages from RESUME_ERRORS, see resume.ts).
+function resumeError(code: keyof typeof RESUME_ERRORS): never {
+  redirect(`/profile/edit?resume_error=${code}#resume`);
+}
+
+export async function uploadResume(formData: FormData) {
+  const { supabase, user } = await requireUser();
+
+  // Writing the `person_resumes` row needs the admin client (users have no write access to the
+  // table, see 0025). Check up front so we don't upload a file we then can't record.
+  const admin = createAdminClient();
+  if (!admin) resumeError("not_configured");
+
+  // Only people have resumes. (A company never sees the form, so reaching this means someone
+  // sent the request by hand: worth a log line.) We read `people` with the user's own client;
+  // the row exists exactly for person accounts.
+  const { data: person } = await supabase.from("people").select("account_id").eq("account_id", user.id).maybeSingle();
+  if (!person) {
+    await logSecurityEvent({ type: "access.denied", actorId: user.id, subject: "resume.upload" });
+    resumeError("people_only");
+  }
+
+  // Per-person limit, checked BEFORE doing any work. (A refusal is logged inside takeBudget.)
+  if (!(await takeBudget(perAccountBudget.resumeUpload(user.id)))) resumeError("rate_limited");
+
+  // Anything in FormData is untrusted: it might be missing, or not a file at all.
+  const file = formData.get("resume");
+  if (!(file instanceof File) || file.size === 0) resumeError("missing");
+
+  // The same three checks the browser picker does, repeated here because a hand-made request skips
+  // the browser. Only the declared type, the reason and the size are logged, NEVER the file name
+  // (it can contain personal information) or any of the contents.
+  if (!isResumeType(file.type)) {
+    await logSecurityEvent({ type: "upload.rejected", actorId: user.id, subject: "resume", details: { reason: "type", declaredType: file.type.slice(0, 60) } });
+    resumeError("type");
+  }
+  if (file.size > MAX_RESUME_BYTES) {
+    await logSecurityEvent({ type: "upload.rejected", actorId: user.id, subject: "resume", details: { reason: "size", bytes: file.size } });
+    resumeError("size");
+  }
+  // The declared type is only what the uploader CLAIMS. Look at the real first bytes: every PDF
+  // starts with "%PDF-". (We read just the first 16 bytes, not the whole file, for this.)
+  const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  if (!looksLikePdf(head)) {
+    await logSecurityEvent({ type: "upload.rejected", actorId: user.id, subject: "resume", details: { reason: "format" } });
+    resumeError("not_pdf");
+  }
+
+  // Remember which file (if any) this upload replaces, to delete it once the new one is saved.
+  const { data: previous } = await supabase.from("person_resumes").select("storage_path").eq("person_id", user.id).maybeSingle();
+
+  // A NEW timestamped path for every upload, so a failure part-way leaves the old resume intact.
+  // The first folder is the user's id, which is what the Storage policies in 0025 check.
+  const path = resumeStoragePath(user.id, Date.now());
+
+  // Upload with the USER's client (not admin) so Storage RLS double-checks that this user may
+  // write to this folder.
+  const { error: uploadError } = await supabase.storage.from("resumes").upload(path, file, { contentType: RESUME_MIME_TYPE });
+  if (uploadError) resumeError("upload_failed");
+
+  // Record it (insert or replace the one row for this person) with the service role.
+  const { error: saveError } = await admin!.from("person_resumes").upsert({
+    person_id: user.id,
+    storage_path: path,
+    file_name: cleanResumeFileName(file.name),
+    size_bytes: file.size,
+    uploaded_at: new Date().toISOString(),
+  });
+  if (saveError) {
+    // Don't leave an orphan file behind that nothing points at.
+    await supabase.storage.from("resumes").remove([path]);
+    resumeError("save_failed");
+  }
+
+  // The new resume is saved: delete the old file (if there was one). A failure here only leaves
+  // an unused file behind, which is not worth failing the upload for.
+  if (previous?.storage_path && previous.storage_path !== path) {
+    await supabase.storage.from("resumes").remove([previous.storage_path]);
+  }
+
+  await logSecurityEvent({ type: "resume.uploaded", actorId: user.id });
+  revalidatePath("/profile/edit");
+  redirect("/profile/edit?saved=1#resume");
+}
+
+export async function removeResume() {
+  const { supabase, user } = await requireUser();
+  const admin = createAdminClient();
+  if (!admin) resumeError("not_configured");
+
+  // The user's own client can read the row (RLS: your own only), so a stranger's id can't be used.
+  const { data: current } = await supabase.from("person_resumes").select("storage_path").eq("person_id", user.id).maybeSingle();
+  if (current) {
+    // Delete the record first so nothing points at a file we're about to delete.
+    await admin!.from("person_resumes").delete().eq("person_id", user.id);
+    await supabase.storage.from("resumes").remove([current.storage_path]);
+    await logSecurityEvent({ type: "resume.deleted", actorId: user.id });
+  }
+
+  revalidatePath("/profile/edit");
+  redirect("/profile/edit?saved=1#resume");
 }
 
 // ---------- Profile (person) ----------

@@ -67,7 +67,9 @@ Check in this app:
   user id, profile data or key goes with it and that nothing from it is logged (`external.failed` subjects `voyage`
   and `supabase.knowledge_search` carry fixed reason words only).
 - Storage policies (`0004_avatars_storage.sql`): can a user write/overwrite/delete outside their
-  own folder, list others' files, upload to other buckets?
+  own folder, list others' files, upload to other buckets? Same for the PRIVATE `resumes` bucket and
+  `person_resumes` (`0025_resumes.sql`, `GET /resume`): only the owner may read a resume; no signed URLs, no
+  public bucket, no user write grant on the table; companies get access only later through a server check.
 - Proxy (`src/proxy.ts`): which paths are matched/excluded; is anything protected only by the proxy?
 - SSRF: any server-side fetch whose URL/host/path is influenced by a user or by stored data
   (`image-url.ts`, `unsplash.ts`, tickers into `cnbc.ts` URLs, employer names into `fec.ts`), redirects followed.
