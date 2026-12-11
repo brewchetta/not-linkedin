@@ -1,0 +1,201 @@
+// One Happy Hour thread: its header (a user's title, or the news story it discusses), the posts,
+// 25 to a page, and a reply form.
+//
+// Every button is a plain <form> bound to a Server Action (src/app/board-actions.ts), so this
+// works without JavaScript. What readers see of each author: the real name (linked to the
+// profile) when the author chose to be named, or a generated alias (e.g. "Quiet Falcon 41")
+// when they didn't. Nothing here can reveal who is behind an alias: the data comes from
+// get_board_posts() (migration 0027), which never returns the author of an anonymous post.
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import {
+  ARCHIVE_NOTE,
+  ARCHIVE_THREAD_NOTE,
+  BOARD_HOME,
+  MAX_REPORT_DETAILS_LENGTH,
+  POSTS_PER_PAGE,
+  REPORT_REASONS,
+  authorLabel,
+  boardErrorMessage,
+  boardNoticeMessage,
+  categoryHref,
+  parseBoardId,
+  threadHref,
+  type PostRow,
+  type ThreadHeader,
+} from "@/lib/board";
+import { clampPage, pageRange, parsePage, totalPages } from "@/lib/pagination";
+import BoardComposer from "../../../_components/BoardComposer";
+import BoardStoryCard, { companiesForTicker } from "../../../_components/BoardStoryCard";
+import { archiveBoardPost, replyToThread, reportBoardPost } from "../../../board-actions";
+import { boardTime, firstParam, getViewer } from "../../shared";
+
+// A small button that looks like a link-with-a-border (`li button` in globals.css adds a left
+// margin; ml-0 resets it).
+const SMALL_BUTTON =
+  "ml-0 cursor-pointer border-2 border-bone bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-bone hover:bg-bone hover:text-ink";
+
+export default async function ThreadPage({ params, searchParams }: PageProps<"/happy-hour/t/[id]">) {
+  const { id: rawId } = await params;
+  const query = await searchParams;
+  const threadId = parseBoardId(rawId);
+  if (!threadId) notFound();
+
+  const { supabase, isCompany, name } = await getViewer();
+
+  // No row = unknown, or archived (hidden from everyone but kept in the database).
+  const { data: headerData } = await supabase.rpc("get_board_thread", { p_thread_id: threadId });
+  const header = ((headerData ?? []) as ThreadHeader[])[0];
+  if (!header) notFound();
+
+  const page = parsePage(query.page);
+  const { from } = pageRange(page, POSTS_PER_PAGE);
+  const { data: postData } = await supabase.rpc("get_board_posts", {
+    p_thread_id: threadId,
+    p_limit: POSTS_PER_PAGE,
+    p_offset: from,
+  });
+  const posts = (postData ?? []) as PostRow[];
+
+  // A page past the end (an old bookmark, or after posts were archived): go to the real last page.
+  if (posts.length === 0 && page > 1) {
+    const { data: first } = await supabase.rpc("get_board_posts", { p_thread_id: threadId, p_limit: 1, p_offset: 0 });
+    const total = Number(first?.[0]?.total_count ?? 0);
+    redirect(threadHref(threadId, { page: clampPage(page, totalPages(total, POSTS_PER_PAGE)) }));
+  }
+  const total = Number(posts[0]?.total_count ?? 0);
+  const pages = totalPages(total, POSTS_PER_PAGE);
+
+  const companies = header.story_id ? await companiesForTicker(supabase, header.story_ticker) : [];
+  const error = boardErrorMessage(firstParam(query.error));
+  const notice = boardNoticeMessage(firstParam(query.notice));
+  // A problem with a report (e.g. "you already reported that post"), shown at the top.
+  const reportError = boardErrorMessage(firstParam(query.report_error));
+
+  return (
+    <>
+      {/* relative z-10 keeps the links above the heading, in case its big letters ever reach up. */}
+      <p className="relative z-10 m-0">
+        <Link href={BOARD_HOME}>Happy Hour</Link> / <Link href={categoryHref(header.category_slug)}>{header.category_name}</Link>
+      </p>
+      {/* Thread titles can be up to 120 characters, so they use a smaller size than the global h1
+          (5.5rem, line-height 0.9, whose capitals stick out above the line and covered the links). */}
+      <h1 className="mt-4 text-3xl leading-[1.1] sm:text-5xl">{header.title}</h1>
+
+      {header.story_id && header.story_url && (
+        <div className="mb-6 max-w-3xl">
+          <BoardStoryCard
+            story={{
+              title: header.title,
+              url: header.story_url,
+              source: header.story_source,
+              summary: header.story_summary,
+              ticker: header.story_ticker,
+              archived: Boolean(header.story_archived),
+            }}
+            companies={companies}
+          />
+        </div>
+      )}
+
+      {notice && <p role="status" className="tag">{notice}</p>}
+      {reportError && <p role="alert" className="alert-punk">{reportError}</p>}
+
+      {posts.length === 0 ? (
+        <p>No posts yet. Be the first to reply.</p>
+      ) : (
+        <ul className="m-0 list-none space-y-4 p-0">
+          {posts.map((p) => {
+            const author = authorLabel({ isAnonymous: p.is_anonymous, alias: p.alias, name: p.author_name, handle: p.author_handle });
+            return (
+              // `id` is the anchor a reply redirects to (#post-<id>); scroll-mt keeps it clear of the top.
+              <li key={p.post_id} id={`post-${p.post_id}`} className="panel scroll-mt-6 p-5">
+                <p className="label-mono m-0 text-muted">
+                  {author.handle ? <Link href={`/p/${author.handle}`}>{author.name}</Link> : <span className="text-bone">{author.name}</span>}
+                  {/* Say it in words, not only by style: an alias is not a verified name. */}
+                  {p.is_anonymous && <span className="tag-quiet ml-2 px-1">alias</span>}
+                  {p.author_type === "company" && <span className="tag ml-2">Company</span>}
+                  {p.is_mine && <span className="ml-2">(you)</span>}
+                  {p.is_opening && <span className="tag ml-2">First post</span>}
+                  {" · "}
+                  {boardTime(p.created_at)}
+                </p>
+                {/* whitespace-pre-wrap keeps the author's line breaks; React escapes the text itself,
+                    so nothing a poster writes can run as HTML or script. */}
+                <p className="m-0 mt-2 whitespace-pre-wrap break-words text-base leading-relaxed">{p.body}</p>
+                {/* Report: only on other people's posts. A <details> opens the form without JavaScript. */}
+                {!p.is_mine && (
+                  <details className="mt-3">
+                    <summary className="label-mono cursor-pointer text-muted">Report this post</summary>
+                    <form action={reportBoardPost} className="mt-2 max-w-xl space-y-2">
+                      <input type="hidden" name="post_id" value={p.post_id} />
+                      <input type="hidden" name="thread_id" value={threadId} />
+                      <input type="hidden" name="page" value={String(page)} />
+                      <label className="label-mono block text-muted" htmlFor={`report-reason-${p.post_id}`}>
+                        Why?
+                      </label>
+                      <select id={`report-reason-${p.post_id}`} name="reason" required defaultValue="">
+                        <option value="" disabled>
+                          Pick a reason
+                        </option>
+                        {Object.entries(REPORT_REASONS).map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                      <label className="label-mono block text-muted" htmlFor={`report-details-${p.post_id}`}>
+                        Anything we should know? (optional)
+                      </label>
+                      <textarea id={`report-details-${p.post_id}`} name="details" rows={3} maxLength={MAX_REPORT_DETAILS_LENGTH} className="w-full" />
+                      <p className="m-0 text-sm text-muted">Only the site admins see reports. They can see who wrote the post, even if it uses an alias.</p>
+                      <button type="submit" className={SMALL_BUTTON}>
+                        Send report
+                      </button>
+                    </form>
+                  </details>
+                )}
+                {p.is_mine && (
+                  <form action={archiveBoardPost} className="mt-3 flex flex-wrap items-center gap-3">
+                    <input type="hidden" name="post_id" value={p.post_id} />
+                    <input type="hidden" name="thread_id" value={threadId} />
+                    <input type="hidden" name="page" value={String(page)} />
+                    <input type="hidden" name="category" value={header.category_slug} />
+                    <button type="submit" className={SMALL_BUTTON}>
+                      Archive
+                    </button>
+                    <span className="text-sm text-muted">{p.is_opening ? ARCHIVE_THREAD_NOTE : ARCHIVE_NOTE}</span>
+                  </form>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {pages > 1 && (
+        <nav aria-label="Pages" className="mt-8 flex items-center gap-4">
+          {page > 1 ? <Link href={threadHref(threadId, { page: page - 1 })}>← Previous</Link> : <span className="text-muted">← Previous</span>}
+          <span className="label-mono text-muted">
+            Page {page} of {pages}
+          </span>
+          {page < pages ? <Link href={threadHref(threadId, { page: page + 1 })}>Next →</Link> : <span className="text-muted">Next →</span>}
+        </nav>
+      )}
+
+      <h2 className="mt-10 text-3xl">Reply</h2>
+      <div className="max-w-3xl">
+        <BoardComposer
+          action={replyToThread}
+          hidden={{ thread_id: threadId }}
+          submitLabel="Post reply"
+          textLabel="Your reply"
+          viewerIsCompany={isCompany}
+          viewerName={name}
+          error={error}
+          anchorId="reply"
+        />
+      </div>
+    </>
+  );
+}

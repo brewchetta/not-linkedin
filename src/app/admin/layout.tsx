@@ -1,0 +1,40 @@
+// The admin panel's frame: a title and a small menu, around every /admin page.
+//
+// Only staff (the accounts in `site_admins`) may see anything here. Everybody else gets the same
+// "page not found" a mistyped address gets, so the panel doesn't announce itself. This is only the
+// FRIENDLY layer: the pages' data comes from `admin_*` database functions that check the staff list
+// again, and the Server Actions check it a third time (src/app/admin-actions.ts).
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { logSecurityEvent } from "@/lib/security-events";
+import { ADMIN_HOME, adminUsersHref } from "@/lib/moderation";
+
+// The pages are different for every visit (they read the session), so never build them ahead of time.
+export const dynamic = "force-dynamic";
+
+export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) redirect("/login");
+
+  const { data: isAdmin } = await supabase.rpc("am_i_site_admin");
+  if (isAdmin !== true) {
+    // A signed-in non-admin found the address (or followed an old link). Worth a log line: a run of
+    // these from one account is someone probing (the `access_denied_spike` alert counts them).
+    await logSecurityEvent({ type: "access.denied", actorId: data.user.id, subject: "admin_panel" });
+    notFound();
+  }
+
+  return (
+    <>
+      <p className="label-mono m-0 text-muted">Staff only</p>
+      <h1 className="mt-4 text-4xl sm:text-6xl">Admin panel</h1>
+      <nav aria-label="Admin" className="mb-8 flex flex-wrap gap-x-6 gap-y-2">
+        <Link href={ADMIN_HOME}>Reports</Link>
+        <Link href={adminUsersHref()}>Find an account</Link>
+      </nav>
+      {children}
+    </>
+  );
+}

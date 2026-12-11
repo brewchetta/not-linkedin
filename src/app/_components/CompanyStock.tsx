@@ -15,9 +15,12 @@
 // as soon as the data is ready. This only works because StockDetails is an async
 // Server Component: it runs on the server, so the database and CNBC are never
 // called from the visitor's browser.
+import Link from "next/link";
 import { Suspense } from "react";
+import { discussLinkLabel, indexStoryThreads, storyDiscussHref, threadHref, type StoryThreadRow } from "@/lib/board";
 import { cnbcQuoteUrl, type NewsItem, type StockQuote } from "@/lib/cnbc";
 import { getCompanyStockSnapshot } from "@/lib/stock-snapshot";
+import { createClient } from "@/lib/supabase/server";
 import NewsCarousel from "./NewsCarousel";
 import StoryPicture from "./StoryPicture";
 
@@ -112,12 +115,23 @@ async function StockDetails({ ticker }: { ticker: string }) {
     );
   }
 
-  const { quote, news, scrapedAt, error } = data;
+  const { quote, news, scrapedAt, error, storyIds } = data;
+
+  // Which of these stories already have a Happy Hour thread, and how many replies. One call for
+  // the whole card, using the VIEWER's own session (the board's functions only answer signed-in
+  // callers). If it fails the cards just say "Start the discussion", which still works.
+  const storyIdList = Object.values(storyIds ?? {});
+  let threads: ReturnType<typeof indexStoryThreads> = indexStoryThreads([]);
+  if (storyIdList.length > 0) {
+    const supabase = await createClient();
+    const { data: rows } = await supabase.rpc("get_board_story_threads", { p_story_ids: storyIdList });
+    threads = indexStoryThreads((rows ?? []) as StoryThreadRow[]);
+  }
   return (
     <div className={`${CARD} space-y-6`}>
       <QuoteSummary quote={quote} />
       <QuoteStats quote={quote} />
-      <NewsList news={news} />
+      <NewsList news={news} storyIds={storyIds ?? {}} threads={threads} />
       {/* Credit the source, and say how fresh the numbers are. We cache for up to a
           day, so visitors should know this isn't a live price. Linking with
           quote.symbol (CNBC's own spelling, e.g. BRK.B) means the link always works. */}
@@ -194,11 +208,20 @@ function QuoteStats({ quote }: { quote: StockQuote }) {
 }
 
 // Recent headlines as story cards in a sideways-scrolling carousel (NewsCarousel.tsx draws the
-// row and its arrows; the cards below are plain server-rendered HTML passed to it). Comments used
-// to live in an accordion on each card; they were taken off the cards for now. A forum with a
-// thread per story is planned, and each card will link to its thread. The stored stories and
-// comment tables behind that are still in the database, see "News comments" in CLAUDE.md.
-function NewsList({ news }: { news: NewsItem[] }) {
+// row and its arrows; the cards below are plain server-rendered HTML passed to it). Each card ends
+// with a "Discuss" link to the story's Happy Hour thread (see "Happy Hour board" in CLAUDE.md): the
+// first comment on a story creates its thread, so a story with no thread yet says "Start the
+// discussion" and leads to a page with the comment form. (The old comment accordion is gone.)
+// `storyIds` maps a headline's link to its stored story id; `threads` maps a story id to its thread.
+function NewsList({
+  news,
+  storyIds,
+  threads,
+}: {
+  news: NewsItem[];
+  storyIds: Record<string, string>;
+  threads: ReturnType<typeof indexStoryThreads>;
+}) {
   if (news.length === 0) return <p className="m-0 text-muted">No recent stories.</p>;
   return (
     <div>
@@ -236,14 +259,36 @@ function NewsList({ news }: { news: NewsItem[] }) {
                 // the card's fixed 500px height. (A headline is cut at three lines for the same reason.)
                 <p className={`m-0 mt-3 text-base leading-normal ${n.premium ? "line-clamp-3" : "line-clamp-4"}`}>{n.summary}</p>
               )}
-              <p className="m-0 mt-3 text-base text-muted">
-                {n.source}
-                {n.publishedAt && <> · {formatWith(newsDate, n.publishedAt)}</>}
-              </p>
+              {/* The bottom row: the source and date on the left, the discussion link on the right. They share
+                  ONE row (a second row would push the tightest cards past their fixed 500px height). `mt-auto`
+                  pins the row to the card's bottom edge; the source text is cut with an ellipsis (`truncate`)
+                  instead of wrapping, so a long source name can never make the row two lines tall. */}
+              <div className="mt-auto flex items-baseline justify-between gap-4 pt-3 text-base">
+                <p className="m-0 min-w-0 truncate text-muted">
+                  {n.source}
+                  {n.publishedAt && <> · {formatWith(newsDate, n.publishedAt)}</>}
+                </p>
+                <DiscussLink storyId={storyIds[n.url]} thread={storyIds[n.url] ? threads[storyIds[n.url]] : undefined} />
+              </div>
             </div>
           </li>
         ))}
       </NewsCarousel>
     </div>
+  );
+}
+
+// The link at the right of a story card's bottom row. With no stored story id (no service key, or
+// migration 0022 not applied) there is nothing to discuss, so no link is drawn. A story WITH a thread
+// links straight to it, with the reply count; one without links to the page that starts the discussion.
+function DiscussLink({ storyId, thread }: { storyId: string | undefined; thread: { threadId: string; replyCount: number } | undefined }) {
+  if (!storyId) return null;
+  return (
+    <Link
+      href={thread ? threadHref(thread.threadId) : storyDiscussHref(storyId)}
+      className="shrink-0 whitespace-nowrap font-mono text-base font-bold"
+    >
+      {discussLinkLabel(thread?.replyCount ?? null)} →
+    </Link>
   );
 }

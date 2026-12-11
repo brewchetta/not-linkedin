@@ -1,7 +1,6 @@
 import { signIn } from "../actions";
 import { sendLoginCode } from "../otp-actions";
 import AlbumCover from "../_components/AlbumCover";
-import ShipIntro from "../_components/ShipIntro";
 import Scoreboard from "../_components/Scoreboard";
 
 // Login page. This is also the de facto front page: the proxy
@@ -14,10 +13,11 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   // read the `?error=...` message that signIn adds when a login fails.
   const { error } = await searchParams;
   return (
-    // ShipIntro plays the full-screen pirate-ship intro and then fades into everything inside it
-    // (the login page). It skips itself when the page was reloaded with an error (a failed
-    // password), so the visitor goes straight back to the form.
-    <ShipIntro skipFirstPlay={Boolean(error)}>
+    // The pirate-ship intro (src/app/_components/ShipIntro.tsx) is switched OFF for now: the login
+    // page shows straight away. The component and its tests are kept; to turn the intro back on,
+    // import it and wrap everything below in <ShipIntro skipFirstPlay={Boolean(error)}>...</ShipIntro>
+    // (it plays once per tab session, never for reduced motion, never after a failed password).
+    <>
       {/* Two columns on large screens (text + form on the left, the album cover on the right);
           a single column on phones. `items-start` keeps the left column at the top while the
           cover sits beside it. `gap-y` only matters when the columns stack. */}
@@ -118,8 +118,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         </div>
       </section>
 
-      {/* The scoreboard: the top 10 companies by company score. It is inside ShipIntro, so it stays
-          hidden (and inert) while the intro plays and fades in with the rest of the page. It reads
+      {/* The scoreboard: the top 10 companies by company score. It reads
           only stored data and is cached for an hour (see Scoreboard.tsx), so it never scrapes anything. */}
       <Scoreboard />
 
@@ -140,6 +139,6 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </span>
         </div>
       </div>
-    </ShipIntro>
+    </>
   );
 }

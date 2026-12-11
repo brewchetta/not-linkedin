@@ -90,6 +90,32 @@ one breaks a promise made to users:
   with delete/like/report, double likes/reports, a forged `company_id`/`story_id` on the Server Actions in
   `src/app/news-comment-actions.ts`, error-message oracles, HTML/script in comment text, and de-anonymising by
   timing (`created_at`) or by the alias.
+- Happy Hour board (`/happy-hour`, `board_*` tables and `site_admins`, migration 0027): posts under an alias must never
+  reveal the author (no user grants on any of the five tables; users only call `get_board_*`, `create_board_thread`,
+  `create_board_post`, `create_board_story_post`, `archive_my_board_post`); companies must not be able to post under
+  an alias (threads, replies or story comments); only accounts in `site_admins` may START a thread in the
+  announcements category (everyone may reply); a banned account (`news_comment_bans`, SQLSTATE NL001) must not
+  post; "archive" hides a post from everyone else but must only work on the caller's OWN post; nothing may be
+  readable by a signed-out caller; the internal helpers must not be callable. Try: reading or writing the tables
+  directly (and making yourself staff), a crafted `p_anonymous` as a company, other people's post ids with
+  archive, a forged `category` / `thread_id` / `story_id` / `post_id` on the Server Actions in
+  `src/app/board-actions.ts`, error-message oracles, HTML/script in titles and posts, creating a thread for an
+  archived story, and de-anonymising by timing (`created_at`, `last_post_at`), by the alias, or through the
+  thread list / story-thread lookup.
+- Admin panel (`/admin`, `/admin/users`, `board_post_reports`, `account_disables`, `admin_*` functions, migration 0028):
+  only accounts in `site_admins` may use it. As a normal account try: `/admin` and its sub-pages (must be a 404), calling
+  every `admin_*` function over the API (reads must return nothing, writes must raise 42501), selecting the two tables
+  directly (no grant), making yourself staff, disabling a staff account or yourself, reading `reporter_id` or an email.
+  `report_board_post` must refuse your own post, an archived post and a second report on the same post; a disabled
+  account must not be able to post, start threads or report (NL001) and must not be able to sign in. IP tracking and
+  blocking is NOT built yet (out of scope until it is).
+- Language screen (migration 0029): as a normal account try to post blocked language to `create_board_post`,
+  `create_board_thread` and `create_board_story_post` over the API (the function must return NULL and save nothing),
+  evasions (leetspeak, repeated letters, spaced letters, accents; changed letters and lookalike alphabets are KNOWN
+  gaps), the Scunthorpe cases (innocent words containing a blocked word must be allowed), reading `blocked_terms`,
+  `board_blocked_attempts` and `language_flags` directly (no grant), calling `screen_text` / `record_blocked_attempt`
+  (closed), and the admin flag functions (`admin_get_language_flags`, `admin_resolve_language_flag`) as a non-admin.
+  Three blocked attempts in 24 hours must open exactly one flag.
 - `accounts.avatar_url`, `bg_*`, `handle`, `account_type` must not be user-writable.
 - Cache/snapshot tables (`job_postings`, `company_stock_*`, `company_political_snapshots`,
   `state_giving_summaries`, `state_data_loads`) and the `claim_*` functions are service-role only.

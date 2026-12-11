@@ -1,0 +1,50 @@
+// Happy Hour: the community board's front page, a list of its categories.
+//
+// Server Component: it asks the database (get_board_categories, migration 0027) for every
+// category with its thread count and latest activity, then draws one panel per category. The
+// board is for signed-in accounts only.
+import Link from "next/link";
+import { categoryHref, type CategoryRow } from "@/lib/board";
+import { boardTime, getViewer } from "./shared";
+
+export default async function HappyHourPage() {
+  const { supabase } = await getViewer();
+  const { data } = await supabase.rpc("get_board_categories");
+  const categories = (data ?? []) as CategoryRow[];
+
+  return (
+    <>
+      <h1>Happy Hour</h1>
+      <p className="max-w-2xl">
+        The community board. Pick a category to read what people are talking about, start a thread, or join one. You can post under your
+        own name or, if you are a person, under a random alias.
+      </p>
+      <p className="max-w-2xl text-sm text-muted">
+        If you archive a post, other people can no longer see it, but we keep a copy.
+      </p>
+
+      {categories.length === 0 ? (
+        <p>The board isn&apos;t available right now. Please try again later.</p>
+      ) : (
+        <ul className="m-0 mt-8 grid list-none gap-6 p-0 sm:grid-cols-2">
+          {categories.map((c) => {
+            const threads = Number(c.thread_count);
+            return (
+              <li key={c.slug} className="panel flex flex-col p-5">
+                <h2 className="m-0 text-3xl">
+                  <Link href={categoryHref(c.slug)}>{c.name}</Link>
+                </h2>
+                <p className="mb-0 mt-2 text-base">{c.description}</p>
+                <p className="label-mono mb-0 mt-auto pt-4 text-muted">
+                  {c.who_can_start === "staff" && <span className="tag mr-2">Staff post</span>}
+                  {threads === 1 ? "1 thread" : `${threads} threads`}
+                  {c.last_post_at && <> · latest {boardTime(c.last_post_at)}</>}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+}

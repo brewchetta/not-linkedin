@@ -90,6 +90,15 @@ export const perAccountBudget = {
   // every upload writes a file to Storage and replaces the previous one, so this stops a script
   // from filling and churning the bucket. A real person uploads a handful of times at most.
   resumeUpload: (id: string): BudgetSpec => ({ key: `resume-upload:${id}`, limit: 10, windowSeconds: HOUR }),
+  // Happy Hour board (see "Happy Hour board" in CLAUDE.md). Nothing outside is called, so these only
+  // slow spam by one account: a person rarely starts more than a few threads in an hour, and a
+  // lively conversation can still be 30 short replies.
+  boardThread: (id: string): BudgetSpec => ({ key: `board-thread:${id}`, limit: 6, windowSeconds: HOUR }),
+  boardPost: (id: string): BudgetSpec => ({ key: `board-post:${id}`, limit: 30, windowSeconds: HOUR }),
+  // Reports on board posts (migration 0028): enough for real use, too few to flood the admins' queue.
+  boardReport: (id: string): BudgetSpec => ({ key: `board-report:${id}`, limit: 10, windowSeconds: HOUR }),
+  // Admin panel actions per admin (resolve, disable, enable). Generous: a busy moderation hour.
+  adminAction: (id: string): BudgetSpec => ({ key: `admin-action:${id}`, limit: 120, windowSeconds: HOUR }),
   // Resume imports by one person (see "Resume import" in CLAUDE.md). Each one sends the PDF to Anthropic, so
   // keep it small: a person might retry a couple of times after unticking a category, not much more.
   resumeImport: (id: string): BudgetSpec => ({ key: `resume-import:${id}`, limit: 5, windowSeconds: HOUR }),
