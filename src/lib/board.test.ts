@@ -1,0 +1,421 @@
+// Tests for src/lib/board.ts. Run with `npm test` (Node's built-in test runner).
+//
+// The limits (120-character titles, 3000-character posts) are promises the DATABASE also enforces
+// (migration 0026). The numbers here are written out by hand on purpose, and the "matches the
+// database" tests at the bottom read the SQL file, so a change on only one side fails.
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  ARCHIVE_NOTE,
+  ARCHIVE_THREAD_NOTE,
+  BOARD_ERRORS,
+  BOARD_NOTICES,
+  MAX_POST_LENGTH,
+  MAX_REPORT_DETAILS_LENGTH,
+  MAX_STORIES_PER_LOOKUP,
+  MAX_TITLE_LENGTH,
+  POSTS_PER_PAGE,
+  REPORT_REASONS,
+  THREADS_PER_PAGE,
+  authorLabel,
+  boardErrorFromDb,
+  boardErrorMessage,
+  boardNoticeMessage,
+  categoryHref,
+  discussLinkLabel,
+  indexStoryThreads,
+  isReportReason,
+  newThreadHref,
+  parseBoardId,
+  parseCategorySlug,
+  parsePostForm,
+  parseReportForm,
+  parseThreadForm,
+  replyCountLabel,
+  storyDiscussHref,
+  threadHref,
+} from "./board.ts";
+
+// Builds a `get` function from a plain object, like a FormData would provide.
+const form = (values: Record<string, unknown>) => (name: string) => values[name] as FormDataEntryValue | null;
+
+const ID = "0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d";
+
+describe("the limits (pinned with literals)", () => {
+  it("are 120 / 3000, and the page sizes 20 / 25 / 50", () => {
+    assert.equal(MAX_TITLE_LENGTH, 120);
+    assert.equal(MAX_POST_LENGTH, 3000);
+    assert.equal(THREADS_PER_PAGE, 20);
+    assert.equal(POSTS_PER_PAGE, 25);
+    assert.equal(MAX_STORIES_PER_LOOKUP, 50);
+  });
+});
+
+describe("parsePostForm", () => {
+  it("accepts a normal post and trims it", () => {
+    const r = parsePostForm(form({ body: "  hello there \n" }));
+    assert.ok(r.ok);
+    assert.deepEqual(r.value, { body: "hello there", anonymous: false });
+  });
+
+  it("anonymous is true only for the checkbox value 'on'", () => {
+    for (const [value, expected] of [["on", true], ["true", false], ["1", false], [null, false], ["", false]] as const) {
+      const r = parsePostForm(form({ body: "x", anonymous: value }));
+      assert.ok(r.ok, `value ${String(value)}`);
+      assert.equal(r.value.anonymous, expected, `anonymous=${String(value)}`);
+    }
+  });
+
+  it("refuses an empty or whitespace-only post with the 'empty' reason", () => {
+    for (const body of ["", "   ", "\n\t  \n", undefined]) {
+      const r = parsePostForm(form({ body }));
+      assert.ok(!r.ok && r.error === "empty", `body ${JSON.stringify(body)}`);
+    }
+  });
+
+  it("allows exactly 3000 characters and refuses 3001 with 'too_long'", () => {
+    const at = parsePostForm(form({ body: "a".repeat(3000) }));
+    assert.ok(at.ok, "3000 is allowed");
+    const over = parsePostForm(form({ body: "a".repeat(3001) }));
+    assert.ok(!over.ok && over.error === "too_long", "3001 is refused");
+  });
+
+  it("measures the length AFTER trimming (spaces around a 3000-character post don't count)", () => {
+    const r = parsePostForm(form({ body: `  ${"a".repeat(3000)}  ` }));
+    assert.ok(r.ok);
+  });
+});
+
+describe("parseThreadForm", () => {
+  it("accepts a title and a body and trims both", () => {
+    const r = parseThreadForm(form({ title: "  Hiring in Denver ", body: " Anyone? ", anonymous: "on" }));
+    assert.ok(r.ok);
+    assert.deepEqual(r.value, { title: "Hiring in Denver", body: "Anyone?", anonymous: true });
+  });
+
+  it("refuses an empty title with 'empty_title'", () => {
+    for (const title of ["", "   ", undefined]) {
+      const r = parseThreadForm(form({ title, body: "x" }));
+      assert.ok(!r.ok && r.error === "empty_title", `title ${JSON.stringify(title)}`);
+    }
+  });
+
+  it("allows exactly 120 characters in a title and refuses 121 with 'title_too_long'", () => {
+    assert.ok(parseThreadForm(form({ title: "t".repeat(120), body: "x" })).ok, "120 is allowed");
+    const over = parseThreadForm(form({ title: "t".repeat(121), body: "x" }));
+    assert.ok(!over.ok && over.error === "title_too_long", "121 is refused");
+  });
+
+  it("checks the body with the post rules ('empty', 'too_long' at 3001)", () => {
+    const empty = parseThreadForm(form({ title: "t", body: " " }));
+    assert.ok(!empty.ok && empty.error === "empty");
+    assert.ok(parseThreadForm(form({ title: "t", body: "b".repeat(3000) })).ok, "3000 is allowed");
+    const over = parseThreadForm(form({ title: "t", body: "b".repeat(3001) }));
+    assert.ok(!over.ok && over.error === "too_long");
+  });
+
+  it("complains about the title first when both are wrong", () => {
+    const r = parseThreadForm(form({ title: "", body: "" }));
+    assert.ok(!r.ok && r.error === "empty_title");
+  });
+});
+
+describe("messages", () => {
+  it("every error code has words, and the words mention the limits they enforce", () => {
+    for (const [code, words] of Object.entries(BOARD_ERRORS)) {
+      assert.ok(words.length > 10, `${code} has a message`);
+    }
+    assert.match(BOARD_ERRORS.too_long, /3000/);
+    assert.match(BOARD_ERRORS.title_too_long, /120/);
+  });
+
+  it("boardErrorMessage knows our codes and nothing else (including prototype keys)", () => {
+    assert.equal(boardErrorMessage("banned"), BOARD_ERRORS.banned);
+    for (const bad of ["constructor", "__proto__", "toString", "hasOwnProperty", "", "nope", 5, null, undefined, ["empty"]]) {
+      assert.equal(boardErrorMessage(bad), null, `code ${String(bad)}`);
+    }
+  });
+
+  it("boardNoticeMessage knows 'archived' and nothing else, and the wording says archive, never delete", () => {
+    assert.equal(boardNoticeMessage("archived"), BOARD_NOTICES.archived);
+    for (const bad of ["constructor", "__proto__", "deleted", "", 1, null, undefined]) {
+      assert.equal(boardNoticeMessage(bad), null, `notice ${String(bad)}`);
+    }
+    for (const words of [BOARD_NOTICES.archived, ARCHIVE_NOTE, ARCHIVE_THREAD_NOTE]) {
+      assert.match(words, /archiv/i);
+      assert.match(words, /we keep a copy/i);
+      assert.match(words, /everyone else|other people/i);
+      assert.doesNotMatch(words, /delet/i);
+    }
+  });
+
+  it("no message a user can see says 'delete'", () => {
+    for (const [code, words] of Object.entries(BOARD_ERRORS)) assert.doesNotMatch(words, /delet/i, code);
+  });
+});
+
+describe("boardErrorFromDb", () => {
+  it("maps each database code to its reason", () => {
+    assert.equal(boardErrorFromDb("NL001"), "banned");
+    assert.equal(boardErrorFromDb("P0002"), "gone");
+    assert.equal(boardErrorFromDb("22P02"), "gone");
+    assert.equal(boardErrorFromDb("23514"), "too_long");
+    assert.equal(boardErrorFromDb("23505"), "already_reported"); // one report per person per post
+    assert.equal(boardErrorFromDb("42501"), "not_allowed");
+  });
+
+  it("anything else (or nothing) is 'failed'", () => {
+    for (const code of [undefined, "", "XX000", "23503", "42P01"]) {
+      assert.equal(boardErrorFromDb(code), "failed", `code ${String(code)}`);
+    }
+  });
+});
+
+describe("reporting a post", () => {
+  it("offers exactly four reasons, in this order, and the limit is 500", () => {
+    assert.deepEqual(Object.keys(REPORT_REASONS), ["spam", "inappropriate", "harassment", "other"]);
+    assert.equal(MAX_REPORT_DETAILS_LENGTH, 500);
+  });
+
+  it("isReportReason accepts the four words only (not inherited names)", () => {
+    for (const ok of Object.keys(REPORT_REASONS)) assert.equal(isReportReason(ok), true, ok);
+    for (const bad of ["", "Spam", "constructor", "toString", "__proto__", null, undefined, 3]) {
+      assert.equal(isReportReason(bad), false, `reason ${String(bad)}`);
+    }
+  });
+
+  it("parseReportForm needs a reason; details are optional and trimmed", () => {
+    const ok = parseReportForm(form({ reason: "spam", details: "  buy my thing  " }));
+    assert.ok(ok.ok);
+    assert.deepEqual(ok.value, { reason: "spam", details: "buy my thing" });
+    const noDetails = parseReportForm(form({ reason: "other", details: "   " }));
+    assert.ok(noDetails.ok);
+    assert.equal(noDetails.value.details, null, "blank details become null");
+    const missing = parseReportForm(form({ details: "x" }));
+    assert.deepEqual(missing, { ok: false, error: "report_reason" });
+    assert.deepEqual(parseReportForm(form({ reason: "constructor" })), { ok: false, error: "report_reason" });
+  });
+
+  it("details: exactly 500 characters pass, 501 are refused", () => {
+    assert.ok(parseReportForm(form({ reason: "spam", details: "d".repeat(500) })).ok);
+    const over = parseReportForm(form({ reason: "spam", details: "d".repeat(501) }));
+    assert.deepEqual(over, { ok: false, error: "details_too_long" });
+  });
+
+  it("the report messages exist and the notice tells the reporter that admins see the author", () => {
+    assert.match(BOARD_ERRORS.already_reported, /already reported/i);
+    assert.match(BOARD_ERRORS.report_reason, /reason/i);
+    assert.match(BOARD_NOTICES.reported, /admins/i);
+    assert.match(BOARD_NOTICES.reported, /who wrote/i);
+  });
+
+  it("threadHref carries a report problem as its own parameter and lands on the post", () => {
+    assert.equal(threadHref(ID, { reportError: "already_reported", post: "p1" }), `/happy-hour/t/${ID}?report_error=already_reported#post-p1`);
+    // The reply form's own error still wins the anchor.
+    assert.equal(threadHref(ID, { error: "empty", reportError: "report_reason" }), `/happy-hour/t/${ID}?error=empty&report_error=report_reason#reply`);
+  });
+});
+
+describe("ids from the address bar", () => {
+  it("parseBoardId accepts a uuid in either case and returns it lower-cased", () => {
+    assert.equal(parseBoardId(ID), ID);
+    assert.equal(parseBoardId(ID.toUpperCase()), ID);
+  });
+
+  it("parseBoardId refuses everything else", () => {
+    for (const bad of ["", "abc", `${ID}x`, ` ${ID}`, `${ID}\n`, "0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4", null, undefined, 5, [ID]]) {
+      assert.equal(parseBoardId(bad), null, `id ${JSON.stringify(bad)}`);
+    }
+  });
+
+  it("parseCategorySlug follows the database rule: a letter, then letters/digits/dashes, 1-40 characters", () => {
+    for (const ok of ["a", "announcements", "career-opportunities", "a1", `a${"b".repeat(39)}`]) {
+      assert.equal(parseCategorySlug(ok), ok, ok);
+    }
+    for (const bad of ["", "1a", "-a", "A", "Abc", "a_b", "a b", "a/b", "a.b", `a${"b".repeat(40)}`, "a\n", null, undefined, 3]) {
+      assert.equal(parseCategorySlug(bad), null, `slug ${JSON.stringify(bad)}`);
+    }
+  });
+});
+
+describe("addresses", () => {
+  it("categoryHref leaves page 1 and empty options out, and adds the rest", () => {
+    assert.equal(categoryHref("collabs"), "/happy-hour/collabs");
+    assert.equal(categoryHref("collabs", { page: 1 }), "/happy-hour/collabs");
+    assert.equal(categoryHref("collabs", { page: 2 }), "/happy-hour/collabs?page=2");
+    assert.equal(categoryHref("collabs", { notice: "archived" }), "/happy-hour/collabs?notice=archived");
+    assert.equal(categoryHref("collabs", { error: "rate_limited" }), "/happy-hour/collabs?error=rate_limited");
+  });
+
+  it("newThreadHref carries only an error code", () => {
+    assert.equal(newThreadHref("collabs"), "/happy-hour/collabs/new");
+    assert.equal(newThreadHref("collabs", "empty_title"), "/happy-hour/collabs/new?error=empty_title");
+  });
+
+  it("threadHref: page, error (with the #reply anchor) and notice", () => {
+    assert.equal(threadHref(ID), `/happy-hour/t/${ID}`);
+    assert.equal(threadHref(ID, { page: 1 }), `/happy-hour/t/${ID}`);
+    assert.equal(threadHref(ID, { page: 3 }), `/happy-hour/t/${ID}?page=3`);
+    assert.equal(threadHref(ID, { error: "empty" }), `/happy-hour/t/${ID}?error=empty#reply`);
+    assert.equal(threadHref(ID, { notice: "archived" }), `/happy-hour/t/${ID}?notice=archived`);
+    assert.equal(threadHref(ID, { page: 2, error: "too_long" }), `/happy-hour/t/${ID}?page=2&error=too_long#reply`);
+    assert.equal(threadHref(ID, { page: 2, post: "abc-1" }), `/happy-hour/t/${ID}?page=2#post-abc-1`);
+    // An error wins over a post anchor: the person needs to see the form they must fix.
+    assert.equal(threadHref(ID, { error: "empty", post: "abc-1" }), `/happy-hour/t/${ID}?error=empty#reply`);
+  });
+
+  it("storyDiscussHref", () => {
+    assert.equal(storyDiscussHref(ID), `/happy-hour/story/${ID}`);
+    assert.equal(storyDiscussHref(ID, "gone"), `/happy-hour/story/${ID}?error=gone#reply`);
+  });
+});
+
+describe("labels", () => {
+  it("authorLabel: the real name for an attributed post, the alias (never linked) for an anonymous one", () => {
+    assert.deepEqual(authorLabel({ isAnonymous: false, alias: null, name: "Ada Lovelace", handle: "ada" }), { name: "Ada Lovelace", handle: "ada" });
+    assert.deepEqual(authorLabel({ isAnonymous: true, alias: "Quiet Falcon 41", name: null, handle: null }), { name: "Quiet Falcon 41", handle: null });
+  });
+
+  it("authorLabel: an anonymous post never shows a name or handle even if some were passed", () => {
+    const label = authorLabel({ isAnonymous: true, alias: "Quiet Falcon 41", name: "Ada Lovelace", handle: "ada" });
+    assert.deepEqual(label, { name: "Quiet Falcon 41", handle: null });
+  });
+
+  it("authorLabel: fallbacks", () => {
+    assert.deepEqual(authorLabel({ isAnonymous: false, alias: null, name: null, handle: "ada" }), { name: "ada", handle: "ada" });
+    assert.deepEqual(authorLabel({ isAnonymous: false, alias: null, name: null, handle: null }), { name: "Former member", handle: null });
+    assert.deepEqual(authorLabel({ isAnonymous: true, alias: null, name: null, handle: null }), { name: "Anonymous", handle: null });
+    assert.deepEqual(authorLabel({ isAnonymous: null, alias: null, name: "Ada", handle: "ada" }), { name: "Ada", handle: "ada" });
+  });
+
+  it("replyCountLabel", () => {
+    assert.equal(replyCountLabel(0), "No replies yet");
+    assert.equal(replyCountLabel(-3), "No replies yet");
+    assert.equal(replyCountLabel(1), "1 reply");
+    assert.equal(replyCountLabel(2), "2 replies");
+    assert.equal(replyCountLabel(12), "12 replies");
+  });
+
+  it("discussLinkLabel: an invitation until there is a reply, then the count", () => {
+    assert.equal(discussLinkLabel(null), "Start the discussion");
+    assert.equal(discussLinkLabel(0), "Start the discussion");
+    assert.equal(discussLinkLabel(1), "Discuss (1)");
+    assert.equal(discussLinkLabel(7), "Discuss (7)");
+  });
+});
+
+describe("indexStoryThreads", () => {
+  it("turns rows into a lookup by story id, with numeric counts", () => {
+    const idx = indexStoryThreads([
+      { story_id: "s1", thread_id: "t1", reply_count: 3 },
+      { story_id: "s2", thread_id: "t2", reply_count: "0" },
+    ]);
+    assert.deepEqual(idx["s1"], { threadId: "t1", replyCount: 3 });
+    assert.deepEqual(idx["s2"], { threadId: "t2", replyCount: 0 });
+    assert.equal(idx["s3"], undefined);
+  });
+
+  it("is prototype-free, so odd keys find nothing", () => {
+    const idx = indexStoryThreads([]);
+    assert.equal(idx["constructor"], undefined);
+    assert.equal(idx["__proto__"], undefined);
+  });
+});
+
+describe("matches the database (migration 0026)", () => {
+  const sql = readFileSync(new URL("../../supabase/migrations/0026_happy_hour_board.sql", import.meta.url), "utf8");
+
+  it("the title limit is the CHECK on board_threads.title", () => {
+    assert.match(sql, new RegExp(`char_length\\(title\\) between 1 and ${MAX_TITLE_LENGTH} and`));
+  });
+
+  it("the post limit is the CHECK on board_posts.body", () => {
+    assert.match(sql, new RegExp(`char_length\\(body\\) between 1 and ${MAX_POST_LENGTH} and`));
+  });
+
+  it("the story lookup cap is the array slice in get_board_story_threads", () => {
+    assert.match(sql, new RegExp(`p_story_ids\\[1:${MAX_STORIES_PER_LOOKUP}\\]`));
+  });
+
+  it("the page sizes fit inside the clamps in get_board_threads (50) and get_board_posts (100)", () => {
+    assert.match(sql, /least\(coalesce\(p_limit, 20\), 50\)/);
+    assert.match(sql, /least\(coalesce\(p_limit, 25\), 100\)/);
+    assert.ok(THREADS_PER_PAGE <= 50);
+    assert.ok(POSTS_PER_PAGE <= 100);
+  });
+
+  it("the category slug rule in code equals the CHECK on board_categories.slug", () => {
+    assert.match(sql, /slug text not null unique check \(slug ~ '\^\[a-z\]\[a-z0-9-\]\{0,39\}\$'\)/);
+  });
+
+  it("seeds exactly the seven categories, in order, and only announcements is staff-only", () => {
+    const seeded = [...sql.matchAll(/^\s*\('([a-z-]+)', '[^']*',\s*'[^']*', (\d), '(members|staff)'\)/gm)].map((m) => [m[1], Number(m[2]), m[3]]);
+    assert.deepEqual(seeded, [
+      ["announcements", 1, "staff"],
+      ["career-opportunities", 2, "members"],
+      ["current-events", 3, "members"],
+      ["office-hours", 4, "members"],
+      ["volunteering", 5, "members"],
+      ["workshops", 6, "members"],
+      ["collabs", 7, "members"],
+    ]);
+  });
+
+  it("every table has RLS on and the user grants are revoked", () => {
+    for (const table of ["site_admins", "board_categories", "board_threads", "board_posts", "board_aliases"]) {
+      assert.match(sql, new RegExp(`alter table ${table} enable row level security;`), `${table} has RLS`);
+    }
+    assert.match(sql, /revoke all on site_admins, board_categories, board_threads, board_posts, board_aliases from anon, authenticated;/);
+  });
+
+  it("the hidden reasons are the archive wording (and a later moderator action)", () => {
+    assert.match(sql, /hidden_reason in \('archived_by_author', 'removed_by_moderator'\)/);
+    assert.doesNotMatch(sql, /deleted_by_author/);
+  });
+
+  it("the internal helpers are not callable by users", () => {
+    for (const fn of [
+      "is_site_admin()",
+      "board_thread_visible(board_threads)",
+      "board_check_writer(boolean)",
+      "get_or_create_board_alias(uuid, uuid)",
+      "add_board_post(uuid, uuid, text, boolean, boolean)",
+    ]) {
+      assert.ok(sql.includes(`revoke execute on function ${fn} from public, anon, authenticated;`), `${fn} is closed`);
+    }
+  });
+
+  it("every user-facing function is granted to authenticated only", () => {
+    for (const fn of [
+      "create_board_thread(text, text, text, boolean)",
+      "create_board_post(uuid, text, boolean)",
+      "create_board_story_post(uuid, text, boolean)",
+      "archive_my_board_post(uuid)",
+      "get_board_categories()",
+      "get_board_threads(text, int, int)",
+      "get_board_thread(uuid)",
+      "get_board_posts(uuid, int, int)",
+      "get_board_story_threads(uuid[])",
+      "get_board_story(uuid)",
+    ]) {
+      assert.ok(sql.includes(`revoke execute on function ${fn} from public, anon;`), `${fn} revoked`);
+      assert.ok(sql.includes(`grant execute on function ${fn} to authenticated;`), `${fn} granted`);
+    }
+  });
+});
+
+describe("matches the database (migration 0027: reports)", () => {
+  const sql = readFileSync(new URL("../../supabase/migrations/0027_admin_panel_reports.sql", import.meta.url), "utf8");
+
+  it("the report reasons are the same four words as the CHECK", () => {
+    const check = sql.match(/reason text not null check \(reason in \(([^)]*)\)\)/);
+    assert.ok(check, "the reason CHECK exists");
+    const words = [...check[1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
+    assert.deepEqual(words, Object.keys(REPORT_REASONS));
+  });
+
+  it("the details limit is the same number", () => {
+    assert.match(sql, new RegExp(`char_length\\(details\\) between 1 and ${MAX_REPORT_DETAILS_LENGTH}\\)`));
+  });
+});

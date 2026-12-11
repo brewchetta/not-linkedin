@@ -38,6 +38,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   // Company accounts get an extra nav link (the screening shortlist). This only decides what to
   // SHOW: the shortlist page and its data are protected on the server regardless.
   let isCompany = false;
+  // Staff get an "Admin" link. Again only about what to SHOW: /admin and its actions check the staff
+  // list themselves, in the page layout, the Server Actions and the database functions.
+  let isAdmin = false;
   if (data.user) {
     const { data: me } = await supabase
       .from("accounts")
@@ -48,6 +51,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     displayName = me?.display_name ?? "";
     avatarUrl = me?.avatar_url ?? null;
     isCompany = me?.account_type === "company";
+    const { data: staff } = await supabase.rpc("am_i_site_admin");
+    isAdmin = staff === true;
   }
 
   // Classes reused by the nav links, so the styling lives in one place: small monospace
@@ -81,8 +86,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
                 <Link href="/search" className={navLink}>Search</Link>
                 {/* Match program: jobs ranked by how many of your skills they mention. */}
                 <Link href="/matches" className={navLink}>Job matches</Link>
+                {/* Happy Hour: the community board (threads in categories, plus a thread per news story). */}
+                <Link href="/happy-hour" className={navLink}>Happy Hour</Link>
                 {/* Employers only: candidates the screening assistant has flagged. */}
                 {isCompany && <Link href="/shortlist" className={navLink}>Shortlist</Link>}
+                {isAdmin && <Link href="/admin" className={navLink}>Admin</Link>}
                 {handle && (
                   // The avatar sits inside the link, so clicking the picture also opens your profile.
                   <Link href={`/p/${handle}`} className={`${navLink} flex items-center gap-2`}>

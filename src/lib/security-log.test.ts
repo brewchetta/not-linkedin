@@ -205,6 +205,30 @@ describe("buildEventRecord", () => {
     }
   });
 
+  it("board events are info, keep the actor and only the details given (never a title, text or alias)", () => {
+    for (const type of ["board.thread_created", "board.post_created", "board.post_archived"] as const) {
+      assert.equal(SECURITY_EVENT_TYPES[type], "info", type);
+    }
+    const rec = buildEventRecord({ type: "board.post_created", actorId: USER, details: { anonymous: true, category: "collabs" } }, production);
+    assert.equal(rec.actor_id, USER);
+    assert.deepEqual(rec.details, { anonymous: true, category: "collabs" });
+  });
+
+  it("report and admin events are info and keep only the details given (never text, notes or ids)", () => {
+    for (const type of ["board.post_reported", "admin.reports_resolved", "admin.account_disabled", "admin.account_enabled", "moderation.email_sent"] as const) {
+      assert.equal(SECURITY_EVENT_TYPES[type], "info", type);
+    }
+    const rec = buildEventRecord({ type: "admin.reports_resolved", actorId: USER, details: { action: "hide_post" } }, production);
+    assert.equal(rec.actor_id, USER);
+    assert.deepEqual(rec.details, { action: "hide_post" });
+  });
+
+  it("board budgets belong to an account, so a refusal is logged with the actor", () => {
+    for (const family of ["board-thread", "board-post", "board-report", "admin-action"]) {
+      assert.equal(describeBudgetKey(`${family}:${USER}`).accountId, USER, family);
+    }
+  });
+
   it("other events do keep their subject and details", () => {
     const rec = buildEventRecord({ type: "access.denied", actorId: USER, subject: "/jobs/1", details: { status: 403 } }, production);
     assert.equal(rec.subject, "/jobs/1");

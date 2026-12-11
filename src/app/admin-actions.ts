@@ -1,0 +1,200 @@
+"use server";
+
+// Server Actions for the admin panel (migration 0027): resolve the reports on a post, disable an
+// account, enable it again.
+//
+// Three layers keep this admin-only, so no single mistake opens it up:
+//   1. the pages under /admin hide themselves from non-admins (src/app/admin/layout.tsx);
+//   2. every action below asks the database "am I staff?" (`am_i_site_admin`) before doing anything;
+//   3. the database functions (`admin_*`) check the staff list again INSIDE Postgres, so even a
+//      hand-made request to the API from a normal account is refused.
+// The user id always comes from the SESSION, never from the form.
+//
+// Disabling an account has two halves, done in this order on purpose:
+//   a. `admin_disable_account` (database): records who/why/when and, through `assert_can_take_part`,
+//      stops the account posting or reporting immediately;
+//   b. Supabase Auth's own ban (service-role key, which only this server holds): the account can no
+//      longer sign in or refresh its session. A token already issued still works for reads until it
+//      expires (up to an hour), which is why (a) comes first and blocks writes straight away.
+// If (b) fails the account is still blocked from posting, and the admin is told to try again.
+// After a decision the person is EMAILED (post removed / account disabled, with the reason; while
+// testing every email is rerouted to one address, see src/lib/moderation-email.ts). The email comes
+// last and can never undo a decision: if it fails the admin is told, nothing else changes.
+// Enabling goes the other way round (Auth first), so a half-finished enable can only leave the
+// account MORE restricted, never less.
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { takeBudget } from "@/lib/api-budget";
+import { perAccountBudget } from "@/lib/api-limits";
+import { logSecurityEvent } from "@/lib/security-events";
+import { parsePage } from "@/lib/pagination";
+import { notifyAccountDisabled, notifyPostRemoved, readPostSnapshot, type NoticeOutcome } from "@/lib/moderation-notify";
+import {
+  ADMIN_HOME,
+  adminAccountHref,
+  adminErrorFromDb,
+  adminHref,
+  parseAccountId,
+  parseAdminTab,
+  parseDisableForm,
+  parseResolveForm,
+  type AdminErrorCode,
+  type AdminNotice,
+} from "@/lib/moderation";
+
+// "Go back to where the form was, showing this error." `never` return type: the code after
+// `if (!ok) back(...)` only runs on success (same trick as board-actions.ts).
+type Back = (error: AdminErrorCode) => never;
+
+// About 100 years: Supabase Auth takes a duration string, and "none" lifts the ban.
+const AUTH_BAN_FOREVER = "876000h";
+
+// Tells Next the panel's pages have new data (a redirect to the same address would otherwise show
+// the old page).
+function refreshAdmin() {
+  revalidatePath(ADMIN_HOME, "layout");
+}
+
+// A form field read as a trimmed string ("" when missing).
+const str = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
+
+// Everything every action needs first: a signed-in ADMIN. Anyone else is logged and sent home
+// (the page for them doesn't even exist, see the layout), never told what the panel would do.
+async function adminOnly() {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) redirect("/login");
+  const { data: isAdmin } = await supabase.rpc("am_i_site_admin");
+  if (isAdmin !== true) {
+    await logSecurityEvent({ type: "access.denied", actorId: data.user.id, subject: "admin_action" });
+    redirect("/");
+  }
+  return { supabase, user: data.user };
+}
+
+// Which confirmation the admin sees, depending on whether the email went out.
+function resolveNotice(action: "dismiss" | "hide_post", emailed: NoticeOutcome): AdminNotice {
+  if (action === "dismiss") return "dismissed";
+  return emailed === "sent" ? "hidden_emailed" : emailed === "failed" ? "hidden_email_failed" : "hidden";
+}
+function disableNotice(emailed: NoticeOutcome): AdminNotice {
+  return emailed === "sent" ? "disabled_emailed" : emailed === "failed" ? "disabled_email_failed" : "disabled";
+}
+
+// ---------- Resolve the reports on a post ----------
+export async function resolveReports(formData: FormData) {
+  const { supabase, user } = await adminOnly();
+
+  // Where to return to: the tab and page the admin was on (both shape-checked).
+  const tab = parseAdminTab(str(formData, "tab"));
+  const page = parsePage(str(formData, "page"));
+  const back: Back = (error) => redirect(adminHref({ tab, page, error }));
+
+  const parsed = parseResolveForm((name) => formData.get(name));
+  if (!parsed.ok) back(parsed.error);
+  const { postId, action, note } = parsed.value;
+
+  if (!(await takeBudget(perAccountBudget.adminAction(user.id)))) back("rate_limited");
+
+  // For "hide": read the post and the reasons BEFORE the reports are closed (afterwards the open
+  // reports are gone), so we can tell its author what happened. The admin is already verified.
+  const service = createAdminClient();
+  const snapshot = action === "hide_post" && service ? await readPostSnapshot(service, postId) : null;
+
+  const { data: closed, error } = await supabase.rpc("admin_resolve_post_reports", {
+    p_post_id: postId,
+    p_action: action,
+    p_note: note,
+  });
+  if (error) back(adminErrorFromDb(error.code));
+
+  // The ADMIN is the actor; the details are the action word and how many reports it closed (never
+  // the note, the post or whose it was).
+  await logSecurityEvent({
+    type: "admin.reports_resolved",
+    actorId: user.id,
+    details: { action, closed: typeof closed === "number" ? closed : 0 },
+  });
+  refreshAdmin();
+
+  // Tell the author, unless the post was already hidden before (e.g. they archived it themselves:
+  // "we removed your post" would not be true).
+  let emailed: NoticeOutcome = "skipped";
+  if (service && snapshot && !snapshot.alreadyHidden) emailed = await notifyPostRemoved(service, user.id, snapshot, note);
+  redirect(adminHref({ tab, page, notice: resolveNotice(action, emailed) }));
+}
+
+// ---------- Disable an account ----------
+export async function disableAccount(formData: FormData) {
+  const { supabase, user } = await adminOnly();
+
+  const accountId = parseAccountId((name) => formData.get(name));
+  if (!accountId) redirect(ADMIN_HOME);
+  const back: Back = (error) => redirect(adminAccountHref(accountId, { error }));
+
+  const parsed = parseDisableForm((name) => formData.get(name));
+  if (!parsed.ok) back(parsed.error);
+
+  if (!(await takeBudget(perAccountBudget.adminAction(user.id)))) back("rate_limited");
+
+  // (a) Record it and block posting. We already know the caller is staff, so a 42501 here means
+  // "the target is a staff account".
+  const { error } = await supabase.rpc("admin_disable_account", { p_account_id: accountId, p_reason: parsed.value.reason });
+  if (error) back(adminErrorFromDb(error.code, "protected"));
+
+  // (b) Block sign-in at Supabase Auth.
+  const admin = createAdminClient();
+  const authResult = admin
+    ? await admin.auth.admin.updateUserById(accountId, { ban_duration: AUTH_BAN_FOREVER })
+    : null;
+  if (!authResult || authResult.error) {
+    await logSecurityEvent({
+      type: "external.failed",
+      actorId: user.id,
+      subject: "supabase.auth_ban",
+      details: { reason: admin ? "auth_error" : "no_service_key" },
+    });
+    back("auth_failed");
+  }
+
+  await logSecurityEvent({ type: "admin.account_disabled", actorId: user.id });
+  refreshAdmin();
+
+  // Tell the person why (the reason the admin just wrote). The decision is already final.
+  const emailed = admin ? await notifyAccountDisabled(admin, user.id, accountId, parsed.value.reason) : "skipped";
+  redirect(adminAccountHref(accountId, { notice: disableNotice(emailed) }));
+}
+
+// ---------- Enable an account again ----------
+export async function enableAccount(formData: FormData) {
+  const { supabase, user } = await adminOnly();
+
+  const accountId = parseAccountId((name) => formData.get(name));
+  if (!accountId) redirect(ADMIN_HOME);
+  const back: Back = (error) => redirect(adminAccountHref(accountId, { error }));
+
+  if (!(await takeBudget(perAccountBudget.adminAction(user.id)))) back("rate_limited");
+
+  // Auth first (see the header): lifting the Auth ban on an account that is not disabled is harmless,
+  // and a failure after it leaves the account still unable to post.
+  const admin = createAdminClient();
+  const authResult = admin ? await admin.auth.admin.updateUserById(accountId, { ban_duration: "none" }) : null;
+  if (!authResult || authResult.error) {
+    await logSecurityEvent({
+      type: "external.failed",
+      actorId: user.id,
+      subject: "supabase.auth_ban",
+      details: { reason: admin ? "auth_error" : "no_service_key" },
+    });
+    back("auth_failed");
+  }
+
+  const { error } = await supabase.rpc("admin_enable_account", { p_account_id: accountId });
+  if (error) back(adminErrorFromDb(error.code));
+
+  await logSecurityEvent({ type: "admin.account_enabled", actorId: user.id });
+  refreshAdmin();
+  redirect(adminAccountHref(accountId, { notice: "enabled" }));
+}

@@ -86,6 +86,15 @@ export const perAccountBudget = {
   // every upload writes a file to Storage and replaces the previous one, so this stops a script
   // from filling and churning the bucket. A real person uploads a handful of times at most.
   resumeUpload: (id: string): BudgetSpec => ({ key: `resume-upload:${id}`, limit: 10, windowSeconds: HOUR }),
+  // Happy Hour board (see "Happy Hour board" in CLAUDE.md). Nothing outside is called, so these only
+  // slow spam by one account: a person rarely starts more than a few threads in an hour, and a
+  // lively conversation can still be 30 short replies.
+  boardThread: (id: string): BudgetSpec => ({ key: `board-thread:${id}`, limit: 6, windowSeconds: HOUR }),
+  boardPost: (id: string): BudgetSpec => ({ key: `board-post:${id}`, limit: 30, windowSeconds: HOUR }),
+  // Reports on board posts (migration 0027): enough for real use, too few to flood the admins' queue.
+  boardReport: (id: string): BudgetSpec => ({ key: `board-report:${id}`, limit: 10, windowSeconds: HOUR }),
+  // Admin panel actions per admin (resolve, disable, enable). Generous: a busy moderation hour.
+  adminAction: (id: string): BudgetSpec => ({ key: `admin-action:${id}`, limit: 120, windowSeconds: HOUR }),
   // How many times a COMPANY may change the settings that trigger outside requests (stock
   // ticker, industry) per day. Saving the profile WITHOUT changing them is free.
   companySettings: (id: string): BudgetSpec => ({ key: `company-settings:${id}`, limit: 5, windowSeconds: DAY }),

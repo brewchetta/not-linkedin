@@ -38,6 +38,21 @@ Check in this app:
   `get_news_comments` must never return `author_id` or the author of an anonymous comment; `sync_news_stories`
   and `news_comment_report_queue` are service-role only; the actions take the signed-in user from the session
   and re-look-up the company and story.
+- Happy Hour board (migration 0026, `src/app/board-actions.ts`, `src/app/happy-hour/`, `src/lib/board.ts`): the five
+  tables (`site_admins`, `board_categories`, `board_threads`, `board_posts`, `board_aliases`) have RLS on and no user
+  grants; the `security definer` RPCs re-check `auth.uid()`, bans (NL001), the alias rule for companies and the
+  staff-only category rule (`site_admins`, 42501); no RPC may return `author_id` or the author of an anonymous post;
+  internal helpers (`is_site_admin`, `board_thread_visible`, `board_check_writer`, `get_or_create_board_alias`,
+  `add_board_post`) must not be executable by users; "archive" must keep the row and hide it from everyone else; a
+  news-story thread has no author. The actions take the user from the session and shape-check every id and slug.
+- Admin panel (migration 0027, `src/app/admin/`, `src/app/admin-actions.ts`, `src/lib/moderation.ts`): `board_post_reports`
+  and `account_disables` have RLS on and no user grants; every `admin_*` function must check `site_admins` itself
+  (`assert_site_admin()` for writes, `is_site_admin()` for reads) and `assert_site_admin` must stay closed to users; only
+  `report_board_post` and `am_i_site_admin` are meant for ordinary members; staff accounts can't be disabled; a disabled
+  account must be refused by `assert_can_take_part` (NL001) AND banned in Supabase Auth (service-role key only, in
+  `admin-actions.ts`); `admin_get_account` must never return an email; the pages 404 for non-admins and the Server Actions
+  re-check; reports/admin events log the admin as actor, never the target, note or text. Admins DO see who is behind an
+  alias on a reported post (stated to users in the board forms). IP tracking/blocking is NOT built yet.
 - The privacy promises: `people.is_job_seeking`, `people.open_to_matches`,
   `company_reviews.reviewer_id` (and what reviewer metadata other columns/RPCs reveal that could
   re-identify a reviewer by joining with other readable tables such as `work_experiences`),

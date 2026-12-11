@@ -77,6 +77,23 @@ export const SECURITY_EVENT_TYPES = {
   "comment.created": "info",
   "comment.deleted": "info",
   "comment.reported": "info",
+  // Happy Hour board (see "Happy Hour board" in CLAUDE.md). The actor is logged; the details
+  // are only `anonymous` (true/false) and the category slug, NEVER a title, text, alias, thread or
+  // post id. "Archived" = hidden from other users but kept in the database.
+  "board.thread_created": "info",
+  "board.post_created": "info",
+  "board.post_archived": "info",
+  // A user reported a board post (details: the reason word only, never the post, its text or author).
+  "board.post_reported": "info",
+  // Admin panel (see "Admin panel" in CLAUDE.md). The ADMIN is the actor. Details are fixed words
+  // and counts (the action taken), never post text, notes or reasons; `subject` is empty because a
+  // target id would identify one person's account in the log.
+  "admin.reports_resolved": "info",
+  "admin.account_disabled": "info",
+  "admin.account_enabled": "info",
+  // A moderation email (post removed / account disabled) was handed to Resend. Details: `kind` and
+  // `rerouted` only, never the address, the text or who it was about.
+  "moderation.email_sent": "info",
   // A call to an outside service (FEC, CNBC, Unsplash, JobYap, Claude) failed.
   "external.failed": "warn",
   // An unexpected server error (reported by src/instrumentation.ts).
@@ -233,7 +250,7 @@ export function formatLogLine(record: SecurityEventRecord): string {
 // private parts. Keys look like "fec-requests" (shared), "unsplash:<user id>" (per account) or
 // "signin:ip:<ip address>" (sign-in limits). We keep only the first part ("family"), so the
 // log never copies an IP address or email fingerprint out of a key.
-const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload"]);
+const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "board-thread", "board-post", "board-report", "admin-action"]);
 
 // Budget families whose refusals src/app/actions.ts logs ITSELF (as `auth.*_rate_limited`
 // events, with proper fingerprints), so the generic logging in src/lib/api-budget.ts skips
@@ -260,6 +277,7 @@ export function pathOnly(url: string | null | undefined): string | null {
   }
 }
 
-function isUuid(value: string | null | undefined): boolean {
+// Exported so other pure modules (src/lib/board.ts) share this one definition of "is a uuid".
+export function isUuid(value: string | null | undefined): boolean {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
