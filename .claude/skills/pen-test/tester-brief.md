@@ -275,6 +275,9 @@ an IDOR).
     `access.denied` (`subject: cron.job_match_digest`). Do NOT supply a real secret or trigger a real send. Read the
     code to confirm only the allowlist in `job-digest.ts` can receive mail (it is checked twice in `job-digest-run.ts`),
     that the once-a-day claim table `job_digest_sends` is closed to every user role, and that responses hold counts only.
+14b. **Wikipedia cache (migration 0036).** `company_external_info` and `claim_company_info()` must be closed to anon,
+    people and companies (no select/insert/update/delete, no execute): try each with a throw-away account. Read
+    `wikipedia.ts` to confirm only a company name goes out and the stored link must equal the one built from the title.
 15. **Denial of service (analysis only).** Unbounded queries/pagination, huge request bodies vs. the 3 MB cap,
     regex catastrophic backtracking in `match.ts`/`tracer.ts`/`cnbc.ts`/`fec.ts` parsers (benchmark a single
     pathological input locally in a scratch script), missing rate limits on auth/search. Do not run

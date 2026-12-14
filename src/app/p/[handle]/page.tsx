@@ -5,6 +5,7 @@ import { getIndustryImage } from "@/lib/unsplash";
 import IndustryBanner from "../../_components/IndustryBanner";
 import Avatar from "../../_components/Avatar";
 import CompanyStock from "../../_components/CompanyStock";
+import CompanyWikipedia from "../../_components/CompanyWikipedia";
 import CompanyReviews from "../../_components/CompanyReviews";
 import CompanyScore from "../../_components/CompanyScore";
 import WatchButton from "../../_components/WatchButton";
@@ -78,6 +79,11 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             The card streams in on its own (it has a Suspense boundary inside), so a
             slow CNBC scrape never holds up the rest of this page. */}
         <CompanyStock ticker={c?.stock_ticker ?? null} companyName={c?.name ?? account.display_name} />
+        {/* A short Wikipedia summary (fetched at most once a day). */}
+        <CompanyWikipedia
+          companyId={account.id}
+          company={{ name: c?.name ?? account.display_name, website: c?.website ?? null, ticker: c?.stock_ticker ?? null }}
+        />
         {/* Average ratings + the most recent anonymous reviews, and a "Write a review" button for people. */}
         <CompanyReviews
           companyId={account.id}

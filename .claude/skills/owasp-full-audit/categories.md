@@ -290,7 +290,8 @@ Check in this app:
   of anything user- or third-party-controlled, `eval`-like parsing, prototype pollution (`Object.assign`,
   spreads of parsed input, `__proto__`).
 - Trust in cached data: rows in `job_postings`, `company_stock_snapshots`, `company_political_snapshots`,
-  `state_giving_summaries` come from external sources and are later rendered/used for decisions
+  `state_giving_summaries`, `company_external_info` (Wikipedia, migration 0036; its stored link is re-checked on read by
+  `readStoredWikipedia`) come from external sources and are later rendered/used for decisions
   (company score, matching): validated on read? Can one user influence what is cached for everyone?
 - Client-supplied data trusted for integrity: hidden form fields, ids, ratings, prices-like values,
   `company_id` linking, `work_experience_id`; server-side revalidation of everything the DB constraints don't cover.
