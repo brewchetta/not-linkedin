@@ -197,7 +197,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
     );
   }
 
-  const [{ data: p }, { data: seeking }, { data: openToMatches }, { data: experiences }, { data: skills }, { data: prefs }, { data: resume }, { data: schools }] =
+  const [{ data: p }, { data: seeking }, { data: openToMatches }, { data: emailPrefs }, { data: experiences }, { data: skills }, { data: prefs }, { data: resume }, { data: schools }] =
     await Promise.all([
       supabase
         .from("people")
@@ -206,6 +206,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         .single(),
       supabase.rpc("get_my_job_seeking"), // owner-only
       supabase.rpc("get_my_open_to_matches"), // owner-only
+      supabase.rpc("get_my_email_preferences"), // owner-only (migration 0035)
       supabase
         .from("work_experiences")
         .select("id, company_name, title, start_date, end_date")
@@ -319,6 +320,18 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
             Off unless you turn it on. Companies that post a job can then see your name, photo, headline and skills
             if you rank among their top matches. This is separate from job seeking above, which stays private.
           </small>
+        </p>
+        <p>
+          <label>
+            <input
+              type="checkbox"
+              name="email_daily_digest"
+              defaultChecked={(emailPrefs as { topic: string; subscribed: boolean }[] | null)?.some((r) => r.topic === "daily_digest" && r.subscribed) ?? false}
+            />{" "}
+            Email me my daily job matches
+          </label>
+          <br />
+          <small>Off unless you turn it on. Every email has an unsubscribe link.</small>
         </p>
         <button type="submit">Save</button>
       </form>

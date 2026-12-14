@@ -37,6 +37,7 @@ import { digestDay, digestSubject, isAllowedDigestRecipient, pickDigestJobs, typ
 import { claimDigest, releaseDigest, type DigestClaim, type DigestClaimStore } from "@/lib/job-digest-claim";
 import { buildJobDigestEmail, type DigestJob } from "@/lib/job-digest-email";
 import { sendResendEmail } from "@/lib/email-send";
+import { buildUnsubscribeLinks, cleanPostalAddress, unsubscribeHeaders } from "@/lib/unsubscribe";
 import {
   PENDING_SECTION_SOURCES,
   discussedStoriesSection,
@@ -289,7 +290,10 @@ async function loadSections(ctx: SectionContext): Promise<DigestSection[]> {
 export async function runJobMatchDigest(kind: DigestKind = "daily"): Promise<DigestRunResult> {
   const admin = createAdminClient();
   const apiKey = process.env.RESEND_API_KEY;
-  if (!admin || !apiKey) return { status: "not_configured" };
+  // No unsubscribe secret = no way to put a working unsubscribe link in the email, and we never
+  // send these emails without one, so the whole run is "not configured".
+  const unsubscribeSecret = process.env.DIGEST_UNSUBSCRIBE_SECRET;
+  if (!admin || !apiKey || !unsubscribeSecret || unsubscribeSecret.length < 16) return { status: "not_configured" };
 
   const result = { considered: 0, sent: 0, skipped: 0, failed: 0, duplicates: 0 };
   const store = claimStore(admin);
@@ -329,6 +333,26 @@ export async function runJobMatchDigest(kind: DigestKind = "daily"): Promise<Dig
         continue;
       }
 
+      // OPT-IN: send only to people who turned the daily email on (a row in email_preferences
+      // with subscribed = true; no row = not subscribed). This is checked before the claim, so
+      // an unsubscribed person never gets one. If we can't READ the preference we send nothing
+      // (fail closed): emailing someone who opted out is worse than skipping a day.
+      const { data: pref, error: prefError } = await admin
+        .from("email_preferences")
+        .select("subscribed")
+        .eq("account_id", person.id)
+        .eq("topic", "daily_digest")
+        .maybeSingle();
+      if (prefError) {
+        result.failed++;
+        await logSecurityEvent({ type: "external.failed", subject: "supabase.digest_preferences", actorId: person.id, details: { reason: "read_failed" } });
+        continue;
+      }
+      if (pref?.subscribed !== true) {
+        result.skipped++;
+        continue;
+      }
+
       // Claim today's email BEFORE the expensive work. "already" = a duplicate or overlapping
       // run has it (or it was sent today). "error" = we can't tell, so we send nothing: the
       // claim is the only protection against a double email.
@@ -360,18 +384,29 @@ export async function runJobMatchDigest(kind: DigestKind = "daily"): Promise<Dig
         continue;
       }
 
+      // The person's own unsubscribe links (signed, see unsubscribe.ts). Without a valid https
+      // SITE_URL we can't build one, and then we send nothing rather than an email with no way out.
+      const links = buildUnsubscribeLinks(process.env.SITE_URL, unsubscribeSecret, person.id, "daily_digest");
+      if (!links) {
+        result.skipped++;
+        continue;
+      }
       const email = buildJobDigestEmail({
         displayName: account.display_name as string | null,
         jobs,
         // Optional, server-only: the website's public address, for the "See all" button.
         siteUrl: process.env.SITE_URL,
         sections,
+        unsubscribeUrl: links.page,
+        // Set DIGEST_POSTAL_ADDRESS to the real mailing address before opening the email to
+        // anyone beyond the allowlist (US law). Missing -> the line is left out.
+        postalAddress: cleanPostalAddress(process.env.DIGEST_POSTAL_ADDRESS),
       });
       const sent = await sendResendEmail({
         apiKey,
         from: process.env.RESEND_FROM_EMAIL,
         // The test run's subject starts with [TEST] so it can't be mistaken for the real one.
-        email: { to: person.email, ...email, subject: digestSubject(kind, email.subject) },
+        email: { to: person.email, ...email, subject: digestSubject(kind, email.subject), headers: unsubscribeHeaders(links.oneClick) },
       });
       if (sent.ok) {
         keepClaim = true;

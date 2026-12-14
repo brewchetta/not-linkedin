@@ -161,7 +161,7 @@ describe("buildJobDigestEmail", () => {
     const { html, text } = buildJobDigestEmail({ displayName: "Ada", jobs: [job()] });
     for (const part of [html, text]) {
       assert.ok(part.includes("JobYap"));
-      assert.ok(part.includes("early-access list"));
+      assert.ok(part.includes("you turned on the daily job-match email"));
     }
   });
 
@@ -242,5 +242,29 @@ describe("buildJobDigestEmail extra sections", () => {
     }
     assert.ok(email.html.includes("&lt;script&gt;h&lt;/script&gt;"));
     assert.ok(!email.text.includes("javascript:"));
+  });
+});
+
+describe("buildJobDigestEmail unsubscribe footer and postal address", () => {
+  const base = { displayName: "Ada", jobs: [job()] };
+  it("shows the unsubscribe link and the postal address in both versions", () => {
+    const e = buildJobDigestEmail({ ...base, unsubscribeUrl: "https://site.example/unsubscribe?u=1&k=daily_digest", postalAddress: "  Acme, 1 Main St, Denver, CO 80202  " });
+    assert.ok(e.html.includes('href="https://site.example/unsubscribe?u=1&amp;k=daily_digest"'), "escaped in the attribute");
+    assert.ok(e.html.includes(">Unsubscribe</a>"));
+    assert.ok(e.html.includes("Acme, 1 Main St, Denver, CO 80202"));
+    assert.ok(e.text.includes("Unsubscribe: https://site.example/unsubscribe?u=1&k=daily_digest"));
+    assert.ok(e.text.includes("\nAcme, 1 Main St, Denver, CO 80202\n"), "trimmed");
+  });
+  it("leaves both out when not given, blank, or not https", () => {
+    for (const extra of [{}, { unsubscribeUrl: null, postalAddress: "  " }, { unsubscribeUrl: "http://site.example/u" }, { unsubscribeUrl: "javascript:x" }]) {
+      const e = buildJobDigestEmail({ ...base, ...extra });
+      assert.ok(!e.html.includes("Unsubscribe</a>"), JSON.stringify(extra));
+      assert.ok(!e.text.includes("Unsubscribe:"), JSON.stringify(extra));
+    }
+  });
+  it("escapes a hostile postal address", () => {
+    const e = buildJobDigestEmail({ ...base, postalAddress: "<script>x</script>" });
+    assert.ok(!e.html.includes("<script>x"));
+    assert.ok(e.html.includes("&lt;script&gt;x&lt;/script&gt;"));
   });
 });

@@ -225,6 +225,11 @@ export type DigestEmailInput = {
   // Extra sections shown under the job cards (job-digest-sections.ts). Optional; empty ones are
   // simply not drawn. An email needs at least one job OR one section.
   sections?: DigestSection[];
+  // The one-click "stop these emails" page (unsubscribe.ts) and the sender's postal address
+  // (CAN-SPAM requires both in marketing email). Optional here so the builder stays easy to test;
+  // the run refuses to send without a working unsubscribe link.
+  unsubscribeUrl?: string | null;
+  postalAddress?: string | null;
 };
 
 export function buildJobDigestEmail(input: DigestEmailInput): { subject: string; html: string; text: string } {
@@ -244,6 +249,9 @@ export function buildJobDigestEmail(input: DigestEmailInput): { subject: string;
     ? `${DIGEST_SUBJECT_PREFIX}: ${count} ${count === 1 ? "pick" : "picks"}, best ${best}%`
     : `${DIGEST_UPDATES_SUBJECT_PREFIX}: ${sectionItems} ${sectionItems === 1 ? "item" : "items"}`;
 
+  // Same rule as every link: https only, and it is escaped where it is printed.
+  const unsubscribeUrl = safeHttpsUrl(input.unsubscribeUrl);
+  const postalAddress = (input.postalAddress ?? "").trim() || null;
   const site = safeHttpsUrl(input.siteUrl);
   const matchesUrl = site ? new URL("/matches", site).href : null;
 
@@ -281,7 +289,11 @@ export function buildJobDigestEmail(input: DigestEmailInput): { subject: string;
     `<tr><td style="border-top:2px solid ${BONE};padding:18px 4px 0 4px;font-family:${MONO};font-size:11px;line-height:18px;letter-spacing:1px;color:${MUTED};">` +
     `Job data from <a href="https://jobyap.com" style="color:${BONE};">JobYap</a>. Scores come from the skills on your NotLinkedIn profile ` +
     `and are a rough guide, not a verdict.<br>` +
-    `You are getting this because your NotLinkedIn account is on the early-access list for match emails.` +
+    `You are getting this because you turned on the daily job-match email in your NotLinkedIn profile.` +
+    (unsubscribeUrl
+      ? `<br><a href="${escapeHtml(unsubscribeUrl)}" style="color:${BONE};font-weight:bold;">Unsubscribe</a> from these emails in one click.`
+      : "") +
+    (postalAddress ? `<br>${escapeHtml(postalAddress)}` : "") +
     `</td></tr>` +
     `</table></td></tr></table></body></html>`;
 
@@ -303,7 +315,9 @@ export function buildJobDigestEmail(input: DigestEmailInput): { subject: string;
   for (const section of sections) lines.push(...sectionText(section));
   if (hasJobs && matchesUrl) lines.push(`See all your matches: ${matchesUrl}`, ``);
   lines.push(`Job data from JobYap (https://jobyap.com). Scores are a rough guide, not a verdict.`);
-  lines.push(`You are getting this because your NotLinkedIn account is on the early-access list for match emails.`);
+  lines.push(`You are getting this because you turned on the daily job-match email in your NotLinkedIn profile.`);
+  if (unsubscribeUrl) lines.push(`Unsubscribe: ${unsubscribeUrl}`);
+  if (postalAddress) lines.push(postalAddress);
 
   return { subject, html, text: lines.join("\n") + "\n" };
 }

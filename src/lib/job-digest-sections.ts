@@ -210,4 +210,12 @@ export const PENDING_SECTION_SOURCES: readonly { id: string; waitsFor: string }[
     id: "signup_confirmations",
     waitsFor: "workshop and volunteer sign-up (session 'signup'): the person's own sign-ups for the coming days",
   },
+  {
+    id: "signup_event_reminders",
+    waitsFor: "workshop sign-up (session 'signup'): a reminder before an event the person signed up for",
+  },
+  {
+    id: "volunteer_shift_reminders",
+    waitsFor: "volunteer sign-up (session 'signup'): reminders for the person's own upcoming shifts",
+  },
 ];

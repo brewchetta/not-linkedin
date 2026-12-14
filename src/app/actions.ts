@@ -419,6 +419,9 @@ export async function savePersonProfile(formData: FormData) {
   // SEPARATE checkbox from job seeking, off unless the person ticks it, and it is
   // written through its own owner-only function (migration 0006), like the line above.
   await supabase.rpc("set_my_open_to_matches", { opt_in: formData.get("open_to_matches") === "on" });
+  // Opt-in to the daily job-match email (migration 0035). Written through the owner-only function;
+  // the unsubscribe link in the email writes the same row with the opposite value.
+  await supabase.rpc("set_my_email_preference", { p_topic: "daily_digest", p_subscribed: formData.get("email_daily_digest") === "on" });
   revalidatePath("/profile/edit");
   if (photoLimited) {
     redirect(

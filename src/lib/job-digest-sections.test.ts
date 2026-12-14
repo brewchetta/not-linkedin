@@ -203,7 +203,7 @@ describe("discussedStoriesSection", () => {
 describe("PENDING_SECTION_SOURCES", () => {
   it("lists each waiting section once, with a reason, and none that is already built", () => {
     const ids = PENDING_SECTION_SOURCES.map((p) => p.id);
-    assert.deepEqual(ids, ["calendar_reminders", "signup_confirmations"]);
+    assert.deepEqual(ids, ["calendar_reminders", "signup_confirmations", "signup_event_reminders", "volunteer_shift_reminders"]);
     assert.equal(new Set(ids).size, ids.length);
     for (const p of PENDING_SECTION_SOURCES) assert.ok(p.waitsFor.length > 10);
     assert.ok(!ids.includes(WATCHED_LISTINGS_ID) && !ids.includes(DISCUSSED_STORIES_ID));
