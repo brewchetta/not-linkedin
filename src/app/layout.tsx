@@ -86,6 +86,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
                 <Link href="/search" className={navLink}>Search</Link>
                 {/* Match program: jobs ranked by how many of your skills they mention. */}
                 <Link href="/matches" className={navLink}>Job matches</Link>
+                {/* Companies you watch, ranked by their most recent job posting, with a private note on each. */}
+                <Link href="/watchlist" className={navLink}>Watchlist</Link>
                 {/* Happy Hour: the community board (threads in categories, plus a thread per news story). */}
                 <Link href="/happy-hour" className={navLink}>Happy Hour</Link>
                 {/* Employers only: candidates the screening assistant has flagged. */}

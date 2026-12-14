@@ -193,6 +193,8 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
     assert.deepEqual(own(perAccountBudget.boardPost), [30, 3600]); // Happy Hour posts (replies) per hour
     assert.deepEqual(own(perAccountBudget.boardReport), [10, 3600]); // reports on board posts per hour
     assert.deepEqual(own(perAccountBudget.adminAction), [120, 3600]); // admin panel actions per hour, per admin
+    assert.deepEqual(own(perAccountBudget.watchChange), [60, 3600]); // watch / stop watching per hour
+    assert.deepEqual(own(perAccountBudget.watchNote), [60, 3600]); // watchlist notes saved per hour
     assert.deepEqual(own(perAccountBudget.resumeImport), [5, 3600]); // resume imports (a Claude call each) per hour
   });
 

@@ -102,6 +102,11 @@ export const perAccountBudget = {
   // Resume imports by one person (see "Resume import" in CLAUDE.md). Each one sends the PDF to Anthropic, so
   // keep it small: a person might retry a couple of times after unticking a category, not much more.
   resumeImport: (id: string): BudgetSpec => ({ key: `resume-import:${id}`, limit: 5, windowSeconds: HOUR }),
+  // Company watchlist (see "Company watchlist" in CLAUDE.md). Nothing outside is called; these only slow a
+  // script that adds and removes companies or rewrites notes in a loop. A person rarely makes more than a
+  // few changes an hour.
+  watchChange: (id: string): BudgetSpec => ({ key: `watch-change:${id}`, limit: 60, windowSeconds: HOUR }),
+  watchNote: (id: string): BudgetSpec => ({ key: `watch-note:${id}`, limit: 60, windowSeconds: HOUR }),
   // How many times a COMPANY may change the settings that trigger outside requests (stock
   // ticker, industry) per day. Saving the profile WITHOUT changing them is free.
   companySettings: (id: string): BudgetSpec => ({ key: `company-settings:${id}`, limit: 5, windowSeconds: DAY }),

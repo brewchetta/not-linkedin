@@ -7,12 +7,14 @@ import Avatar from "../../_components/Avatar";
 import CompanyStock from "../../_components/CompanyStock";
 import CompanyReviews from "../../_components/CompanyReviews";
 import CompanyScore from "../../_components/CompanyScore";
+import WatchButton from "../../_components/WatchButton";
 import { describeStudy, describeYears } from "@/lib/education";
 
 export default async function ProfilePage({ params, searchParams }: PageProps<"/p/[handle]">) {
   const { handle } = await params;
   // `reviewed` is added to the URL by the review form's Server Action after a save.
-  const { reviewed } = await searchParams;
+  // `error` / `notice` are fixed codes set by the watchlist Server Actions (see WatchButton).
+  const { reviewed, error, notice } = await searchParams;
   const supabase = await createClient();
 
   const { data: account } = await supabase
@@ -51,6 +53,13 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             <div>
               <h1 className="m-0 text-[clamp(3rem,9vw,7rem)]">{c?.name ?? account.display_name}</h1>
               <p className="label-mono m-0 mt-3 text-acid">Company / @{account.handle}</p>
+              {/* Watch / Stop watching (only for a signed-in account that isn't this company). */}
+              <WatchButton
+                companyId={account.id}
+                companyHandle={account.handle}
+                error={typeof error === "string" ? error : undefined}
+                notice={typeof notice === "string" ? notice : undefined}
+              />
             </div>
           </div>
         </IndustryBanner>
