@@ -3,8 +3,21 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { clampPage, pageRange, parsePage, searchHref, totalPages } from "@/lib/pagination";
 import { safeSearchTerm } from "@/lib/search-terms";
+import {
+  buildSearchFilter,
+  INDUSTRY_ORDER_COLUMN,
+  INDUSTRY_ORDER_OPTIONS,
+  MAX_INDUSTRY_MATCHES,
+} from "@/lib/search-filter";
 import { canSearchPeople, effectiveSearchType } from "@/lib/search-scope";
 import Avatar from "../_components/Avatar";
+
+// The embedded `companies` row comes back as an object (or null for people). Take the industry text
+// out of it defensively, since a blank industry is stored as null or an empty string.
+function industryOf(company: unknown): string {
+  const value = (company as { industry?: string | null } | null)?.industry;
+  return typeof value === "string" ? value.trim() : "";
+}
 
 export default async function SearchPage({ searchParams }: PageProps<"/search">) {
   const sp = await searchParams;
@@ -32,16 +45,46 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   // filter syntax / LIKE patterns stripped out (the same rule the chatbot's look-up tools use, see
   // src/lib/search-terms.ts).
   const safe = q ? safeSearchTerm(q) : "";
-  const textFilter = `display_name.ilike.%${safe}%,handle.ilike.%${safe}%`;
+
+  // Industry and job-title search: those texts live in OTHER tables (`companies.industry`,
+  // `work_experiences.title`, `people.headline`) and one `.or()` can't mix tables. So first ask each
+  // table which accounts match the (cleaned) text, then let buildSearchFilter add those ids next to the
+  // name and handle conditions. Skipped when there is no text. All three run on the user's own session
+  // (signed-in users may read them: they are public profile data; we never select `is_job_seeking`).
+  // Job titles count past jobs too, because profiles show them. Titles are only looked up when people
+  // can be searched (a person's search is companies only), and the lists are capped at the same size.
+  let extraIds: string[] = [];
+  if (safe) {
+    const pattern = `%${safe}%`;
+    const [industry, titles, headlines] = await Promise.all([
+      supabase.from("companies").select("account_id").ilike("industry", pattern).limit(MAX_INDUSTRY_MATCHES),
+      peopleAllowed && type !== "company"
+        ? supabase.from("work_experiences").select("person_id").ilike("title", pattern).limit(MAX_INDUSTRY_MATCHES)
+        : null,
+      peopleAllowed && type !== "company"
+        ? supabase.from("people").select("account_id").ilike("headline", pattern).limit(MAX_INDUSTRY_MATCHES)
+        : null,
+    ]);
+    extraIds = [
+      ...(industry.data ?? []).map((c) => c.account_id as string),
+      ...(titles?.data ?? []).map((w) => w.person_id as string),
+      ...(headlines?.data ?? []).map((p) => p.account_id as string),
+    ];
+  }
+  const textFilter = buildSearchFilter(safe, extraIds);
 
   // Only one page of rows is fetched (`.range`), never the whole table. `count: "exact"` also asks
   // the database how many rows match in total, which is what "Page 2 of 5" needs.
   // Ordering by handle after the name makes the order stable: two people with the same display name
   // would otherwise come back in any order and could appear on two pages, or on neither.
+  // The FIRST sort key is the company's industry, A to Z, with accounts that have none (people, companies
+  // that left it blank) last. `companies(industry)` is the embedded one-to-one row, so selecting it
+  // below is also what lets PostgREST sort by it. Name and handle then order companies within one industry.
   const { from, to } = pageRange(requestedPage);
   let query = supabase
     .from("accounts")
-    .select("handle, display_name, account_type, avatar_url", { count: "exact" })
+    .select("handle, display_name, account_type, avatar_url, companies(industry)", { count: "exact" })
+    .order(INDUSTRY_ORDER_COLUMN, INDUSTRY_ORDER_OPTIONS)
     .order("display_name")
     .order("handle")
     .range(from, to);
@@ -74,13 +117,13 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
           placeholder and options already say what each control is, but screen readers still need them. */}
       <form className="mb-12 flex flex-wrap items-center gap-4">
         <label htmlFor="search-q" className="sr-only">
-          {peopleAllowed ? "Search people and companies" : "Search companies"}
+          Search by name, industry, or job title
         </label>
         <input
           id="search-q"
           name="q"
           defaultValue={q}
-          placeholder={peopleAllowed ? "Search people and companies" : "Search companies"}
+          placeholder="Search by name, industry, or job title"
           className="min-w-64 flex-1"
         />
         {/* Only companies get the "who" filter. A person's search is always companies, so there is nothing
@@ -103,20 +146,34 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
       </form>
       {/* One row per result: photo, big name, and a tag saying person or company. Hovering a row
           lifts it and shows a hard yellow shadow, like the job cards on /matches. */}
+      {/* Equal-size cards: grid items already stretch to the tallest one in their row, and the <li> is a
+          flex box whose link is `w-full` and fills it, so both cards in a row are the same height and width.
+          `min-h-36` also gives every card the same minimum height across rows. */}
       <ul className="m-0 grid list-none gap-6 p-0 sm:grid-cols-2">
         {results?.map((r) => (
-          <li key={r.handle}>
+          <li key={r.handle} className="flex">
             <Link
               href={`/p/${r.handle}`}
-              className="flex items-center gap-4 border-4 border-bone bg-ink p-4 text-bone no-underline transition hover:-translate-x-1 hover:-translate-y-1 hover:text-bone hover:shadow-[8px_8px_0_var(--color-acid)]"
+              className="flex min-h-36 w-full items-stretch gap-4 border-4 border-bone bg-ink p-4 text-bone no-underline transition hover:-translate-x-1 hover:-translate-y-1 hover:text-bone hover:shadow-[8px_8px_0_var(--color-acid)]"
             >
-              <Avatar url={r.avatar_url} name={r.display_name} size="md" />
-              <span className="min-w-0">
+              {/* The photo box is as tall as the text beside it (`self-stretch`) and square (`aspect-square`
+                  makes its width follow that height). The photo itself is absolutely positioned to fill
+                  the box, so it adds nothing to the card's height: the text decides the height. */}
+              <span className="relative aspect-square shrink-0 self-stretch">
+                <Avatar url={r.avatar_url} name={r.display_name} size="fill" />
+              </span>
+              <span className="min-w-0 self-center">
                 <span className="block truncate font-display text-3xl uppercase leading-none">{r.display_name}</span>
                 <span className="mt-2 flex flex-wrap items-center gap-2">
                   <span className="tag">{r.account_type}</span>
                   <span className="label-mono text-muted">@{r.handle}</span>
                 </span>
+                {/* Companies show their industry (the thing the list is sorted by) on its own line, under
+                    the tag and handle. `block` puts it on a new line; `truncate` keeps one long industry
+                    from stretching the card. */}
+                {industryOf(r.companies) && (
+                  <span className="label-mono mt-2 block truncate text-muted">{industryOf(r.companies)}</span>
+                )}
               </span>
             </Link>
           </li>

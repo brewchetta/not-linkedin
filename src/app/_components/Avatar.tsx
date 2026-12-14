@@ -12,18 +12,25 @@
 const SIZES = {
   sm: "h-8 w-8 text-lg",
   md: "h-14 w-14 text-3xl",
+  // `card`: the search result cards, about 10% bigger than md (56px -> 62px).
+  card: "h-[62px] w-[62px] text-3xl",
+  // `fill`: take the whole size of the parent box (which must be `relative` and sets the size itself).
+  // Used by the search cards so the photo is as tall as the text beside it.
+  fill: "absolute inset-0 h-full w-full text-5xl",
   lg: "h-28 w-28 text-6xl",
 } as const;
 
 // The pixel size to tell the browser, matching the classes above. Giving <img> real
 // width/height stops the page from jumping around while the picture loads.
-const PIXELS = { sm: 32, md: 56, lg: 112 } as const;
+const PIXELS = { sm: 32, md: 56, card: 62, fill: 120, lg: 112 } as const;
 
 // Only the big avatar gets the hard shadow and tilt (it's the one that is a "poster" on a
 // profile); in the nav and in lists a shadow would just be clutter.
 const EXTRAS = {
   sm: "",
   md: "",
+  card: "",
+  fill: "",
   lg: "-rotate-3 shadow-[6px_6px_0_var(--color-signal)]",
 } as const;
 
