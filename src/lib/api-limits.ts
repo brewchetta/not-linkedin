@@ -107,6 +107,11 @@ export const perAccountBudget = {
   // few changes an hour.
   watchChange: (id: string): BudgetSpec => ({ key: `watch-change:${id}`, limit: 60, windowSeconds: HOUR }),
   watchNote: (id: string): BudgetSpec => ({ key: `watch-note:${id}`, limit: 60, windowSeconds: HOUR }),
+  // Event signups (migration 0033, see "Event signups" in CLAUDE.md). Nothing outside is called; these stop a
+  // script from signing up and cancelling in a loop (grabbing and freeing seats). A real person rarely
+  // touches more than a handful of events an hour. Organizer open/close switches get their own, lower limit.
+  signupChange: (id: string): BudgetSpec => ({ key: `signup-change:${id}`, limit: 60, windowSeconds: HOUR }),
+  signupOrganizer: (id: string): BudgetSpec => ({ key: `signup-organizer:${id}`, limit: 30, windowSeconds: HOUR }),
   // How many times a COMPANY may change the settings that trigger outside requests (stock
   // ticker, industry) per day. Saving the profile WITHOUT changing them is free.
   companySettings: (id: string): BudgetSpec => ({ key: `company-settings:${id}`, limit: 5, windowSeconds: DAY }),
