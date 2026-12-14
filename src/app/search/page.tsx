@@ -3,17 +3,29 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { clampPage, pageRange, parsePage, searchHref, totalPages } from "@/lib/pagination";
 import { safeSearchTerm } from "@/lib/search-terms";
+import { canSearchPeople, effectiveSearchType } from "@/lib/search-scope";
 import Avatar from "../_components/Avatar";
 
 export default async function SearchPage({ searchParams }: PageProps<"/search">) {
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
-  const type = sp.type === "person" || sp.type === "company" ? sp.type : "";
+  // What the address bar asked for. It is only a REQUEST: who may search for what is decided below.
+  const requestedType = sp.type === "person" || sp.type === "company" ? sp.type : "";
 
   // Which page of results? `?page=2` in the address bar; anything odd means page 1 (see pagination.ts).
   const requestedPage = parsePage(sp.page);
 
   const supabase = await createClient();
+
+  // Who is searching? A person may only search for companies; a company may search for people or companies
+  // (see src/lib/search-scope.ts). The signed-out proxy redirect already keeps visitors out; this check
+  // makes the page safe on its own too.
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) redirect("/login");
+  const { data: me } = await supabase.from("accounts").select("account_type").eq("id", auth.user.id).maybeSingle();
+  const peopleAllowed = canSearchPeople(me?.account_type);
+  // The filter really used, even if a person types `?type=person` or leaves `type` out by hand.
+  const type = effectiveSearchType(me?.account_type, requestedType);
 
   // The text filter, built once because two queries below need it (the page of results and, if the
   // page number is too high, a count). `safe` has the characters that mean something in PostgREST
@@ -55,24 +67,36 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
 
   return (
     <>
-      <p className="label-mono mb-3 text-acid">Find your people</p>
+      <p className="label-mono mb-3 text-acid">{peopleAllowed ? "Find your people" : "Find your next crew"}</p>
       <h1>Search</h1>
       {/* A plain GET form (no JavaScript): the text and filter go into the URL as ?q=...&type=...
           and this page reads them back above. The labels are visually hidden (`sr-only`) because the
           placeholder and options already say what each control is, but screen readers still need them. */}
       <form className="mb-12 flex flex-wrap items-center gap-4">
         <label htmlFor="search-q" className="sr-only">
-          Search people and companies
+          {peopleAllowed ? "Search people and companies" : "Search companies"}
         </label>
-        <input id="search-q" name="q" defaultValue={q} placeholder="Search people and companies" className="min-w-64 flex-1" />
-        <label htmlFor="search-type" className="sr-only">
-          Show
-        </label>
-        <select id="search-type" name="type" defaultValue={type}>
-          <option value="">Everyone</option>
-          <option value="person">People</option>
-          <option value="company">Companies</option>
-        </select>
+        <input
+          id="search-q"
+          name="q"
+          defaultValue={q}
+          placeholder={peopleAllowed ? "Search people and companies" : "Search companies"}
+          className="min-w-64 flex-1"
+        />
+        {/* Only companies get the "who" filter. A person's search is always companies, so there is nothing
+            to choose and no `type` field is sent (the server ignores one anyway). */}
+        {peopleAllowed && (
+          <>
+            <label htmlFor="search-type" className="sr-only">
+              Show
+            </label>
+            <select id="search-type" name="type" defaultValue={type}>
+              <option value="">Everyone</option>
+              <option value="person">People</option>
+              <option value="company">Companies</option>
+            </select>
+          </>
+        )}
         <button type="submit" className="btn-punk [--shadow:var(--color-signal)]">
           Search
         </button>
