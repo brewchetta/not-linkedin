@@ -19,6 +19,9 @@ export default async function HappyHourPage() {
         The community board. Pick a category to read what people are talking about, start a thread, or join one. You can post under your
         own name or, if you are a person, under a random alias.
       </p>
+      <p className="max-w-2xl">
+        <Link href="/happy-hour/calendar" className="btn-punk">Community calendar</Link>
+      </p>
       <p className="max-w-2xl text-sm text-muted">
         If you archive a post, other people can no longer see it, but we keep a copy.
       </p>

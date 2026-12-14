@@ -97,6 +97,10 @@ export const perAccountBudget = {
   boardPost: (id: string): BudgetSpec => ({ key: `board-post:${id}`, limit: 30, windowSeconds: HOUR }),
   // Reports on board posts (migration 0028): enough for real use, too few to flood the admins' queue.
   boardReport: (id: string): BudgetSpec => ({ key: `board-report:${id}`, limit: 10, windowSeconds: HOUR }),
+  // Community calendar (migration 0032). Creating an event also makes a board thread, so the cap is
+  // as tight as for threads. Reminder switches are cheap but must not be hammered.
+  eventCreate: (id: string): BudgetSpec => ({ key: `event-create:${id}`, limit: 6, windowSeconds: HOUR }),
+  eventReminder: (id: string): BudgetSpec => ({ key: `event-reminder:${id}`, limit: 60, windowSeconds: HOUR }),
   // Admin panel actions per admin (resolve, disable, enable). Generous: a busy moderation hour.
   adminAction: (id: string): BudgetSpec => ({ key: `admin-action:${id}`, limit: 120, windowSeconds: HOUR }),
   // Resume imports by one person (see "Resume import" in CLAUDE.md). Each one sends the PDF to Anthropic, so

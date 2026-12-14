@@ -24,7 +24,9 @@ import {
   type PostRow,
   type ThreadHeader,
 } from "@/lib/board";
+import { calendarErrorMessage, calendarNoticeMessage, type CalendarEvent } from "@/lib/calendar";
 import { clampPage, pageRange, parsePage, totalPages } from "@/lib/pagination";
+import EventBox from "../../../_components/EventBox";
 import BoardComposer from "../../../_components/BoardComposer";
 import BoardStoryCard, { companiesForTicker } from "../../../_components/BoardStoryCard";
 import { archiveBoardPost, replyToThread, reportBoardPost } from "../../../board-actions";
@@ -72,6 +74,15 @@ export default async function ThreadPage({ params, searchParams }: PageProps<"/h
   // A problem with a report (e.g. "you already reported that post"), shown at the top.
   const reportError = boardErrorMessage(firstParam(query.report_error));
 
+  // If this thread belongs to a calendar event (migration 0032), show the event's details and its
+  // reminder button above the posts. An ordinary thread simply has no row.
+  const { data: eventData } = await supabase.rpc("get_calendar_events", {
+    p_from: null, p_to: null, p_types: null, p_industry: null, p_skill: null, p_thread_id: threadId,
+  });
+  const calendarEvent = ((eventData ?? []) as CalendarEvent[])[0];
+  const calendarError = calendarErrorMessage(firstParam(query.calendar_error));
+  const calendarNotice = calendarNoticeMessage(firstParam(query.calendar_notice));
+
   return (
     <>
       {/* relative z-10 keeps the links above the heading, in case its big letters ever reach up. */}
@@ -97,6 +108,10 @@ export default async function ThreadPage({ params, searchParams }: PageProps<"/h
           />
         </div>
       )}
+
+      {calendarError && <p role="alert" className="alert-punk">{calendarError}</p>}
+      {calendarNotice && <p role="status" className="tag">{calendarNotice}</p>}
+      {calendarEvent && <EventBox event={calendarEvent} from="thread" />}
 
       {notice && <p role="status" className="tag">{notice}</p>}
       {reportError && <p role="alert" className="alert-punk">{reportError}</p>}

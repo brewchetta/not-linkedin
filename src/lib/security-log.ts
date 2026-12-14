@@ -102,6 +102,9 @@ export const SECURITY_EVENT_TYPES = {
   // The language screen refused a post (migration 0029). Details: the KIND only (thread / post /
   // story_post), never the text, the matched word or its category.
   "board.post_blocked": "info",
+  // Community calendar (migration 0032): actor only, never the title, text or who subscribed.
+  "calendar.event_created": "info",
+  "calendar.event_archived": "info",
   // Admin panel (see "Admin panel" in CLAUDE.md). The ADMIN is the actor. Details are fixed words
   // and counts (the action taken), never post text, notes or reasons; `subject` is empty because a
   // target id would identify one person's account in the log.
@@ -269,7 +272,7 @@ export function formatLogLine(record: SecurityEventRecord): string {
 // private parts. Keys look like "fec-requests" (shared), "unsplash:<user id>" (per account) or
 // "signin:ip:<ip address>" (sign-in limits). We keep only the first part ("family"), so the
 // log never copies an IP address or email fingerprint out of a key.
-const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "resume-import", "board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note"]);
+const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "resume-import", "board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "event-create", "event-reminder"]);
 
 // Budget families whose refusals src/app/actions.ts logs ITSELF (as `auth.*_rate_limited`
 // events, with proper fingerprints), so the generic logging in src/lib/api-budget.ts skips
