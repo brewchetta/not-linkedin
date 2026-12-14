@@ -39,6 +39,7 @@ import {
   type YearMonth,
 } from "@/lib/calendar";
 import { dayHref } from "@/lib/calendar-day";
+import { GOING_TAG, goingFirst } from "@/lib/going";
 import { loadCalendarMonth } from "../calendar-actions";
 
 // How many events one day box lists before saying "+N more" (the full list is under the grid).
@@ -116,7 +117,8 @@ export default function CalendarBoard({
 
   const byDay = groupByDay(events);
   const weeks = buildMonthGrid(month);
-  const monthEvents = eventsInMonth(byDay, month);
+  // The list under the grid: events I signed up for first (soonest first), then the rest (soonest first).
+  const monthEvents = goingFirst(eventsInMonth(byDay, month));
   const hasFilters = filters.types.length > 0 || filters.industry !== "" || filters.skill !== "";
   const today = currentMonth(new Date());
 
@@ -174,7 +176,8 @@ export default function CalendarBoard({
           {weeks.map((week, i) => (
             <div key={i} role="row" className="grid grid-cols-7">
               {week.map((cell) => {
-                const dayEvents = byDay[cell.key] ?? [];
+                // Inside a day box my own events come first, so the "+N more" cut never hides them.
+                const dayEvents = goingFirst(byDay[cell.key] ?? []);
                 return (
                   <div key={cell.key} role="cell" className={`min-h-28 border border-bone/30 p-1.5 ${cell.inMonth ? "" : "opacity-50"}`}>
                     {/* The date opens that day's full list (the day view). aria-label says which day. */}
@@ -185,11 +188,17 @@ export default function CalendarBoard({
                     </p>
                     <ul className="m-0 mt-1 list-none space-y-1 p-0">
                       {dayEvents.slice(0, EVENTS_PER_DAY_BOX).map((e) => (
-                        <li key={e.event_id} className="m-0 text-xs leading-tight">
-                          <Link href={threadHref(e.thread_id)} className="break-words">
+                        // An event I signed up for: a yellow block with ink text (the site's rule for yellow), the words
+                        // "You're going" and a thick left edge, so it is obvious without relying on colour.
+                        <li
+                          key={e.event_id}
+                          className={`m-0 text-xs leading-tight ${e.i_am_going ? "on-light border-l-4 border-ink bg-acid p-1 text-ink" : ""}`}
+                        >
+                          {e.i_am_going && <span className="block font-mono font-bold uppercase">{GOING_TAG}</span>}
+                          <Link href={threadHref(e.thread_id)} className={`break-words ${e.i_am_going ? "text-ink hover:text-ink" : ""}`}>
                             <span className="font-mono">{formatTime(e.starts_at)}</span> {e.title}
                           </Link>
-                          <span className="block text-muted">{typeLabel(e.event_type)}</span>
+                          <span className={`block ${e.i_am_going ? "text-ink" : "text-muted"}`}>{typeLabel(e.event_type)}</span>
                         </li>
                       ))}
                       {dayEvents.length > EVENTS_PER_DAY_BOX && (
@@ -211,9 +220,10 @@ export default function CalendarBoard({
         ) : (
           <ul className="m-0 list-none space-y-4 p-0">
             {monthEvents.map((e) => (
-              <li key={e.event_id} className="panel p-4">
+              <li key={e.event_id} className={`panel p-4 ${e.i_am_going ? "[--shadow:var(--color-signal)]" : ""}`}>
                 <p className="label-mono m-0 text-muted">
-                  <span className="tag mr-2">{typeLabel(e.event_type)}</span>
+                  {e.i_am_going && <span className="tag mr-2">{GOING_TAG}</span>}
+                  <span className={e.i_am_going ? "tag-quiet mr-2 px-1" : "tag mr-2"}>{typeLabel(e.event_type)}</span>
                   {formatEventWhen(e.starts_at, e.ends_at)}
                   {e.i_am_subscribed && <span className="tag-quiet ml-2 px-1">reminder on</span>}
                 </p>

@@ -22,6 +22,7 @@ import {
 import CalendarBoard from "../../_components/CalendarBoard";
 import { saveSkillAlertOptIn } from "../../calendar-actions";
 import { getViewer } from "../shared";
+import { annotateGoing } from "../../signup-data";
 
 export default async function CalendarPage({ searchParams }: PageProps<"/happy-hour/calendar">) {
   const query = await searchParams;
@@ -34,7 +35,8 @@ export default async function CalendarPage({ searchParams }: PageProps<"/happy-h
   // The first month is fetched here on the server (so the page arrives complete); later months are
   // fetched by the client component through the loadCalendarMonth Server Action.
   const { data } = await supabase.rpc("get_calendar_events", calendarQueryArgs(month, filters));
-  const events = (data ?? []) as CalendarEvent[];
+  // One extra query marks the events the viewer signed up for (they rise to the top of each day and the list).
+  const events = await annotateGoing((data ?? []) as CalendarEvent[]);
 
   // The private skill-alert opt-in is for people only (companies have no people row). Read through the owner-only RPC.
   let skillAlerts = false;

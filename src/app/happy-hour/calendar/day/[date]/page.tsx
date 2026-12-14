@@ -23,6 +23,8 @@ import {
   type CalendarEvent,
 } from "@/lib/calendar";
 import { dayHref, dayQueryArgs, dayTitle, durationLabel, eventCountLabel, eventsOnDay, monthOfDay, parseDayParam, shiftDay } from "@/lib/calendar-day";
+import { GOING_TAG, goingFirst } from "@/lib/going";
+import { annotateGoing } from "../../../../signup-data";
 import EventSignup from "../../../../_components/EventSignup";
 import { firstParam, getViewer } from "../../../shared";
 
@@ -39,7 +41,8 @@ export default async function CalendarDayPage({ params, searchParams }: PageProp
   if (!args) notFound();
   const { supabase } = await getViewer();
   const { data } = await supabase.rpc("get_calendar_events", args);
-  const events = eventsOnDay((data ?? []) as CalendarEvent[], key);
+  // Mark my signups (one query), then put them first: my events, then the rest, each soonest first.
+  const events = goingFirst(eventsOnDay(await annotateGoing((data ?? []) as CalendarEvent[]), key));
 
   const month = monthOfDay(key);
   const todayKey = dateKeyInZone(new Date().toISOString());
@@ -76,9 +79,16 @@ export default async function CalendarDayPage({ params, searchParams }: PageProp
           {events.map((e) => {
             const length = durationLabel(e.starts_at, e.ends_at);
             return (
-              <li key={e.event_id} id={`event-${e.event_id}`} className="panel m-0 max-w-3xl space-y-3 p-5">
+              // An event I signed up for gets a red hard shadow (instead of the usual yellow) AND the words
+              // "You're going", so it never relies on colour alone.
+              <li
+                key={e.event_id}
+                id={`event-${e.event_id}`}
+                className={`panel m-0 max-w-3xl space-y-3 p-5 ${e.i_am_going ? "[--shadow:var(--color-signal)]" : ""}`}
+              >
                 <p className="label-mono m-0 text-muted">
-                  <span className="tag mr-2">{typeLabel(e.event_type)}</span>
+                  {e.i_am_going && <span className="tag mr-2">{GOING_TAG}</span>}
+                  <span className={e.i_am_going ? "tag-quiet mr-2 px-1" : "tag mr-2"}>{typeLabel(e.event_type)}</span>
                   {formatEventWhen(e.starts_at, e.ends_at)}
                   {length && ` (${length})`}
                   {e.i_am_subscribed && <span className="tag-quiet ml-2 px-1">reminder on</span>}

@@ -20,6 +20,7 @@ import { createClient } from "@/lib/supabase/server";
 import { takeBudget } from "@/lib/api-budget";
 import { perAccountBudget, type BudgetSpec } from "@/lib/api-limits";
 import { logSecurityEvent } from "@/lib/security-events";
+import { annotateGoing } from "./signup-data";
 import { BOARD_HOME, parseBoardId, threadHref } from "@/lib/board";
 import {
   CALENDAR_HOME,
@@ -195,5 +196,6 @@ export async function loadCalendarMonth(
   });
   const { data, error } = await supabase.rpc("get_calendar_events", calendarQueryArgs(month, filters));
   if (error) return { ok: false };
-  return { ok: true, events: (data ?? []) as CalendarEvent[] };
+  // Mark the viewer's own signups (one query) so the in-place month switch highlights them too.
+  return { ok: true, events: await annotateGoing((data ?? []) as CalendarEvent[]) };
 }

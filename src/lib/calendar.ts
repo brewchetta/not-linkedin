@@ -76,6 +76,9 @@ export type CalendarEvent = {
   organizer_type: string;
   i_am_organizer: boolean;
   i_am_subscribed: boolean;
+  // Set by the pages (not by the database row): true when the VIEWER signed up for this event (migration 0033,
+  // see src/lib/going.ts). Optional because get_calendar_events does not return it.
+  i_am_going?: boolean;
 };
 
 // ---------- Time zone arithmetic ----------
