@@ -1,0 +1,80 @@
+[
+  {
+    "id": "cloudflare-r2",
+    "name": "Cloudflare R2",
+    "category": "storage",
+    "sourceUrl": "https://developers.cloudflare.com/r2/pricing/",
+    "lastVerified": "2026-12-14",
+    "confidence": "high",
+    "plans": [
+      {
+        "id": "standard",
+        "name": "Standard",
+        "tier": "paid",
+        "charges": [
+          { "meter": "obj_storage_gb", "model": "per_unit", "included": 10, "unitPrice": 0.0185 },
+          { "meter": "obj_class_a", "model": "per_unit", "per": 1000000, "included": 1000000, "unitPrice": 4.5 },
+          { "meter": "obj_class_b", "model": "per_unit", "per": 1000000, "included": 10000000, "unitPrice": 0.36 }
+        ],
+        "notes": ["Egress is free.", "Standard storage rises from $0.015 to $0.0185/GB; accounts that started before 2027-01-01 keep $0.015 until 2027-03-15."]
+      }
+    ]
+  },
+  {
+    "id": "vercel-blob",
+    "name": "Vercel Blob",
+    "category": "storage",
+    "sourceUrl": "https://vercel.com/docs/vercel-blob/usage-and-pricing",
+    "lastVerified": "2026-12-14",
+    "confidence": "medium",
+    "plans": [
+      {
+        "id": "hobby",
+        "name": "Hobby",
+        "tier": "free",
+        "commercialUse": false,
+        "caps": [
+          { "meter": "obj_storage_gb", "limit": 1 },
+          { "meter": "obj_class_b", "limit": 10000 },
+          { "meter": "obj_class_a", "limit": 2000 },
+          { "meter": "obj_egress_gb", "limit": 10 }
+        ],
+        "notes": ["Blocked for 30 days if you exceed the allowance."]
+      },
+      {
+        "id": "pro",
+        "name": "Pro",
+        "tier": "paid",
+        "charges": [
+          { "meter": "obj_storage_gb", "model": "per_unit", "unitPrice": 0.023 },
+          { "meter": "obj_class_b", "label": "Simple operations", "model": "per_unit", "per": 1000000, "unitPrice": 0.4 },
+          { "meter": "obj_class_a", "label": "Advanced operations", "model": "per_unit", "per": 1000000, "unitPrice": 5 },
+          { "meter": "obj_egress_gb", "model": "per_unit", "unitPrice": 0.05 }
+        ],
+        "notes": ["Rates are for the iad1 region. Usage draws on your Vercel Pro credit, which is counted under Hosting. Mapping of read/write to simple/advanced operations is approximate."]
+      }
+    ]
+  },
+  {
+    "id": "aws-s3",
+    "name": "Amazon S3",
+    "category": "storage",
+    "sourceUrl": "https://aws.amazon.com/s3/pricing/",
+    "lastVerified": "2026-12-14",
+    "confidence": "low",
+    "plans": [
+      {
+        "id": "standard",
+        "name": "Standard",
+        "tier": "paid",
+        "charges": [
+          { "meter": "obj_storage_gb", "model": "per_unit", "unitPrice": 0.023 },
+          { "meter": "obj_class_a", "model": "per_unit", "per": 1000, "unitPrice": 0.005 },
+          { "meter": "obj_class_b", "model": "per_unit", "per": 1000, "unitPrice": 0.0004 },
+          { "meter": "obj_egress_gb", "model": "per_unit", "included": 100, "unitPrice": 0.09 }
+        ],
+        "notes": ["us-east-1 list prices. The rate table did not load from AWS; figures are from third-party sources and need verifying."]
+      }
+    ]
+  }
+]
