@@ -23,7 +23,7 @@ with new_events (organizer, kind, title, descr, days_ahead, hour, hours_long, pl
    6, 18, 2, 'Paperkite Studio, 410 Mill Street', false, 'Design and branding', array['Figma','Graphic Design'], 12),
   ('5eed0000-0000-4000-8000-000000000052'::uuid, 'workshop', 'Spreadsheet to Dashboard in 90 Minutes',
    'A hands-on session: take a messy spreadsheet, clean it, and turn it into a dashboard you can show your manager. We use free tools only. Exercises provided.',
-   9, 17, 2, NULL, true, 'Data analytics software', array['Excel','Data Analysis','SQL'], 40),
+   10, 17, 2, NULL, true, 'Data analytics software', array['Excel','Data Analysis','SQL'], 40),
   ('5eed0000-0000-4000-8000-000000000048'::uuid, 'workshop', 'Spot the Phish: Email Security Basics',
    'Short, practical workshop on recognizing phishing emails, safe password habits and what to do after a click. No technical background needed. Great for small teams.',
    12, 12, 1, NULL, true, 'Cybersecurity', array['Cybersecurity','Information Security'], NULL),
