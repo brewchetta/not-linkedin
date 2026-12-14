@@ -1,0 +1,95 @@
+[
+  {
+    "id": "resend",
+    "name": "Resend",
+    "category": "email",
+    "sourceUrl": "https://resend.com/pricing",
+    "lastVerified": "2026-12-14",
+    "confidence": "high",
+    "plans": [
+      {
+        "id": "free",
+        "name": "Free",
+        "tier": "free",
+        "caps": [{ "meter": "emails", "limit": 3000 }],
+        "notes": ["3,000 emails per month and a 100 per day cap."]
+      },
+      {
+        "id": "pro",
+        "name": "Pro",
+        "tier": "paid",
+        "base": 20,
+        "charges": [
+          { "meter": "emails", "model": "per_unit", "per": 1000, "included": 50000, "unitPrice": 0.9 }
+        ],
+        "notes": ["50,000 emails included; overage requires pay-as-you-go to be enabled."]
+      },
+      {
+        "id": "scale",
+        "name": "Scale",
+        "tier": "paid",
+        "charges": [
+          {
+            "meter": "emails",
+            "label": "Volume tier",
+            "model": "step",
+            "tiers": [
+              { "upTo": 100000, "flat": 90 },
+              { "upTo": 200000, "flat": 160 },
+              { "upTo": 500000, "flat": 350 },
+              { "upTo": 1000000, "flat": 650 },
+              { "upTo": 1500000, "flat": 825 },
+              { "upTo": 2500000, "flat": 1150 }
+            ]
+          }
+        ],
+        "notes": ["Dedicated IP is an extra $30/mo, recommended above about 3,000 emails per day."]
+      }
+    ]
+  },
+  {
+    "id": "postmark",
+    "name": "Postmark",
+    "category": "email",
+    "sourceUrl": "https://postmarkapp.com/pricing",
+    "lastVerified": "2026-12-14",
+    "confidence": "medium",
+    "plans": [
+      {
+        "id": "free",
+        "name": "Free",
+        "tier": "free",
+        "caps": [{ "meter": "emails", "limit": 100 }]
+      },
+      {
+        "id": "basic",
+        "name": "Basic",
+        "tier": "paid",
+        "base": 15,
+        "charges": [
+          { "meter": "emails", "model": "per_unit", "per": 1000, "included": 10000, "unitPrice": 1.8 }
+        ],
+        "notes": ["Higher volume tiers exist but are not shown on the public page."]
+      }
+    ]
+  },
+  {
+    "id": "aws-ses",
+    "name": "Amazon SES",
+    "category": "email",
+    "sourceUrl": "https://aws.amazon.com/ses/pricing",
+    "lastVerified": "2026-12-14",
+    "confidence": "high",
+    "plans": [
+      {
+        "id": "payg",
+        "name": "Pay as you go",
+        "tier": "paid",
+        "charges": [
+          { "meter": "emails", "model": "per_unit", "per": 1000, "unitPrice": 0.1 }
+        ],
+        "notes": ["Cheapest at volume, but you build your own templates, bounce handling and reputation monitoring. Dedicated IPs are $24.95/mo each."]
+      }
+    ]
+  }
+]

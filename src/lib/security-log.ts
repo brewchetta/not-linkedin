@@ -90,6 +90,9 @@ export const SECURITY_EVENT_TYPES = {
   // The daily job-match email (see "Job-match email" in CLAUDE.md): one event per email sent.
   // Details are counts only (how many jobs), never the address, job text or skills.
   "digest.sent": "info",
+  // Someone turned a kind of email off with the link in the email (see "Digest unsubscribe" in
+  // CLAUDE.md). The actor is the person; details hold only the topic word.
+  "email.unsubscribed": "info",
   // Comments on news stories (see "News comments" in CLAUDE.md). The actor is logged (this log
   // is for admins, who are allowed to know who is behind an alias) but NEVER the comment text,
   // the alias, the story or the comment id. `comment.created` has details.anonymous (true/false).

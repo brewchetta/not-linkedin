@@ -1,0 +1,53 @@
+[
+  {
+    "id": "twilio-sms",
+    "name": "Twilio SMS (US)",
+    "category": "sms",
+    "sourceUrl": "https://www.twilio.com/en-us/sms/pricing/us",
+    "lastVerified": "2026-12-14",
+    "confidence": "high",
+    "plans": [
+      {
+        "id": "local",
+        "name": "Local number",
+        "tier": "paid",
+        "base": 1.15,
+        "charges": [
+          { "meter": "sms_segments", "label": "SMS segments (incl. ~$0.0045 carrier fee)", "model": "per_unit", "unitPrice": 0.0128 }
+        ],
+        "notes": ["$0.0083 per segment plus carrier fees of roughly $0.0035 to $0.005. A2P 10DLC registration fees are not modeled.", "A segment is 160 GSM-7 characters or 70 Unicode characters."]
+      }
+    ]
+  },
+  {
+    "id": "stripe",
+    "name": "Stripe",
+    "category": "payments",
+    "sourceUrl": "https://stripe.com/pricing",
+    "lastVerified": "2026-12-14",
+    "confidence": "medium",
+    "plans": [
+      {
+        "id": "cards",
+        "name": "Cards (domestic)",
+        "tier": "paid",
+        "charges": [
+          { "meter": "payment_volume", "label": "2.9% of volume", "model": "percent", "unitPrice": 0.029 },
+          { "meter": "payment_txns", "label": "$0.30 per transaction", "model": "per_unit", "unitPrice": 0.3 }
+        ],
+        "notes": ["Domestic cards only. International cards, currency conversion and dispute fees are not modeled."]
+      },
+      {
+        "id": "cards-billing",
+        "name": "Cards + Billing",
+        "tier": "paid",
+        "charges": [
+          { "meter": "payment_volume", "label": "2.9% of volume", "model": "percent", "unitPrice": 0.029 },
+          { "meter": "payment_volume", "label": "Billing: 0.7% of volume", "model": "percent", "unitPrice": 0.007 },
+          { "meter": "payment_txns", "label": "$0.30 per transaction", "model": "per_unit", "unitPrice": 0.3 }
+        ],
+        "notes": ["Adds Stripe Billing (0.7% of subscription volume) for recurring subscriptions."]
+      }
+    ]
+  }
+]

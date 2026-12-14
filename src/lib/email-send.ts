@@ -12,7 +12,8 @@
 // Plain TypeScript with no framework imports, so `npm test` can test it with a stubbed `fetch`.
 import { DEFAULT_FROM_ADDRESS, RESEND_API_URL, SEND_TIMEOUT_MS, type SendResult } from "./login-email.ts";
 
-export type OutgoingEmail = { to: string; subject: string; html: string; text: string };
+// `headers` = extra email headers (the `List-Unsubscribe` pair, see unsubscribe.ts). Optional.
+export type OutgoingEmail = { to: string; subject: string; html: string; text: string; headers?: Record<string, string> };
 
 export async function sendResendEmail(args: {
   apiKey: string | undefined;
@@ -22,12 +23,13 @@ export async function sendResendEmail(args: {
   const apiKey = (args.apiKey ?? "").trim();
   if (!apiKey) return { ok: false, reason: "no_key" };
   const from = (args.from ?? "").trim() || DEFAULT_FROM_ADDRESS;
-  const { to, subject, html, text } = args.email;
+  const { to, subject, html, text, headers } = args.email;
   try {
     const res = await fetch(RESEND_API_URL, {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: [to], subject, html, text }),
+      // `headers` is only included when given, so emails without it are byte-for-byte unchanged.
+      body: JSON.stringify({ from, to: [to], subject, html, text, ...(headers ? { headers } : {}) }),
       // Never let an HTTP cache keep a personal email.
       cache: "no-store",
       // Never let a slow third-party API hang the run.

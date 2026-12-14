@@ -92,6 +92,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
                 <Link href="/happy-hour" className={navLink}>Happy Hour</Link>
                 {/* Employers only: candidates the screening assistant has flagged. */}
                 {isCompany && <Link href="/shortlist" className={navLink}>Shortlist</Link>}
+                {/* Resources: tools and guides (starting with the app feature cost estimator). */}
+                <Link href="/resources" className={navLink}>Resources</Link>
                 {isAdmin && <Link href="/admin" className={navLink}>Admin</Link>}
                 {handle && (
                   // The avatar sits inside the link, so clicking the picture also opens your profile.

@@ -1,0 +1,312 @@
+[
+  {
+    "id": "supabase",
+    "name": "Supabase",
+    "category": "database",
+    "sourceUrl": "https://supabase.com/pricing",
+    "lastVerified": "2026-12-14",
+    "confidence": "high",
+    "plans": [
+      {
+        "id": "free",
+        "name": "Free",
+        "tier": "free",
+        "caps": [
+          {
+            "meter": "db_storage_gb",
+            "limit": 0.5
+          },
+          {
+            "meter": "db_egress_gb",
+            "limit": 5
+          }
+        ],
+        "notes": [
+          "Projects pause after one week of inactivity.",
+          "2 active projects."
+        ]
+      },
+      {
+        "id": "pro",
+        "name": "Pro (Micro compute)",
+        "tier": "paid",
+        "base": 25,
+        "charges": [
+          {
+            "meter": "db_storage_gb",
+            "model": "per_unit",
+            "included": 8,
+            "unitPrice": 0.125
+          },
+          {
+            "meter": "db_egress_gb",
+            "model": "per_unit",
+            "included": 250,
+            "unitPrice": 0.09
+          }
+        ],
+        "notes": [
+          "$10 compute credit covers one Micro instance. Includes Supabase Auth for 100k MAU and 100 GB file storage."
+        ]
+      },
+      {
+        "id": "pro-small",
+        "name": "Pro (Small compute)",
+        "tier": "paid",
+        "base": 30,
+        "charges": [
+          {
+            "meter": "db_storage_gb",
+            "model": "per_unit",
+            "included": 8,
+            "unitPrice": 0.125
+          },
+          {
+            "meter": "db_egress_gb",
+            "model": "per_unit",
+            "included": 250,
+            "unitPrice": 0.09
+          }
+        ],
+        "notes": [
+          "Pro $25 plus Small compute ($15) minus the $10 credit. 2 GB RAM."
+        ]
+      },
+      {
+        "id": "pro-medium",
+        "name": "Pro (Medium compute)",
+        "tier": "paid",
+        "base": 75,
+        "charges": [
+          {
+            "meter": "db_storage_gb",
+            "model": "per_unit",
+            "included": 8,
+            "unitPrice": 0.125
+          },
+          {
+            "meter": "db_egress_gb",
+            "model": "per_unit",
+            "included": 250,
+            "unitPrice": 0.09
+          }
+        ],
+        "notes": [
+          "Pro $25 plus Medium compute ($60) minus the $10 credit. 4 GB RAM."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "neon",
+    "name": "Neon",
+    "category": "database",
+    "sourceUrl": "https://neon.com/pricing",
+    "lastVerified": "2026-12-14",
+    "confidence": "high",
+    "plans": [
+      {
+        "id": "free",
+        "name": "Free",
+        "tier": "free",
+        "caps": [
+          {
+            "meter": "db_compute_hours",
+            "limit": 100
+          },
+          {
+            "meter": "db_storage_gb",
+            "limit": 1
+          },
+          {
+            "meter": "db_egress_gb",
+            "limit": 5
+          }
+        ],
+        "notes": [
+          "Compute suspends when the monthly allowance is used. Scale to zero after 5 minutes."
+        ]
+      },
+      {
+        "id": "launch",
+        "name": "Launch",
+        "tier": "paid",
+        "charges": [
+          {
+            "meter": "db_compute_hours",
+            "model": "per_unit",
+            "unitPrice": 0.106
+          },
+          {
+            "meter": "db_storage_gb",
+            "model": "per_unit",
+            "unitPrice": 0.35
+          },
+          {
+            "meter": "db_egress_gb",
+            "model": "per_unit",
+            "included": 500,
+            "unitPrice": 0.09
+          }
+        ],
+        "notes": [
+          "Pure usage billing, no monthly fee. An always-on 1 CU compute is about 730 CU-hours (~$77)."
+        ]
+      },
+      {
+        "id": "scale",
+        "name": "Scale",
+        "tier": "paid",
+        "charges": [
+          {
+            "meter": "db_compute_hours",
+            "model": "per_unit",
+            "unitPrice": 0.222
+          },
+          {
+            "meter": "db_storage_gb",
+            "model": "per_unit",
+            "unitPrice": 0.35
+          },
+          {
+            "meter": "db_egress_gb",
+            "model": "per_unit",
+            "included": 500,
+            "unitPrice": 0.09
+          }
+        ],
+        "notes": [
+          "Higher compute rate with longer scale-to-zero options and more branches."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "turso",
+    "name": "Turso",
+    "category": "database",
+    "sourceUrl": "https://turso.tech/pricing",
+    "lastVerified": "2026-12-14",
+    "confidence": "medium",
+    "plans": [
+      {
+        "id": "free",
+        "name": "Free",
+        "tier": "free",
+        "caps": [
+          {
+            "meter": "db_rows_read",
+            "limit": 500000000
+          },
+          {
+            "meter": "db_rows_written",
+            "limit": 10000000
+          },
+          {
+            "meter": "db_storage_gb",
+            "limit": 5
+          }
+        ],
+        "notes": [
+          "Overage behavior on the free plan is not documented; it may block rather than bill."
+        ]
+      },
+      {
+        "id": "developer",
+        "name": "Developer",
+        "tier": "paid",
+        "base": 4.99,
+        "charges": [
+          {
+            "meter": "db_storage_gb",
+            "model": "per_unit",
+            "included": 9,
+            "unitPrice": 0.75
+          },
+          {
+            "meter": "db_rows_read",
+            "model": "per_unit",
+            "per": 1000000000,
+            "included": 2500000000,
+            "unitPrice": 1
+          },
+          {
+            "meter": "db_rows_written",
+            "model": "per_unit",
+            "per": 1000000,
+            "included": 25000000,
+            "unitPrice": 1
+          }
+        ]
+      },
+      {
+        "id": "scaler",
+        "name": "Scaler",
+        "tier": "paid",
+        "base": 24.92,
+        "charges": [
+          {
+            "meter": "db_storage_gb",
+            "model": "per_unit",
+            "included": 24,
+            "unitPrice": 0.5
+          },
+          {
+            "meter": "db_rows_read",
+            "model": "per_unit",
+            "per": 1000000000,
+            "included": 100000000000,
+            "unitPrice": 0.8
+          },
+          {
+            "meter": "db_rows_written",
+            "model": "per_unit",
+            "per": 1000000,
+            "included": 100000000,
+            "unitPrice": 0.8
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "upstash-redis",
+    "name": "Upstash Redis",
+    "category": "cache",
+    "sourceUrl": "https://upstash.com/pricing",
+    "lastVerified": "2026-12-14",
+    "confidence": "medium",
+    "plans": [
+      {
+        "id": "free",
+        "name": "Free",
+        "tier": "free",
+        "caps": [
+          {
+            "meter": "kv_commands",
+            "limit": 500000
+          }
+        ],
+        "notes": [
+          "250 MB, 500K commands per month, 1 database."
+        ]
+      },
+      {
+        "id": "payg",
+        "name": "Pay as you go",
+        "tier": "paid",
+        "charges": [
+          {
+            "meter": "kv_commands",
+            "model": "per_unit",
+            "per": 100000,
+            "unitPrice": 0.2
+          }
+        ],
+        "notes": [
+          "Storage ($0.25/GB) is not modeled; typical cache sizes are small."
+        ]
+      }
+    ]
+  }
+]

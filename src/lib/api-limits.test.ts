@@ -12,9 +12,11 @@ import {
   TtlCache,
   isMissingFunctionError,
   perAccountBudget,
+  wikipediaPerMinute,
   takeAll,
   type BudgetSpec,
 } from "./api-limits.ts";
+import { WIKI_MAX_REQUESTS } from "./wikipedia.ts";
 
 const SPEC: BudgetSpec = { key: "test", limit: 3, windowSeconds: 60 };
 const MINUTE_MS = 60_000;
@@ -167,6 +169,7 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
       ["emails-sent", 100, 3600],
       ["embedding-requests", 300, 3600],
       ["resume-import-calls", 60, 3600],
+      ["wikipedia-requests", 700, 3600],
     ]);
   });
 
@@ -211,6 +214,21 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
     assert.equal(SHARED_BUDGETS.embeddingRequests.key, "embedding-requests");
     assert.equal(SHARED_BUDGETS.embeddingRequests.limit, 300);
     assert.equal(SHARED_BUDGETS.embeddingRequests.windowSeconds, 3600);
+  });
+
+  it("the Wikipedia cap is 700 requests an hour: 100 companies at 7 requests each, far under Wikimedia's ~12,000 an hour", () => {
+    assert.equal(SHARED_BUDGETS.wikipediaRequests.key, "wikipedia-requests");
+    assert.equal(SHARED_BUDGETS.wikipediaRequests.limit, 700);
+    assert.equal(SHARED_BUDGETS.wikipediaRequests.windowSeconds, 3600);
+    // One company's fetch is charged WIKI_MAX_REQUESTS at once, so it must fit in the budget many times.
+    assert.ok(SHARED_BUDGETS.wikipediaRequests.limit >= WIKI_MAX_REQUESTS * 50);
+  });
+
+  it("the Wikipedia per-minute budget stays under Wikimedia's 10 (no contact) and 200 (with contact) a minute", () => {
+    assert.deepEqual(wikipediaPerMinute(false), { key: "wikipedia-minute", limit: 7, windowSeconds: 60 });
+    assert.deepEqual(wikipediaPerMinute(true), { key: "wikipedia-minute", limit: 140, windowSeconds: 60 });
+    // Without a contact one company's full fetch (7 requests) must still fit, or nothing would ever load.
+    assert.ok(wikipediaPerMinute(false).limit >= WIKI_MAX_REQUESTS && wikipediaPerMinute(false).limit < 10);
   });
 
   it("a per-account limit is lower than the shared one it draws from (one account can't use up everyone's share)", () => {

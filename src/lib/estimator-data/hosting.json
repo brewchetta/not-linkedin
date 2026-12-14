@@ -1,0 +1,168 @@
+[
+  {
+    "id": "vercel",
+    "name": "Vercel",
+    "category": "hosting",
+    "sourceUrl": "https://vercel.com/docs/pricing",
+    "lastVerified": "2026-12-14",
+    "confidence": "medium",
+    "plans": [
+      {
+        "id": "hobby",
+        "name": "Hobby",
+        "tier": "free",
+        "commercialUse": false,
+        "caps": [
+          { "meter": "invocations", "limit": 1000000 },
+          { "meter": "cpu_hours", "limit": 4 },
+          { "meter": "mem_gb_hours", "limit": 360 },
+          { "meter": "egress_gb", "limit": 100 },
+          { "meter": "requests", "limit": 1000000 }
+        ],
+        "notes": ["Personal, non-commercial use only.", "No purchasable extra usage: you are blocked at the limits."]
+      },
+      {
+        "id": "pro",
+        "name": "Pro",
+        "tier": "paid",
+        "base": 20,
+        "credit": 20,
+        "charges": [
+          { "meter": "seats", "label": "Extra developer seats", "model": "per_unit", "included": 1, "unitPrice": 20 },
+          { "meter": "cpu_hours", "model": "per_unit", "unitPrice": 0.128 },
+          { "meter": "mem_gb_hours", "model": "per_unit", "unitPrice": 0.0106 },
+          { "meter": "invocations", "model": "per_unit", "per": 1000000, "unitPrice": 0.6 },
+          {
+            "meter": "requests",
+            "label": "Flat Rate CDN tier",
+            "model": "step",
+            "tiers": [
+              { "upTo": 1000000, "flat": 0 },
+              { "upTo": 10000000, "flat": 20 },
+              { "upTo": 50000000, "flat": 100 },
+              { "upTo": 150000000, "flat": 300 }
+            ]
+          }
+        ],
+        "notes": [
+          "$20 monthly credit applies to all usage and expires each month.",
+          "Overage is uncapped. Auto Approval can add a $20 seat when a new committer pushes.",
+          "CDN tiers also bundle bandwidth (1 TB, then 50 TB). Above 150M requests drops to on-demand rates, which are not modeled."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "netlify",
+    "name": "Netlify",
+    "category": "hosting",
+    "sourceUrl": "https://www.netlify.com/pricing/",
+    "lastVerified": "2026-12-14",
+    "confidence": "medium",
+    "plans": [
+      {
+        "id": "free",
+        "name": "Free",
+        "tier": "free",
+        "credit": 2,
+        "hardCreditCap": true,
+        "charges": [
+          { "meter": "egress_gb", "model": "per_unit", "unitPrice": 0.1333 },
+          { "meter": "requests", "model": "per_unit", "per": 10000, "unitPrice": 0.01 },
+          { "meter": "mem_gb_hours", "label": "Functions compute", "model": "per_unit", "unitPrice": 0.0667 }
+        ],
+        "notes": ["300 credits per month, hard limit: projects stop when credits run out.", "Credits converted to USD at the Pro pack rate (about $0.0067 per credit); Netlify does not publish USD rates."]
+      },
+      {
+        "id": "personal",
+        "name": "Personal",
+        "tier": "paid",
+        "base": 9,
+        "credit": 6.67,
+        "charges": [
+          { "meter": "egress_gb", "model": "per_unit", "unitPrice": 0.1333 },
+          { "meter": "requests", "model": "per_unit", "per": 10000, "unitPrice": 0.01 },
+          { "meter": "mem_gb_hours", "label": "Functions compute", "model": "per_unit", "unitPrice": 0.0667 }
+        ],
+        "notes": ["1,000 credits per month; extra credit packs auto-recharge.", "Credits converted to USD at the Pro pack rate."]
+      },
+      {
+        "id": "pro",
+        "name": "Pro",
+        "tier": "paid",
+        "base": 20,
+        "credit": 20,
+        "charges": [
+          { "meter": "egress_gb", "model": "per_unit", "unitPrice": 0.1333 },
+          { "meter": "requests", "model": "per_unit", "per": 10000, "unitPrice": 0.01 },
+          { "meter": "mem_gb_hours", "label": "Functions compute", "model": "per_unit", "unitPrice": 0.0667 }
+        ],
+        "notes": ["3,000 credits per month, unlimited team members.", "Credits converted to USD at the Pro pack rate."]
+      }
+    ]
+  },
+  {
+    "id": "cloudflare-workers",
+    "name": "Cloudflare Workers",
+    "category": "hosting",
+    "sourceUrl": "https://developers.cloudflare.com/workers/platform/pricing/",
+    "lastVerified": "2026-12-14",
+    "confidence": "high",
+    "plans": [
+      {
+        "id": "free",
+        "name": "Free",
+        "tier": "free",
+        "caps": [{ "meter": "invocations", "limit": 3000000 }],
+        "notes": ["100,000 requests per day (about 3M per month) and 10 ms CPU per request.", "Static asset requests are free and unlimited."]
+      },
+      {
+        "id": "paid",
+        "name": "Paid",
+        "tier": "paid",
+        "base": 5,
+        "charges": [
+          { "meter": "invocations", "model": "per_unit", "per": 1000000, "included": 10000000, "unitPrice": 0.3 },
+          { "meter": "cpu_hours", "label": "CPU time", "model": "per_unit", "included": 8.3333, "unitPrice": 0.072 }
+        ],
+        "notes": ["10M requests and 30M CPU-ms included. No charge for duration or egress.", "Static assets are free, so CDN requests are not billed."]
+      }
+    ]
+  },
+  {
+    "id": "railway",
+    "name": "Railway",
+    "category": "hosting",
+    "sourceUrl": "https://railway.com/pricing",
+    "lastVerified": "2026-12-14",
+    "confidence": "medium",
+    "plans": [
+      {
+        "id": "hobby",
+        "name": "Hobby",
+        "tier": "paid",
+        "base": 5,
+        "credit": 5,
+        "charges": [
+          { "meter": "cpu_hours", "model": "per_unit", "unitPrice": 0.0278 },
+          { "meter": "mem_gb_hours", "model": "per_unit", "unitPrice": 0.0139 },
+          { "meter": "egress_gb", "model": "per_unit", "unitPrice": 0.05 }
+        ],
+        "notes": ["Billed on resources an always-on service actually consumes. A server that idles still uses memory around the clock, so override Function memory with an always-on figure (730 GB-hours per GB of RAM)."]
+      },
+      {
+        "id": "pro",
+        "name": "Pro",
+        "tier": "paid",
+        "base": 20,
+        "credit": 20,
+        "charges": [
+          { "meter": "cpu_hours", "model": "per_unit", "unitPrice": 0.0278 },
+          { "meter": "mem_gb_hours", "model": "per_unit", "unitPrice": 0.0139 },
+          { "meter": "egress_gb", "model": "per_unit", "unitPrice": 0.05 }
+        ],
+        "notes": ["Same usage rates as Hobby, with a larger included credit and higher limits."]
+      }
+    ]
+  }
+]

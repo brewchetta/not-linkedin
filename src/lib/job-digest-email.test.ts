@@ -10,8 +10,10 @@ import {
   escapeHtml,
   safeHttpsUrl,
   scoreColors,
+  DIGEST_UPDATES_SUBJECT_PREFIX,
   type DigestJob,
 } from "./job-digest-email.ts";
+import type { DigestSection } from "./job-digest-sections.ts";
 
 function job(overrides: Partial<DigestJob> = {}): DigestJob {
   return {
@@ -159,11 +161,110 @@ describe("buildJobDigestEmail", () => {
     const { html, text } = buildJobDigestEmail({ displayName: "Ada", jobs: [job()] });
     for (const part of [html, text]) {
       assert.ok(part.includes("JobYap"));
-      assert.ok(part.includes("early-access list"));
+      assert.ok(part.includes("you turned on the daily job-match email"));
     }
   });
 
   it("refuses to build an email with no jobs (the caller must skip those people)", () => {
-    assert.throws(() => buildJobDigestEmail({ displayName: "Ada", jobs: [] }), /at least one job/);
+    assert.throws(() => buildJobDigestEmail({ displayName: "Ada", jobs: [] }), /at least one job or one section/);
+    // A section with no items counts as no section.
+    assert.throws(
+      () => buildJobDigestEmail({ displayName: "Ada", jobs: [], sections: [{ id: "x", heading: "H", items: [], moreNote: null }] }),
+      /at least one job or one section/,
+    );
+  });
+});
+
+describe("buildJobDigestEmail extra sections", () => {
+  const section = (overrides: Partial<DigestSection> = {}): DigestSection => ({
+    id: "watched_listings",
+    heading: "New at companies you watch",
+    items: [
+      { title: "Welder", meta: "Acme", url: "https://site.example/jobs/1" },
+      { title: "Cook", meta: "", url: null },
+    ],
+    moreNote: "+2 more new listings",
+    ...overrides,
+  });
+
+  it("draws each section's heading, items, links and more-note in both versions, after the jobs", () => {
+    const email = buildJobDigestEmail({ displayName: "Ada", jobs: [job()], sections: [section()] });
+    assert.ok(email.html.includes("New at companies you watch"));
+    assert.ok(email.html.includes('href="https://site.example/jobs/1"'));
+    assert.ok(email.html.includes("Welder") && email.html.includes("Cook"));
+    assert.ok(email.html.includes("+2 more new listings"));
+    assert.ok(email.html.indexOf("Frontend Engineer") < email.html.indexOf("New at companies you watch"), "jobs first");
+    assert.ok(email.text.includes("NEW AT COMPANIES YOU WATCH"));
+    assert.ok(email.text.includes("  - Welder (Acme)"));
+    assert.ok(email.text.includes("    https://site.example/jobs/1"));
+    assert.ok(email.text.includes("  - Cook\n"), "an item with no meta has no empty brackets");
+    assert.ok(email.text.includes("  +2 more new listings"));
+  });
+
+  it("leaves the more-note out when there is none, and keeps the job subject when jobs exist", () => {
+    const email = buildJobDigestEmail({ displayName: "Ada", jobs: [job()], sections: [section({ moreNote: null })] });
+    assert.ok(!email.html.includes("more new listings"));
+    assert.ok(email.subject.startsWith(DIGEST_SUBJECT_PREFIX));
+  });
+
+  it("sends an updates-only email when there are sections but no jobs", () => {
+    const email = buildJobDigestEmail({ displayName: "Ada", jobs: [], sections: [section()], siteUrl: "https://site.example" });
+    // 2 items in the section -> "2 items" (singular check below).
+    assert.equal(email.subject, `${DIGEST_UPDATES_SUBJECT_PREFIX}: 2 items`);
+    assert.ok(email.html.includes("Daily<br>updates"));
+    assert.ok(email.html.includes("No new job matches today"));
+    assert.ok(!email.html.includes("Job<br>matches"));
+    assert.ok(!email.html.includes("See all your matches"), "no matches button without matches");
+    assert.ok(!email.text.includes("See all your matches"));
+    assert.ok(email.text.startsWith("DAILY UPDATES"));
+    const one = buildJobDigestEmail({ displayName: "Ada", jobs: [], sections: [section({ items: [section().items[0]] })] });
+    assert.equal(one.subject, `${DIGEST_UPDATES_SUBJECT_PREFIX}: 1 item`);
+  });
+
+  it("counts items across all sections in the updates-only subject", () => {
+    const email = buildJobDigestEmail({
+      displayName: null,
+      jobs: [],
+      sections: [section(), section({ id: "b", items: [{ title: "S", meta: "1 new comment", url: null }] })],
+    });
+    assert.equal(email.subject, `${DIGEST_UPDATES_SUBJECT_PREFIX}: 3 items`);
+  });
+
+  it("escapes hostile section text and refuses non-https links", () => {
+    const hostile = section({
+      heading: "<script>h</script>",
+      items: [{ title: `<img src=x onerror="a">`, meta: "<b>m</b>", url: "javascript:alert(1)" }],
+      moreNote: "<i>more</i>",
+    });
+    const email = buildJobDigestEmail({ displayName: "Ada", jobs: [job()], sections: [hostile] });
+    for (const raw of ["<script>h", "<img src=x", "<b>m</b>", "<i>more</i>", "javascript:"]) {
+      assert.ok(!email.html.includes(raw), `raw ${raw} must not appear in the HTML`);
+    }
+    assert.ok(email.html.includes("&lt;script&gt;h&lt;/script&gt;"));
+    assert.ok(!email.text.includes("javascript:"));
+  });
+});
+
+describe("buildJobDigestEmail unsubscribe footer and postal address", () => {
+  const base = { displayName: "Ada", jobs: [job()] };
+  it("shows the unsubscribe link and the postal address in both versions", () => {
+    const e = buildJobDigestEmail({ ...base, unsubscribeUrl: "https://site.example/unsubscribe?u=1&k=daily_digest", postalAddress: "  Acme, 1 Main St, Denver, CO 80202  " });
+    assert.ok(e.html.includes('href="https://site.example/unsubscribe?u=1&amp;k=daily_digest"'), "escaped in the attribute");
+    assert.ok(e.html.includes(">Unsubscribe</a>"));
+    assert.ok(e.html.includes("Acme, 1 Main St, Denver, CO 80202"));
+    assert.ok(e.text.includes("Unsubscribe: https://site.example/unsubscribe?u=1&k=daily_digest"));
+    assert.ok(e.text.includes("\nAcme, 1 Main St, Denver, CO 80202\n"), "trimmed");
+  });
+  it("leaves both out when not given, blank, or not https", () => {
+    for (const extra of [{}, { unsubscribeUrl: null, postalAddress: "  " }, { unsubscribeUrl: "http://site.example/u" }, { unsubscribeUrl: "javascript:x" }]) {
+      const e = buildJobDigestEmail({ ...base, ...extra });
+      assert.ok(!e.html.includes("Unsubscribe</a>"), JSON.stringify(extra));
+      assert.ok(!e.text.includes("Unsubscribe:"), JSON.stringify(extra));
+    }
+  });
+  it("escapes a hostile postal address", () => {
+    const e = buildJobDigestEmail({ ...base, postalAddress: "<script>x</script>" });
+    assert.ok(!e.html.includes("<script>x"));
+    assert.ok(e.html.includes("&lt;script&gt;x&lt;/script&gt;"));
   });
 });
