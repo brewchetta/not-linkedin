@@ -1,6 +1,19 @@
 // One run of the job-match email: find the people who may get it, work out their best job matches
-// (the same way the /matches page does), and email them. Called by the cron route
-// (src/app/api/cron/job-match-digest/route.ts), which a GitHub Actions schedule triggers.
+// (the same way the /matches page does), and email them. Called by the two cron routes
+// (src/app/api/cron/job-match-digest/route.ts for the real daily run and .../job-match-digest-test/
+// route.ts for the test run), which Vercel Schedules trigger (see vercel.json).
+//
+// ONCE A DAY, EVEN IF THE SCHEDULER MISBEHAVES
+// Vercel can deliver the same run twice or run two copies at once. Before doing any work for a
+// person, the run "claims" (person, New York day, kind) in the `job_digest_sends` table
+// (job-digest-claim.ts, migration 0030). A person already claimed is skipped and counted as a
+// duplicate. The claim is kept only when the email was really accepted by Resend; otherwise it
+// is given back so a manual run can try again.
+//
+// ONLY THE ALLOWLIST GETS EMAIL
+// The allowlist (job-digest.ts) is checked twice: when the recipients are collected, and again
+// right before the claim and the send, so a future change to the first step can't quietly
+// widen who gets mailed.
 //
 // WHY THE SERVICE-ROLE KEY
 // There is no signed-in user here: a scheduled job has no browser and no session cookie. So we
@@ -20,17 +33,41 @@ import { matchSkills } from "@/lib/match";
 import { takeBudget } from "@/lib/api-budget";
 import { SHARED_BUDGETS, perAccountBudget } from "@/lib/api-limits";
 import { logSecurityEvent } from "@/lib/security-events";
-import { isAllowedDigestRecipient, pickDigestJobs } from "@/lib/job-digest";
+import { digestDay, digestSubject, isAllowedDigestRecipient, pickDigestJobs, type DigestKind } from "@/lib/job-digest";
+import { claimDigest, releaseDigest, type DigestClaim, type DigestClaimStore } from "@/lib/job-digest-claim";
 import { buildJobDigestEmail, type DigestJob } from "@/lib/job-digest-email";
 import { sendResendEmail } from "@/lib/email-send";
 
 type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
 
 // What a run reports back: counts only, so the cron response and the logs can never leak who
-// got what.
+// got what. `duplicates` = people whose email for today was already claimed (a repeat delivery
+// of the same run, an overlapping run, or an email already sent today).
 export type DigestRunResult =
   | { status: "not_configured" }
-  | { status: "done"; considered: number; sent: number; skipped: number; failed: number };
+  | { status: "done"; considered: number; sent: number; skipped: number; failed: number; duplicates: number };
+
+// The real claim store: rows in `job_digest_sends`, written with the admin client (service role,
+// the only role with access to that table). The decision logic is in job-digest-claim.ts; this
+// only translates Supabase's `{ error }` answers into the shape that file expects.
+function claimStore(admin: Admin): DigestClaimStore {
+  const row = (c: DigestClaim) => ({ person_id: c.personId, digest_day: c.day, kind: c.kind });
+  return {
+    async insert(claim) {
+      const { error } = await admin.from("job_digest_sends").insert(row(claim));
+      return error ? { ok: false, code: error.code ?? null } : { ok: true };
+    },
+    async remove(claim) {
+      const { error } = await admin
+        .from("job_digest_sends")
+        .delete()
+        .eq("person_id", claim.personId)
+        .eq("digest_day", claim.day)
+        .eq("kind", claim.kind);
+      return !error;
+    },
+  };
+}
 
 // How many pages of users to scan when looking for the allowlisted addresses (200 per page).
 // A hard cap so a huge user table can't make one run take forever.
@@ -99,12 +136,17 @@ async function bestMatchesFor(admin: Admin, uid: string): Promise<DigestJob[]> {
   return pickDigestJobs(scored);
 }
 
-export async function runJobMatchDigest(): Promise<DigestRunResult> {
+// `kind` says which schedule started this run: "daily" (the default, the real one) or "test" (the
+// extra test schedule, whose emails say [TEST] in the subject and have their own once-a-day claim).
+export async function runJobMatchDigest(kind: DigestKind = "daily"): Promise<DigestRunResult> {
   const admin = createAdminClient();
   const apiKey = process.env.RESEND_API_KEY;
   if (!admin || !apiKey) return { status: "not_configured" };
 
-  const result = { considered: 0, sent: 0, skipped: 0, failed: 0 };
+  const result = { considered: 0, sent: 0, skipped: 0, failed: 0, duplicates: 0 };
+  const store = claimStore(admin);
+  // One day for the whole run, so a run that straddles midnight can't claim two different days.
+  const day = digestDay(new Date());
 
   let recipients: { id: string; email: string }[] = [];
   try {
@@ -116,7 +158,18 @@ export async function runJobMatchDigest(): Promise<DigestRunResult> {
 
   for (const person of recipients) {
     result.considered++;
+    // Set to true only once Resend has accepted the email; the claim is given back otherwise.
+    let keepClaim = false;
+    let claimed = false;
+    const claim: DigestClaim = { personId: person.id, day, kind };
     try {
+      // Second allowlist check (the first is in findRecipients): the claim and the send must
+      // never happen for an address that isn't on the list, whatever the step before did.
+      if (!isAllowedDigestRecipient(person.email)) {
+        result.skipped++;
+        continue;
+      }
+
       // Only people (companies have no skills to match).
       const { data: account } = await admin
         .from("accounts")
@@ -127,6 +180,21 @@ export async function runJobMatchDigest(): Promise<DigestRunResult> {
         result.skipped++;
         continue;
       }
+
+      // Claim today's email BEFORE the expensive work. "already" = a duplicate or overlapping
+      // run has it (or it was sent today). "error" = we can't tell, so we send nothing: the
+      // claim is the only protection against a double email.
+      const claimResult = await claimDigest(store, claim);
+      if (claimResult === "already") {
+        result.duplicates++;
+        continue;
+      }
+      if (claimResult === "error") {
+        result.failed++;
+        await logSecurityEvent({ type: "external.failed", subject: "supabase.digest_claim", actorId: person.id, details: { reason: "claim_failed" } });
+        continue;
+      }
+      claimed = true;
 
       const jobs = await bestMatchesFor(admin, person.id);
       if (jobs.length === 0) {
@@ -150,11 +218,13 @@ export async function runJobMatchDigest(): Promise<DigestRunResult> {
       const sent = await sendResendEmail({
         apiKey,
         from: process.env.RESEND_FROM_EMAIL,
-        email: { to: person.email, ...email },
+        // The test run's subject starts with [TEST] so it can't be mistaken for the real one.
+        email: { to: person.email, ...email, subject: digestSubject(kind, email.subject) },
       });
       if (sent.ok) {
+        keepClaim = true;
         result.sent++;
-        await logSecurityEvent({ type: "digest.sent", actorId: person.id, details: { jobs: jobs.length } });
+        await logSecurityEvent({ type: "digest.sent", actorId: person.id, details: { jobs: jobs.length, kind } });
       } else {
         result.failed++;
         await logSecurityEvent({ type: "external.failed", subject: "resend", details: { reason: sent.reason, feature: "job_digest" } });
@@ -163,6 +233,13 @@ export async function runJobMatchDigest(): Promise<DigestRunResult> {
       // One person's problem must not stop the rest of the run.
       result.failed++;
       await logSecurityEvent({ type: "external.failed", subject: "job_digest", actorId: person.id, details: { reason: "exception" } });
+    } finally {
+      // Give the claim back unless the email went out (skipped, refused, failed or crashed), so a
+      // manual run later today can try again. If even that fails, the worst case is one skipped
+      // email, never a double one; note it in the log.
+      if (claimed && !keepClaim && !(await releaseDigest(store, claim))) {
+        await logSecurityEvent({ type: "external.failed", subject: "supabase.digest_claim", actorId: person.id, details: { reason: "release_failed" } });
+      }
     }
   }
   return { status: "done", ...result };

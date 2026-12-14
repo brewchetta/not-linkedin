@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "job-match-digest": {
+      "schedule": "0 13 * * *",
+      "timezone": "America/New_York",
+      "path": "/api/cron/job-match-digest",
+      "requestMethod": "POST"
+    },
+    "job-match-digest-test": {
+      "schedule": "30 13 * * *",
+      "timezone": "America/New_York",
+      "path": "/api/cron/job-match-digest-test",
+      "requestMethod": "POST"
+    }
+  }
+}
