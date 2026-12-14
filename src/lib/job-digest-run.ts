@@ -41,6 +41,8 @@ import {
   PENDING_SECTION_SOURCES,
   discussedStoriesSection,
   watchedListingsSection,
+  watchedHeadlinesSection,
+  type WatchedHeadline,
   NEW_WINDOW_HOURS,
   type DigestSection,
   type DiscussedStory,
@@ -184,6 +186,45 @@ async function loadWatchedListings({ admin, personId, now, site }: SectionContex
   return watchedListingsSection(listings, now, site);
 }
 
+// Fresh headlines about watched companies that are listed on a stock exchange (only those have
+// stored CNBC stories). Reads only the STORED stories (news_stories), never CNBC or Claude, so it
+// costs no outside budget. Same private watchlist rule as above.
+async function loadWatchedHeadlines({ admin, personId, now, site }: SectionContext): Promise<DigestSection | null> {
+  const { data: entries } = await admin.from("watchlist_entries").select("company_id").eq("account_id", personId).limit(100);
+  const companyIds = (entries ?? []).map((e) => e.company_id as string);
+  if (companyIds.length === 0) return null;
+  const [{ data: companies }, { data: names }] = await Promise.all([
+    admin.from("companies").select("account_id, stock_ticker").in("account_id", companyIds).not("stock_ticker", "is", null),
+    admin.from("accounts").select("id, display_name").in("id", companyIds),
+  ]);
+  const nameOf = new Map((names ?? []).map((n) => [n.id as string, n.display_name as string]));
+  // Stories belong to a ticker; two companies can share one.
+  const companiesOfTicker = new Map<string, string[]>();
+  for (const c of companies ?? []) {
+    const list = companiesOfTicker.get(c.stock_ticker as string) ?? [];
+    list.push(nameOf.get(c.account_id as string) ?? "A company you watch");
+    companiesOfTicker.set(c.stock_ticker as string, list);
+  }
+  if (companiesOfTicker.size === 0) return null;
+
+  const since = new Date(now.getTime() - NEW_WINDOW_HOURS * 60 * 60 * 1000).toISOString();
+  const { data: stories } = await admin
+    .from("news_stories")
+    .select("id, title, ticker, first_seen_at")
+    .in("ticker", [...companiesOfTicker.keys()])
+    .is("archived_at", null)
+    .gte("first_seen_at", since)
+    .order("first_seen_at", { ascending: false })
+    .limit(200);
+  const headlines: WatchedHeadline[] = [];
+  for (const st of stories ?? []) {
+    for (const companyName of companiesOfTicker.get(st.ticker as string) ?? []) {
+      headlines.push({ storyId: st.id as string, title: st.title as string, companyName, firstSeenAt: st.first_seen_at as string });
+    }
+  }
+  return watchedHeadlinesSection(headlines, now, site);
+}
+
 // The stories people talked about most on the Happy Hour board. All of it is already visible to
 // every signed-in user, and only counts and story titles are read: never post text, authors or
 // aliases (board_posts.author_id is not even selected).
@@ -223,6 +264,7 @@ const pendingSource = (id: string): SectionSource => ({ id, load: async () => nu
 
 const SECTION_SOURCES: SectionSource[] = [
   { id: "watched_listings", load: loadWatchedListings },
+  { id: "watched_headlines", load: loadWatchedHeadlines },
   { id: "discussed_stories", load: loadDiscussedStories },
   ...PENDING_SECTION_SOURCES.map((p) => pendingSource(p.id)),
 ];

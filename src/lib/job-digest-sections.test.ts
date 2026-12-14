@@ -10,6 +10,10 @@ import {
   NEW_WINDOW_HOURS,
   PENDING_SECTION_SOURCES,
   WATCHED_LISTINGS_ID,
+  WATCHED_HEADLINES_ID,
+  MAX_WATCHED_HEADLINES,
+  watchedHeadlinesSection,
+  type WatchedHeadline,
   discussedStoriesSection,
   watchedListingsSection,
   type WatchedListing,
@@ -30,6 +34,7 @@ describe("policy numbers (pinned with literals)", () => {
     assert.equal(MAX_LISTINGS_PER_COMPANY, 3);
     assert.equal(MAX_LISTING_ITEMS, 8);
     assert.equal(MAX_DISCUSSED_STORIES, 3);
+    assert.equal(MAX_WATCHED_HEADLINES, 5);
   });
 });
 
@@ -116,6 +121,49 @@ describe("watchedListingsSection", () => {
     const copy = structuredClone(input);
     watchedListingsSection(input, NOW, SITE);
     assert.deepEqual(input, copy);
+  });
+});
+
+describe("watchedHeadlinesSection", () => {
+  const hl = (n: number, company: string, at = ago(HOUR)): WatchedHeadline => ({ storyId: `s-${n}`, title: `Headline ${n}`, companyName: company, firstSeenAt: at });
+
+  it("null when nothing is fresh; window edges are inclusive at 24h and now, exclusive beyond", () => {
+    assert.equal(watchedHeadlinesSection([], NOW, SITE), null);
+    assert.equal(watchedHeadlinesSection([hl(1, "A", "junk")], NOW, SITE), null);
+    const s = watchedHeadlinesSection([hl(1, "A", ago(24 * HOUR)), hl(2, "B", ago(24 * HOUR + 1)), hl(3, "C", ago(0)), hl(4, "D", ago(-1))], NOW, SITE);
+    assert.ok(s);
+    assert.deepEqual(s.items.map((i) => i.title), ["Headline 3", "Headline 1"]);
+  });
+
+  it("keeps one headline per company (its newest), newest first, ties in input order", () => {
+    const t = ago(2 * HOUR);
+    const s = watchedHeadlinesSection([hl(1, "A", ago(5 * HOUR)), hl(2, "A", ago(3 * HOUR)), hl(3, "B", t), hl(4, "C", t)], NOW, SITE);
+    assert.ok(s);
+    assert.equal(s.id, WATCHED_HEADLINES_ID);
+    // A's newest is 3h old (Headline 2); B and C tie at 2h and keep input order and come first.
+    assert.deepEqual(s.items.map((i) => i.title), ["Headline 3", "Headline 4", "Headline 2"]);
+    assert.deepEqual(s.items.map((i) => i.meta), ["B", "C", "A"]);
+  });
+
+  it("shows a story shared by two companies once", () => {
+    const s = watchedHeadlinesSection([hl(1, "A"), { ...hl(1, "B") }], NOW, SITE);
+    assert.ok(s);
+    assert.equal(s.items.length, 1);
+  });
+
+  it("caps at 5 companies and counts the rest (6 candidates -> 1 more; 5 -> no note)", () => {
+    const six = ["A", "B", "C", "D", "E", "F"].map((c, i) => hl(i, c, ago((i + 1) * HOUR)));
+    const s = watchedHeadlinesSection(six, NOW, SITE);
+    assert.ok(s);
+    assert.equal(s.items.length, 5);
+    assert.equal(s.moreNote, "+1 more headline");
+    assert.equal(watchedHeadlinesSection(six.slice(0, 5), NOW, SITE)?.moreNote, null);
+    assert.equal(watchedHeadlinesSection(six.slice(0, 5).concat([hl(9, "G", ago(9 * HOUR)), hl(10, "H", ago(10 * HOUR))]), NOW, SITE)?.moreNote, "+2 more headlines");
+  });
+
+  it("links to the board's story page on our site, or null without a usable https site", () => {
+    assert.equal(watchedHeadlinesSection([hl(1, "A")], NOW, SITE)?.items[0].url, "https://site.example/happy-hour/story/s-1");
+    assert.equal(watchedHeadlinesSection([hl(1, "A")], NOW, "http://site.example")?.items[0].url, null);
   });
 });
 

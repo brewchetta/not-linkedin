@@ -52,7 +52,11 @@ export const MAX_LISTING_ITEMS = 8;
 // Number of stories in the "most discussed" section.
 export const MAX_DISCUSSED_STORIES = 3;
 
+// Headlines about watched companies: at most this many, one per company.
+export const MAX_WATCHED_HEADLINES = 5;
+
 export const WATCHED_LISTINGS_ID = "watched_listings";
+export const WATCHED_HEADLINES_ID = "watched_headlines";
 export const DISCUSSED_STORIES_ID = "discussed_stories";
 
 // A link to a page on OUR site: the site address must be a usable https URL, else no link.
@@ -142,6 +146,52 @@ export function discussedStoriesSection(
       url: siteLink(site, `/happy-hour/story/${s.storyId}`),
     })),
     moreNote: null,
+  };
+}
+
+// ---------- Section 3: fresh headlines about companies the person watches ----------
+
+export type WatchedHeadline = {
+  storyId: string; // news_stories.id (link: the board's /happy-hour/story/<id> doorway)
+  title: string;
+  companyName: string;
+  firstSeenAt: string; // when we first saw the headline (ISO), not CNBC's publish time
+};
+
+// One headline per company (its newest), only headlines first seen within the last 24 hours
+// (same inclusive window as the listings), newest first with ties in input order, at most 5, and
+// "+N more" for the companies left out by the cap. A story shared by two watched companies
+// (stories belong to a ticker) appears once. Null when nothing is fresh.
+export function watchedHeadlinesSection(
+  headlines: readonly WatchedHeadline[],
+  now: Date,
+  site: string | null | undefined,
+): DigestSection | null {
+  const latest = now.getTime();
+  const earliest = latest - NEW_WINDOW_HOURS * 60 * 60 * 1000;
+  const fresh = headlines
+    .map((h) => ({ h, at: Date.parse(h.firstSeenAt) }))
+    .filter(({ at }) => Number.isFinite(at) && at >= earliest && at <= latest)
+    .sort((a, b) => b.at - a.at);
+
+  const seenCompanies = new Set<string>();
+  const seenStories = new Set<string>();
+  const picked: WatchedHeadline[] = [];
+  for (const { h } of fresh) {
+    if (seenCompanies.has(h.companyName) || seenStories.has(h.storyId)) continue;
+    seenCompanies.add(h.companyName);
+    seenStories.add(h.storyId);
+    picked.push(h);
+  }
+  if (picked.length === 0) return null;
+
+  const shown = picked.slice(0, MAX_WATCHED_HEADLINES);
+  const hidden = picked.length - shown.length;
+  return {
+    id: WATCHED_HEADLINES_ID,
+    heading: "In the news at companies you watch",
+    items: shown.map((h) => ({ title: h.title, meta: h.companyName, url: siteLink(site, `/happy-hour/story/${h.storyId}`) })),
+    moreNote: hidden > 0 ? `+${hidden} more ${hidden === 1 ? "headline" : "headlines"}` : null,
   };
 }
 
