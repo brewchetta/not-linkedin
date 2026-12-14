@@ -106,7 +106,9 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
               key={p.label}
               type="button"
               onClick={() => setMau(p.mau)}
-              className={`chip ${mau === p.mau ? "chip-on" : "chip-off"}`}
+              // `.chip-off` only sets bone text; a bare <button> otherwise gets the global yellow background,
+              // which made bone text on yellow. `bg-transparent` (a utility) overrides it so it sits on ink.
+              className={`chip ${mau === p.mau ? "chip-on" : "chip-off bg-transparent"}`}
               aria-pressed={mau === p.mau}
             >
               {p.label} {count(p.mau)}
