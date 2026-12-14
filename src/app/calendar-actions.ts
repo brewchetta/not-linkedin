@@ -25,8 +25,12 @@ import {
   CALENDAR_HOME,
   calendarErrorFromDb,
   calendarHref,
+  calendarQueryArgs,
   parseEventForm,
   parseEventId,
+  parseFilters,
+  parseMonthParam,
+  type CalendarEvent,
   type CalendarErrorCode,
   type CalendarNoticeCode,
 } from "@/lib/calendar";
@@ -167,4 +171,29 @@ export async function saveSkillAlertOptIn(formData: FormData) {
   if (error) redirect(calendarHref(null, undefined, { error: "failed" }));
   refresh();
   redirect(calendarHref(null, undefined, { notice: optIn ? "alerts_on" : "alerts_off" }));
+}
+
+// ---------- Switch month without reloading the page ----------
+// Called by the calendar page's client component (src/app/_components/CalendarBoard.tsx) when someone
+// clicks Previous / Next / Today: it fetches ONE month and returns the events, and the page redraws
+// the grid in place. A Server Action rather than a fetch from the browser, so the database is still only
+// reached from our server with the person's own session (the RPC returns nothing to a signed-out caller).
+//
+// Everything arrives from the browser, so it is untrusted: the month text and the filters go through
+// the same parsers as an address typed by hand (a bad month becomes "this month", unknown types are
+// ignored, text is cleaned and cut). This is a READ, so it is not budgeted or logged.
+export async function loadCalendarMonth(
+  monthValue: unknown,
+  filterInput: { types?: unknown; industry?: unknown; skill?: unknown },
+): Promise<{ ok: true; events: CalendarEvent[] } | { ok: false }> {
+  const { supabase } = await signedIn();
+  const month = parseMonthParam(monthValue, new Date());
+  const filters = parseFilters({
+    type: Array.isArray(filterInput?.types) ? filterInput.types.filter((t): t is string => typeof t === "string") : [],
+    industry: typeof filterInput?.industry === "string" ? filterInput.industry : undefined,
+    skill: typeof filterInput?.skill === "string" ? filterInput.skill : undefined,
+  });
+  const { data, error } = await supabase.rpc("get_calendar_events", calendarQueryArgs(month, filters));
+  if (error) return { ok: false };
+  return { ok: true, events: (data ?? []) as CalendarEvent[] };
 }

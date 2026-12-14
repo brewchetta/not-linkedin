@@ -25,6 +25,8 @@ import {
   calendarErrorFromDb,
   calendarErrorMessage,
   calendarHref,
+  calendarQueryArgs,
+  eventsInMonth,
   calendarNoticeMessage,
   capacityLabel,
   currentMonth,
@@ -562,5 +564,40 @@ describe("messages", () => {
     assert.equal(parseEventId("5EED0000-0000-4000-D000-000000000001"), "5eed0000-0000-4000-d000-000000000001");
     assert.equal(parseEventId("not-a-uuid"), null);
     assert.equal(parseEventId(5), null);
+  });
+});
+
+describe("calendarQueryArgs", () => {
+  it("builds the database arguments for a month, with empty filters as null", () => {
+    assert.deepEqual(calendarQueryArgs({ year: 2026, month: 12 }, { types: [], industry: "", skill: "" }), {
+      p_from: "2026-11-23T00:00:00.000Z",
+      p_to: "2027-01-09T00:00:00.000Z",
+      p_types: null,
+      p_industry: null,
+      p_skill: null,
+      p_thread_id: null,
+    });
+  });
+
+  it("passes the filters through", () => {
+    const args = calendarQueryArgs({ year: 2026, month: 12 }, { types: ["workshop", "collab"], industry: "Health", skill: "SQL" });
+    assert.deepEqual(args.p_types, ["workshop", "collab"]);
+    assert.equal(args.p_industry, "Health");
+    assert.equal(args.p_skill, "SQL");
+  });
+});
+
+describe("eventsInMonth", () => {
+  it("keeps only the month's own days, in date order, and does not confuse month 1 with 12", () => {
+    const byDay = groupByDay([
+      event("jan2", "2027-01-02T15:00:00Z"), // Jan 2 10:00 EST: next month, greyed in the December grid
+      event("dec30", "2026-12-30T15:00:00Z"),
+      event("dec3b", "2026-12-03T20:00:00Z"),
+      event("dec3a", "2026-12-03T15:00:00Z"),
+      event("nov30", "2026-11-30T15:00:00Z"),
+    ]);
+    assert.deepEqual(eventsInMonth(byDay, { year: 2026, month: 12 }).map((e) => e.event_id), ["dec3a", "dec3b", "dec30"]);
+    assert.deepEqual(eventsInMonth(byDay, { year: 2027, month: 1 }).map((e) => e.event_id), ["jan2"]);
+    assert.deepEqual(eventsInMonth(byDay, { year: 2026, month: 1 }), [], "January 2026 is not December 2026");
   });
 });

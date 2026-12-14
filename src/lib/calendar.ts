@@ -295,6 +295,31 @@ export function typesParam(filters: CalendarFilters): EventType[] | null {
   return filters.types.length === 0 ? null : filters.types;
 }
 
+// The arguments of get_calendar_events for "this month with these filters". ONE place builds them, so
+// the page's first load and the in-page month switch (the `loadCalendarMonth` Server Action) can never
+// ask different questions. Empty filters become null (= no filter).
+export function calendarQueryArgs(ym: YearMonth, filters: CalendarFilters) {
+  const { from, to } = monthWindow(ym);
+  return {
+    p_from: from,
+    p_to: to,
+    p_types: typesParam(filters),
+    p_industry: filters.industry || null,
+    p_skill: filters.skill || null,
+    p_thread_id: null,
+  };
+}
+
+// The events of one month for the list under the grid: only days inside the month (the grid also shows
+// a few greyed days of the neighbouring months), in date order, soonest first within a day.
+export function eventsInMonth(byDay: Record<string, CalendarEvent[]>, ym: YearMonth): CalendarEvent[] {
+  const prefix = monthKey(ym) + "-"; // "2026-12-": the dash stops "2026-1" matching "2026-12"
+  return Object.keys(byDay)
+    .filter((key) => key.startsWith(prefix))
+    .sort()
+    .flatMap((key) => byDay[key]);
+}
+
 export const CALENDAR_HOME = "/happy-hour/calendar";
 
 // The calendar's address for a month with the filters kept (so the previous / next links and the
