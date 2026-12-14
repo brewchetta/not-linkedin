@@ -2,10 +2,13 @@
 // address into the GitHub Actions variable APP_URL.
 //
 // WHY THIS EXISTS
-// The scheduled job-match email (.github/workflows/job-match-email.yml) calls our app at the
-// address stored in the repository variable APP_URL. A free ngrok address changes every time ngrok
-// starts, so without this you had to copy it into GitHub's settings by hand before each test, and
-// a forgotten update means the scheduled run hits a dead address.
+// NOTE (Dec 2026): the job-match email now runs on Vercel Schedules, which can only call the Vercel
+// deployment itself, so nothing reads APP_URL any more (the GitHub workflow that did was deleted).
+// This script is kept only for trying the local app from outside; the APP_URL step is harmless.
+//
+// It was written for the scheduled job-match email, which used to call our app at the address stored
+// in the repository variable APP_URL. A free ngrok address changes every time ngrok starts, so
+// without this you had to copy it into GitHub's settings by hand before each test.
 //
 // WHY A WRAPPER SCRIPT AND NOT A CLAUDE CODE HOOK
 // A Claude Code hook only fires when Claude itself runs a command. This script runs the same way

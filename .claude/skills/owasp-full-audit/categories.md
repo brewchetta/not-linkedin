@@ -263,13 +263,15 @@ Check in this app:
   `supabase/config.jsonc` (default 1 h) and our email shows only the code (no link);
   logs contain only fingerprints. Known and accepted: the public Supabase Auth API can be called
   directly, bypassing our budgets (only Supabase's own limits apply there).
-- **Job-match email cron route** (`src/app/api/cron/job-match-digest/route.ts`, `src/lib/job-digest.ts`,
-  `src/lib/job-digest-run.ts`, `.github/workflows/job-match-email.yml`): a public POST endpoint skipped by the proxy
+- **Job-match email cron routes** (`src/app/api/cron/job-match-digest/route.ts` and `.../job-match-digest-test/route.ts`,
+  `src/lib/job-digest-request.ts`, `src/lib/job-digest.ts`, `src/lib/job-digest-run.ts`, `src/lib/job-digest-claim.ts`,
+  `vercel.json`, migration 0030 `job_digest_sends`): two public POST endpoints skipped by the proxy
   (`api/cron/` in its matcher) and protected only by a bearer `CRON_SECRET` (constant-time compare, >= 16 characters).
   Check that nothing else is reachable without the secret, that the admin client is used only after the allowlist
   and `account_type` checks, that recipients are limited to `DIGEST_RECIPIENT_ALLOWLIST` (confirmed emails only),
   that sends fit `SHARED_BUDGETS.emailsSent`, that nothing logs addresses, job text or skills (`digest.sent` has
-  a job count only), and that the workflow holds no Supabase/Resend keys and has `permissions: {}`.
+  a job count only), that the once-a-day claim table has no user grants and a failed claim sends nothing (fail
+  closed), and that `vercel.json` has no `crons` key next to `schedules` (a route would run twice).
 
 ## A08: Software or Data Integrity Failures
 
