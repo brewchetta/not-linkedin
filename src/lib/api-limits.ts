@@ -64,7 +64,21 @@ export const SHARED_BUDGETS = {
   // costliest call in the app). Its own counter, separate from chat and screening, so a burst of imports
   // can't use up their allowances. 60 an hour is far above real use (people import once or twice).
   resumeImportCalls: { key: "resume-import-calls", limit: 60, windowSeconds: HOUR },
+  // Individual requests to Wikipedia and Wikidata (the "About" card). Wikimedia allows about 200 a
+  // minute for a client with a descriptive User-Agent (12,000 an hour, a limit it says may change);
+  // one company costs at most 7 (src/lib/wikipedia.ts, WIKI_MAX_REQUESTS), charged up front, so 700
+  // is roughly 100 companies an hour: far above real use (each company is fetched once a day).
+  wikipediaRequests: { key: "wikipedia-requests", limit: 700, windowSeconds: HOUR },
 } satisfies Record<string, BudgetSpec>;
+
+// Wikimedia's limit is PER MINUTE and depends on how well we identify ourselves: with a
+// descriptive User-Agent that includes a contact (env WIKIMEDIA_CONTACT) about 200 a minute, with
+// none only 10 a minute (a live check, Dec 2026, got HTTP 429 on the 11th request). So the
+// per-minute budget depends on whether a contact is set: one company costs up to 7 requests, so
+// without a contact we allow exactly one company a minute (7 < 10), with a contact 140 (< 200).
+export function wikipediaPerMinute(hasContact: boolean): BudgetSpec {
+  return { key: "wikipedia-minute", limit: hasContact ? 140 : 7, windowSeconds: 60 };
+}
 
 // ---------- Per-account budgets ----------
 // `id` is a user id we got from the signed-in session, never from a form.
