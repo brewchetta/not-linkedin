@@ -1,0 +1,143 @@
+[
+  {
+    "id": "algolia",
+    "name": "Algolia",
+    "category": "search",
+    "sourceUrl": "https://www.algolia.com/pricing/",
+    "lastVerified": "2026-12-14",
+    "confidence": "medium",
+    "plans": [
+      {
+        "id": "free",
+        "name": "Free",
+        "tier": "free",
+        "caps": [
+          { "meter": "searches", "limit": 10000 },
+          { "meter": "search_records", "limit": 50000 }
+        ]
+      },
+      {
+        "id": "grow",
+        "name": "Grow",
+        "tier": "paid",
+        "charges": [
+          { "meter": "searches", "model": "per_unit", "per": 1000, "included": 10000, "unitPrice": 0.5 },
+          { "meter": "search_records", "model": "per_unit", "per": 1000, "included": 100000, "unitPrice": 0.4 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "meilisearch",
+    "name": "Meilisearch Cloud",
+    "category": "search",
+    "sourceUrl": "https://www.meilisearch.com/pricing",
+    "lastVerified": "2026-12-14",
+    "confidence": "medium",
+    "plans": [
+      {
+        "id": "xs",
+        "name": "XS (0.5 vCPU, 1 GB)",
+        "tier": "paid",
+        "base": 14.88,
+        "notes": ["Unlimited searches at a fixed price; capacity is set by instance size, so check it fits your index."]
+      },
+      {
+        "id": "s",
+        "name": "S",
+        "tier": "paid",
+        "base": 29.28,
+        "notes": ["Unlimited searches at a fixed price."]
+      },
+      {
+        "id": "m",
+        "name": "M",
+        "tier": "paid",
+        "base": 58.08,
+        "notes": ["Unlimited searches at a fixed price."]
+      }
+    ]
+  },
+  {
+    "id": "mapbox",
+    "name": "Mapbox",
+    "category": "maps",
+    "sourceUrl": "https://www.mapbox.com/pricing",
+    "lastVerified": "2026-12-14",
+    "confidence": "medium",
+    "plans": [
+      {
+        "id": "payg",
+        "name": "Pay as you go",
+        "tier": "paid",
+        "charges": [
+          {
+            "meter": "map_loads",
+            "model": "graduated",
+            "per": 1000,
+            "included": 50000,
+            "tiers": [
+              { "upTo": 100000, "unitPrice": 5 },
+              { "upTo": 200000, "unitPrice": 4 },
+              { "upTo": 1000000, "unitPrice": 3 },
+              { "upTo": null, "unitPrice": 2.5 }
+            ]
+          },
+          {
+            "meter": "geocodes",
+            "label": "Temporary geocoding",
+            "model": "graduated",
+            "per": 1000,
+            "included": 100000,
+            "tiers": [
+              { "upTo": 500000, "unitPrice": 0.75 },
+              { "upTo": 1000000, "unitPrice": 0.6 },
+              { "upTo": null, "unitPrice": 0.45 }
+            ]
+          }
+        ],
+        "notes": ["Free: 50k map loads and 100k geocodes per month. Per-1,000 rates are published; the exact band boundaries past the first tier are estimated."]
+      }
+    ]
+  },
+  {
+    "id": "google-maps",
+    "name": "Google Maps Platform",
+    "category": "maps",
+    "sourceUrl": "https://mapsplatform.google.com/pricing/",
+    "lastVerified": "2026-12-14",
+    "confidence": "low",
+    "plans": [
+      {
+        "id": "essentials",
+        "name": "Essentials",
+        "tier": "paid",
+        "charges": [
+          {
+            "meter": "map_loads",
+            "label": "Dynamic Maps",
+            "model": "graduated",
+            "per": 1000,
+            "included": 10000,
+            "tiers": [
+              { "upTo": 100000, "unitPrice": 7 },
+              { "upTo": null, "unitPrice": 5.6 }
+            ]
+          },
+          {
+            "meter": "geocodes",
+            "label": "Geocoding",
+            "model": "graduated",
+            "per": 1000,
+            "included": 10000,
+            "tiers": [
+              { "upTo": 100000, "unitPrice": 5 },
+              { "upTo": null, "unitPrice": 4 }
+            ]
+          }
+        ],
+        "notes": ["10,000 free calls per SKU per month. Volume discount above 100k events is approximated (about 20%)."]
+      }
+    ]
+  }
+]
