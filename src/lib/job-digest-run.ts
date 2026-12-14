@@ -37,6 +37,15 @@ import { digestDay, digestSubject, isAllowedDigestRecipient, pickDigestJobs, typ
 import { claimDigest, releaseDigest, type DigestClaim, type DigestClaimStore } from "@/lib/job-digest-claim";
 import { buildJobDigestEmail, type DigestJob } from "@/lib/job-digest-email";
 import { sendResendEmail } from "@/lib/email-send";
+import {
+  PENDING_SECTION_SOURCES,
+  discussedStoriesSection,
+  watchedListingsSection,
+  NEW_WINDOW_HOURS,
+  type DigestSection,
+  type DiscussedStory,
+  type WatchedListing,
+} from "@/lib/job-digest-sections";
 
 type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
 
@@ -136,6 +145,103 @@ async function bestMatchesFor(admin: Admin, uid: string): Promise<DigestJob[]> {
   return pickDigestJobs(scored);
 }
 
+// ---------- Extra sections (see job-digest-sections.ts for the design) ----------
+
+// Everything a section source may need. `admin` bypasses RLS, so each source must filter by
+// `personId` itself and read only what that person is allowed to see.
+type SectionContext = { admin: Admin; personId: string; now: Date; site: string | undefined };
+
+// A source loads the data for ONE person and returns a finished section, or null for "nothing to
+// say". To add a section: write a pure function in job-digest-sections.ts and add a source here.
+type SectionSource = { id: string; load: (ctx: SectionContext) => Promise<DigestSection | null> };
+
+// New listings at companies the person watches. The watchlist is PRIVATE (migration 0031: only its
+// owner may read it), so it is read here with the person's own id and the result goes only to
+// that person's own inbox. Never logged (the log only gets counts).
+async function loadWatchedListings({ admin, personId, now, site }: SectionContext): Promise<DigestSection | null> {
+  const { data: entries } = await admin.from("watchlist_entries").select("company_id").eq("account_id", personId).limit(100);
+  const companyIds = (entries ?? []).map((e) => e.company_id as string);
+  if (companyIds.length === 0) return null;
+
+  const since = new Date(now.getTime() - NEW_WINDOW_HOURS * 60 * 60 * 1000).toISOString();
+  const [{ data: listingRows }, { data: names }] = await Promise.all([
+    admin
+      .from("job_listings")
+      .select("id, title, company_id, created_at")
+      .in("company_id", companyIds)
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(200),
+    admin.from("accounts").select("id, display_name").in("id", companyIds),
+  ]);
+  const nameOf = new Map((names ?? []).map((n) => [n.id as string, n.display_name as string]));
+  const listings: WatchedListing[] = (listingRows ?? []).map((l) => ({
+    jobId: l.id as string,
+    title: l.title as string,
+    companyName: nameOf.get(l.company_id as string) ?? "A company you watch",
+    createdAt: l.created_at as string,
+  }));
+  return watchedListingsSection(listings, now, site);
+}
+
+// The stories people talked about most on the Happy Hour board. All of it is already visible to
+// every signed-in user, and only counts and story titles are read: never post text, authors or
+// aliases (board_posts.author_id is not even selected).
+async function loadDiscussedStories({ admin, now, site }: SectionContext): Promise<DigestSection | null> {
+  const since = new Date(now.getTime() - NEW_WINDOW_HOURS * 60 * 60 * 1000).toISOString();
+  const { data: posts } = await admin.from("board_posts").select("thread_id").is("hidden_at", null).gte("created_at", since).limit(5000);
+  const perThread = new Map<string, number>();
+  for (const p of posts ?? []) perThread.set(p.thread_id as string, (perThread.get(p.thread_id as string) ?? 0) + 1);
+  if (perThread.size === 0) return null;
+
+  // Only story threads that are still visible (a user thread has story_id null and is skipped).
+  const { data: threads } = await admin
+    .from("board_threads")
+    .select("id, story_id")
+    .in("id", [...perThread.keys()])
+    .not("story_id", "is", null)
+    .is("hidden_at", null);
+  const storyOfThread = new Map((threads ?? []).map((t) => [t.id as string, t.story_id as string]));
+  if (storyOfThread.size === 0) return null;
+  const { data: stories } = await admin.from("news_stories").select("id, title").in("id", [...storyOfThread.values()]);
+  const titleOf = new Map((stories ?? []).map((s) => [s.id as string, s.title as string]));
+
+  const found: DiscussedStory[] = [];
+  for (const [threadId, storyId] of storyOfThread) {
+    const title = titleOf.get(storyId);
+    if (title) found.push({ storyId, title, postCount: perThread.get(threadId) ?? 0 });
+  }
+  return discussedStoriesSection(found, site);
+}
+
+// STUBS for sections whose data does not exist yet (see PENDING_SECTION_SOURCES). They return
+// nothing on purpose: no fake data, and no database call to a table that is not there. When the
+// feature lands, replace the body with a real, per-person query, and remove the pending entry.
+//   calendar_reminders: events the person opted in to remind them about (session "calendar")
+//   signup_confirmations: the person's own workshop / volunteer sign-ups (session "signup")
+const pendingSource = (id: string): SectionSource => ({ id, load: async () => null });
+
+const SECTION_SOURCES: SectionSource[] = [
+  { id: "watched_listings", load: loadWatchedListings },
+  { id: "discussed_stories", load: loadDiscussedStories },
+  ...PENDING_SECTION_SOURCES.map((p) => pendingSource(p.id)),
+];
+
+// Runs every source for one person. A source that throws is logged (fixed reason, never its
+// message) and left out: one broken section must not stop the email or the other sections.
+async function loadSections(ctx: SectionContext): Promise<DigestSection[]> {
+  const sections: DigestSection[] = [];
+  for (const source of SECTION_SOURCES) {
+    try {
+      const section = await source.load(ctx);
+      if (section && section.items.length > 0) sections.push(section);
+    } catch {
+      await logSecurityEvent({ type: "external.failed", subject: "job_digest_section", actorId: ctx.personId, details: { reason: "exception", section: source.id } });
+    }
+  }
+  return sections;
+}
+
 // `kind` says which schedule started this run: "daily" (the default, the real one) or "test" (the
 // extra test schedule, whose emails say [TEST] in the subject and have their own once-a-day claim).
 export async function runJobMatchDigest(kind: DigestKind = "daily"): Promise<DigestRunResult> {
@@ -197,7 +303,10 @@ export async function runJobMatchDigest(kind: DigestKind = "daily"): Promise<Dig
       claimed = true;
 
       const jobs = await bestMatchesFor(admin, person.id);
-      if (jobs.length === 0) {
+      // The extra sections can carry an email on a day with no job matches.
+      const now = new Date();
+      const sections = await loadSections({ admin, personId: person.id, now, site: process.env.SITE_URL });
+      if (jobs.length === 0 && sections.length === 0) {
         result.skipped++;
         continue;
       }
@@ -214,6 +323,7 @@ export async function runJobMatchDigest(kind: DigestKind = "daily"): Promise<Dig
         jobs,
         // Optional, server-only: the website's public address, for the "See all" button.
         siteUrl: process.env.SITE_URL,
+        sections,
       });
       const sent = await sendResendEmail({
         apiKey,
@@ -224,7 +334,7 @@ export async function runJobMatchDigest(kind: DigestKind = "daily"): Promise<Dig
       if (sent.ok) {
         keepClaim = true;
         result.sent++;
-        await logSecurityEvent({ type: "digest.sent", actorId: person.id, details: { jobs: jobs.length, kind } });
+        await logSecurityEvent({ type: "digest.sent", actorId: person.id, details: { jobs: jobs.length, sections: sections.length, kind } });
       } else {
         result.failed++;
         await logSecurityEvent({ type: "external.failed", subject: "resend", details: { reason: sent.reason, feature: "job_digest" } });

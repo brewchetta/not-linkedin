@@ -20,6 +20,8 @@
 // users, the person's display name) goes through `escapeHtml`, and links must be https
 // (`safeHttpsUrl`), so a hostile job posting can't inject markup or a `javascript:` link.
 
+import type { DigestSection } from "./job-digest-sections.ts";
+
 // The palette (the same four colours as the website's @theme tokens).
 const INK = "#0B0B0B";
 const BONE = "#F1EBDD";
@@ -52,6 +54,9 @@ export type DigestJob = {
 };
 
 export const DIGEST_SUBJECT_PREFIX = "Your job matches";
+// Used when there are no job matches today but the extra sections (see job-digest-sections.ts)
+// have something to say.
+export const DIGEST_UPDATES_SUBJECT_PREFIX = "Your NotLinkedIn updates";
 
 // ---------- Small helpers ----------
 
@@ -167,6 +172,48 @@ function jobCard(job: DigestJob, rank: number): string {
   );
 }
 
+// One extra section (see job-digest-sections.ts): a small yellow label, then one row per item.
+// The shape is generic on purpose, so a new kind of section needs no change here.
+function sectionHtml(section: DigestSection): string {
+  const rows = section.items
+    .map((item) => {
+      const url = safeHttpsUrl(item.url);
+      const title = url
+        ? `<a href="${escapeHtml(url)}" style="color:${BONE};text-decoration:none;">${escapeHtml(item.title)}</a>`
+        : escapeHtml(item.title);
+      return (
+        `<tr><td style="padding:10px 14px;border-top:2px solid ${BONE};">` +
+        `<div style="font-family:${DISPLAY};font-size:22px;line-height:26px;text-transform:uppercase;color:${BONE};">${title}</div>` +
+        (item.meta ? `<div style="margin-top:4px;font-family:${MONO};font-size:11px;letter-spacing:1px;text-transform:uppercase;color:${MUTED};">${escapeHtml(item.meta)}</div>` : "") +
+        `</td></tr>`
+      );
+    })
+    .join("");
+  return (
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 28px 0;"><tr>` +
+    `<td style="border-right:8px solid ${SIGNAL};border-bottom:8px solid ${SIGNAL};">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${INK}" style="background:${INK};border:4px solid ${BONE};">` +
+    `<tr><td bgcolor="${ACID}" style="background:${ACID};color:${INK};padding:10px 14px;font-family:${MONO};font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;">${escapeHtml(section.heading)}</td></tr>` +
+    rows +
+    (section.moreNote
+      ? `<tr><td style="padding:10px 14px;border-top:2px solid ${BONE};font-family:${MONO};font-size:11px;color:${MUTED};">${escapeHtml(section.moreNote)}</td></tr>`
+      : "") +
+    `</table></td></tr></table>`
+  );
+}
+
+function sectionText(section: DigestSection): string[] {
+  const lines = [section.heading.toUpperCase()];
+  for (const item of section.items) {
+    lines.push(`  - ${item.title}${item.meta ? ` (${item.meta})` : ""}`);
+    const url = safeHttpsUrl(item.url);
+    if (url) lines.push(`    ${url}`);
+  }
+  if (section.moreNote) lines.push(`  ${section.moreNote}`);
+  lines.push(``);
+  return lines;
+}
+
 // ---------- The email ----------
 
 export type DigestEmailInput = {
@@ -175,19 +222,27 @@ export type DigestEmailInput = {
   // The website's address (e.g. https://notlinkedin.example), used for the "See all your matches"
   // button. Optional: without a usable https URL the button is simply left out.
   siteUrl?: string | null;
+  // Extra sections shown under the job cards (job-digest-sections.ts). Optional; empty ones are
+  // simply not drawn. An email needs at least one job OR one section.
+  sections?: DigestSection[];
 };
 
 export function buildJobDigestEmail(input: DigestEmailInput): { subject: string; html: string; text: string } {
-  if (input.jobs.length === 0) {
-    // The caller must skip people with no matches: an empty "matches" email is worth nothing.
-    throw new Error("a job digest needs at least one job");
+  const sections = (input.sections ?? []).filter((section) => section.items.length > 0);
+  if (input.jobs.length === 0 && sections.length === 0) {
+    // The caller must skip people with nothing to report: an empty email is worth nothing.
+    throw new Error("a job digest needs at least one job or one section");
   }
+  const hasJobs = input.jobs.length > 0;
   const name = (input.displayName ?? "").trim() || "there";
-  const best = Math.max(...input.jobs.map((j) => j.score));
+  const best = hasJobs ? Math.max(...input.jobs.map((j) => j.score)) : 0;
   // The subject is plain text (not HTML), so it is not escaped, but it never includes the job
   // text: that comes from outside and has no business in a header.
   const count = input.jobs.length;
-  const subject = `${DIGEST_SUBJECT_PREFIX}: ${count} ${count === 1 ? "pick" : "picks"}, best ${best}%`;
+  const sectionItems = sections.reduce((n, section) => n + section.items.length, 0);
+  const subject = hasJobs
+    ? `${DIGEST_SUBJECT_PREFIX}: ${count} ${count === 1 ? "pick" : "picks"}, best ${best}%`
+    : `${DIGEST_UPDATES_SUBJECT_PREFIX}: ${sectionItems} ${sectionItems === 1 ? "item" : "items"}`;
 
   const site = safeHttpsUrl(input.siteUrl);
   const matchesUrl = site ? new URL("/matches", site).href : null;
@@ -200,24 +255,28 @@ export function buildJobDigestEmail(input: DigestEmailInput): { subject: string;
     `<title>${escapeHtml(subject)}</title></head>` +
     `<body style="margin:0;padding:0;background:${INK};">` +
     // Hidden preview line shown next to the subject in the inbox.
-    `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Ranked by how much of each job you already cover.</div>` +
+    `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${hasJobs ? "Ranked by how much of each job you already cover." : "New listings and conversations since yesterday."}</div>` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${INK}" style="background:${INK};"><tr>` +
     `<td align="center" style="padding:24px 12px;">` +
     `<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">` +
     // Red poster header with the giant headline (ink text on red, like the site's page headers).
     `<tr><td bgcolor="${SIGNAL}" style="background:${SIGNAL};color:${INK};padding:36px 24px;border-bottom:6px solid ${BONE};">` +
-    `<div style="font-family:${MONO};font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:${INK};">Ranked by how much of the job you already cover</div>` +
-    `<div style="margin-top:14px;font-family:${DISPLAY};font-size:72px;line-height:66px;text-transform:uppercase;color:${INK};">Job<br>matches</div>` +
+    `<div style="font-family:${MONO};font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:${INK};">${hasJobs ? "Ranked by how much of the job you already cover" : "What is new since yesterday"}</div>` +
+    `<div style="margin-top:14px;font-family:${DISPLAY};font-size:72px;line-height:66px;text-transform:uppercase;color:${INK};">${hasJobs ? "Job<br>matches" : "Daily<br>updates"}</div>` +
     `</td></tr>` +
     // Greeting.
     `<tr><td style="padding:28px 4px 24px 4px;font-family:${SANS};font-size:17px;line-height:25px;color:${BONE};">` +
-    `Hi ${escapeHtml(name)}. No vibes: here are your top ${input.jobs.length === 1 ? "match" : `${input.jobs.length} matches`} for today, ` +
-    `based on the skills on your profile. Skills a posting calls &ldquo;required&rdquo; count more than &ldquo;nice to have&rdquo; ones.` +
+    (hasJobs
+      ? `Hi ${escapeHtml(name)}. No vibes: here are your top ${input.jobs.length === 1 ? "match" : `${input.jobs.length} matches`} for today, ` +
+        `based on the skills on your profile. Skills a posting calls &ldquo;required&rdquo; count more than &ldquo;nice to have&rdquo; ones.`
+      : `Hi ${escapeHtml(name)}. No new job matches today, but here is what is new.`) +
     `</td></tr>` +
     // The job cards.
-    `<tr><td>${input.jobs.map((job, i) => jobCard(job, i + 1)).join("")}</td></tr>` +
+    (hasJobs ? `<tr><td>${input.jobs.map((job, i) => jobCard(job, i + 1)).join("")}</td></tr>` : "") +
+    // The extra sections, in the order given.
+    sections.map((section) => `<tr><td>${sectionHtml(section)}</td></tr>`).join("") +
     // "See all" button.
-    (matchesUrl ? `<tr><td style="padding:4px 0 24px 0;">${button("See all your matches", matchesUrl)}</td></tr>` : "") +
+    (hasJobs && matchesUrl ? `<tr><td style="padding:4px 0 24px 0;">${button("See all your matches", matchesUrl)}</td></tr>` : "") +
     // Footer.
     `<tr><td style="border-top:2px solid ${BONE};padding:18px 4px 0 4px;font-family:${MONO};font-size:11px;line-height:18px;letter-spacing:1px;color:${MUTED};">` +
     `Job data from <a href="https://jobyap.com" style="color:${BONE};">JobYap</a>. Scores come from the skills on your NotLinkedIn profile ` +
@@ -226,7 +285,9 @@ export function buildJobDigestEmail(input: DigestEmailInput): { subject: string;
     `</td></tr>` +
     `</table></td></tr></table></body></html>`;
 
-  const lines: string[] = [`JOB MATCHES`, `Hi ${name}. Your top matches for today, ranked by how much of each job you already cover:`, ``];
+  const lines: string[] = hasJobs
+    ? [`JOB MATCHES`, `Hi ${name}. Your top matches for today, ranked by how much of each job you already cover:`, ``]
+    : [`DAILY UPDATES`, `Hi ${name}. No new job matches today, but here is what is new:`, ``];
   input.jobs.forEach((job, i) => {
     const meta = [job.company, job.locations.join(", "), job.salary ?? ""].filter((part) => part !== "").join(" / ");
     lines.push(`#${i + 1}  ${job.score}%  ${job.title}`);
@@ -239,7 +300,8 @@ export function buildJobDigestEmail(input: DigestEmailInput): { subject: string;
     if (applyUrl) lines.push(`    Apply: ${applyUrl}`);
     lines.push(``);
   });
-  if (matchesUrl) lines.push(`See all your matches: ${matchesUrl}`, ``);
+  for (const section of sections) lines.push(...sectionText(section));
+  if (hasJobs && matchesUrl) lines.push(`See all your matches: ${matchesUrl}`, ``);
   lines.push(`Job data from JobYap (https://jobyap.com). Scores are a rough guide, not a verdict.`);
   lines.push(`You are getting this because your NotLinkedIn account is on the early-access list for match emails.`);
 
