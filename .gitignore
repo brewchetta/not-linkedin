@@ -46,3 +46,7 @@ next-env.d.ts
 
 # security audit reports describe unfixed vulnerabilities: never commit them
 /security-audit-reports/
+
+/data
+
+*.csv.zip
