@@ -185,4 +185,5 @@ export function withSignupResult(path: string, result: { error?: SignupErrorCode
 }
 
 export const MY_SIGNUPS_HREF = "/happy-hour/signups";
+export const HOSTED_HREF = "/happy-hour/hosted"; // all the events I organize
 export const rosterHref = (eventId: string) => `/happy-hour/signups/${eventId}`;

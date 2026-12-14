@@ -6,7 +6,9 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  HOSTED_HREF,
   MAX_EVENTS_PER_LOOKUP,
+  MY_SIGNUPS_HREF,
   MAX_UPCOMING_SIGNUPS,
   NOTE_FOR_REASON,
   SIGNUP_ERRORS,
@@ -15,6 +17,7 @@ import {
   describeSpots,
   hasEnded,
   parseEventId,
+  rosterHref,
   safeBackPath,
   signupAction,
   signupErrorFromDb,
@@ -101,6 +104,14 @@ describe("spots", () => {
       assert.ok(w.join && w.leave && w.going && w.people, t);
     }
     assert.equal(signupWords("volunteering").join, "I'm interested");
+  });
+});
+
+describe("addresses", () => {
+  it("has the pages the panels link to", () => {
+    assert.equal(MY_SIGNUPS_HREF, "/happy-hour/signups");
+    assert.equal(HOSTED_HREF, "/happy-hour/hosted");
+    assert.equal(rosterHref(UUID), `/happy-hour/signups/${UUID}`);
   });
 });
 

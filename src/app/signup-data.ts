@@ -9,6 +9,7 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { CalendarEvent } from "@/lib/calendar";
 import { goingIdSet, markGoing, type SignupRow } from "@/lib/going";
+import type { HostedRow } from "@/lib/hosting";
 
 // The viewer's upcoming signups, or [] when signed out or on any error (the panel and the
 // highlighting are extras: the calendar must still work without them).
@@ -25,3 +26,17 @@ export const loadMySignups = cache(async (): Promise<SignupRow[]> => {
 export async function annotateGoing(events: CalendarEvent[]): Promise<CalendarEvent[]> {
   return markGoing(events, goingIdSet(await loadMySignups()));
 }
+
+// The upcoming events the viewer ORGANIZES, with signup counts (RPC `get_my_hosted_events()`, migration
+// 0037: organizer = auth.uid() inside the database, so only the caller's own events come back; at most
+// 100; counts only, never who signed up). `cache()` shares one answer between the layout and the page.
+// Returns [] when signed out, on any error, or when the function doesn't exist yet (a database that
+// hasn't had migration 0037): the section is an extra and simply isn't drawn then.
+export const loadMyHostedEvents = cache(async (): Promise<HostedRow[]> => {
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return [];
+  const { data, error } = await supabase.rpc("get_my_hosted_events");
+  if (error) return [];
+  return (data ?? []) as HostedRow[];
+});
