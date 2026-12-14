@@ -40,6 +40,15 @@ describe("sendResendEmail", () => {
     assert.equal(body.text, "Hi");
   });
 
+  it("sends extra headers (the unsubscribe pair) only when given", async (t) => {
+    const stub = stubFetch(t, async () => jsonResponse({ id: "abc" }));
+    await sendResendEmail({ apiKey: KEY, from: undefined, email: EMAIL });
+    assert.ok(!("headers" in JSON.parse(String(fetchCall(stub).init.body))), "no headers key without headers");
+    await sendResendEmail({ apiKey: KEY, from: undefined, email: { ...EMAIL, headers: { "List-Unsubscribe": "<https://x.test/u>" } } });
+    const body = JSON.parse(String((stub.mock.calls[1].arguments[1] as RequestInit).body));
+    assert.deepEqual(body.headers, { "List-Unsubscribe": "<https://x.test/u>" });
+  });
+
   it("uses the default sender when none is configured (missing, empty or only spaces)", async (t) => {
     const stub = stubFetch(t, async () => jsonResponse({}));
     for (const from of [undefined, "", "   "]) await sendResendEmail({ apiKey: KEY, from, email: EMAIL });
