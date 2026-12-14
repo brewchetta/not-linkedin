@@ -1,0 +1,21 @@
+{
+  "sourceUrls": [
+    "https://platform.claude.com/docs/en/about-claude/pricing",
+    "https://developers.openai.com/api/docs/pricing",
+    "https://aistudio.google.com/docs/pricing"
+  ],
+  "lastVerified": "2026-12-14",
+  "confidence": "medium",
+  "models": [
+    { "id": "claude-fable-5-2", "provider": "anthropic", "name": "Claude Fable 5.2", "tier": "flagship", "inputPerM": 8, "outputPerM": 40, "cacheReadPerM": 0.2, "cacheWritePerM": 10 },
+    { "id": "claude-opus-5-5", "provider": "anthropic", "name": "Claude Opus 5.5", "tier": "flagship", "inputPerM": 4, "outputPerM": 20, "cacheReadPerM": 0.2, "cacheWritePerM": 5 },
+    { "id": "claude-sonnet-5-5", "provider": "anthropic", "name": "Claude Sonnet 5.5", "tier": "balanced", "inputPerM": 2, "outputPerM": 10, "cacheReadPerM": 0.1, "cacheWritePerM": 2.5 },
+    { "id": "claude-haiku-5-5", "provider": "anthropic", "name": "Claude Haiku 5.5", "tier": "small", "inputPerM": 0.1, "outputPerM": 0.5, "cacheReadPerM": 0.01, "cacheWritePerM": 0.125, "notes": "Prompts over 100K tokens are billed at $0.50 / $2.50." },
+    { "id": "gpt-5-5", "provider": "openai", "name": "GPT-5.5", "tier": "flagship", "inputPerM": 5, "outputPerM": 30, "cacheReadPerM": 0.5, "notes": "Verify against the OpenAI pricing page; the model lineup there changes often." },
+    { "id": "gpt-6-1-terra", "provider": "openai", "name": "GPT-6.1 Terra", "tier": "balanced", "inputPerM": 1, "outputPerM": 5, "cacheReadPerM": 0.05 },
+    { "id": "gpt-6-luna", "provider": "openai", "name": "GPT-6 Luna", "tier": "small", "inputPerM": 0.1, "outputPerM": 0.5, "cacheReadPerM": 0.01 },
+    { "id": "gemini-4-carbon", "provider": "google", "name": "Gemini 4 Carbon", "tier": "flagship", "inputPerM": 4, "outputPerM": 20, "cacheReadPerM": 0.2 },
+    { "id": "gemini-3-1-pro", "provider": "google", "name": "Gemini 3.1 Pro", "tier": "balanced", "inputPerM": 2, "outputPerM": 12, "cacheReadPerM": 0.2, "notes": "Prompts over 200K tokens are billed at $4 / $18." },
+    { "id": "gemini-3-5-flash-lite", "provider": "google", "name": "Gemini 3.5 Flash-Lite", "tier": "small", "inputPerM": 0.3, "outputPerM": 2.5, "cacheReadPerM": 0.03 }
+  ]
+}

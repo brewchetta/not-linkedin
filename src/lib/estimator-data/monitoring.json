@@ -1,0 +1,107 @@
+[
+  {
+    "id": "sentry",
+    "name": "Sentry",
+    "category": "errors",
+    "sourceUrl": "https://sentry.io/pricing/",
+    "lastVerified": "2026-12-14",
+    "confidence": "high",
+    "plans": [
+      {
+        "id": "developer",
+        "name": "Developer",
+        "tier": "free",
+        "caps": [
+          {
+            "meter": "error_events",
+            "limit": 5000
+          }
+        ],
+        "notes": [
+          "1 seat, 5,000 errors per month."
+        ]
+      },
+      {
+        "id": "team",
+        "name": "Team",
+        "tier": "paid",
+        "base": 29,
+        "charges": [
+          {
+            "meter": "error_events",
+            "model": "per_unit",
+            "included": 50000,
+            "unitPrice": 0.000363
+          }
+        ],
+        "notes": [
+          "50,000 errors, 5M spans, 50 replays and 5 GB logs included. Spans, replays and logs overage are not modeled and are a common surprise."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "posthog",
+    "name": "PostHog",
+    "category": "analytics",
+    "sourceUrl": "https://posthog.com/pricing",
+    "lastVerified": "2026-12-14",
+    "confidence": "medium",
+    "plans": [
+      {
+        "id": "usage",
+        "name": "Usage-based",
+        "tier": "paid",
+        "charges": [
+          {
+            "meter": "analytics_events",
+            "label": "Analytics events",
+            "model": "graduated",
+            "included": 1000000,
+            "tiers": [
+              {
+                "upTo": 2000000,
+                "unitPrice": 5e-05
+              },
+              {
+                "upTo": 15000000,
+                "unitPrice": 3.43e-05
+              },
+              {
+                "upTo": 50000000,
+                "unitPrice": 2.95e-05
+              },
+              {
+                "upTo": null,
+                "unitPrice": 2.95e-05
+              }
+            ]
+          },
+          {
+            "meter": "session_replays",
+            "label": "Session replays",
+            "model": "graduated",
+            "included": 5000,
+            "tiers": [
+              {
+                "upTo": 15000,
+                "unitPrice": 0.005
+              },
+              {
+                "upTo": 50000,
+                "unitPrice": 0.0035
+              },
+              {
+                "upTo": null,
+                "unitPrice": 0.0035
+              }
+            ]
+          }
+        ],
+        "notes": [
+          "No base fee: 1M events and 5,000 replays free every month. Rates above 50M events are assumed equal to the last published tier."
+        ]
+      }
+    ]
+  }
+]

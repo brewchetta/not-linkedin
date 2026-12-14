@@ -1,0 +1,81 @@
+[
+  {
+    "id": "vercel-domains",
+    "name": "Vercel Domains",
+    "category": "domains",
+    "sourceUrl": "https://vercel.com/domains",
+    "lastVerified": "2026-12-14",
+    "confidence": "high",
+    "plans": [
+      {
+        "id": "renewal",
+        "name": "Annual renewal",
+        "tier": "paid",
+        "charges": [
+          { "meter": "domains_com", "label": ".com ($11.90/yr)", "model": "per_unit", "per": 12, "unitPrice": 11.9 },
+          { "meter": "domains_io", "label": ".io ($66.70/yr)", "model": "per_unit", "per": 12, "unitPrice": 66.7 },
+          { "meter": "domains_ai", "label": ".ai ($80/yr)", "model": "per_unit", "per": 12, "unitPrice": 80 },
+          { "meter": "domains_dev", "label": ".dev ($13/yr)", "model": "per_unit", "per": 12, "unitPrice": 13 },
+          { "meter": "domains_app", "label": ".app ($15/yr)", "model": "per_unit", "per": 12, "unitPrice": 15 }
+        ],
+        "notes": [
+          "Annual renewal price divided by 12. First-year promotions are not counted.",
+          ".ai is sold in 2-year terms at $160, shown here as $80 per year.",
+          "Premium names (short or dictionary words) cost much more than these base TLD prices."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "porkbun",
+    "name": "Porkbun",
+    "category": "domains",
+    "sourceUrl": "https://porkbun.com/products/domains",
+    "lastVerified": "2026-12-14",
+    "confidence": "high",
+    "plans": [
+      {
+        "id": "renewal",
+        "name": "Annual renewal",
+        "tier": "paid",
+        "charges": [
+          { "meter": "domains_com", "label": ".com ($11.81/yr)", "model": "per_unit", "per": 12, "unitPrice": 11.81 },
+          { "meter": "domains_io", "label": ".io ($51.80/yr)", "model": "per_unit", "per": 12, "unitPrice": 51.8 },
+          { "meter": "domains_ai", "label": ".ai ($82.70/yr)", "model": "per_unit", "per": 12, "unitPrice": 82.7 },
+          { "meter": "domains_dev", "label": ".dev ($12.87/yr)", "model": "per_unit", "per": 12, "unitPrice": 12.87 },
+          { "meter": "domains_app", "label": ".app ($14.93/yr)", "model": "per_unit", "per": 12, "unitPrice": 14.93 }
+        ],
+        "notes": [
+          "Regular renewal price divided by 12; prices include ICANN fees. Porkbun's first-year sale prices (for example .io at $28.12) are not counted.",
+          "WHOIS privacy and DNS are included at no extra cost."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "namecheap",
+    "name": "Namecheap",
+    "category": "domains",
+    "sourceUrl": "https://www.namecheap.com/domains/",
+    "lastVerified": "2026-12-14",
+    "confidence": "low",
+    "plans": [
+      {
+        "id": "renewal",
+        "name": "Annual renewal",
+        "tier": "paid",
+        "charges": [
+          { "meter": "domains_com", "label": ".com ($14.98/yr)", "model": "per_unit", "per": 12, "unitPrice": 14.98 },
+          { "meter": "domains_io", "label": ".io ($49.98/yr)", "model": "per_unit", "per": 12, "unitPrice": 49.98 },
+          { "meter": "domains_ai", "label": ".ai ($72.98/yr)", "model": "per_unit", "per": 12, "unitPrice": 72.98 },
+          { "meter": "domains_dev", "label": ".dev ($17.98/yr)", "model": "per_unit", "per": 12, "unitPrice": 17.98 },
+          { "meter": "domains_app", "label": ".app ($19.98/yr)", "model": "per_unit", "per": 12, "unitPrice": 19.98 }
+        ],
+        "notes": [
+          "Namecheap's own price pages could not be read, so these renewal prices come from third-party trackers that disagree with each other (.io ranges from about $50 to $61, .ai from about $73 to $92). Check namecheap.com before relying on them.",
+          "Heavily discounted first-year prices are not counted."
+        ]
+      }
+    ]
+  }
+]

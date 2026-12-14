@@ -1,0 +1,29 @@
+// The list of pages in the "Resources" section (the /resources index draws one card per entry).
+//
+// Pure data with no framework imports, so a test can check every `href` really is a page.
+// To add a resource: add a page under `src/app/resources/<slug>/page.tsx`, then one entry here.
+
+export interface Resource {
+  /** The last part of the address: /resources/<slug>. Lower-case letters, digits and dashes. */
+  slug: string;
+  title: string;
+  /** One or two sentences for the card on the index page. */
+  description: string;
+}
+
+export const RESOURCES: readonly Resource[] = [
+  {
+    slug: "cost-estimator",
+    title: "App feature cost estimator",
+    description:
+      "Estimate the monthly cost of running an app: hosting, database, email, payments, AI features and more. " +
+      "See what to charge per user and how the bill grows from 10 to 10 million users.",
+  },
+];
+
+export const RESOURCES_PATH = "/resources";
+
+/** The address of one resource page. */
+export function resourceHref(slug: string): string {
+  return `${RESOURCES_PATH}/${slug}`;
+}
