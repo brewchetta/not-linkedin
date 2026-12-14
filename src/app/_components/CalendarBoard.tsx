@@ -24,6 +24,7 @@ import {
   buildMonthGrid,
   calendarHref,
   currentMonth,
+  dateKeyInZone,
   eventsInMonth,
   formatEventWhen,
   formatTime,
@@ -37,6 +38,7 @@ import {
   type CalendarFilters,
   type YearMonth,
 } from "@/lib/calendar";
+import { dayHref } from "@/lib/calendar-day";
 import { loadCalendarMonth } from "../calendar-actions";
 
 // How many events one day box lists before saying "+N more" (the full list is under the grid).
@@ -175,7 +177,12 @@ export default function CalendarBoard({
                 const dayEvents = byDay[cell.key] ?? [];
                 return (
                   <div key={cell.key} role="cell" className={`min-h-28 border border-bone/30 p-1.5 ${cell.inMonth ? "" : "opacity-50"}`}>
-                    <p className="label-mono m-0 text-muted">{cell.day}</p>
+                    {/* The date opens that day's full list (the day view). aria-label says which day. */}
+                    <p className="label-mono m-0">
+                      <Link href={dayHref(cell.key, filters)} aria-label={`Open ${cell.key}`} className="text-muted">
+                        {cell.day}
+                      </Link>
+                    </p>
                     <ul className="m-0 mt-1 list-none space-y-1 p-0">
                       {dayEvents.slice(0, EVENTS_PER_DAY_BOX).map((e) => (
                         <li key={e.event_id} className="m-0 text-xs leading-tight">
@@ -186,7 +193,9 @@ export default function CalendarBoard({
                         </li>
                       ))}
                       {dayEvents.length > EVENTS_PER_DAY_BOX && (
-                        <li className="m-0 text-xs text-muted">+{dayEvents.length - EVENTS_PER_DAY_BOX} more (see list)</li>
+                        <li className="m-0 text-xs">
+                          <Link href={dayHref(cell.key, filters)}>+{dayEvents.length - EVENTS_PER_DAY_BOX} more (open the day)</Link>
+                        </li>
                       )}
                     </ul>
                   </div>
@@ -215,6 +224,10 @@ export default function CalendarBoard({
                   {[e.location ?? (e.is_online ? "Online" : null), e.industry, e.skills.length ? e.skills.join(", ") : null, e.organizer_name]
                     .filter(Boolean)
                     .join(" · ")}
+                </p>
+                {/* The day view shows this event with all its details and the signup button. */}
+                <p className="m-0 mt-2 text-sm">
+                  <Link href={`${dayHref(dateKeyInZone(e.starts_at) ?? "", filters)}#event-${e.event_id}`}>See this day</Link>
                 </p>
               </li>
             ))}
