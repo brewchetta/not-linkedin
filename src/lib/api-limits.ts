@@ -111,6 +111,10 @@ export const perAccountBudget = {
   boardPost: (id: string): BudgetSpec => ({ key: `board-post:${id}`, limit: 30, windowSeconds: HOUR }),
   // Reports on board posts (migration 0028): enough for real use, too few to flood the admins' queue.
   boardReport: (id: string): BudgetSpec => ({ key: `board-report:${id}`, limit: 10, windowSeconds: HOUR }),
+  // Community calendar (migration 0032). Creating an event also makes a board thread, so the cap is
+  // as tight as for threads. Reminder switches are cheap but must not be hammered.
+  eventCreate: (id: string): BudgetSpec => ({ key: `event-create:${id}`, limit: 6, windowSeconds: HOUR }),
+  eventReminder: (id: string): BudgetSpec => ({ key: `event-reminder:${id}`, limit: 60, windowSeconds: HOUR }),
   // Admin panel actions per admin (resolve, disable, enable). Generous: a busy moderation hour.
   adminAction: (id: string): BudgetSpec => ({ key: `admin-action:${id}`, limit: 120, windowSeconds: HOUR }),
   // Resume imports by one person (see "Resume import" in CLAUDE.md). Each one sends the PDF to Anthropic, so
@@ -121,6 +125,11 @@ export const perAccountBudget = {
   // few changes an hour.
   watchChange: (id: string): BudgetSpec => ({ key: `watch-change:${id}`, limit: 60, windowSeconds: HOUR }),
   watchNote: (id: string): BudgetSpec => ({ key: `watch-note:${id}`, limit: 60, windowSeconds: HOUR }),
+  // Event signups (migration 0033, see "Event signups" in CLAUDE.md). Nothing outside is called; these stop a
+  // script from signing up and cancelling in a loop (grabbing and freeing seats). A real person rarely
+  // touches more than a handful of events an hour. Organizer open/close switches get their own, lower limit.
+  signupChange: (id: string): BudgetSpec => ({ key: `signup-change:${id}`, limit: 60, windowSeconds: HOUR }),
+  signupOrganizer: (id: string): BudgetSpec => ({ key: `signup-organizer:${id}`, limit: 30, windowSeconds: HOUR }),
   // How many times a COMPANY may change the settings that trigger outside requests (stock
   // ticker, industry) per day. Saving the profile WITHOUT changing them is free.
   companySettings: (id: string): BudgetSpec => ({ key: `company-settings:${id}`, limit: 5, windowSeconds: DAY }),

@@ -214,6 +214,24 @@ describe("buildEventRecord", () => {
     assert.deepEqual(rec.details, { anonymous: true, category: "collabs" });
   });
 
+  it("signup events are info and keep the actor only (never the event or who else signed up)", () => {
+    for (const type of ["signup.created", "signup.cancelled", "signup.closed_changed"] as const) {
+      assert.equal(SECURITY_EVENT_TYPES[type], "info", type);
+    }
+    const rec = buildEventRecord({ type: "signup.created", actorId: USER, details: { kind: "workshop" } }, production);
+    assert.equal(rec.actor_id, USER);
+    assert.deepEqual(rec.details, { kind: "workshop" });
+  });
+
+  it("calendar events are info and keep the actor and only the details given", () => {
+    for (const type of ["calendar.event_created", "calendar.event_archived"] as const) {
+      assert.equal(SECURITY_EVENT_TYPES[type], "info", type);
+    }
+    const rec = buildEventRecord({ type: "calendar.event_created", actorId: USER, details: { type: "workshop" } }, production);
+    assert.equal(rec.actor_id, USER);
+    assert.deepEqual(rec.details, { type: "workshop" });
+  });
+
   it("report and admin events are info and keep only the details given (never text, notes or ids)", () => {
     for (const type of ["board.post_reported", "admin.reports_resolved", "admin.account_disabled", "admin.account_enabled", "moderation.email_sent", "board.post_blocked", "admin.language_flag_resolved"] as const) {
       assert.equal(SECURITY_EVENT_TYPES[type], "info", type);
@@ -224,7 +242,7 @@ describe("buildEventRecord", () => {
   });
 
   it("board budgets belong to an account, so a refusal is logged with the actor", () => {
-    for (const family of ["board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note"]) {
+    for (const family of ["board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder"]) {
       assert.equal(describeBudgetKey(`${family}:${USER}`).accountId, USER, family);
     }
   });

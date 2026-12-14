@@ -5,6 +5,7 @@
 // hiding the button and this redirect are only friendliness, not the protection.
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { eventTypeForCategory, NEW_EVENT_HREF } from "@/lib/calendar";
 import { boardErrorMessage, categoryHref, parseCategorySlug, type CategoryRow } from "@/lib/board";
 import BoardComposer from "../../../_components/BoardComposer";
 import { startThread } from "../../../board-actions";
@@ -28,6 +29,13 @@ export default async function NewThreadPage({ params, searchParams }: PageProps<
         <Link href={categoryHref(slug)}>← {category.name}</Link>
       </p>
       <h1 className="mt-4">Start a thread</h1>
+      {/* Workshops, volunteering and the other event categories can feed the community calendar. */}
+      {eventTypeForCategory(slug) && (
+        <p className="max-w-2xl">
+          Is this something with a date and time? <Link href={`${NEW_EVENT_HREF}?type=${eventTypeForCategory(slug)}`}>Add it to the calendar instead</Link>:
+          it still gets its own discussion thread here.
+        </p>
+      )}
       <div className="max-w-2xl">
         <BoardComposer
           action={startThread}
