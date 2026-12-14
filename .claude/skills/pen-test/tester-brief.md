@@ -221,6 +221,15 @@ an IDOR).
    learn anything about someone else's resume or import (they must not); that nothing from the resume is logged;
    and that the model-controlled fields can't produce stored XSS (rows are shown on public profiles). The real
    model call can't be controlled by the tester: reason about prompt injection from the code instead.
+   **Company watchlist (private)** (`watchlist_entries`, migration 0031, `/watchlist`, `watchlist-actions.ts`,
+   `get_my_watchlist()`): a watchlist and its notes must be readable ONLY by their owner, and a company must never
+   learn who watches it. Try reading, listing, updating and deleting another account's entries through the API
+   (as a person, a company, the watched company itself and signed out; blocked updates/deletes touch 0 rows, so
+   check the truth afterwards), inserting or re-pointing an entry for another `account_id`, watching a person
+   (must fail), watching yourself, a 101st entry (cap), notes of 0, 2000 and 2001 characters, calling
+   `get_my_watchlist()` as anon, forging the hidden `back` field (`//evil.test`, `https://...`) and the
+   `company_id` / `entry` ids, hand-made `?error=` / `?notice=` values, the budgets (60/hour each), and that
+   the logs hold the actor only (never the company or the note).
 9. **SSRF & outbound-request abuse.** Anywhere the server fetches a URL or host influenced by users
    (image URLs, tickers, employer names, company websites): internal IPs, redirects, DNS tricks,
    scheme tricks. Cost/abuse amplification: can a user make the server hit CNBC/FEC/Anthropic

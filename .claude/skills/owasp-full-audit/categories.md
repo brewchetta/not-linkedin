@@ -95,6 +95,10 @@ Check in this app:
   the import runs on the user's own session (no admin client), re-checks consent and every row server-side, and
   must never log resume text or rows; check the `education` RLS (anyone signed in reads, only the owner writes,
   `anon` nothing) and that skills added from a resume can't carry `ilike` wildcards or control characters.
+- Company watchlist (`0031_company_watchlist.sql`, `src/app/watchlist-actions.ts`, `get_my_watchlist()`): the table
+  must stay PRIVATE (one `account_id = auth.uid()` policy, no anon grant, no "read all" policy, no admin client in
+  the actions); a company must never learn who watches it; `back` form fields must only redirect to own paths
+  (`safeBackPath`); the 100-entry cap is a trigger; logs hold the actor only, never the company or the note.
 - Proxy (`src/proxy.ts`): which paths are matched/excluded; is anything protected only by the proxy?
 - SSRF: any server-side fetch whose URL/host/path is influenced by a user or by stored data
   (`image-url.ts`, `unsplash.ts`, tickers into `cnbc.ts` URLs, employer names into `fec.ts`), redirects followed.

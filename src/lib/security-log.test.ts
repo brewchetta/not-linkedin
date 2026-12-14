@@ -224,7 +224,7 @@ describe("buildEventRecord", () => {
   });
 
   it("board budgets belong to an account, so a refusal is logged with the actor", () => {
-    for (const family of ["board-thread", "board-post", "board-report", "admin-action"]) {
+    for (const family of ["board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note"]) {
       assert.equal(describeBudgetKey(`${family}:${USER}`).accountId, USER, family);
     }
   });
