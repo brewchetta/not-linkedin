@@ -6,9 +6,10 @@
 // Why a Client Component? `useActionState` gives us the Server Action's answer and a "pending" flag without
 // a page reload, so the person sees "Making your kit..." and keeps what they typed. Everything here is a
 // convenience: the Server Action re-checks every field (the browser can't be trusted).
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { generateBrandKit } from "../creative-actions";
 import KitEditor from "./KitEditor";
+import { INSPIRATION_ACCEPT, INSPIRATION_FIELD, MAX_INSPIRATION_FILES, inspirationErrorMessage, precheckPicks } from "@/lib/inspiration-files";
 import {
   BRIEF_FIELDS,
   MAX_AUDIENCE_LENGTH,
@@ -24,6 +25,8 @@ const EMPTY = { what: "", audience: "", tone: "", avoid: "" };
 
 export default function BrandKitForm() {
   const [state, generate, pending] = useActionState(generateBrandKit, IDLE);
+  // A quick problem message for the picked files, shown before anything is uploaded (the server checks again).
+  const [pickProblem, setPickProblem] = useState<string | null>(null);
   // After an error or a result the form is refilled with what the person typed (React resets a form after an
   // action, so the values come back through `defaultValue`; the `key` makes them apply to the new state).
   const values = state.status === "idle" ? EMPTY : state.values;
@@ -48,7 +51,29 @@ export default function BrandKitForm() {
           <span className="label-mono">Things to avoid (optional)</span>
           <input name={BRIEF_FIELDS.avoid} type="text" maxLength={MAX_AVOID_LENGTH} defaultValue={values.avoid} />
         </label>
-        <button type="submit" className="btn-punk w-fit" disabled={pending}>
+        <label className="grid gap-1">
+          <span className="label-mono">Inspiration (optional): up to {MAX_INSPIRATION_FILES} images or PDFs</span>
+          <input
+            name={INSPIRATION_FIELD}
+            type="file"
+            multiple
+            accept={INSPIRATION_ACCEPT}
+            onChange={(e) => {
+              const code = precheckPicks(Array.from(e.target.files ?? []));
+              setPickProblem(code ? (inspirationErrorMessage(code) ?? null) : null);
+            }}
+          />
+          <span className="text-sm text-muted">
+            Mood boards, photos, a competitor&apos;s look, a style guide. The AI uses them for feeling, not to copy. Files are
+            sent to Anthropic with your brief and are not kept. Choose them again if you retry.
+          </span>
+        </label>
+        {pickProblem && (
+          <p role="alert" className="alert-punk m-0">
+            {pickProblem}
+          </p>
+        )}
+        <button type="submit" className="btn-punk w-fit" disabled={pending || pickProblem !== null}>
           {pending ? "Making your kit…" : "Generate kit"}
         </button>
         {state.status === "error" && (
@@ -59,7 +84,7 @@ export default function BrandKitForm() {
       </form>
 
       {/* The key restarts the editor (and drops edits) whenever a NEW kit arrives. */}
-      {state.status === "done" && <KitEditor key={JSON.stringify(state.kit)} kit={state.kit} />}
+      {state.status === "done" && <KitEditor key={JSON.stringify(state.kit)} kit={state.kit} brief={state.values} />}
     </>
   );
 }

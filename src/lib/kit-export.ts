@@ -155,3 +155,36 @@ export function toJson(kit: BrandKit): string {
 export function pairingById(id: string): FontPairing | undefined {
   return FONT_PAIRINGS.find((p) => p.id === id);
 }
+
+// ---------- 3. Remembering earlier palettes (so "Another palette" can be undone) ----------
+//
+// The editor keeps the palettes you moved away from, in memory only (leave the page and they are gone, like the
+// kit itself). These pure helpers decide what is kept; the editor just shows the list.
+
+// How many earlier palettes are kept. The newest stay; the oldest fall off.
+export const MAX_SAVED_PALETTES = 10;
+
+// Two palettes are "the same" when all five colour VALUES match (names and edits to names don't count).
+export function samePalette(a: readonly PaletteColor[], b: readonly PaletteColor[]): boolean {
+  return a.length === b.length && a.every((c, i) => c.hex === b[i].hex);
+}
+
+// Adds `palette` to the FRONT of the saved list (newest first). A palette already in the list is moved to the
+// front instead of appearing twice, and the list is cut to MAX_SAVED_PALETTES. Never changes its input.
+export function savePalette(saved: readonly PaletteColor[][], palette: readonly PaletteColor[]): PaletteColor[][] {
+  const copy = palette.map((c) => ({ ...c }));
+  return [copy, ...saved.filter((p) => !samePalette(p, palette))].slice(0, MAX_SAVED_PALETTES);
+}
+
+// Goes back to saved palette number `index`: it becomes the current one, and the palette you were on is saved in
+// its place (so you can flip back and forth). An index that isn't in the list changes nothing (returns null).
+export function restorePalette(
+  saved: readonly PaletteColor[][],
+  current: readonly PaletteColor[],
+  index: number,
+): { palette: PaletteColor[]; saved: PaletteColor[][] } | null {
+  if (!Number.isInteger(index) || index < 0 || index >= saved.length) return null;
+  const chosen = saved[index].map((c) => ({ ...c }));
+  const rest = saved.filter((_, i) => i !== index);
+  return { palette: chosen, saved: savePalette(rest, current) };
+}

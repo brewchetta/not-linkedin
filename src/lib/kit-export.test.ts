@@ -8,6 +8,10 @@ import {
   editErrorMessage,
   googleFontsUrl,
   kitFromDraft,
+  MAX_SAVED_PALETTES,
+  restorePalette,
+  samePalette,
+  savePalette,
   pairingById,
   specimenUrl,
   toCssVariables,
@@ -22,6 +26,7 @@ import {
   MAX_VOICE_NOTE_LENGTH,
   parseBrandKit,
   type BrandKit,
+  type PaletteColor,
 } from "./creative-brief.ts";
 
 const POSTER = FONT_PAIRINGS[0];
@@ -269,5 +274,83 @@ describe("toJson", () => {
   it("escapes quotes and backslashes in text instead of breaking the JSON", () => {
     const kit = sampleKit({ name: 'He said "hi" \\ bye' });
     assert.equal(JSON.parse(toJson(kit)).name, 'He said "hi" \\ bye');
+  });
+});
+
+// A palette whose colours all start with the given digit, e.g. pal(1) = #111111, #121212... distinct per `n`.
+function pal(n: number): PaletteColor[] {
+  const roles = ["primary", "secondary", "accent", "background", "text"] as const;
+  return roles.map((role, i) => ({ role, name: `c${n}-${i}`, hex: `#${String(n).padStart(2, "0")}${String(i).padStart(2, "0")}00` }));
+}
+
+describe("samePalette", () => {
+  it("compares the five colour values only", () => {
+    assert.equal(samePalette(pal(1), pal(1)), true);
+    assert.equal(samePalette(pal(1), pal(1).map((c) => ({ ...c, name: "renamed" }))), true, "names don't count");
+    assert.equal(samePalette(pal(1), pal(2)), false);
+    const oneOff = pal(1);
+    oneOff[4] = { ...oneOff[4], hex: "#ffffff" };
+    assert.equal(samePalette(pal(1), oneOff), false, "the last colour differs");
+    assert.equal(samePalette(pal(1), pal(1).slice(0, 4)), false, "different lengths");
+  });
+});
+
+describe("savePalette", () => {
+  it("puts the newest first", () => {
+    const saved = savePalette(savePalette([], pal(1)), pal(2));
+    assert.deepEqual(saved.map((p) => p[0].hex), ["#020000", "#010000"]);
+  });
+  it("a palette already saved moves to the front instead of appearing twice", () => {
+    const saved = savePalette([pal(3), pal(2), pal(1)], pal(1));
+    assert.deepEqual(saved.map((p) => p[0].hex), ["#010000", "#030000", "#020000"]);
+  });
+  it("keeps at most 10: 10 fit, an 11th pushes the OLDEST out", () => {
+    assert.equal(MAX_SAVED_PALETTES, 10);
+    let saved: PaletteColor[][] = [];
+    for (let n = 1; n <= 10; n++) saved = savePalette(saved, pal(n));
+    assert.equal(saved.length, 10);
+    assert.equal(saved[9][0].hex, "#010000", "the first one saved is still there");
+    saved = savePalette(saved, pal(11));
+    assert.equal(saved.length, 10);
+    assert.equal(saved[0][0].hex, "#110000");
+    assert.equal(saved[9][0].hex, "#020000", "palette 1 fell off");
+  });
+  it("stores a copy: changing the original afterwards does not change the saved one, and the input list is untouched", () => {
+    const original = pal(1);
+    const before: PaletteColor[][] = [pal(2)];
+    const saved = savePalette(before, original);
+    original[0].hex = "#abcdef";
+    assert.equal(saved[0][0].hex, "#010000");
+    assert.equal(before.length, 1);
+  });
+});
+
+describe("restorePalette", () => {
+  it("makes the chosen palette current and saves the one you were on, in place, so you can flip back", () => {
+    const result = restorePalette([pal(3), pal(2), pal(1)], pal(9), 1);
+    assert.ok(result);
+    assert.equal(result.palette[0].hex, "#020000");
+    // The chosen one left the list; the old current is now the newest.
+    assert.deepEqual(result.saved.map((p) => p[0].hex), ["#090000", "#030000", "#010000"]);
+  });
+  it("restoring the first and the last entries both work", () => {
+    assert.equal(restorePalette([pal(3), pal(2), pal(1)], pal(9), 0)?.palette[0].hex, "#030000");
+    assert.equal(restorePalette([pal(3), pal(2), pal(1)], pal(9), 2)?.palette[0].hex, "#010000");
+  });
+  it("refuses an index that is not in the list (negative, past the end, fractional, NaN)", () => {
+    for (const i of [-1, 3, 1.5, Number.NaN, Infinity]) assert.equal(restorePalette([pal(3), pal(2), pal(1)], pal(9), i), null, String(i));
+    assert.equal(restorePalette([], pal(9), 0), null);
+  });
+  it("when the current palette equals another saved one it is not duplicated", () => {
+    const result = restorePalette([pal(3), pal(2)], pal(3), 1);
+    assert.ok(result);
+    assert.deepEqual(result.saved.map((p) => p[0].hex), ["#030000"]);
+  });
+  it("hands back copies", () => {
+    const saved = [pal(2)];
+    const result = restorePalette(saved, pal(1), 0);
+    assert.ok(result);
+    result.palette[0].hex = "#abcdef";
+    assert.equal(saved[0][0].hex, "#020000");
   });
 });

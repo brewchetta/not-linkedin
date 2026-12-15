@@ -21,6 +21,9 @@ import { takeAllBudgets } from "@/lib/api-budget";
 import { SHARED_BUDGETS, perAccountBudget } from "@/lib/api-limits";
 import { logSecurityEvent } from "@/lib/security-events";
 import { callClaude } from "@/lib/claude-chat";
+import { buildPaletteRequest, paletteTexts, parsePaletteReply, parseRegenInput, type PaletteRegenState } from "@/lib/palette-regen";
+import { screenAll } from "@/lib/output-screen";
+import { INSPIRATION_FIELD, isEmptyPick, parseInspirationFiles } from "@/lib/inspiration-files";
 import {
   buildKitRequest,
   checkSwatches,
@@ -51,6 +54,17 @@ export async function generateBrandKit(_previous: GenerateState, formData: FormD
   const parsed = parseBriefForm(formData);
   if (!parsed.ok) return fail(parsed.error);
 
+  // 1b. The attached inspiration files (optional). A blank file input still sends one empty entry, so those are
+  // dropped. The browser's file type is NOT trusted: `parseInspirationFiles` decides from the real first bytes and
+  // sizes. The files are read into memory only (the body is already capped at 6 MB by next.config.ts) and never stored.
+  const picks = formData.getAll(INSPIRATION_FIELD).filter((v): v is File => v instanceof File && !isEmptyPick(v));
+  const parsedFiles = parseInspirationFiles(await Promise.all(picks.map(async (f) => new Uint8Array(await f.arrayBuffer()))));
+  if (!parsedFiles.ok) {
+    // The reason word and how many files only: never a file name or its contents.
+    await logSecurityEvent({ type: "upload.rejected", actorId: userId, subject: "brand_kit", details: { reason: parsedFiles.error, files: picks.length } });
+    return fail(parsedFiles.error);
+  }
+
   // 2. The feature needs the Claude key. Without it nothing is spent and the person is told it's unavailable.
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return fail("not_configured");
@@ -60,7 +74,7 @@ export async function generateBrandKit(_previous: GenerateState, formData: FormD
 
   // 4. Ask Claude. The tool is offered, not forced (the API rejects a forced choice for this model); the request
   // is built in one place so a test can pin that. A failed call stores nothing.
-  const result = await callClaude(apiKey, buildKitRequest(parsed.brief));
+  const result = await callClaude(apiKey, buildKitRequest(parsed.brief, parsedFiles.files));
   if (!result.ok) {
     // The reason and HTTP status only: nothing from the brief.
     await logSecurityEvent({ type: "external.failed", actorId: userId, subject: "anthropic", details: { reason: result.reason, status: result.status ?? null } });
@@ -82,7 +96,7 @@ export async function generateBrandKit(_previous: GenerateState, formData: FormD
   }
 
   // 7. Success. Logged with the actor only (and which font pairing, a value from OUR list): never the brief or the kit.
-  await logSecurityEvent({ type: "creative.generated", actorId: userId, details: { font: kitResult.kit.fonts.id } });
+  await logSecurityEvent({ type: "creative.generated", actorId: userId, details: { font: kitResult.kit.fonts.id, files: parsedFiles.files.length } });
   return {
     status: "done",
     kit: kitResult.kit,
@@ -90,4 +104,50 @@ export async function generateBrandKit(_previous: GenerateState, formData: FormD
     textContrast: kitTextContrast(kitResult.kit),
     values,
   };
+}
+
+// "Another palette": the editor sends the brief and the kit's current name, tagline and palette (plain values, not a
+// form), and gets back a DIFFERENT validated palette. Same rules as `generateBrandKit`: the person comes from the
+// session; everything received is untrusted and re-checked (`parseRegenInput`); the budget is taken BEFORE the paid
+// call; the answer is validated (`parsePaletteReply`) and its colour names language-checked; nothing is stored and
+// nothing private is logged. The attached inspiration files are not re-sent (we never kept them).
+export async function regeneratePalette(raw: unknown): Promise<PaletteRegenState> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) redirect("/login");
+  const userId = data.user.id;
+  const fail = (error: GenerateErrorCode): PaletteRegenState => ({ status: "error", error });
+
+  // 1. What we were sent (cheap checks first). A browser can send anything, so a bad shape is simply refused.
+  const input = parseRegenInput(raw);
+  if (input === null) return fail("read_failed");
+
+  // 2. The key, then the budget (this person, then the whole app), BEFORE the paid call.
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return fail("not_configured");
+  if (!(await takeAllBudgets([perAccountBudget.creativeGenerate(userId), SHARED_BUDGETS.creativeCalls]))) return fail("rate_limited");
+
+  // 3. Ask Claude (tool offered, not forced).
+  const result = await callClaude(apiKey, buildPaletteRequest(input));
+  if (!result.ok) {
+    await logSecurityEvent({ type: "external.failed", actorId: userId, subject: "anthropic", details: { reason: result.reason, status: result.status ?? null } });
+    return fail("read_failed");
+  }
+
+  // 4. Check the answer: a valid, really different palette.
+  const answer = parsePaletteReply(result.reply, input.palette);
+  if (!answer.ok) {
+    await logSecurityEvent({ type: "external.failed", actorId: userId, subject: "anthropic", details: { reason: "bad_answer", status: null, code: answer.error } });
+    return fail("read_failed");
+  }
+
+  // 5. Check the words (the colour names). The log records the category only.
+  const problem = screenAll(paletteTexts(answer.palette));
+  if (problem !== null) {
+    await logSecurityEvent({ type: "creative.blocked", actorId: userId, details: { category: problem } });
+    return fail("unusable");
+  }
+
+  await logSecurityEvent({ type: "creative.generated", actorId: userId, details: { part: "colours" } });
+  return { status: "done", palette: answer.palette };
 }
