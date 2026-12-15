@@ -70,7 +70,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         {/* Top bar: a full-width strip with a thick bone line under it, like the
             edge of a poster. The inner div centers the content to the page width. */}
         <header className="border-b-4 border-bone">
-          <nav aria-label="Main" className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-6 py-4">
+          <nav aria-label="Main" className="flex flex-wrap items-center gap-x-6 gap-y-3 px-6 py-4">
             {/* `mr-auto` pushes everything after the logo to the right edge. */}
             {/* aria-label gives screen readers the full name, since the logo text is split by a styled <span>. */}
             <Link
@@ -124,7 +124,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         {/* Page content sits in a centered column with side padding. `overflow-x-clip` is here as well
             as on <body>: on a phone the crooked stickers, tape and the banner strip poke past the
             screen edge, and body's clip alone doesn't stop the browser from adding a sideways scrollbar. */}
-        <main className="mx-auto w-full max-w-6xl overflow-x-clip px-6 pb-16 pt-8">{children}</main>
+        <main className="w-full overflow-x-clip px-6 pb-16 pt-8">{children}</main>
         {/* The pirate chat bubble: only for signed-in users. The Server Actions behind it check
             the login again, so hiding it here is a convenience, not the protection. */}
         {data.user && <ChatWidget />}
