@@ -10,7 +10,10 @@
 // no job title (it would point at one person), round dates to the month, and return no
 // individual reviews until a company has at least MIN_REVIEWS_TO_SHOW of them.
 import Link from "next/link";
+import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
+import ReviewSynthesis from "./ReviewSynthesis";
+import { MIN_REVIEWS_FOR_SYNTHESIS } from "@/lib/review-synthesis";
 import {
   COMMENT_CATEGORIES,
   MIN_REVIEWS_TO_SHOW,
@@ -109,6 +112,20 @@ export default async function CompanyReviews({
           <div className={CARD}>
             <Averages summary={summary!} total={total} />
           </div>
+          {/* The AI summary only exists from MIN_REVIEWS_FOR_SYNTHESIS (10) reviews; below that nothing is
+              drawn and no review text is read for it. Inside <Suspense> so a freshly written summary can
+              take its time without holding the rest of the page back. */}
+          {total >= MIN_REVIEWS_FOR_SYNTHESIS && (
+            <Suspense
+              fallback={
+                <p role="status" className={`${CARD} m-0 text-muted`}>
+                  Writing an AI summary of the reviews…
+                </p>
+              }
+            >
+              <ReviewSynthesis companyId={companyId} companyName={companyName} />
+            </Suspense>
+          )}
           {reviews.length === 0 && (
             // The database returns no individual reviews until there are enough of them
             // (see MIN_REVIEWS_TO_SHOW), so a small company's reviewers can't be picked out.

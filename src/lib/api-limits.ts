@@ -69,6 +69,13 @@ export const SHARED_BUDGETS = {
   // one company costs at most 7 (src/lib/wikipedia.ts, WIKI_MAX_REQUESTS), charged up front, so 700
   // is roughly 100 companies an hour: far above real use (each company is fetched once a day).
   wikipediaRequests: { key: "wikipedia-requests", limit: 700, windowSeconds: HOUR },
+  // Claude (Haiku) calls that write the AI summary of a company's reviews (see "AI review summary" in
+  // CLAUDE.md). One call reads up to 40 reviews (~14,000 input tokens), so it costs a few cents at most.
+  // Each company is regenerated rarely (src/lib/review-synthesis.ts: on +5 / +25% reviews, at most every
+  // 6 hours, and the database allows one attempt per company per 10 minutes), so 20 an hour is far above
+  // real use and only stops a runaway loop or many companies being refreshed at once. Its own counter,
+  // separate from headline scoring, chat and screening.
+  reviewSynthesisCalls: { key: "review-synthesis-calls", limit: 20, windowSeconds: HOUR },
 } satisfies Record<string, BudgetSpec>;
 
 // Wikimedia's limit is PER MINUTE and depends on how well we identify ourselves: with a
@@ -130,6 +137,9 @@ export const perAccountBudget = {
   // touches more than a handful of events an hour. Organizer open/close switches get their own, lower limit.
   signupChange: (id: string): BudgetSpec => ({ key: `signup-change:${id}`, limit: 60, windowSeconds: HOUR }),
   signupOrganizer: (id: string): BudgetSpec => ({ key: `signup-organizer:${id}`, limit: 30, windowSeconds: HOUR }),
+  // Company perks (see "Company perks" in CLAUDE.md). Nothing outside is called; this only slows a script that
+  // adds and removes perks in a loop. A company sets up its list once and edits it now and then.
+  perkChange: (id: string): BudgetSpec => ({ key: `perk-change:${id}`, limit: 30, windowSeconds: HOUR }),
   // How many times a COMPANY may change the settings that trigger outside requests (stock
   // ticker, industry) per day. Saving the profile WITHOUT changing them is free.
   companySettings: (id: string): BudgetSpec => ({ key: `company-settings:${id}`, limit: 5, windowSeconds: DAY }),

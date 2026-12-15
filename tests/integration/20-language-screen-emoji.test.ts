@@ -1,4 +1,4 @@
-// Integration tests for migration 0041: the language screen reads EMOJI, closes more gaps (full-width
+// Integration tests for migration 0042: the language screen reads EMOJI, closes more gaps (full-width
 // and lookalike letters, masked vowels, soft hyphens, emoji inside words) and admins can manage the
 // blocked list without a migration. Run with `npm run test:integration -- language-screen-emoji`
 // (needs the local Supabase stack, see CLAUDE.md "Testing").
@@ -8,7 +8,7 @@
 //      typed term is closed to everyone.
 //   2. EMOJI: the middle finger and a knife/gun aimed at someone are blocked, so are the classic
 //      explicit emoji pairs; the SAME emoji on their own, and ordinary emoji, are allowed.
-//   3. The evasions 0041 claims to read are blocked (emoji inside a word, spaced letters separated by
+//   3. The evasions 0042 claims to read are blocked (emoji inside a word, spaced letters separated by
 //      emoji, full-width and math-alphabet letters, Cyrillic lookalikes, soft hyphen, "f*ck", "sh#t"
 //      with an allowed word staying allowed) and ordinary text with symbols (R&D, 2*3, a bulleted
 //      list) is not touched. The known limits stay limits.
@@ -321,7 +321,7 @@ describe("admins manage the blocked list", () => {
     const { data: terms } = await admin.from("blocked_terms").select("term, pattern");
     for (const t of terms ?? []) {
       const recomputed = assertOk<string>(await admin.rpc("screen_term_pattern", { p_term: t.term }), `pattern of ${t.term}`);
-      assert.equal(recomputed, t.pattern, `stored pattern of "${t.term}" follows the function (0041 must not change the regex of an old term)`);
+      assert.equal(recomputed, t.pattern, `stored pattern of "${t.term}" follows the function (0042 must not change the regex of an old term)`);
     }
   });
 

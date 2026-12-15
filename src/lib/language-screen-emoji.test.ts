@@ -1,4 +1,4 @@
-// Unit tests for the PINNED parts of migration 0041 (the language screen learns emoji): the lists
+// Unit tests for the PINNED parts of migration 0042 (the language screen learns emoji): the lists
 // and their calibration, and drift between numbers that must be identical in several places of the
 // SQL. The matching itself is tested against the real database in
 // tests/integration/20-language-screen-emoji.test.ts (the matcher is SQL, so Node can't run it).
@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (name: string) => readFileSync(new URL(`../../supabase/migrations/${name}`, import.meta.url), "utf8");
-const sql = read("0041_language_screen_emoji.sql");
+const sql = read("0042_language_screen_emoji.sql");
 const sql0029 = read("0029_language_screen.sql");
 
 // The emoji ranges, written out once here with a hand-written meaning (Postgres regexes have no
@@ -28,7 +28,7 @@ const old0029 = [...sql0029.slice(sql0029.indexOf("insert into blocked_terms"), 
 const has = (t: string) => terms.some((x) => x.term === t);
 const categoryOf = (t: string) => terms.find((x) => x.term === t)?.category;
 
-describe("migration 0041: the emoji ranges are the same everywhere", () => {
+describe("migration 0042: the emoji ranges are the same everywhere", () => {
   it("the pattern builder, the normalizer and BOTH halves of the CHECK use exactly the same ranges", () => {
     const occurrences = sql.split(RANGES).length - 1;
     // pattern builder (1) + normalizer's emoji_body (1) + CHECK token alternation (2) + clean_blocked_term (1) = 5
@@ -63,7 +63,7 @@ describe("migration 0041: the emoji ranges are the same everywhere", () => {
   });
 });
 
-describe("migration 0041: the new terms", () => {
+describe("migration 0042: the new terms", () => {
   it("every term is written the way the table requires (space-separated tokens, each letters/digits or ONE emoji)", () => {
     assert.ok(terms.length >= 85, `found ${terms.length} terms`);
     for (const { term } of terms) {
@@ -105,7 +105,7 @@ describe("migration 0041: the new terms", () => {
   });
 });
 
-describe("migration 0041: who can call what", () => {
+describe("migration 0042: who can call what", () => {
   it("the term cleaner is closed; the four admin functions are granted to authenticated only (they check staff themselves)", () => {
     assert.match(sql, /revoke execute on function clean_blocked_term\(text\) from public, anon, authenticated;/);
     const fns = "admin_get_blocked_terms(text, int, int), admin_add_blocked_term(text, text),\n  admin_set_blocked_term_enabled(int, boolean), admin_check_text(text)";

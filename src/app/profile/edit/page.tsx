@@ -27,6 +27,8 @@ import { INDUSTRIES } from "@/lib/industries";
 import { MAX_RESUME_BYTES, formatFileSize, resumeErrorMessage } from "@/lib/resume";
 import { describeStudy, describeYears, educationErrorMessage } from "@/lib/education";
 import { importNoticeText, parseNoticeCount } from "@/lib/resume-import";
+import { addCompanyPerk, deleteCompanyPerk } from "../../perk-actions";
+import { availableCategories, perkErrorMessage, perkLabel, sortPerks } from "@/lib/perks";
 
 export default async function EditProfilePage({ searchParams }: PageProps<"/profile/edit">) {
   // `error` is set by the avatar Server Actions when an upload is rejected.
@@ -42,6 +44,8 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
     ticker_error: tickerError,
     resume_error: resumeErrorCode,
     education_error: educationErrorCode,
+    // A short CODE from the perk Server Actions (see src/lib/perks.ts), turned into text only through the fixed list.
+    perk_error: perkErrorCode,
     // After "Add selected" on the import page: `import=done` plus how many of each were added (numbers only).
     import: importDone,
     import_jobs: importJobs,
@@ -101,7 +105,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
   );
 
   if (account.account_type === "company") {
-    const [{ data: c }, { data: listings }] = await Promise.all([
+    const [{ data: c }, { data: listings }, { data: perkRows }] = await Promise.all([
       supabase
         .from("companies")
         .select("name, industry, size_range, website, description, location, stock_ticker")
@@ -113,7 +117,11 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         .select("id, title, created_at")
         .eq("company_id", uid)
         .order("created_at", { ascending: false }),
+      // This company's own benefits and perks (migration 0041). Everyone signed in can read them, the owner edits them.
+      supabase.from("company_perks").select("id, category, detail, created_at").eq("company_id", uid),
     ]);
+    const perks = sortPerks(perkRows ?? []);
+    const perkErrorMsg = perkErrorMessage(typeof perkErrorCode === "string" ? perkErrorCode : undefined);
     return (
       <>
         <h1>Edit company profile</h1>
@@ -159,6 +167,50 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
           <p><label>Description <br /><textarea name="description" defaultValue={c?.description ?? ""} rows={5} cols={50} /></label></p>
           <button type="submit">Save</button>
         </form>
+
+        {/* Benefits and perks: shown as their own section on the public profile. The category comes from a
+            fixed list; the detail is one short line. Plain forms, so it works without JavaScript. */}
+        <section id="perks">
+          <h2>Benefits and perks</h2>
+          {perkErrorMsg && <p role="alert">{perkErrorMsg}</p>}
+          {perks.length ? (
+            <ul>
+              {perks.map((p) => (
+                <li key={p.id}>
+                  <strong>{perkLabel(p.category)}</strong>
+                  {p.detail ? `: ${p.detail}` : ""}
+                  <form action={deleteCompanyPerk} style={{ display: "inline" }}>
+                    <input type="hidden" name="id" value={p.id} /> <button type="submit">Remove</button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>No perks listed yet.</p>
+          )}
+          <form action={addCompanyPerk}>
+            <p>
+              <label>
+                Benefit{" "}
+                <select name="category" required defaultValue="">
+                  <option value="" disabled>Choose one…</option>
+                  {availableCategories(perks.map((p) => p.category)).map((cat) => (
+                    <option key={cat.slug} value={cat.slug}>{cat.label}</option>
+                  ))}
+                </select>
+              </label>
+            </p>
+            <p>
+              <label>
+                Detail (optional; required for &ldquo;Other&rdquo;){" "}
+                <input name="detail" maxLength={200} size={50} placeholder="e.g. 4% match, vests immediately" />
+              </label>
+            </p>
+            <button type="submit">Add perk</button>
+            <br />
+            <small>Shown to everyone signed in on your public profile. Keep it factual: these are your own claims.</small>
+          </form>
+        </section>
 
         {/* Job postings the company lists on NotLinkedIn. Each one has a page that shows
             the company its top candidate matches (see src/app/jobs/[id]/page.tsx). */}

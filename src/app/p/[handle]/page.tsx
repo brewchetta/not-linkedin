@@ -7,6 +7,7 @@ import Avatar from "../../_components/Avatar";
 import CompanyStock from "../../_components/CompanyStock";
 import CompanyWikipedia from "../../_components/CompanyWikipedia";
 import CompanyReviews from "../../_components/CompanyReviews";
+import CompanyPerks from "../../_components/CompanyPerks";
 import CompanyScore from "../../_components/CompanyScore";
 import WatchButton from "../../_components/WatchButton";
 import { describeStudy, describeYears } from "@/lib/education";
@@ -91,6 +92,8 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
           companyName={c?.name ?? account.display_name}
           justReviewed={reviewed === "1"}
         />
+        {/* The company's own list of benefits and perks (nothing is drawn when it has none). */}
+        <CompanyPerks companyId={account.id} companyName={c?.name ?? account.display_name} />
         {listings && listings.length > 0 && (
           <section aria-labelledby="open-heading" className="my-8">
             <h2 id="open-heading" className="section-heading">Open positions</h2>
