@@ -11,6 +11,7 @@ import {
   ARCHIVE_THREAD_NOTE,
   BOARD_ERRORS,
   BOARD_NOTICES,
+  categoryHint,
   LANGUAGE_FLAG_ATTEMPTS,
   LANGUAGE_FLAG_WINDOW_HOURS,
   MAX_POST_LENGTH,
@@ -362,6 +363,22 @@ describe("matches the database (migration 0027)", () => {
       ["workshops", 6, "members"],
       ["collabs", 7, "members"],
     ]);
+  });
+
+  it("migration 0038 adds venting and coworking after the seven, open to every member", () => {
+    const next = readFileSync(new URL("../../supabase/migrations/0038_board_venting_coworking.sql", import.meta.url), "utf8");
+    const added = [...next.matchAll(/^\s*\('([a-z-]+)', '[^']*',\s*'[^']*', (\d+), '(members|staff)'\)/gm)].map((m) => [m[1], Number(m[2]), m[3]]);
+    assert.deepEqual(added, [["venting", 8, "members"], ["coworking", 9, "members"]]);
+    // Data only: no new table, function or grant (so RLS and the closed grants stay as in 0027).
+    assert.doesNotMatch(next, /create (table|function)|grant /i);
+  });
+
+  it("categoryHint: only venting has a hint, and it encourages the alias without hiding the limit", () => {
+    assert.match(categoryHint("venting") ?? "", /alias/i);
+    assert.match(categoryHint("venting") ?? "", /admins/i);
+    assert.equal(categoryHint("coworking"), null);
+    assert.equal(categoryHint("announcements"), null);
+    assert.equal(categoryHint("constructor"), null);
   });
 
   it("every table has RLS on and the user grants are revoked", () => {
