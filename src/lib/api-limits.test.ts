@@ -171,6 +171,7 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
       ["resume-import-calls", 60, 3600],
       ["wikipedia-requests", 700, 3600],
       ["review-synthesis-calls", 20, 3600],
+      ["creative-calls", 60, 3600],
     ]);
   });
 
@@ -205,6 +206,7 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
     assert.deepEqual(own(perAccountBudget.signupChange), [60, 3600]); // event signups and cancellations per hour
     assert.deepEqual(own(perAccountBudget.signupOrganizer), [30, 3600]); // organizer open/close signups per hour
     assert.deepEqual(own(perAccountBudget.resumeImport), [5, 3600]); // resume imports (a Claude call each) per hour
+    assert.deepEqual(own(perAccountBudget.creativeGenerate), [10, 3600]); // brand kits generated (a Claude call each) per hour
   });
 
   it("the email cap for sign-in codes is 100 an hour, a cap on our Resend quota", () => {
@@ -246,6 +248,7 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
     assert.ok(perAccountBudget.chat("x").limit * 5 < SHARED_BUDGETS.chatCalls.limit);
     // One person's imports can't use up the whole shared import allowance.
     assert.ok(perAccountBudget.resumeImport("x").limit < SHARED_BUDGETS.resumeImportCalls.limit);
+    assert.ok(perAccountBudget.creativeGenerate("x").limit < SHARED_BUDGETS.creativeCalls.limit);
   });
 
   it("per-account budgets are keyed by account, so accounts can't share or reset each other's", () => {

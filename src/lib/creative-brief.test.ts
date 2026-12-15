@@ -2,6 +2,8 @@
 // arithmetic is written in comments; nothing is computed with the code under test.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { assertClose } from "./test-helpers.ts";
 
 // assertClose takes (actual, expected, message, tolerance); this wrapper takes the tolerance third.
@@ -27,7 +29,12 @@ import {
   buildKitRequest,
   buildKitSystemPrompt,
   buildKitTool,
+  GENERATE_ERRORS,
   checkSwatches,
+  echoValues,
+  generateErrorMessage,
+  kitTexts,
+  screenKit,
   contrastRatio,
   kitTextContrast,
   meetsAA,
@@ -497,5 +504,107 @@ describe("kitTextContrast", () => {
   it("throws if a kit lacks either colour", () => {
     assert.throws(() => kitTextContrast({ palette: [{ role: "text", name: "t", hex: "#000000" }] }), /no text or background/);
     assert.throws(() => kitTextContrast({ palette: [{ role: "background", name: "b", hex: "#ffffff" }] }), /no text or background/);
+  });
+});
+
+// ---------- the output check and the action's messages ----------
+
+describe("kitTexts and screenKit", () => {
+  function goodKit() {
+    const r = parseBrandKit(validRaw());
+    assert.ok(r.ok);
+    return r.kit;
+  }
+  it("collects every visible piece of text: name, tagline, voice notes and colour names", () => {
+    // 1 name + 1 tagline + 3 voice notes + 5 colour names = 10 texts.
+    const texts = kitTexts(goodKit());
+    assert.equal(texts.length, 10);
+    assert.ok(texts.includes("Rye & Co") && texts.includes("Bread worth waking up for") && texts.includes("Warm") && texts.includes("Crust"));
+  });
+  it("passes a clean kit", () => assert.equal(screenKit(goodKit()), null));
+  it("catches a bad word in ANY field", () => {
+    const set = (mutate: (raw: Record<string, unknown>) => void) => {
+      const raw = validRaw();
+      mutate(raw);
+      const r = parseBrandKit(raw);
+      assert.ok(r.ok, "the shape itself is valid");
+      return screenKit(r.kit);
+    };
+    assert.equal(set((raw) => { raw.name = "Fuck Bakery"; }), "profanity", "name");
+    assert.equal(set((raw) => { raw.tagline = "We kill you with flavour"; }), "threat", "tagline");
+    assert.equal(set((raw) => { (raw.voice_notes as string[])[2] = "nazi"; }), "hate", "last voice note");
+    assert.equal(set((raw) => { (raw.palette as Record<string, unknown>[])[4].name = "porn pink"; }), "sexual", "last colour name");
+  });
+  it("catches a link or markup planted in the text", () => {
+    const raw = validRaw();
+    raw.tagline = "Visit https://evil.example today";
+    const r = parseBrandKit(raw);
+    assert.ok(r.ok);
+    assert.equal(screenKit(r.kit), "markup");
+  });
+});
+
+describe("generateErrorMessage", () => {
+  it("finds our own messages and the brief's, and nothing else", () => {
+    assert.equal(generateErrorMessage("rate_limited"), GENERATE_ERRORS.rate_limited);
+    assert.equal(generateErrorMessage("unusable"), GENERATE_ERRORS.unusable);
+    assert.equal(generateErrorMessage("what_missing"), BRIEF_ERRORS.what_missing);
+    assert.equal(generateErrorMessage(undefined), undefined);
+    assert.equal(generateErrorMessage("nope"), undefined);
+    assert.equal(generateErrorMessage("constructor"), undefined);
+    assert.equal(generateErrorMessage("__proto__"), undefined);
+  });
+  it("has a message for every error code the action can return", () => {
+    for (const code of ["not_configured", "rate_limited", "read_failed", "unusable"]) assert.ok(generateErrorMessage(code), code);
+    for (const code of Object.keys(BRIEF_ERRORS)) assert.ok(generateErrorMessage(code), code);
+  });
+});
+
+describe("echoValues", () => {
+  it("returns one tidy line per field, without length checks (it only refills the form)", () => {
+    assert.deepEqual(echoValues(form({ what: " a\nb ", audience: "c".repeat(900), tone: null, avoid: 5 })), {
+      what: "a b",
+      audience: "c".repeat(900),
+      tone: "",
+      avoid: "",
+    });
+  });
+});
+
+// The Server Action can't be loaded by Node (it imports the framework), so these read its source to pin the
+// promises that matter: the order of the steps, and what is never logged or forced.
+describe("the Server Action source (src/app/creative-actions.ts)", () => {
+  const action = readFileSync(fileURLToPath(new URL("../app/creative-actions.ts", import.meta.url)), "utf8");
+  const at = (needle: string) => {
+    const index = action.indexOf(needle);
+    assert.ok(index >= 0, `missing: ${needle}`);
+    return index;
+  };
+  it("checks the form, then the key, then takes the budget, THEN calls Claude", () => {
+    assert.ok(at("parseBriefForm(formData)") < at("ANTHROPIC_API_KEY"));
+    assert.ok(at("ANTHROPIC_API_KEY") < at("takeAllBudgets("));
+    assert.ok(at("takeAllBudgets(") < at("callClaude(apiKey"));
+  });
+  it("takes the per-person budget and the shared one together", () => {
+    assert.match(action, /takeAllBudgets\(\[perAccountBudget\.creativeGenerate\(userId\), SHARED_BUDGETS\.creativeCalls\]\)/);
+  });
+  it("validates the answer and screens the words before returning a kit", () => {
+    assert.ok(at("callClaude(apiKey") < at("parseBrandKitReply(") && at("parseBrandKitReply(") < at("screenKit(") && at("screenKit(") < at('status: "done"'));
+  });
+  it("asks for the request through buildKitRequest and never forces a tool itself", () => {
+    assert.match(action, /callClaude\(apiKey, buildKitRequest\(parsed\.brief\)\)/);
+    assert.doesNotMatch(action, /type:\s*"tool"/);
+    assert.doesNotMatch(action, /type:\s*"any"/);
+  });
+  it("never puts the brief or kit text into a log call", () => {
+    const logCalls = action.match(/logSecurityEvent\(\{[^}]*\}[^)]*\)/g) ?? [];
+    assert.ok(logCalls.length >= 4, "expected the four log calls");
+    for (const call of logCalls) {
+      assert.doesNotMatch(call, /brief|values|formData|kit\.name|tagline|voice|palette/, call);
+    }
+  });
+  it("uses the session user and no admin client", () => {
+    assert.match(action, /auth\.getUser\(\)/);
+    assert.doesNotMatch(action, /supabase\/admin|createAdminClient/);
   });
 });

@@ -1,13 +1,12 @@
-// Brand identity starter kit (a Resource) — STAGE 0 SCAFFOLD.
+// Brand identity starter kit (a Resource) — STAGE 2: the form works and shows a read-only draft.
 //
-// This stage is only the page shell: the brief form is drawn so we can agree on the fields, but it
-// is not connected to anything yet (no Server Action, no Claude call, no stored data).
-// Later stages add: the pure brief/kit rules (Stage 1), the Server Action with budgets (Stage 2),
-// the editable output and export (Stage 3) and the brand preview (Stage 4).
+// The page is a thin Server Component: the interactive form and the result live in the BrandKitForm client
+// component, the rules in `src/lib/creative-brief.ts`, and the Claude call in the Server Action
+// (`src/app/creative-actions.ts`). Later stages add an editable result and export (Stage 3) and a brand preview (Stage 4).
 //
-// WHY a Server Component? There is nothing interactive yet, so no client JavaScript is needed.
 // Signed-out visitors never get here: `src/proxy.ts` redirects every page except login to /login.
 import Link from "next/link";
+import BrandKitForm from "../../_components/BrandKitForm";
 
 export const metadata = { title: "Brand identity starter kit | NotLinkedIn" };
 
@@ -22,34 +21,19 @@ export default function BrandKitPage() {
         Describe a business in a few lines and get a starting point for its brand: a name, a tagline, voice notes, a
         five-colour palette and a font pairing. It is a draft to edit, not a finished identity.
       </p>
-
-      {/* Not wired up yet: the fieldset is disabled so nothing can be submitted. */}
-      <form className="panel mt-8 grid max-w-2xl gap-4 p-5" aria-describedby="brand-kit-status">
-        <fieldset disabled className="m-0 grid gap-4 border-0 p-0">
-          <label className="grid gap-1">
-            <span className="label-mono">What does the business do?</span>
-            <textarea name="what" rows={3} />
-          </label>
-          <label className="grid gap-1">
-            <span className="label-mono">Who is it for?</span>
-            <textarea name="audience" rows={2} />
-          </label>
-          <label className="grid gap-1">
-            <span className="label-mono">Tone words (for example: warm, blunt, playful)</span>
-            <input name="tone" type="text" />
-          </label>
-          <label className="grid gap-1">
-            <span className="label-mono">Things to avoid</span>
-            <input name="avoid" type="text" />
-          </label>
-          <button type="submit" className="btn-punk">
-            Generate kit
-          </button>
-        </fieldset>
-        <p id="brand-kit-status" className="tag m-0 w-fit">
-          Coming next: this form is not connected yet.
-        </p>
-      </form>
+      {/* Privacy + honesty notes, up front: what we send, what we keep, and that AI can be wrong. */}
+      <ul className="max-w-2xl">
+        <li>
+          What you type here is sent to Anthropic (the company behind Claude) to write the draft. Don&apos;t include
+          anything private.
+        </li>
+        <li>We don&apos;t save your brief or the kit. If you leave this page, they are gone.</li>
+        <li>
+          The draft is made by AI and can be wrong or too similar to something that already exists. Check the name
+          before you use it.
+        </li>
+      </ul>
+      <BrandKitForm />
     </>
   );
 }

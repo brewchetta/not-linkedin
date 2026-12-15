@@ -18,6 +18,7 @@
 import { SCREENING_MODEL, type ChatRequest, type ChatTool } from "./claude-chat.ts";
 import { escapeData } from "./chatbot.ts";
 import { cleanLine } from "./clean-text.ts";
+import { screenAll, type ScreenCategory } from "./output-screen.ts";
 import { DATA_END_MARKER, DATA_START_MARKER } from "./screening.ts";
 
 // ---------- 1. The brief (what the person types) ----------
@@ -366,4 +367,52 @@ export function kitTextContrast(kit: Pick<BrandKit, "palette">): { ratio: number
   if (!text || !background) throw new Error("kit has no text or background colour");
   const ratio = contrastRatio(text.hex, background.hex);
   return { ratio, passes: meetsAA(ratio) };
+}
+
+// ---------- 5. The output check, and what the Server Action returns ----------
+
+// Every piece of text in a kit that a person will see or export, for the language check. (Colour hex values and
+// the font id were already validated as exact patterns / list entries, so they can't carry words.)
+export function kitTexts(kit: BrandKit): string[] {
+  return [kit.name, kit.tagline, ...kit.voice, ...kit.palette.map((c) => c.name)];
+}
+
+// The category of the first problem in the kit's text (see output-screen.ts), or null if it is fine.
+export function screenKit(kit: BrandKit): ScreenCategory | null {
+  return screenAll(kitTexts(kit));
+}
+
+// What can go wrong after the form was filled in correctly. The person always gets one of these plain
+// sentences; the real reason (HTTP status, which field failed) goes to the security log, never the screen.
+export const GENERATE_ERRORS: Record<string, string> = Object.assign(Object.create(null), {
+  not_configured: "The brand kit isn't available on this server right now.",
+  rate_limited: "You've made a lot of kits recently. Please wait a little and try again.",
+  read_failed: "Sorry, we couldn't make a kit just now. Please try again in a moment.",
+  unusable: "That draft wasn't suitable to show, so we threw it away. Please try again.",
+});
+
+export type GenerateErrorCode = BriefErrorCode | "not_configured" | "rate_limited" | "read_failed" | "unusable";
+
+// One lookup for every message the page can show: our own, then the brief's. `Object.hasOwn` again, so a code
+// like "constructor" finds nothing.
+export function generateErrorMessage(code: string | undefined): string | undefined {
+  if (code === undefined) return undefined;
+  if (Object.hasOwn(GENERATE_ERRORS, code)) return GENERATE_ERRORS[code];
+  return briefErrorMessage(code);
+}
+
+// The state the form shows (`useActionState`). `values` echoes what the person typed so a refusal doesn't wipe the form.
+export type GenerateState =
+  | { status: "idle" }
+  | { status: "error"; error: GenerateErrorCode; values: Brief }
+  | { status: "done"; kit: BrandKit; swatches: SwatchCheck[]; textContrast: { ratio: number; passes: boolean }; values: Brief };
+
+// What the person typed, one tidy line each (not length-checked: this is only used to refill the form).
+export function echoValues(form: { get(name: string): unknown }): Brief {
+  return {
+    what: cleanLine(form.get(BRIEF_FIELDS.what)),
+    audience: cleanLine(form.get(BRIEF_FIELDS.audience)),
+    tone: cleanLine(form.get(BRIEF_FIELDS.tone)),
+    avoid: cleanLine(form.get(BRIEF_FIELDS.avoid)),
+  };
 }
