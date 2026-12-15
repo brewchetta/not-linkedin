@@ -132,6 +132,11 @@ export const SECURITY_EVENT_TYPES = {
   "admin.account_enabled": "info",
   // An admin closed an automatic language flag (details: the action word only).
   "admin.language_flag_resolved": "info",
+  // An admin added a term to the blocked list or switched one on/off (/admin/words). Details: the
+  // category word (added) or `enabled` true/false (switched), NEVER the term itself or its id: the
+  // list is secret from members.
+  "admin.blocked_term_added": "info",
+  "admin.blocked_term_switched": "info",
   // A moderation email (post removed / account disabled) was handed to Resend. Details: `kind` and
   // `rerouted` only, never the address, the text or who it was about.
   "moderation.email_sent": "info",

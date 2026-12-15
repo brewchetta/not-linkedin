@@ -208,7 +208,7 @@ describe("what the matcher allows and blocks", () => {
       "I'll be there at 5pm! $100 for 3 hours, 24/7 support.",
       "Pakistan and Fagin and the kyser skyscraper, a fagot-free zone for tots and tit-for-tat? Titan, titles.",
       "Use the f-word sparingly.",
-      "fvck", // known limit: a changed letter isn't caught (documented in the migration)
+      "fuhk", // known limit: a changed letter isn't caught (documented in the migration; "fvck" itself is listed since 0042)
     ];
     for (const text of fine) {
       const res = await reply(ana, thread, text);
