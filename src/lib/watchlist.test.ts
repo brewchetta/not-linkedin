@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  MAX_JOBS_SHOWN,
   MAX_NOTE_LENGTH,
   MAX_WATCHED,
   TOP_COUNT,
@@ -12,6 +13,7 @@ import {
   WATCHLIST_NOTICES,
   cleanNote,
   describeLatestJob,
+  groupJobsByCompany,
   parseNote,
   parseNoteForm,
   safeBackPath,
@@ -128,6 +130,45 @@ describe("splitTopTen", () => {
     const { top, rest } = splitTopTen(rows(11));
     assert.deepEqual(top, rows(10));
     assert.deepEqual(rest, [10]);
+  });
+});
+
+describe("groupJobsByCompany", () => {
+  const job = (id: string, company_id: string, created_at: string) => ({ id, company_id, title: `Job ${id}`, created_at });
+  it("groups by company and sorts each group newest first", () => {
+    const grouped = groupJobsByCompany([
+      job("a", "c1", "2026-01-01T00:00:00Z"),
+      job("b", "c2", "2026-03-01T00:00:00Z"),
+      job("c", "c1", "2026-02-01T00:00:00Z"),
+      job("d", "c1", "2025-12-31T23:59:59Z"),
+    ]);
+    // c1: Feb 1 (c), Jan 1 (a), Dec 31 (d). c2: just b.
+    assert.deepEqual(grouped.get("c1")?.map((j) => j.id), ["c", "a", "d"]);
+    assert.deepEqual(grouped.get("c2")?.map((j) => j.id), ["b"]);
+    assert.equal(grouped.size, 2);
+  });
+  it("keeps input order for jobs posted at the same moment", () => {
+    const grouped = groupJobsByCompany([job("x", "c1", "2026-01-01T00:00:00Z"), job("y", "c1", "2026-01-01T00:00:00Z")]);
+    assert.deepEqual(grouped.get("c1")?.map((j) => j.id), ["x", "y"]);
+  });
+  it("returns an empty map for no jobs and has no entry for a company without jobs", () => {
+    assert.equal(groupJobsByCompany([]).size, 0);
+    assert.equal(groupJobsByCompany([job("a", "c1", "2026-01-01T00:00:00Z")]).get("c2"), undefined);
+  });
+  it("keeps only the newest five jobs per company", () => {
+    assert.equal(MAX_JOBS_SHOWN, 5); // pinned policy number
+    // Seven jobs, one per day, Jan 1..Jan 7: the newest five are 7, 6, 5, 4, 3.
+    const seven = Array.from({ length: 7 }, (_, i) => job(`j${i + 1}`, "c1", `2026-01-0${i + 1}T00:00:00Z`));
+    assert.deepEqual(groupJobsByCompany(seven).get("c1")?.map((j) => j.id), ["j7", "j6", "j5", "j4", "j3"]);
+    // Exactly five: nothing cut.
+    assert.equal(groupJobsByCompany(seven.slice(0, 5)).get("c1")?.length, 5);
+    // The cap is per company, not overall.
+    const two = [...seven, ...seven.map((j) => ({ ...j, id: `k${j.id}`, company_id: "c2" }))];
+    assert.equal(groupJobsByCompany(two).get("c2")?.length, 5);
+  });
+  it("handles an odd company id like __proto__", () => {
+    const grouped = groupJobsByCompany([job("a", "__proto__", "2026-01-01T00:00:00Z")]);
+    assert.deepEqual(grouped.get("__proto__")?.map((j) => j.id), ["a"]);
   });
 });
 
