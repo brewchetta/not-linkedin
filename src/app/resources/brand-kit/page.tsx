@@ -1,8 +1,8 @@
-// Brand identity starter kit (a Resource) — STAGE 2: the form works and shows a read-only draft.
+// Brand identity starter kit (a Resource) — STAGE 3: the form makes a draft that you can edit and export.
 //
 // The page is a thin Server Component: the interactive form and the result live in the BrandKitForm client
 // component, the rules in `src/lib/creative-brief.ts`, and the Claude call in the Server Action
-// (`src/app/creative-actions.ts`). Later stages add an editable result and export (Stage 3) and a brand preview (Stage 4).
+// (`src/app/creative-actions.ts`). Stage 4 will add a brand preview.
 //
 // Signed-out visitors never get here: `src/proxy.ts` redirects every page except login to /login.
 import Link from "next/link";
@@ -27,7 +27,7 @@ export default function BrandKitPage() {
           What you type here is sent to Anthropic (the company behind Claude) to write the draft. Don&apos;t include
           anything private.
         </li>
-        <li>We don&apos;t save your brief or the kit. If you leave this page, they are gone.</li>
+        <li>We don&apos;t save your brief or the kit. If you leave this page, they are gone, so export what you want to keep.</li>
         <li>
           The draft is made by AI and can be wrong or too similar to something that already exists. Check the name
           before you use it.
