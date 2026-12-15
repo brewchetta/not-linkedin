@@ -45,6 +45,14 @@ import {
   type AdminErrorCode,
   type AdminNotice,
 } from "@/lib/moderation";
+import {
+  parseAddTermForm,
+  parseSwitchForm,
+  parseWordSearch,
+  wordErrorFromDb,
+  wordsHref,
+  type WordErrorCode,
+} from "@/lib/blocked-words";
 
 // "Go back to where the form was, showing this error." `never` return type: the code after
 // `if (!ok) back(...)` only runs on success (same trick as board-actions.ts).
@@ -252,4 +260,51 @@ export async function resolveChatReports(formData: FormData) {
   });
   refreshAdmin();
   redirect(adminChatHref({ page, result: parsed.action === "dismiss" ? "dismissed" : "hidden" }));
+}
+
+// ---------- The blocked list (migration 0042): add a term, switch one on or off ----------
+// The list is the language screen's word list (`blocked_terms`). Both actions go through the
+// admin_* database functions, which check staff again inside Postgres (the third lock, see the
+// header). There is deliberately NO delete: a term is switched off, so the history stays.
+// Neither the term nor its id is ever logged: the list is secret from members.
+
+// "Go back to the words page, showing this error." Declared with an explicit `never` return type so
+// TypeScript knows the code after `if (!ok) fail(...)` only runs on success (same trick as `Back`).
+type WordsBack = (error: WordErrorCode) => never;
+
+export async function addBlockedTerm(formData: FormData) {
+  const { supabase, user } = await adminOnly();
+  const q = parseWordSearch(str(formData, "q"));
+  const fail: WordsBack = (error) => redirect(wordsHref({ q, page: parsePage(str(formData, "page")), error }));
+
+  const parsed = parseAddTermForm((name) => formData.get(name));
+  if (!parsed.ok) fail(parsed.error);
+  if (!(await takeBudget(perAccountBudget.adminAction(user.id)))) fail("rate_limited");
+
+  const { error } = await supabase.rpc("admin_add_blocked_term", { p_term: parsed.value.term, p_category: parsed.value.category });
+  if (error) fail(wordErrorFromDb(error.code));
+
+  await logSecurityEvent({ type: "admin.blocked_term_added", actorId: user.id, details: { category: parsed.value.category } });
+  refreshAdmin();
+  // Back to page 1 of the list (keeping the search) with a confirmation: the cleaned term can differ
+  // from what was typed, so we don't try to filter by it.
+  redirect(wordsHref({ q, notice: "added" }));
+}
+
+export async function setBlockedTermEnabled(formData: FormData) {
+  const { supabase, user } = await adminOnly();
+  const q = parseWordSearch(str(formData, "q"));
+  const page = parsePage(str(formData, "page"));
+  const fail: WordsBack = (error) => redirect(wordsHref({ q, page, error }));
+
+  const parsed = parseSwitchForm((name) => formData.get(name));
+  if (!parsed.ok) fail(parsed.error);
+  if (!(await takeBudget(perAccountBudget.adminAction(user.id)))) fail("rate_limited");
+
+  const { error } = await supabase.rpc("admin_set_blocked_term_enabled", { p_id: parsed.value.id, p_enabled: parsed.value.enabled });
+  if (error) fail(wordErrorFromDb(error.code));
+
+  await logSecurityEvent({ type: "admin.blocked_term_switched", actorId: user.id, details: { enabled: parsed.value.enabled } });
+  refreshAdmin();
+  redirect(wordsHref({ q, page, notice: parsed.value.enabled ? "switched_on" : "switched_off" }));
 }

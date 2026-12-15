@@ -9,6 +9,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { logSecurityEvent } from "@/lib/security-events";
 import { ADMIN_HOME, adminUsersHref } from "@/lib/moderation";
+import { WORDS_HOME } from "@/lib/blocked-words";
 import { ADMIN_CHAT_HREF } from "@/lib/board-chat";
 
 // The pages are different for every visit (they read the session), so never build them ahead of time.
@@ -35,6 +36,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         <Link href={ADMIN_HOME}>Reports</Link>
         <Link href={adminUsersHref()}>Find an account</Link>
         <Link href={ADMIN_CHAT_HREF}>Chat reports</Link>
+        <Link href={WORDS_HOME}>Blocked words</Link>
       </nav>
       {children}
     </>
