@@ -117,7 +117,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         .select("id, title, created_at")
         .eq("company_id", uid)
         .order("created_at", { ascending: false }),
-      // This company's own benefits and perks (migration 0040). Everyone signed in can read them, the owner edits them.
+      // This company's own benefits and perks (migration 0041). Everyone signed in can read them, the owner edits them.
       supabase.from("company_perks").select("id, category, detail, created_at").eq("company_id", uid),
     ]);
     const perks = sortPerks(perkRows ?? []);

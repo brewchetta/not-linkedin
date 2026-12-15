@@ -1,4 +1,4 @@
-// Tests for src/lib/perks.ts (rules for company benefits and perks, migration 0040). Run with `npm test`.
+// Tests for src/lib/perks.ts (rules for company benefits and perks, migration 0041). Run with `npm test`.
 // Expected values are written out by hand; every limit is tested on both sides.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -191,8 +191,8 @@ describe("availableCategories (the add form's choices)", () => {
   });
 });
 
-describe("migration 0040 drift", () => {
-  const sql = readFileSync(new URL("../../supabase/migrations/0040_company_perks.sql", import.meta.url), "utf8");
+describe("migration 0041 drift", () => {
+  const sql = readFileSync(new URL("../../supabase/migrations/0041_company_perks.sql", import.meta.url), "utf8");
   // Comments mention words like "UPDATE"; look at the SQL only.
   const code = sql.replace(/--.*$/gm, "");
 

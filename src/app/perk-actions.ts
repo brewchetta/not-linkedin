@@ -1,11 +1,11 @@
 "use server";
-// Server Actions for a company's benefits and perks (table `company_perks`, migration 0040).
+// Server Actions for a company's benefits and perks (table `company_perks`, migration 0041).
 //
 // WHY A SERVER ACTION AND NOT A DIRECT BROWSER CALL: the form posts here, we check who is signed in, check
 // the text with the shared rules (src/lib/perks.ts), take a rate-limit budget, and only then write.
 //
 // NO ADMIN CLIENT: like `education`, the company writes with its OWN session, so row level security
-// (company_id = auth.uid() on insert and delete; migration 0040) is the real protection. A person who calls
+// (company_id = auth.uid() on insert and delete; migration 0041) is the real protection. A person who calls
 // this action by hand gets a refused insert (the foreign key points at `companies`), which is logged.
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";

@@ -1,4 +1,4 @@
-// Integration tests for migration 0039: the AI review summary's cache table `company_review_syntheses`, the atomic
+// Integration tests for migration 0040: the AI review summary's cache table `company_review_syntheses`, the atomic
 // `claim_review_synthesis`, and the two service-role-only readers `get_review_synthesis_state` and
 // `get_review_synthesis_inputs`. Run with `npm run test:integration` (needs the local Supabase stack, see CLAUDE.md).
 //

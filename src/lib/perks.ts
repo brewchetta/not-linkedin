@@ -1,9 +1,9 @@
-// Rules for company benefits and perks (the `company_perks` table, migration 0040), in one place so the Server
+// Rules for company benefits and perks (the `company_perks` table, migration 0041), in one place so the Server
 // Actions, the public profile, the edit form and the tests agree. No framework imports: Node's test runner can
 // load it (perks.test.ts).
 import { cleanLine } from "./clean-text.ts";
 
-// ---------- The limits (migration 0040 repeats every one; a drift test reads that file) ----------
+// ---------- The limits (migration 0041 repeats every one; a drift test reads that file) ----------
 export const MAX_PERK_DETAIL_LENGTH = 200;
 export const MAX_PERKS_PER_COMPANY = 30;
 

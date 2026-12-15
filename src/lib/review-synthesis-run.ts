@@ -152,7 +152,7 @@ async function loadSynthesis(companyId: string, companyName: string): Promise<Re
     } else if (claim === "error") {
       await logFailure("supabase.review_synthesis_claim", "claim_failed");
     }
-    // "not_due": someone else is (or just was) generating. "missing_function": migration 0039 not applied.
+    // "not_due": someone else is (or just was) generating. "missing_function": migration 0040 not applied.
   }
 
   // What to show: the stored report if it is still valid (re-checked: jsonb is "whatever was stored").

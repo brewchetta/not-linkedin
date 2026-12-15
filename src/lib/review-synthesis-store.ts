@@ -1,6 +1,6 @@
 // The database side of the AI review summary (table `company_review_syntheses` and the functions
 // `claim_review_synthesis`, `get_review_synthesis_state`, `get_review_synthesis_inputs`, migration
-// 0039). Like company-info-store.ts it takes the Supabase client as an argument and expects the
+// 0040). Like company-info-store.ts it takes the Supabase client as an argument and expects the
 // SERVICE-ROLE one: nothing here is granted to users.
 //
 // No `server-only` and no `@/` imports, so Node's test runner can drive it with a fake client
@@ -16,7 +16,7 @@ export const RELEASED_CLAIM_RETRY_MINUTES = 2;
 // The answer to "may I generate now?".
 //   claimed          - yes, and the cooldown clock restarted
 //   not_due          - another request claimed it recently: just read the row
-//   missing_function - migration 0039 isn't applied: the caller must NOT call Claude (no cache = no calls)
+//   missing_function - migration 0040 isn't applied: the caller must NOT call Claude (no cache = no calls)
 //   error            - any other problem: the caller must NOT call Claude (fail closed)
 export type ClaimResult = "claimed" | "not_due" | "missing_function" | "error";
 

@@ -80,10 +80,10 @@ one breaks a promise made to users:
   path is `get_scoreboard_inputs()`, executable by the SERVICE ROLE ONLY: try to call it as anon and as signed-in
   person/company (it must be refused), and check the page and any response never expose a reviewer, a review text or a
   company with fewer than 3 reviews. The page must never trigger a CNBC scrape (it only reads stored data).
-- Company perks (`company_perks`, migration 0040): every signed-in user may READ all rows, only the owning company may insert
+- Company perks (`company_perks`, migration 0041): every signed-in user may READ all rows, only the owning company may insert
   or delete its own (try a person, another company and anon: insert, delete and update must all fail; there must be no UPDATE
   grant), the category list is fixed, the cap is 30 per company, and a company's perk text must never render as HTML.
-- AI review summary (migration 0039, `company_review_syntheses`, `get_review_synthesis_state/_inputs`, `claim_review_synthesis`):
+- AI review summary (migration 0040, `company_review_syntheses`, `get_review_synthesis_state/_inputs`, `claim_review_synthesis`):
   everything is SERVICE ROLE ONLY (try the table and each function as anon, person and company: all must be refused),
   `get_review_synthesis_inputs` must return nothing below 10 reviews and never a reviewer id, job, date or employment
   flag. The company profile shows the summary only at 10+ reviews; check the page never shows a long verbatim stretch of

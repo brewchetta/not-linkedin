@@ -4,7 +4,7 @@
 // WHAT THE FEATURE DOES
 //   Once a company has 10 or more reviews, Claude (Haiku) reads them and writes a short report with
 //   two parts: the main PROS and the main CONS (the owner's decision: no third "overall" section). The report is cached in the database
-//   (company_review_syntheses, migration 0039) and only regenerated when something real changed.
+//   (company_review_syntheses, migration 0040) and only regenerated when something real changed.
 //   The part that talks to Claude and the database is src/lib/review-synthesis-run.ts.
 //
 // THE MODEL PROPOSES, CODE DECIDES (the same rule as screening.ts and resume-import.ts)
@@ -16,7 +16,7 @@
 //
 // ANONYMITY (reviews are anonymous: see CLAUDE.md "Company reviews")
 //   Defences in depth, from the database outward:
-//     1. get_review_synthesis_inputs (migration 0039) hands over only headline, pros, cons and the
+//     1. get_review_synthesis_inputs (migration 0040) hands over only headline, pros, cons and the
 //        six ratings, in random order, and nothing at all below 10 reviews.
 //     2. The prompt asks for paraphrase, general themes and no names, titles, places or dates.
 //     3. A theme must be supported by at least MIN_THEME_SUPPORT (3) reviews or code drops it.

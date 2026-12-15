@@ -1,11 +1,11 @@
--- seed-perks.sql: fictional benefits and perks for 27 of the seeded companies (migration 0040, the "Benefits &
+-- seed-perks.sql: fictional benefits and perks for 27 of the seeded companies (migration 0041, the "Benefits &
 -- perks" section on a company profile). Loaded by `supabase db reset` / `npm run db:start` after seed.sql and
 -- seed-more.sql (listed in `sql_paths` of supabase/config.jsonc). SAFE TO RE-RUN: a row is only inserted when the
 -- company has no perk with the same category and detail yet (and the table's own unique index refuses a second
 -- row for the same category).
 --
 -- Everything here is INVENTED (the real companies have not told us any of this): never put it on a public site.
--- Companies are found by their handle, so no ids are written here. It needs migration 0040 and the seeded
+-- Companies are found by their handle, so no ids are written here. It needs migration 0041 and the seeded
 -- companies from seed.sql / seed-more.sql. A company that isn't there is simply skipped.
 
 with v (handle, category, detail) as (

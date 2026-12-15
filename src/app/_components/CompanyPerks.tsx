@@ -1,6 +1,6 @@
 // The "Benefits & perks" section on a company's public profile (src/app/p/[handle]/page.tsx).
 //
-// An async Server Component: it reads the company's rows from `company_perks` (migration 0040) with the VIEWER's own
+// An async Server Component: it reads the company's rows from `company_perks` (migration 0041) with the VIEWER's own
 // session. Row level security lets every signed-in user read every company's perks, so no admin client is needed.
 // Nothing is drawn when the company hasn't listed any (a company edits its list on /profile/edit).
 //

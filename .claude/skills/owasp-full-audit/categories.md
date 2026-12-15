@@ -32,10 +32,10 @@ Check in this app:
   authenticated), return aggregates only for companies with 3+ reviews and nothing that points at a reviewer; the loader
   must never call `getCompanyStockSnapshot` (it scrapes) and must fail closed (no board) rather than fall back to a
   user client.
-- Company perks (migration 0040, `src/app/perk-actions.ts`, `src/lib/perks.ts`): RLS only (no admin client): read for every
+- Company perks (migration 0041, `src/app/perk-actions.ts`, `src/lib/perks.ts`): RLS only (no admin client): read for every
   signed-in user, insert/delete only by the owning company, no UPDATE grant, no anon privilege, column-limited insert, fixed
   category CHECK, 30-per-company trigger; the action re-checks the session, validates, rate-limits and logs only the actor.
-- AI review summary (migration 0039, `src/lib/review-synthesis*.ts`, `src/app/_components/ReviewSynthesis.tsx`): review text
+- AI review summary (migration 0040, `src/lib/review-synthesis*.ts`, `src/app/_components/ReviewSynthesis.tsx`): review text
   reaches Anthropic through a service-role-only, identity-free function (no reviewer id/job/date/employment flag, nothing
   below 10 reviews, random order); the model's output is untrusted (strict `parseSynthesis`, 3-review support floor,
   no links/markup, `containsDistinctiveQuote` anonymity check); the cache table and claim function are service-role only;

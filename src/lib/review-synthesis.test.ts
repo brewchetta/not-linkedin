@@ -537,8 +537,8 @@ describe("synthesisLabel", () => {
   });
 });
 
-describe("migration 0039 drift", () => {
-  const sql = readFileSync(new URL("../../supabase/migrations/0039_review_synthesis.sql", import.meta.url), "utf8");
+describe("migration 0040 drift", () => {
+  const sql = readFileSync(new URL("../../supabase/migrations/0040_review_synthesis.sql", import.meta.url), "utf8");
 
   it("the database floor equals MIN_REVIEWS_FOR_SYNTHESIS", () => {
     const m = /\) >= (\d+)\n/.exec(sql);

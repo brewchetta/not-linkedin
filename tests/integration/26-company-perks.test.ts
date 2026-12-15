@@ -1,4 +1,4 @@
-// Integration tests for migration 0040: the `company_perks` table (benefits and perks on a company's profile).
+// Integration tests for migration 0041: the `company_perks` table (benefits and perks on a company's profile).
 // Run with `npm run test:integration` (needs the local Supabase stack, see CLAUDE.md "Testing").
 //
 // THE PROMISES TESTED HERE
