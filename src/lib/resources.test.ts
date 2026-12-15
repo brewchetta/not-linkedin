@@ -26,7 +26,8 @@ describe("RESOURCES", () => {
     for (const r of RESOURCES) assert.ok(existsSync(appDir("resources", r.slug, "page.tsx")), `no page for ${r.slug}`);
   });
   it("the nav bar links to the index", () => {
-    const layout = readFileSync(appDir("layout.tsx"), "utf8");
-    assert.ok(layout.includes('href="/resources"'), "layout.tsx has no /resources link");
+    // The links live in the shared nav component (both looks draw the same list).
+    const nav = readFileSync(appDir("_components", "SiteNav.tsx"), "utf8");
+    assert.ok(nav.includes('href: "/resources"'), "SiteNav.tsx has no /resources link");
   });
 });

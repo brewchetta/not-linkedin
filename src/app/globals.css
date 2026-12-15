@@ -1,60 +1,100 @@
 /*
-  Global stylesheet: loaded once by the root layout (src/app/layout.tsx),
-  so everything in it applies to every page of the app.
+  Global stylesheet: loaded once by the root layout (src/app/layout.tsx), so everything in it
+  applies to every page of the app.
 
-  THE LOOK: "worker-owned LP". Loud, punk, album-art: ink black and bone paper,
-  signal red and acid yellow, huge condensed type, hard offset shadows (never a
-  soft blur), square corners, and everything just a little crooked. The design
-  mockup this came from lives on a Claude Design canvas; the rules of the look are
-  written down at the bottom of this comment so new pages stay consistent:
-    1. Shouting (headings, buttons, big numbers) is Anton, uppercase.
-    2. Reading is Archivo. Small labels are Space Mono, uppercase, letter-spaced.
-    3. Shadows are solid blocks (`box-shadow: 6px 6px 0 colour`), never blurred.
-    4. No rounded corners (the radius tokens below are all zero), except `rounded-full`
-       for things that really are circles.
-    5. Red text is only used on black (it fails contrast on bone); yellow text is only used
-       on black. On yellow, red or bone backgrounds the text is ink black.
-    6. ONE deliberate exception to rules 3 and 4: the floating chat window
-       (src/app/_components/ChatWidget.tsx, "Night Deck") uses rounded message bubbles and soft,
-       layered shadows so it reads as a conversation. Nothing else should copy that; it is
-       written with arbitrary values (`rounded-[16px]`, `shadow-[...]`) because the radius tokens
-       below are zero.
+  TWO LOOKS, ONE STYLESHEET (the dual redesign, Dec 2026, branch `feature/dual-redesign`).
+  Who is signed in decides the look. The root layout writes it on <html>:
+    - `data-side="worker"`    person accounts and signed-out visitors: a photocopied zine. Warm paper,
+                              ink, a red that only ever comes in two strengths, torn edges, grain,
+                              Rubik Dirt / Archivo Black headings and Courier Prime for reading.
+    - `data-side="corporate"` company accounts: quiet glass panels on a misty backdrop, wide Archivo
+                              capitals, pills and soft shadows, Archivo (kerned) for reading.
+  Each look has its own design system, which is the source of truth for every value below:
+    Worker:    https://claude.ai/artifact/ScbUFAr6ofX2Q8WiGeKJ17  (namespace NLWorker)
+    Corporate: https://claude.ai/artifact/VCkFcBfs376cb1HbcWMPxm  (namespace NLCorp)
+
+  HOW THE SWITCH WORKS. Pages never name a side. They use SEMANTIC tokens and classes ("the page
+  ground", "secondary text", "a card", "the main button"), and this file gives each of those a value
+  per side:
+    1. `@theme` declares the semantic colour tokens with the WORKER values. In Tailwind v4 each one
+       becomes a CSS variable and a family of utilities (`--color-fg-soft` -> `text-fg-soft`, ...).
+       The utilities read the variable, so changing the variable re-colours every utility.
+    2. A `[data-side="corporate"]` rule further down sets the same variables to the corporate values.
+    3. Shared classes (`.btn`, `.card`, `.tag`, ...) have one block per side.
+
+  THE RULES BOTH LOOKS SHARE:
+    - Contrast floor (project owner's rule): no text or meaningful mark below 4.05:1 against what is
+      behind it, not even large text; small text still needs 4.5:1. Every pair used here was checked.
+      Purely decorative shapes (grain, tape, orbs) are exempt.
+    - Never colour as the only signal: states also change words, borders or shapes.
+    - Keyboard focus is always visible: an ink ring on light grounds, a light ring inside dark
+      sections (put `.on-inverse` on the section).
+
+  STILL HERE FROM THE OLD PUNK LOOK (legacy): the colour names `bone`, `acid`, `signal`, `ink-soft`,
+  `lime-pop`, `cyan-glow`, `electric` and the classes `.btn-punk`, `.btn-ghost`, `.panel`, `.alert-punk`,
+  `.label-mono`, `.chip-on/off`, `.receipt`, `.starburst`, `.on-light`. The classes now draw the NEW look
+  (they are aliases of the new classes), so old pages change with everything else. The legacy COLOUR
+  names keep their old values until each page is restyled; remove them once nothing uses them.
 */
 
-/*
-  Pulls in Tailwind. The Tailwind loader (configured in next.config.ts)
-  expands this into its base reset plus every utility class we use.
-*/
 @import "tailwindcss";
 
 /*
-  Design tokens. In Tailwind v4, anything declared inside `@theme` becomes both
-  a CSS variable and a set of utility classes. For example, `--color-ink`
-  gives us `bg-ink`, `text-ink`, `border-ink`, and so on.
-  Keeping the palette here means we can restyle the whole app from one place
-  instead of hunting for hex codes in every component.
+  Design tokens. Anything inside `@theme` becomes a CSS variable on :root AND a set of utilities.
+  Values here are the WORKER side; the corporate values are set further down.
 */
 @theme {
-  /* The four colours of the look. */
-  --color-ink: #0b0b0b; /* page background, and text on light colours */
-  --color-bone: #f1ebdd; /* "paper": text on ink, and light panels */
-  --color-signal: #ff2a1f; /* union-poster red */
-  --color-acid: #ffe500; /* highlighter yellow */
-  --color-focus: #19c9ff; /* cyan used ONLY for keyboard focus rings, and only on ink (10:1; on bone/yellow/red it is 1.5-1.9:1, see `.on-light`) */
-  --color-ink-soft: #1c1b17; /* a slightly lighter black for panels on the page background */
-  --color-muted: #c9c2af; /* secondary text on ink (9:1 contrast) */
+  /* --- Semantic colours: what pages should use. Each has a value per side. --- */
+  --color-page: #f0ece4; /* the page ground. Worker: paper. Corporate: mist. */
+  --color-raised: #f8f5ef; /* cards and fields that sit on the page. Worker: paper-raised. Corporate: white. */
+  --color-fg: #111111; /* main text and icons (16:1 on the worker page). */
+  --color-fg-soft: #5e594f; /* secondary text and hints (5.9:1). Never for headings. */
+  --color-fg-faint: #706a5f; /* placeholders ONLY (4.55:1 on paper, 4.9:1 on raised). */
+  --color-line: #111111; /* rules, field edges, dividers. Worker: ink. Corporate: control-border grey. */
+  --color-accent: #c21d17; /* the main action's fill. Worker: red-ink. Corporate: ink. */
+  --color-on-accent: #f0ece4; /* text on the accent fill (5.1:1 on red-ink). */
+  --color-accent-hover: #111111; /* the main action on hover. Worker: ink. Corporate: steel. */
+  --color-link: #111111; /* links in text (always underlined too). Worker: ink. Corporate: blue. */
+  --color-link-hover: #c21d17;
+  --color-danger: #c21d17; /* errors and destructive actions. */
+  --color-danger-tint: #c21d17; /* the error box. Worker: a solid red-ink block (paper text). Corporate: a pale red tint (ink text). */
+  --color-on-danger-tint: #f0ece4;
+  --color-highlight: rgba(226, 36, 31, 0.32); /* marker swipe behind key words. Only fg text goes on it (9.9:1). */
+  --color-inverse: #111111; /* dark sections and cards. */
+  --color-on-inverse: #f0ece4; /* text on them (16:1). */
+  --color-on-inverse-soft: #d8d2c4; /* secondary text on them (12.5:1). */
+  /* `muted` is the old name for secondary text, used on ~280 lines. It now means fg-soft. */
+  --color-muted: var(--color-fg-soft);
+
+  /* --- Worker palette (named colours from the worker design system). --- */
+  --color-ink: #111111; /* also the near-black of the corporate side, see below */
+  --color-paper: #f0ece4;
+  --color-paper-raised: #f8f5ef;
+  --color-red: #e2241f; /* BIG red only: ink text on it at 24px+ or bold 19px+ (4.05:1), red text on ink at 24px+. Never small text. */
+  --color-red-ink: #c21d17; /* small red: tags, scribbles, link hover, button fills with paper text (5.1:1). Never on ink. */
+
+  /* --- Corporate palette (named colours from the corporate design system). --- */
+  --color-slate: #4a5360;
+  --color-steel: #47698f; /* accent lines, ring arcs, primary-button hover (white text 5.7:1). */
+  --color-sky: #cfe0f1; /* soft fills: info boxes, flagged pills. Ink (13:1) or sky-ink (8.5:1) text on it. */
+  --color-sky-ink: #2e3b47;
+  --color-mist: #eef0f3;
+  --color-control-border: #636b78; /* field and outline-button edges (5.4:1 on white). */
+
+  /* --- Legacy colours from the old punk look: kept so unrestyled pages still render. Do not use in new code. --- */
+  --color-bone: #f1ebdd;
+  --color-signal: #ff2a1f;
+  --color-acid: #ffe500;
+  --color-focus: #111111; /* the old cyan focus colour; rings now use --focus-ring (see the base layer). */
+  --color-ink-soft: #1c1b17;
+  --color-lime-pop: #ffe500;
+  --color-cyan-glow: #ffe500;
+  --color-electric: #ff2a1f;
 
   /*
-    Old names from the previous (indigo / lime) design. Dozens of pages and components that
-    haven't been restyled yet still use `bg-lime-pop`, `text-cyan-glow`... Pointing the old names
-    at the new colours restyles all of them at once, and we can rename them page by page later.
+    Corners. The worker side has none (edges are torn, not rounded), so Tailwind's rounded-* scale is
+    zero there; the corporate side turns them back on below. `rounded-full` is untouched (real circles).
   */
-  --color-lime-pop: #ffe500; /* now acid yellow */
-  --color-cyan-glow: #ffe500; /* links used to be cyan, now yellow */
-  --color-electric: #ff2a1f; /* now signal red */
-
-  /* Nothing is rounded. These zero out Tailwind's `rounded-sm` ... `rounded-3xl`.
-     (`rounded-full` is untouched, so real circles still work.) */
   --radius-xs: 0;
   --radius-sm: 0;
   --radius-md: 0;
@@ -64,123 +104,163 @@
   --radius-3xl: 0;
   --radius-4xl: 0;
 
-  /* Fonts come from next/font in layout.tsx, which sets these variables. */
-  --font-display: var(--font-anton), Impact, "Arial Narrow", sans-serif;
-  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-space-mono), ui-monospace, monospace;
-  --font-marker: var(--font-marker-pen), "Comic Sans MS", cursive;
-}
-
-/* Default page look: black background, bone-coloured text, smooth font rendering. */
-body {
-  background: var(--color-ink);
-  color: var(--color-bone);
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-}
-
-/* Text you select turns highlighter yellow, like a marker pen. */
-::selection {
-  background: var(--color-acid);
-  color: var(--color-ink);
+  /*
+    Fonts. next/font (layout.tsx) loads every face and puts it in a variable; these tokens pick
+    the right ones per side. `font-display` = the biggest headlines, `font-heading` = section and card
+    titles, `font-sans` = reading text (the default), `font-mono` = small labels and meta lines,
+    `font-marker` = hand-written scribbles (worker only).
+  */
+  --font-display: var(--font-rubik-dirt), Impact, "Arial Black", sans-serif;
+  --font-heading: var(--font-archivo-black), "Arial Black", sans-serif;
+  --font-sans: var(--font-courier-prime), "Courier New", monospace;
+  --font-mono: var(--font-courier-prime), "Courier New", monospace;
+  --font-marker: var(--font-permanent-marker), "Comic Sans MS", cursive;
 }
 
 /*
-  Base styles for plain HTML elements.
-  Tailwind's "preflight" reset strips the browser's default look from headings,
-  links, buttons and inputs (all headings become the same size as body text!).
-  These rules give every page (including ones we haven't restyled) the
-  same headings, links, fields and buttons. `@layer base` puts them at the lowest
-  priority, so any Tailwind class on an element (e.g. `text-6xl`) always wins over them.
+  The corporate values of the same tokens. This rule is outside every layer, so it wins over the
+  `:root` values Tailwind writes for @theme (those live in a layer), even though both selectors are
+  equally specific.
+*/
+[data-side="corporate"] {
+  --color-page: #eef0f3;
+  --color-raised: #ffffff;
+  --color-fg: #15171a;
+  --color-fg-soft: #4a5360; /* slate: 6.6:1 on mist, 7.9:1 on white */
+  --color-fg-faint: #4a5360; /* placeholders are slate here (the system has no fainter grey that passes) */
+  --color-line: #636b78;
+  --color-accent: #15171a;
+  --color-on-accent: #ffffff;
+  --color-accent-hover: #47698f;
+  --color-link: #2f5d8a; /* 5.8:1 on mist, 6.9:1 on white */
+  --color-link-hover: #15171a;
+  --color-danger: #b42318;
+  --color-danger-tint: #f6e5e3;
+  --color-on-danger-tint: #15171a;
+  --color-highlight: #cfe0f1;
+  --color-inverse: #15171a;
+  --color-on-inverse: #ffffff;
+  --color-on-inverse-soft: #d3dee9;
+  --color-ink: #15171a;
+
+  /* Soft, friendly corners from the corporate radius scale (s 12, m 18, l 28). */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
+  --radius-2xl: 28px;
+  --radius-3xl: 28px;
+  --radius-4xl: 32px;
+
+  /* One family (Archivo) for everything; headings get its wide cut via font-stretch, see below. */
+  --font-display: var(--font-archivo), Arial, system-ui, sans-serif;
+  --font-heading: var(--font-archivo), Arial, system-ui, sans-serif;
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  --font-mono: var(--font-archivo), system-ui, sans-serif;
+  --font-marker: var(--font-archivo), system-ui, sans-serif;
+
+  /* Corporate-only values used by the shared classes below. */
+  --glass: rgba(255, 255, 255, 0.58);
+  --glass-strong: rgba(255, 255, 255, 0.75);
+  --glass-max: rgba(255, 255, 255, 0.9);
+  --shadow-glass: inset 0 0 0 1px rgba(255, 255, 255, 0.85), 0 20px 50px rgba(40, 52, 70, 0.1);
+  --shadow-lift: 0 16px 40px rgba(40, 52, 70, 0.14);
+  --glass-blur: 22px;
+  --wide: 125%; /* the font-stretch of the wide capitals */
+}
+
+/*
+  Page grounds.
+  Worker: paper with a photocopy grain laid over everything. The grain is an SVG noise filter
+  (feTurbulence) used as a background image on a fixed layer; `multiply` darkens the paper only
+  where the noise is dark, like toner. It is decoration only and ignores the mouse.
+  Corporate: a soft vertical mist gradient with two blurred light "orbs" behind the glass.
+*/
+body {
+  min-height: 100vh;
+  background: var(--color-page);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+[data-side="worker"] body {
+  font-size: 17px;
+  line-height: 1.6;
+}
+[data-side="worker"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60; /* above the page, below the chat window (z-index 70+) */
+  pointer-events: none;
+  opacity: 0.22;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+[data-side="corporate"] body {
+  font-size: 16px;
+  line-height: 1.55;
+  letter-spacing: -0.01em; /* the owner's choice: Archivo, kerned, tracked in a touch */
+  font-kerning: normal;
+  font-feature-settings: "kern" 1;
+  text-rendering: optimizeLegibility;
+  background:
+    radial-gradient(circle at 85% 12%, rgba(207, 224, 241, 0.9) 0, rgba(207, 224, 241, 0) 32rem),
+    radial-gradient(circle at 8% 70%, #ede6de 0, rgba(237, 230, 222, 0) 28rem),
+    linear-gradient(180deg, #f6f6f7 0%, #e9ecf0 100%);
+  background-attachment: fixed;
+}
+
+/* Selected text: a marker swipe (worker) or a sky tint (corporate). */
+::selection {
+  background: var(--color-highlight);
+  color: var(--color-fg);
+}
+
+/*
+  Base styles for plain HTML elements. Tailwind's reset strips the browser's defaults (every heading
+  becomes body size!), so these give every page the same headings, links, fields and buttons.
+  `@layer base` is the lowest priority: any Tailwind class on an element always wins.
 */
 @layer base {
-  /* Headings are the "shouting": condensed, uppercase, tightly stacked. */
-  h1,
-  h2,
-  h3 {
-    font-family: var(--font-display);
-    font-weight: 400; /* Anton only has one weight, so bold would be faked */
-    text-transform: uppercase;
-    letter-spacing: 0.005em;
-  }
-  h1 {
-    font-size: clamp(2.75rem, 8vw, 5.5rem);
-    line-height: 0.9;
-    margin-bottom: 1rem;
-  }
-  h2 {
-    font-size: clamp(1.9rem, 4vw, 2.75rem);
-    line-height: 0.95;
-    margin: 1.5rem 0 0.75rem;
-  }
-  h3 {
-    font-size: 1.5rem;
-    line-height: 1;
-  }
+  /* ---------- Shared by both sides ---------- */
   p {
     margin-bottom: 0.75rem;
   }
+  small {
+    color: var(--color-fg-soft);
+  }
   a {
-    color: var(--color-acid);
-    text-underline-offset: 3px;
+    color: var(--color-link);
+    text-decoration: underline; /* links are never told apart by colour alone */
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
   }
   a:hover {
-    color: var(--color-bone);
-  }
-  /* Text fields and dropdowns: bone paper with ink text, square, thick border.
-     Checkboxes/radios are excluded because the padding and background below
-     would make them look broken. */
-  input:not([type="checkbox"]):not([type="radio"]),
-  textarea,
-  select {
-    background: var(--color-bone);
-    color: var(--color-ink);
-    font-weight: 600;
-    border: 3px solid var(--color-bone);
-    border-radius: 0;
-    padding: 0.55rem 0.85rem;
-  }
-  input::placeholder,
-  textarea::placeholder {
-    color: #5c5849; /* 5.7:1 on bone; the default placeholder grey is too faint */
-  }
-  /* Radios and checkboxes keep their native shape; just tint them yellow. */
-  input[type="checkbox"],
-  input[type="radio"] {
-    accent-color: var(--color-acid);
-  }
-  /* One keyboard-focus ring for everything. It is drawn 3px OUTSIDE the control, so what
-     it needs contrast against is the surface around the control. Cyan is 10:1 on ink, but
-     only 1.5 to 1.9:1 on bone, yellow and red, so inside those light surfaces the ring turns
-     ink instead: any element with the `.on-light` class (or a `.receipt`) sets `--focus-ring`
-     to ink, and every control inside inherits it. Without that variable the cyan is used. */
-  a:focus-visible,
-  button:focus-visible,
-  input:focus-visible,
-  textarea:focus-visible,
-  select:focus-visible,
-  summary:focus-visible {
-    outline: 4px solid var(--focus-ring, var(--color-focus));
-    outline-offset: 3px;
-  }
-  /* Plain buttons: flat yellow, square, shouty. The "punch" version with the hard
-     shadow is the `.btn-punk` class below. */
-  button {
-    background: var(--color-acid);
-    color: var(--color-ink);
-    font-family: var(--font-display);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    border-radius: 0;
-    padding: 0.5rem 1.25rem;
-    cursor: pointer;
+    color: var(--color-link-hover);
   }
   /*
-    Bare lists. Tailwind's reset removes bullets and indentation from every list, so the plain
-    <ul>/<ol> on forms like /profile/edit (no `className`) would read as loose lines. `:not([class])`
-    means "only lists nobody has styled", so lists with their own Tailwind classes are untouched.
-    The bullets are small yellow squares.
+    One keyboard-focus ring for everything. It follows `--focus-ring`, which is the main text colour
+    on light grounds; a dark section sets it to a light colour (`.on-inverse`), so the ring always
+    contrasts with what is around it.
   */
+  :focus-visible {
+    outline: 3px solid var(--focus-ring, var(--color-fg));
+    outline-offset: 3px;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--color-fg);
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
   ul:not([class]),
   ol:not([class]) {
     padding-left: 1.4rem;
@@ -192,284 +272,915 @@ body {
   ol:not([class]) {
     list-style: decimal;
   }
-  ul:not([class]) li::marker,
-  ol:not([class]) li::marker {
-    color: var(--color-acid);
-  }
   ul:not([class]) li,
   ol:not([class]) li {
     padding-block: 0.2rem;
   }
-  /* A "Remove" button that sits inside a list row beside its text should be small, not a poster. */
   li button {
-    padding: 0.1rem 0.7rem;
-    font-size: 0.9rem;
     margin-left: 0.5rem;
   }
-  /* Groups of fields (e.g. the "I am a…" choice) get a bone outline and a mono caption. */
-  fieldset {
-    border: 3px solid var(--color-bone);
+  /* Text fields and dropdowns (checkboxes and radios keep their native shape, see above). */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]),
+  textarea,
+  select {
+    color: var(--color-fg);
+    font: inherit;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-fg-faint);
+    opacity: 1;
+  }
+  /* A field's ring sits ON its edge (offset 0) so it never covers the label above it. */
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline-width: 2px;
+    outline-offset: 0;
+  }
+  select {
+    -webkit-appearance: none;
+    appearance: none;
+    padding-right: 2.25rem;
+    cursor: pointer;
+    background-repeat: no-repeat;
+    background-position: right 0.6rem top 50%;
+    transition: background-position 0.18s ease-in;
+  }
+  select:hover,
+  select:focus {
+    background-position: right 0.6rem top 62%; /* the chevron dips a little: a gentle ease-in nudge */
+  }
+  @media (prefers-reduced-motion: reduce) {
+    select {
+      transition: none;
+    }
+  }
+
+  /* ---------- Worker side ---------- */
+  /* Headlines: Rubik Dirt (photocopied, distressed). Section and card titles: Archivo Black. Both uppercase. */
+  [data-side="worker"] h1 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: clamp(3rem, 8vw, 6rem);
+    line-height: 0.9;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+  [data-side="worker"] h2 {
+    font-family: var(--font-heading);
+    font-weight: 400;
+    font-size: clamp(1.5rem, 3vw, 1.875rem);
+    line-height: 1.1;
+    text-transform: uppercase;
+    margin: 1.75rem 0 0.75rem;
+  }
+  [data-side="worker"] h3 {
+    font-family: var(--font-heading);
+    font-weight: 400;
+    font-size: 1.25rem;
+    line-height: 1.15;
+    text-transform: uppercase;
+  }
+  [data-side="worker"] a {
+    text-decoration-thickness: 2px;
+  }
+  /* Fields: raised paper with an ink rule underneath, like a line on a form. */
+  [data-side="worker"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]),
+  [data-side="worker"] textarea,
+  [data-side="worker"] select {
+    min-height: 44px;
+    padding: 0.45rem 0.6rem 0.35rem;
+    background-color: var(--color-paper-raised);
+    border: 0;
+    border-bottom: 2px solid var(--color-line);
+    border-radius: 0;
+    transition: background-color 0.18s ease-in, background-position 0.18s ease-in;
+  }
+  [data-side="worker"] input:not([type="checkbox"]):not([type="radio"]):hover,
+  [data-side="worker"] textarea:hover,
+  [data-side="worker"] select:hover {
+    background-color: #ffffff;
+  }
+  [data-side="worker"] select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1.5l6 6 6-6' fill='none' stroke='%23111111' stroke-width='2.2'/%3E%3C/svg%3E");
+  }
+  /* Plain buttons (no class): the ink block with a red offset shadow. */
+  [data-side="worker"] button {
+    padding: 0.55rem 1.2rem;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-family: var(--font-heading);
+    font-size: 1rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border-radius: 0;
+  }
+  [data-side="worker"] button:hover {
+    background: var(--color-red-ink);
+  }
+  [data-side="worker"] button:disabled {
+    background: var(--color-paper-raised);
+    color: var(--color-fg-soft);
+    outline: 2px dashed var(--color-fg-soft);
+    outline-offset: -2px;
+  }
+  [data-side="worker"] li button {
+    padding: 0.15rem 0.7rem;
+    font-size: 0.85rem;
+  }
+  [data-side="worker"] fieldset {
+    border: 1px solid var(--color-line);
     padding: 1rem 1.25rem;
     margin-bottom: 1rem;
   }
-  legend {
-    padding-inline: 0.5rem;
+  [data-side="worker"] legend,
+  [data-side="worker"] label {
     font-family: var(--font-mono);
-    font-size: 0.8125rem;
     font-weight: 700;
-    letter-spacing: 0.12em;
+  }
+  [data-side="worker"] legend {
+    padding-inline: 0.5rem;
+    font-size: 0.8125rem;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
   }
-  /* Small print and form hints. */
-  small {
-    color: var(--color-muted);
+  [data-side="worker"] ul:not([class]) li::marker,
+  [data-side="worker"] ol:not([class]) li::marker {
+    color: var(--color-red-ink);
   }
-  /* A disabled button looks faded and shows the "not allowed" cursor, so it is clearly not clickable. */
-  button:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
+
+  /* ---------- Corporate side ---------- */
+  /* Headings are wide Archivo capitals: font-stretch 125% uses the font's width axis. */
+  [data-side="corporate"] h1,
+  [data-side="corporate"] h2,
+  [data-side="corporate"] h3 {
+    font-family: var(--font-display);
+    font-stretch: var(--wide);
+    text-transform: uppercase;
+  }
+  [data-side="corporate"] h1 {
+    font-weight: 800;
+    font-size: clamp(2.5rem, 6vw, 4.5rem);
+    line-height: 0.95;
+    letter-spacing: -0.01em;
+    margin-bottom: 1rem;
+  }
+  [data-side="corporate"] h2 {
+    font-weight: 700;
+    font-size: clamp(1.4rem, 2.6vw, 1.875rem);
+    line-height: 1.15;
+    letter-spacing: 0.02em;
+    margin: 1.75rem 0 0.75rem;
+  }
+  [data-side="corporate"] h3 {
+    font-weight: 700;
+    font-size: 1.25rem;
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+  }
+  [data-side="corporate"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]),
+  [data-side="corporate"] select {
+    min-height: 48px;
+    padding: 0 1rem;
+  }
+  [data-side="corporate"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]),
+  [data-side="corporate"] textarea,
+  [data-side="corporate"] select {
+    background-color: var(--color-raised);
+    border: 1px solid var(--color-line);
+    border-radius: 12px;
+  }
+  [data-side="corporate"] textarea {
+    padding: 0.75rem 1rem;
+    line-height: 1.55;
+  }
+  [data-side="corporate"] select {
+    padding-right: 2.5rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1.5l6 6 6-6' fill='none' stroke='%234a5360' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-position: right 1rem top 50%;
+  }
+  [data-side="corporate"] select:hover,
+  [data-side="corporate"] select:focus {
+    background-position: right 1rem top 60%;
+  }
+  [data-side="corporate"] :focus-visible {
+    outline-width: 2px;
+  }
+  /* Plain buttons (no class): the ink pill. */
+  [data-side="corporate"] button {
+    padding: 0.7rem 1.4rem;
+    background: var(--color-ink);
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 0.9375rem;
+    line-height: 1;
+    letter-spacing: 0;
+    border-radius: 999px;
+  }
+  [data-side="corporate"] button:hover {
+    background: var(--color-steel);
+  }
+  [data-side="corporate"] button:disabled {
+    background: transparent;
+    color: var(--color-slate);
+    outline: 1px dashed var(--color-control-border);
+    outline-offset: -1px;
+  }
+  [data-side="corporate"] li button {
+    padding: 0.4rem 0.9rem;
+    font-size: 0.85rem;
+  }
+  [data-side="corporate"] fieldset {
+    border: 1px solid var(--color-line);
+    border-radius: 18px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1rem;
+  }
+  [data-side="corporate"] legend {
+    padding-inline: 0.5rem;
+    font-stretch: var(--wide);
+    font-weight: 600;
+    font-size: 0.75rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-fg-soft);
+  }
+  [data-side="corporate"] label {
+    font-weight: 500;
+  }
+  [data-side="corporate"] ul:not([class]) li::marker,
+  [data-side="corporate"] ol:not([class]) li::marker {
+    color: var(--color-steel);
   }
 }
 
 /*
-  Reusable pieces. Written as plain CSS classes (not Tailwind utilities) because
-  they need hover/active states and a CSS variable (`--shadow`) that a one-off
-  utility can't express cleanly. `@layer components` puts them above `base` but
-  below Tailwind's utility classes, so `className="btn-punk mt-4"` works as expected.
+  Shared classes. Pages use these names and get the right look for their side. `@layer components`
+  sits above `base` and below Tailwind's utilities, so `className="btn mt-4"` works as expected.
+
+  CATALOGUE (old names in brackets still work and draw the same thing):
+    .btn (.btn-punk)        the main action
+    .btn-secondary (.btn-ghost, together with .btn-punk)  a second action beside it
+    .btn-quiet              a text-only action
+    .btn-danger             a destructive action
+    .card (.panel)          a surface for grouped content; add padding with a utility (`p-6`)
+    .on-inverse             a dark section or card: re-points the text colours and the focus ring
+    .tag (.tag-quiet, .tag-accent)  small status labels
+    .chip (.chip-on / .chip-off)    skill chips: has it / missing it
+    .alert (.alert-punk), .alert-notice   error and notice boxes
+    .eyebrow (.label-mono)  small uppercase label above a heading, nav-style meta
+    .section-heading        a section title with the side's treatment
+    .highlight              a marker swipe behind a few key words
+    .scribble               a hand-written note (worker); a quiet caption on the corporate side
+    .avatar                 a round photo or initial
+    .receipt, .starburst    the old review "receipt" and score "starburst" shapes, re-skinned
 */
 @layer components {
-  /*
-    Put `.on-light` on any container whose background is bone, yellow or red (a receipt, a red
-    hero band, a yellow panel). Controls inside it get an ink focus ring instead of cyan, which
-    would be almost invisible there. See the focus rule in the base layer above.
-  */
-  .on-light,
-  .receipt {
-    --focus-ring: var(--color-ink);
-  }
-
-  /*
-    The signature button: a flat block with a hard shadow. On hover it "presses" toward the
-    shadow; on click it sits right on it. Set the shadow colour per button with the
-    `--shadow` variable, e.g. `style={{ "--shadow": "var(--color-signal)" }}`
-    or the Tailwind arbitrary-property class `[--shadow:var(--color-signal)]`.
-  */
-  .btn-punk {
+  /* ---------- Shared shapes and sizes ---------- */
+  .btn,
+  .btn-punk,
+  .btn-secondary,
+  .btn-ghost,
+  .btn-quiet,
+  .btn-danger {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 3rem; /* 48px: comfortable to tap */
-    padding: 0 1.5rem;
-    font-family: var(--font-display);
-    font-size: 1.25rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    gap: 0.6rem;
+    min-height: 48px; /* comfortable to tap */
     text-decoration: none;
-    background: var(--color-acid);
-    color: var(--color-ink);
-    border: 3px solid var(--color-ink);
-    border-radius: 0;
-    box-shadow: 6px 6px 0 var(--shadow, var(--color-ink));
+    white-space: nowrap;
+    cursor: pointer;
+    border: 0;
     transition:
-      transform 80ms,
-      box-shadow 80ms;
+      background-color 0.15s ease-in,
+      box-shadow 0.15s ease-in,
+      color 0.15s ease-in;
   }
-  .btn-punk:hover {
-    color: var(--color-ink); /* beats the global `a:hover` bone colour */
-    transform: translate(3px, 3px);
-    box-shadow: 3px 3px 0 var(--shadow, var(--color-ink));
+  .btn:disabled,
+  .btn-punk:disabled,
+  .btn-secondary:disabled,
+  .btn-ghost:disabled,
+  .btn-danger:disabled,
+  .btn[aria-disabled="true"],
+  .btn-punk[aria-disabled="true"] {
+    cursor: not-allowed;
+    box-shadow: none;
+    transform: none;
   }
-  .btn-punk:active {
-    transform: translate(6px, 6px);
-    box-shadow: 0 0 0 var(--shadow, var(--color-ink));
+  .on-inverse,
+  .card-inverse {
+    background: var(--color-inverse);
+    color: var(--color-on-inverse);
+    /* Inside a dark section the semantic text colours flip, so `text-fg-soft` etc. stay readable. */
+    --color-fg: var(--color-on-inverse);
+    --color-fg-soft: var(--color-on-inverse-soft);
+    /* `muted` is computed once on <html>, so it has to be re-pointed here as well. */
+    --color-muted: var(--color-on-inverse-soft);
+    --color-link: var(--color-on-inverse);
+    --color-link-hover: var(--color-on-inverse-soft);
+    --focus-ring: var(--color-on-inverse);
   }
-  /* Outline version for secondary actions: transparent with a bone border. */
-  .btn-ghost {
-    background: transparent;
-    color: var(--color-bone);
-    border-color: var(--color-bone);
+  /* The old `.on-light` marker is no longer needed (rings are dark on light grounds by default). */
+  .on-light {
+    --focus-ring: var(--color-ink);
   }
-  .btn-ghost:hover {
-    color: var(--color-bone);
+  .avatar {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    border-radius: 50%;
+    object-fit: cover;
+    line-height: 1;
+  }
+  .highlight {
+    padding: 0 0.2em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    color: var(--color-fg);
   }
 
-  /*
-    A bigger heading for the main sections of the company profile (Company score, Stock & news,
-    Reviews, Open positions). The plain `h2` above tops out at 2.75rem; this one goes up to 3.5rem.
-    It only sets the size, so the heading keeps the shouting font and spacing from the base layer.
-    Used with a class (not by changing `h2`) so every other page keeps its current heading size.
-  */
-  .section-heading {
-    font-size: clamp(2.4rem, 5vw, 3.5rem);
-  }
-
-  /* Small monospace label, e.g. "VOL. 1 / THE WORKER-OWNED JOB NETWORK". */
-  .label-mono {
-    font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
+  /* ---------- Worker side ---------- */
+  /* Main action: a red-ink block, tilted 2deg, Archivo Black capitals. Ink on hover. */
+  [data-side="worker"] .btn,
+  [data-side="worker"] .btn-punk {
+    padding: 0 1.5rem;
+    background: var(--color-red-ink);
+    color: var(--color-paper);
+    font-family: var(--font-heading);
+    font-size: 1.125rem;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
+    transform: rotate(-2deg);
   }
-
-  /* A skill chip: yellow when the person has the skill, dashed outline when they don't. */
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.35rem 0.75rem;
+  [data-side="worker"] .btn:hover,
+  [data-side="worker"] .btn-punk:hover {
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+  /* Second action: the paper pill with a red offset shadow (3px blur: the owner's hand edit). */
+  [data-side="worker"] .btn-secondary,
+  [data-side="worker"] .btn-punk.btn-ghost,
+  [data-side="worker"] .btn-ghost {
+    padding: 0 1.6rem;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    border: 2px solid var(--color-ink);
+    border-radius: 999px;
+    box-shadow: 4px 4px 3px var(--color-red);
     font-family: var(--font-mono);
-    font-size: 0.8125rem;
     font-weight: 700;
+    font-size: 0.95rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transform: none;
+  }
+  [data-side="worker"] .btn-secondary:hover,
+  [data-side="worker"] .btn-punk.btn-ghost:hover,
+  [data-side="worker"] .btn-ghost:hover {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    box-shadow: 5px 5px 3px var(--color-red);
+  }
+  [data-side="worker"] .btn-quiet {
+    min-height: 44px;
+    padding: 0;
+    background: none;
+    color: var(--color-ink);
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 0.95rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 6px;
+  }
+  [data-side="worker"] .btn-quiet:hover {
+    background: none;
+    color: var(--color-red-ink);
+  }
+  [data-side="worker"] .btn-danger {
+    padding: 0 1.4rem;
+    background: var(--color-paper);
+    color: var(--color-red-ink); /* 5.1:1 on paper */
+    border: 2px solid var(--color-red-ink);
+    font-family: var(--font-heading);
+    font-size: 1rem;
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
-  .chip-on {
-    background: var(--color-acid);
+  [data-side="worker"] .btn-danger:hover {
+    background: var(--color-red-ink);
+    color: var(--color-paper);
+  }
+  /* Disabled: no fading (it would fail the contrast floor); a dashed outline and soft text instead. */
+  [data-side="worker"] .btn:disabled,
+  [data-side="worker"] .btn-punk:disabled,
+  [data-side="worker"] .btn-secondary:disabled,
+  [data-side="worker"] .btn-ghost:disabled,
+  [data-side="worker"] .btn-danger:disabled {
+    background: var(--color-paper-raised);
+    color: var(--color-fg-soft);
+    border: 2px dashed var(--color-fg-soft);
+  }
+
+  /* Cards: raised paper with torn top and bottom edges (clip-path cuts the shape). */
+  [data-side="worker"] .card,
+  [data-side="worker"] .panel {
+    background: var(--color-paper-raised);
     color: var(--color-ink);
-    border: 3px solid var(--color-acid);
-  }
-  .chip-off {
-    color: var(--color-bone);
-    border: 3px dashed #8d8777;
+    clip-path: polygon(0 6px, 4% 0, 9% 4px, 15% 1px, 22% 5px, 30% 0, 38% 6px, 46% 1px, 55% 4px, 63% 0, 71% 5px, 80% 1px, 88% 4px, 95% 0, 100% 5px, 100% calc(100% - 5px), 96% 100%, 90% calc(100% - 4px), 83% 100%, 76% calc(100% - 6px), 68% 100%, 60% calc(100% - 3px), 52% 100%, 44% calc(100% - 5px), 36% 100%, 28% calc(100% - 3px), 20% 100%, 12% calc(100% - 6px), 5% 100%, 0 calc(100% - 4px));
   }
 
-  /*
-    A content panel: black, thick bone border, hard yellow shadow. Used for list rows, cards and
-    notices on the inner pages. Add your own padding with a Tailwind class (`p-5`).
-    Change the shadow colour with `[--shadow:var(--color-signal)]` like `.btn-punk`.
-  */
-  .panel {
-    background: var(--color-ink);
-    border: 4px solid var(--color-bone);
-    box-shadow: 8px 8px 0 var(--shadow, var(--color-acid));
-  }
-
-  /*
-    A small status tag, e.g. "Recommended" or "87% match": ink text on a yellow block, square,
-    in the mono label style. Use `.tag-quiet` for a muted, outlined version (e.g. "Dismissed").
-  */
-  .tag {
+  /* Tags: ink block, Courier Prime bold capitals. Quiet = dashed outline. Accent = red-ink block. */
+  [data-side="worker"] .tag {
     display: inline-block;
-    padding: 0.25rem 0.65rem;
-    background: var(--color-acid);
-    color: var(--color-ink);
+    padding: 3px 8px;
+    background: var(--color-ink);
+    color: var(--color-paper);
     font-family: var(--font-mono);
-    font-size: 0.8125rem;
     font-weight: 700;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  [data-side="worker"] .tag-quiet {
+    padding: 2px 7px;
+    background: transparent;
+    color: var(--color-ink);
+    border: 1px dashed var(--color-ink);
+  }
+  [data-side="worker"] .tag-accent {
+    background: var(--color-red-ink);
+    color: var(--color-paper);
+  }
+
+  /* Skill chips: ink block = you have it, dashed outline = missing. */
+  [data-side="worker"] .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 4px 10px;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    line-height: 1.3;
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
-  .tag-quiet {
-    background: transparent;
-    color: var(--color-muted);
-    border: 2px solid var(--color-muted);
+  [data-side="worker"] .chip-on {
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+  [data-side="worker"] .chip-off {
+    padding: 3px 9px;
+    color: var(--color-ink);
+    border: 1px dashed var(--color-ink);
   }
 
-  /* An error or notice box: red block with ink text (passes contrast even at small sizes). */
-  .alert-punk {
-    background: var(--color-signal);
-    color: var(--color-ink);
-    border: 4px solid var(--color-ink);
-    padding: 0.75rem 1rem;
+  /* Alerts: error = red-ink block, notice = ink block; paper text on both (and a paper focus ring). */
+  [data-side="worker"] .alert,
+  [data-side="worker"] .alert-punk,
+  [data-side="worker"] .alert-notice {
+    padding: 1rem 1.25rem 1.1rem;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--color-paper);
+    --focus-ring: var(--color-paper);
+    --color-fg: var(--color-paper);
+    --color-fg-soft: var(--color-paper);
+    --color-muted: var(--color-paper);
+    --color-link: var(--color-paper);
+    --color-link-hover: var(--color-paper);
+  }
+  [data-side="worker"] .alert,
+  [data-side="worker"] .alert-punk {
+    background: var(--color-red-ink);
+  }
+  [data-side="worker"] .alert-notice {
+    background: var(--color-ink);
+  }
+
+  /* Eyebrows: Courier Prime bold capitals, widely spaced. */
+  [data-side="worker"] .eyebrow,
+  [data-side="worker"] .label-mono {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
     font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  /* Section headings: Archivo Black capitals over a 2px ink rule. */
+  [data-side="worker"] .section-heading {
+    font-family: var(--font-heading);
+    font-size: clamp(1.6rem, 3.2vw, 2.25rem);
+    line-height: 1.1;
+    text-transform: uppercase;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid var(--color-line);
+  }
+  [data-side="worker"] .highlight {
+    background: linear-gradient(100deg, transparent 0 2%, var(--color-highlight) 3% 96%, transparent 97%);
+  }
+  [data-side="worker"] .scribble {
+    font-family: var(--font-marker);
+    font-size: 1.3rem;
+    line-height: 1.1;
+    color: var(--color-red-ink);
+  }
+  [data-side="worker"] .avatar {
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-family: var(--font-heading);
+  }
+
+  /* The review receipt keeps its torn-paper zigzag bottom; the score starburst stays a starburst. */
+  [data-side="worker"] .receipt {
+    background: var(--color-paper-raised);
+    color: var(--color-ink);
+    padding-bottom: 2.75rem;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), 97.5% 100%, 95% calc(100% - 12px), 92.5% 100%, 90% calc(100% - 12px), 87.5% 100%, 85% calc(100% - 12px), 82.5% 100%, 80% calc(100% - 12px), 77.5% 100%, 75% calc(100% - 12px), 72.5% 100%, 70% calc(100% - 12px), 67.5% 100%, 65% calc(100% - 12px), 62.5% 100%, 60% calc(100% - 12px), 57.5% 100%, 55% calc(100% - 12px), 52.5% 100%, 50% calc(100% - 12px), 47.5% 100%, 45% calc(100% - 12px), 42.5% 100%, 40% calc(100% - 12px), 37.5% 100%, 35% calc(100% - 12px), 32.5% 100%, 30% calc(100% - 12px), 27.5% 100%, 25% calc(100% - 12px), 22.5% 100%, 20% calc(100% - 12px), 17.5% 100%, 15% calc(100% - 12px), 12.5% 100%, 10% calc(100% - 12px), 7.5% 100%, 5% calc(100% - 12px), 2.5% 100%, 0 calc(100% - 12px));
+  }
+  [data-side="worker"] .starburst {
+    clip-path: polygon(50% 0%, 58.7% 12%, 71.7% 5%, 74.3% 19.5%, 89.1% 18.8%, 85.1% 33.1%, 98.7% 38.9%, 89% 50%, 98.7% 61.1%, 85.1% 66.9%, 89.1% 81.2%, 74.3% 80.5%, 71.7% 95%, 58.7% 88%, 50% 100%, 41.3% 88%, 28.3% 95%, 25.7% 80.5%, 10.9% 81.2%, 14.9% 66.9%, 1.3% 61.1%, 11% 50%, 1.3% 38.9%, 14.9% 33.1%, 10.9% 18.8%, 25.7% 19.5%, 28.3% 5%, 41.3% 12%);
+  }
+
+  /* ---------- Corporate side ---------- */
+  /* Main action: the ink pill; steel on hover (white text 5.7:1). */
+  [data-side="corporate"] .btn,
+  [data-side="corporate"] .btn-punk,
+  [data-side="corporate"] .btn-danger {
+    padding: 0 1.6rem;
+    border-radius: 999px;
+    background: var(--color-ink);
+    color: #ffffff;
+    font-family: var(--font-sans);
+    font-weight: 600;
+    font-size: 0.9375rem;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  [data-side="corporate"] .btn:hover,
+  [data-side="corporate"] .btn-punk:hover {
+    background: var(--color-steel);
+    color: #ffffff;
+  }
+  [data-side="corporate"] .btn-danger {
+    background: var(--color-danger);
+  }
+  [data-side="corporate"] .btn-danger:hover {
+    background: #8f1c13;
+    color: #ffffff;
+  }
+  /* Second action: a glass pill with a thin grey edge. */
+  [data-side="corporate"] .btn-secondary,
+  [data-side="corporate"] .btn-punk.btn-ghost,
+  [data-side="corporate"] .btn-ghost {
+    padding: 0 1.6rem;
+    border-radius: 999px;
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+    color: var(--color-ink);
+    box-shadow: inset 0 0 0 1px var(--color-control-border), var(--shadow-lift);
+    font-family: var(--font-sans);
+    font-weight: 600;
+    font-size: 0.9375rem;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  [data-side="corporate"] .btn-secondary:hover,
+  [data-side="corporate"] .btn-punk.btn-ghost:hover,
+  [data-side="corporate"] .btn-ghost:hover {
+    background: var(--glass-max);
+    color: var(--color-ink);
+  }
+  [data-side="corporate"] .btn-quiet {
+    min-height: 44px;
+    padding: 0 0.4rem;
+    background: none;
+    color: var(--color-link);
+    font-weight: 600;
+    font-size: 0.9375rem;
+  }
+  [data-side="corporate"] .btn-quiet:hover {
+    background: none;
+    color: var(--color-ink);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  [data-side="corporate"] .btn:disabled,
+  [data-side="corporate"] .btn-punk:disabled,
+  [data-side="corporate"] .btn-secondary:disabled,
+  [data-side="corporate"] .btn-ghost:disabled,
+  [data-side="corporate"] .btn-danger:disabled {
+    background: transparent;
+    color: var(--color-slate);
+    box-shadow: none;
+    border: 1px dashed var(--color-control-border);
+  }
+
+  /* Cards: frosted glass with a large radius. */
+  [data-side="corporate"] .card,
+  [data-side="corporate"] .panel,
+  [data-side="corporate"] .receipt {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+    box-shadow: var(--shadow-glass);
+    border-radius: 28px;
+    color: var(--color-ink);
+  }
+  [data-side="corporate"] .card-inverse {
+    border-radius: 28px;
+  }
+
+  /* Tags: soft pills. Default = sky, quiet = outlined, accent = ink. */
+  [data-side="corporate"] .tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--color-sky);
+    color: var(--color-ink);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  [data-side="corporate"] .tag-quiet {
+    background: transparent;
+    color: var(--color-slate);
+    box-shadow: inset 0 0 0 1px var(--color-control-border);
+  }
+  [data-side="corporate"] .tag-accent {
+    background: var(--color-ink);
+    color: #ffffff;
+  }
+
+  [data-side="corporate"] .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+  [data-side="corporate"] .chip-on {
+    background: var(--color-sky);
+    color: var(--color-ink);
+  }
+  [data-side="corporate"] .chip-off {
+    padding: 5px 11px;
+    color: var(--color-slate);
+    border: 1px dashed var(--color-control-border);
+  }
+
+  [data-side="corporate"] .alert,
+  [data-side="corporate"] .alert-punk,
+  [data-side="corporate"] .alert-notice {
+    padding: 1rem 1.25rem;
+    border-radius: 18px;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--color-ink);
+  }
+  [data-side="corporate"] .alert,
+  [data-side="corporate"] .alert-punk {
+    background: var(--color-danger-tint);
+    box-shadow: inset 3px 0 0 var(--color-danger); /* a red edge: the state is not told by tint alone */
+  }
+  [data-side="corporate"] .alert-notice {
+    background: var(--color-sky);
+  }
+
+  /* Eyebrows: wide Archivo capitals, widely tracked. */
+  [data-side="corporate"] .eyebrow,
+  [data-side="corporate"] .label-mono {
+    font-family: var(--font-sans);
+    font-stretch: var(--wide);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  [data-side="corporate"] .section-heading {
+    font-stretch: var(--wide);
+    font-weight: 700;
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  /* Tailwind's `font-display` / `font-heading` utilities only set the family; add the wide cut here. */
+  [data-side="corporate"] .font-display,
+  [data-side="corporate"] .font-heading {
+    font-stretch: var(--wide);
+  }
+  [data-side="corporate"] .highlight {
+    background: linear-gradient(180deg, transparent 58%, var(--color-sky) 58%);
+  }
+  [data-side="corporate"] .scribble {
+    font-size: 0.875rem;
+    color: var(--color-slate);
+  }
+  [data-side="corporate"] .avatar {
+    background: #d3dee9;
+    color: var(--color-ink);
+    font-weight: 700;
+  }
+  [data-side="corporate"] .starburst {
+    clip-path: circle(50%);
   }
 
   /*
-    A review "receipt": bone paper whose bottom edge is cut into a zigzag, like torn thermal
-    paper. clip-path cuts the shape, which also removes any box-shadow, so put the card inside a
-    wrapper that has `filter: drop-shadow(...)` instead (drop-shadow follows the cut edge).
-    The polygon walks the top edge, then zigzags (12px teeth) back along the bottom.
+    ---------- The top navigation bar (src/app/_components/SiteNav.tsx) ----------
+    Same markup for both sides; only these rules differ.
   */
-  .receipt {
-    background: var(--color-bone);
-    color: var(--color-ink);
-    padding-bottom: 2.75rem; /* room for the teeth */
-    clip-path: polygon(
-      0 0,
-      100% 0,
-      100% calc(100% - 12px),
-      97.5% 100%,
-      95% calc(100% - 12px),
-      92.5% 100%,
-      90% calc(100% - 12px),
-      87.5% 100%,
-      85% calc(100% - 12px),
-      82.5% 100%,
-      80% calc(100% - 12px),
-      77.5% 100%,
-      75% calc(100% - 12px),
-      72.5% 100%,
-      70% calc(100% - 12px),
-      67.5% 100%,
-      65% calc(100% - 12px),
-      62.5% 100%,
-      60% calc(100% - 12px),
-      57.5% 100%,
-      55% calc(100% - 12px),
-      52.5% 100%,
-      50% calc(100% - 12px),
-      47.5% 100%,
-      45% calc(100% - 12px),
-      42.5% 100%,
-      40% calc(100% - 12px),
-      37.5% 100%,
-      35% calc(100% - 12px),
-      32.5% 100%,
-      30% calc(100% - 12px),
-      27.5% 100%,
-      25% calc(100% - 12px),
-      22.5% 100%,
-      20% calc(100% - 12px),
-      17.5% 100%,
-      15% calc(100% - 12px),
-      12.5% 100%,
-      10% calc(100% - 12px),
-      7.5% 100%,
-      5% calc(100% - 12px),
-      2.5% 100%,
-      0 calc(100% - 12px)
-    );
+  .site-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 28px;
+  }
+  .site-logo {
+    text-decoration: none;
+    color: var(--color-fg);
+  }
+  .site-logo:hover {
+    color: var(--color-fg);
+  }
+  .site-nav-links,
+  .site-nav-end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .site-nav-link,
+  .site-nav-user {
+    position: relative;
+    text-decoration: none;
+    color: var(--color-fg);
+  }
+  .site-nav-user {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .nav-underline {
+    position: absolute;
+    left: -4px;
+    bottom: 2px;
+    width: calc(100% + 8px);
+    height: 10px;
+    pointer-events: none;
+  }
+  /* Smaller buttons in the bar than in the page. */
+  .site-nav-button {
+    min-height: 44px;
   }
 
-  /* A 14-point starburst shape, used behind big numbers (the company score). */
-  .starburst {
-    clip-path: polygon(
-      50% 0%,
-      58.7% 12%,
-      71.7% 5%,
-      74.3% 19.5%,
-      89.1% 18.8%,
-      85.1% 33.1%,
-      98.7% 38.9%,
-      89% 50%,
-      98.7% 61.1%,
-      85.1% 66.9%,
-      89.1% 81.2%,
-      74.3% 80.5%,
-      71.7% 95%,
-      58.7% 88%,
-      50% 100%,
-      41.3% 88%,
-      28.3% 95%,
-      25.7% 80.5%,
-      10.9% 81.2%,
-      14.9% 66.9%,
-      1.3% 61.1%,
-      11% 50%,
-      1.3% 38.9%,
-      14.9% 33.1%,
-      10.9% 18.8%,
-      25.7% 19.5%,
-      28.3% 5%,
-      41.3% 12%
-    );
+  [data-side="worker"] .site-masthead {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 48px;
+    border-bottom: 1px solid var(--color-line);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  [data-side="worker"] .site-barcode rect {
+    fill: var(--color-ink);
+  }
+  [data-side="worker"] .site-nav {
+    padding: 20px 48px;
+  }
+  [data-side="worker"] .site-logo {
+    font-family: var(--font-display);
+    font-size: 2.5rem;
+    line-height: 1;
+  }
+  [data-side="worker"] .site-nav-links {
+    gap: 4px 26px;
+    margin-right: auto;
+  }
+  [data-side="worker"] .site-nav-end {
+    gap: 12px 26px;
+  }
+  [data-side="worker"] .site-nav-link,
+  [data-side="worker"] .site-nav-user {
+    padding: 12px 0;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 0.9375rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  [data-side="worker"] .site-nav-link:hover,
+  [data-side="worker"] .site-nav-user:hover {
+    color: var(--color-red-ink);
+  }
+  [data-side="worker"] .nav-underline path {
+    stroke: var(--color-red-ink);
+  }
+  [data-side="worker"] .site-nav-button {
+    padding: 0 1.2rem;
+    font-size: 0.875rem;
+  }
+  @media (max-width: 640px) {
+    [data-side="worker"] .site-masthead,
+    [data-side="worker"] .site-nav {
+      padding-left: 16px;
+      padding-right: 16px;
+    }
+  }
+
+  /* Corporate: the whole bar is one floating glass pill. */
+  [data-side="corporate"] .site-header {
+    padding: 16px 24px 0;
+  }
+  [data-side="corporate"] .site-nav {
+    padding: 10px 12px 10px 28px;
+    border-radius: 999px;
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+    box-shadow: var(--shadow-glass);
+  }
+  [data-side="corporate"] .site-logo {
+    font-stretch: var(--wide);
+    font-weight: 800;
+    font-size: 1.125rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  [data-side="corporate"] .site-nav-links {
+    gap: 2px 4px;
+    margin-right: auto;
+  }
+  [data-side="corporate"] .site-nav-end {
+    gap: 8px 12px;
+  }
+  [data-side="corporate"] .site-nav-link,
+  [data-side="corporate"] .site-nav-user {
+    padding: 12px 16px;
+    border-radius: 999px;
+    color: var(--color-slate);
+    font-weight: 500;
+    font-size: 0.9375rem;
+    line-height: 1.2;
+  }
+  [data-side="corporate"] .site-nav-user {
+    padding: 6px 14px 6px 6px;
+  }
+  [data-side="corporate"] .site-nav-link:hover,
+  [data-side="corporate"] .site-nav-user:hover {
+    color: var(--color-ink);
+    background: var(--glass-strong);
+  }
+  [data-side="corporate"] .site-nav-link[aria-current="page"],
+  [data-side="corporate"] .site-nav-user[aria-current="page"] {
+    color: var(--color-ink);
+    font-weight: 600;
+    background: var(--glass-max);
+  }
+  /* The current page also gets a steel line, so it is not told by the pill's tint alone. */
+  [data-side="corporate"] .nav-underline {
+    left: 16px;
+    right: 16px;
+    bottom: 5px;
+    width: auto;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--color-steel);
+  }
+  [data-side="corporate"] .nav-underline path {
+    display: none;
+  }
+  @media (max-width: 640px) {
+    [data-side="corporate"] .site-header {
+      padding: 12px 12px 0;
+    }
+    [data-side="corporate"] .site-nav {
+      border-radius: 28px;
+      padding: 12px 16px;
+    }
   }
 }
 
 /*
-  The scrolling banner strip on the login page. It holds the same text twice, side by
-  side, and slides left by exactly half its own width, so the loop is seamless.
+  The scrolling banner strip on the login page. It holds the same text twice, side by side, and
+  slides left by exactly half its own width, so the loop is seamless.
 */
 @keyframes marquee {
   to {
@@ -481,10 +1192,7 @@ body {
   animation: marquee 30s linear infinite;
 }
 
-/*
-  Accessibility: people who set "reduce motion" in their OS settings
-  (motion can cause dizziness) get no animation at all.
-*/
+/* People who ask their system to reduce motion get no animation at all. */
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee {
     animation: none;
@@ -492,9 +1200,9 @@ body {
 }
 
 /*
-  The pirate-ship intro (src/app/_components/ShipIntro.tsx). Every drawing layer is an SVG the
-  same size as the 1920 x 1080 canvas, stacked on top of each other. `overflow: visible` lets
-  the slowly zooming layers spill past their own edge instead of being clipped.
+  The pirate-ship intro (src/app/_components/ShipIntro.tsx, currently switched off). Every drawing
+  layer is an SVG the size of the 1920 x 1080 canvas; `overflow: visible` lets the zooming layers
+  spill past their own edge instead of being clipped.
 */
 .si-art {
   position: absolute;
@@ -506,7 +1214,6 @@ body {
 
 /*
   Page width. There is deliberately NO max-width on `<main>` or the nav bar (see layout.tsx): every
-  page uses the whole width of the screen, with 1.5rem side gutters (the "full-width" look the
-  company profile pioneered). Readable text keeps its own limit (`max-w-3xl`, `max-w-prose`...) on
-  the paragraph, and forms keep theirs, so lines never get uncomfortably long.
+  page uses the whole width of the screen, with side gutters. Readable text and forms keep their own
+  limit (`max-w-3xl`, `max-w-prose`...), so lines never get uncomfortably long.
 */

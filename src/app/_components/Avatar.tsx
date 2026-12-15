@@ -1,7 +1,8 @@
-// A square profile picture, reused in the nav bar, search results, the public
+// A round profile picture, reused in the nav bar, search results, the public
 // profile and the edit page, so the look lives in ONE place.
-// (It used to be round. The punk look has no rounded corners: a square photo with a
-// thick bone border and a hard shadow reads like a polaroid pinned to a wall.)
+// Both design systems (worker and corporate) draw avatars as circles. The colours come from the
+// `.avatar` class in globals.css, which has one look per side: an ink circle with a paper initial
+// on the worker side, a soft blue-grey circle with an ink initial on the corporate side.
 //
 // It's a Server Component (no "use client"): it only turns props into HTML, so
 // it needs no browser JavaScript.
@@ -24,15 +25,6 @@ const SIZES = {
 // width/height stops the page from jumping around while the picture loads.
 const PIXELS = { sm: 32, md: 56, card: 62, fill: 120, lg: 112 } as const;
 
-// Only the big avatar gets the hard shadow and tilt (it's the one that is a "poster" on a
-// profile); in the nav and in lists a shadow would just be clutter.
-const EXTRAS = {
-  sm: "",
-  md: "",
-  card: "",
-  fill: "",
-  lg: "-rotate-3 shadow-[6px_6px_0_var(--color-signal)]",
-} as const;
 
 export default function Avatar({
   url,
@@ -46,7 +38,7 @@ export default function Avatar({
   size?: keyof typeof SIZES;
 }) {
   // `shrink-0` stops flexbox squashing the square when the neighbouring text is long.
-  const base = `${SIZES[size]} ${EXTRAS[size]} shrink-0`;
+  const base = `avatar ${SIZES[size]} shrink-0`;
 
   if (url) {
     return (
@@ -59,7 +51,7 @@ export default function Avatar({
         width={PIXELS[size]}
         height={PIXELS[size]}
         // object-cover crops a non-square photo to fill the square instead of squashing it.
-        className={`${base} border-2 border-bone object-cover`}
+        className={`${base} object-cover`}
       />
     );
   }
@@ -70,7 +62,7 @@ export default function Avatar({
       // The letter is decoration; role="img" + aria-label tells screen readers what it stands for.
       role="img"
       aria-label={`${name} (no profile photo)`}
-      className={`${base} inline-flex items-center justify-center border-2 border-bone bg-acid font-display leading-none text-ink`}
+      className={base}
     >
       {name.trim().charAt(0).toUpperCase() || "?"}
     </span>
