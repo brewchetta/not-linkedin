@@ -19,6 +19,7 @@ import {
   type Brief,
   type PaletteColor,
 } from "@/lib/creative-brief";
+import BrandPreview from "./BrandPreview";
 import { regeneratePalette } from "../creative-actions";
 import { MAX_SAVED_PALETTES, draftFromKit, editErrorMessage, googleFontsUrl, kitFromDraft, restorePalette, savePalette, specimenUrl, toCssVariables, toJson, type KitDraft } from "@/lib/kit-export";
 
@@ -224,6 +225,19 @@ export default function KitEditor({ kit, brief }: { kit: BrandKit; brief: Brief 
           })}
         </ul>
       </div>
+
+      {checked.ok && (
+        <div>
+          <h3 className="m-0">Preview</h3>
+          <p className="label-mono mt-2 text-muted">
+            Your kit applied to a logo, a business card and a web page. A rough mock-up to look at: the contact details are
+            placeholders, and the letter in the mark is made from the name&apos;s first letters.
+          </p>
+          <div className="mt-3">
+            <BrandPreview kit={checked.kit} />
+          </div>
+        </div>
+      )}
 
       {checked.ok ? (
         <Exports kit={checked.kit} />
