@@ -5,7 +5,7 @@
   //
   // Changes from the generated defaults (everything else is as `supabase init` wrote it):
   //   - project_id is lower-case (it names the Docker containers and volumes);
-  //   - studio, realtime, edge_runtime, analytics, local_smtp, storage vector and the S3 protocol are switched off:
+  //   - studio, edge_runtime, analytics, local_smtp, storage vector and the S3 protocol are switched off:
   //     the tests don't use them, and turning them off means fewer images to download and a faster start;
   //   - auth.rate_limit.sign_in_sign_ups is raised: the tests sign in many throw-away users from one address,
   //     and the default (30 per 5 minutes) would reject them.
@@ -114,7 +114,7 @@
   },
 
   "realtime": {
-    "enabled": false,
+    "enabled": true,
     // Bind realtime via either IPv4 or IPv6. (default: IPv4)
     // "ip_version": "IPv6",
     // The maximum length in bytes of HTTP request headers. (default: 4096)

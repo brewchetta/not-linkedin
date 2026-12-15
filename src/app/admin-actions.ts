@@ -30,6 +30,7 @@ import { takeBudget } from "@/lib/api-budget";
 import { perAccountBudget } from "@/lib/api-limits";
 import { logSecurityEvent } from "@/lib/security-events";
 import { parsePage } from "@/lib/pagination";
+import { adminChatHref, parseChatResolveForm } from "@/lib/board-chat";
 import { notifyAccountDisabled, notifyPostRemoved, readPostSnapshot, type NoticeOutcome } from "@/lib/moderation-notify";
 import {
   ADMIN_HOME,
@@ -222,4 +223,33 @@ export async function resolveLanguageFlag(formData: FormData) {
   await logSecurityEvent({ type: "admin.language_flag_resolved", actorId: user.id, details: { action } });
   refreshAdmin();
   redirect(adminHref({ tab: "flags", page, notice: action === "dismiss" ? "flag_dismissed" : "flag_handled" }));
+}
+
+// ---------- Close the reports on a CHAT message (migration 0039) ----------
+// Same idea as resolveReports: "dismiss" leaves the message up, "hide_message" takes it down (the
+// database also tells every open chat to remove it). No email goes out for chat messages (yet).
+export async function resolveChatReports(formData: FormData) {
+  const { supabase, user } = await adminOnly();
+
+  const page = parsePage(str(formData, "page"));
+  const parsed = parseChatResolveForm(formData.get("message_id"), formData.get("action"), formData.get("note"));
+  if (!parsed) redirect(adminChatHref({ page, result: "failed" }));
+
+  if (!(await takeBudget(perAccountBudget.adminAction(user.id)))) redirect(adminChatHref({ page, result: "rate_limited" }));
+
+  const { data: closed, error } = await supabase.rpc("admin_resolve_chat_reports", {
+    p_message_id: parsed.messageId,
+    p_action: parsed.action,
+    p_note: parsed.note,
+  });
+  if (error) redirect(adminChatHref({ page, result: "failed" }));
+
+  // The ADMIN is the actor; details are the action word and a count (never the text, note or author).
+  await logSecurityEvent({
+    type: "admin.chat_reports_resolved",
+    actorId: user.id,
+    details: { action: parsed.action, closed: typeof closed === "number" ? closed : 0 },
+  });
+  refreshAdmin();
+  redirect(adminChatHref({ page, result: parsed.action === "dismiss" ? "dismissed" : "hidden" }));
 }

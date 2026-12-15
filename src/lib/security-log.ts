@@ -113,6 +113,14 @@ export const SECURITY_EVENT_TYPES = {
   // The language screen refused a post (migration 0029). Details: the KIND only (thread / post /
   // story_post), never the text, the matched word or its category.
   "board.post_blocked": "info",
+  // Happy Hour live chat (migration 0039). Actor + the room word and `anonymous` only, NEVER the
+  // message text, alias or message id. `chat_rate_limited` is a warning: a person (or script) hit
+  // the 10-a-minute / 200-an-hour limit the database enforces.
+  "board.chat_sent": "info",
+  "board.chat_reported": "info",
+  "board.chat_rate_limited": "warn",
+  // An admin closed the reports on a chat message (details: the action word only).
+  "admin.chat_reports_resolved": "info",
   // Community calendar (migration 0032): actor only, never the title, text or who subscribed.
   "calendar.event_created": "info",
   "calendar.event_archived": "info",
