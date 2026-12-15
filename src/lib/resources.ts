@@ -19,6 +19,13 @@ export const RESOURCES: readonly Resource[] = [
       "Estimate the monthly cost of running an app: hosting, database, email, payments, AI features and more. " +
       "See what to charge per user and how the bill grows from 10 to 10 million users.",
   },
+  {
+    slug: "brand-kit",
+    title: "Brand identity starter kit",
+    description:
+      "Describe a business in a few lines and get a draft brand: name, tagline, voice notes, a five-colour " +
+      "palette and a font pairing. (In progress.)",
+  },
 ];
 
 export const RESOURCES_PATH = "/resources";
