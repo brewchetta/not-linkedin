@@ -20,7 +20,7 @@ export default function MyHostedPanel({ rows }: { rows: HostedRow[] }) {
   const { shown, total, hasMore } = hostedPanel(rows, HOSTED_PANEL_LIMIT);
   if (shown.length === 0) return null;
   return (
-    <aside aria-labelledby="my-hosted-heading" className="panel p-4">
+    <aside aria-labelledby="my-hosted-heading" className="card p-4">
       <h2 id="my-hosted-heading" className="m-0 text-2xl">Your hosted events</h2>
       <ul className="m-0 mt-3 list-none space-y-3 p-0">
         {shown.map((r) => {
@@ -28,9 +28,9 @@ export default function MyHostedPanel({ rows }: { rows: HostedRow[] }) {
           const href = day ? `${dayHref(day)}#event-${r.event_id}` : CALENDAR_HOME;
           const status = hostedStatus(r);
           return (
-            <li key={r.event_id} className="m-0 border-t-2 border-bone/30 pt-3 first:border-t-0 first:pt-0">
+            <li key={r.event_id} className="m-0 border-t-2 border-line/30 pt-3 first:border-t-0 first:pt-0">
               <Link href={href} className="font-bold">{r.title}</Link>
-              <p className="label-mono m-0 mt-1 text-muted">
+              <p className="eyebrow m-0 mt-1 text-muted">
                 {isEventType(r.event_type) ? EVENT_TYPES[r.event_type].label : "Event"} · {panelWhen(r.starts_at)}
               </p>
               {/* The status is words ("full", "closed"), not colour. */}

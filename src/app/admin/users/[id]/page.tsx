@@ -24,7 +24,7 @@ import { disableAccount, enableAccount } from "../../../admin-actions";
 import { boardTime, firstParam } from "../../../happy-hour/shared";
 
 const SMALL_BUTTON =
-  "ml-0 cursor-pointer border-2 border-bone bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-bone hover:bg-bone hover:text-ink";
+  "ml-0 cursor-pointer border-2 border-line bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-fg hover:bg-raised hover:text-fg";
 
 export default async function AdminAccountPage({ params, searchParams }: PageProps<"/admin/users/[id]">) {
   const { id: rawId } = await params;
@@ -58,13 +58,13 @@ export default async function AdminAccountPage({ params, searchParams }: PagePro
         <Link href={adminUsersHref()}>← Find an account</Link>
       </p>
       <h2 className="mt-4 text-4xl">{account.display_name}</h2>
-      <p className="label-mono m-0 text-muted">
+      <p className="eyebrow m-0 text-muted">
         <Link href={`/p/${account.handle}`}>@{account.handle}</Link> · {account.account_type} · joined {boardTime(account.joined_at)}
         {account.is_admin && <span className="tag ml-2">Staff</span>}
         {account.is_disabled && <span className="tag ml-2">Disabled</span>}
       </p>
 
-      {error && <p role="alert" className="alert-punk mt-4">{error}</p>}
+      {error && <p role="alert" className="alert mt-4">{error}</p>}
       {notice && <p role="status" className="tag mt-4">{notice}</p>}
 
       <dl className="mt-6 grid max-w-2xl grid-cols-2 gap-3 sm:grid-cols-3">
@@ -75,9 +75,9 @@ export default async function AdminAccountPage({ params, searchParams }: PagePro
           ["Of those, still open", account.open_reports_against],
           ["Reports they filed", account.reports_filed],
         ].map(([label, value]) => (
-          <div key={String(label)} className="panel p-3">
-            <dt className="label-mono text-muted">{label}</dt>
-            <dd className="m-0 font-display text-3xl">{Number(value)}</dd>
+          <div key={String(label)} className="card p-3">
+            <dt className="eyebrow text-muted">{label}</dt>
+            <dd className="m-0 font-heading text-2xl">{Number(value)}</dd>
           </div>
         ))}
       </dl>
@@ -86,7 +86,7 @@ export default async function AdminAccountPage({ params, searchParams }: PagePro
       {account.is_admin ? (
         <p>Staff accounts can&apos;t be disabled from the panel.</p>
       ) : account.is_disabled ? (
-        <div className="panel max-w-2xl space-y-3 p-5">
+        <div className="card max-w-2xl space-y-3 p-5">
           <p className="m-0">
             Disabled {account.disabled_at ? boardTime(account.disabled_at) : ""}. It can&apos;t sign in, post or report.
           </p>
@@ -99,10 +99,10 @@ export default async function AdminAccountPage({ params, searchParams }: PagePro
           </form>
         </div>
       ) : (
-        <form action={disableAccount} className="panel max-w-2xl space-y-3 p-5">
+        <form action={disableAccount} className="card max-w-2xl space-y-3 p-5">
           <input type="hidden" name="account_id" value={account.account_id} />
           <div>
-            <label htmlFor="disable-reason" className="label-mono block text-muted">
+            <label htmlFor="disable-reason" className="eyebrow block text-muted">
               Reason (required). Kept as a record AND emailed to the person, so write it for them.
             </label>
             <textarea id="disable-reason" name="reason" required rows={3} maxLength={MAX_NOTE_LENGTH} className="w-full" />
@@ -111,7 +111,7 @@ export default async function AdminAccountPage({ params, searchParams }: PagePro
             Disabling stops this account from signing in, posting and reporting, and emails the person the reason (while testing, the email goes to the test inbox). Its existing posts stay visible until you hide them from the
             reports list. You can enable it again later.
           </p>
-          <button type="submit" className="btn-punk [--shadow:var(--color-signal)]">
+          <button type="submit" className="btn">
             Disable this account
           </button>
         </form>
@@ -123,8 +123,8 @@ export default async function AdminAccountPage({ params, searchParams }: PagePro
       ) : (
         <ul className="m-0 list-none space-y-4 p-0">
           {posts.map((p) => (
-            <li key={p.post_id} className="panel p-5">
-              <p className="label-mono m-0 text-muted">
+            <li key={p.post_id} className="card p-5">
+              <p className="eyebrow m-0 text-muted">
                 In <Link href={threadHref(p.thread_id, { post: p.post_id })}>{p.thread_title}</Link> · {boardTime(p.created_at)} ·{" "}
                 {postStateLabel(p.hidden_reason)}
                 {p.is_anonymous && <span className="tag-quiet ml-2 px-1">alias “{p.alias}”</span>}
@@ -139,7 +139,7 @@ export default async function AdminAccountPage({ params, searchParams }: PagePro
       {pages > 1 && (
         <nav aria-label="Pages" className="mt-8 flex items-center gap-4">
           {page > 1 ? <Link href={adminAccountHref(accountId, { page: page - 1 })}>← Previous</Link> : <span className="text-muted">← Previous</span>}
-          <span className="label-mono text-muted">
+          <span className="eyebrow text-muted">
             Page {page} of {pages}
           </span>
           {page < pages ? <Link href={adminAccountHref(accountId, { page: page + 1 })}>Next →</Link> : <span className="text-muted">Next →</span>}

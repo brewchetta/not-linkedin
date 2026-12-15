@@ -25,8 +25,7 @@ import NewsCarousel from "./NewsCarousel";
 import StoryPicture from "./StoryPicture";
 
 // Shared look for the card, so the empty, loading and filled states line up.
-// No `.panel` class on purpose: that class draws the bone border and the hard yellow offset
-// shadow, and the stock & news block is meant to sit on the page without a frame.
+// No `.card` class on purpose: the stock & news block is meant to sit on the page without a frame.
 const CARD = "p-6";
 
 // The part the profile page uses. `ticker` is companies.stock_ticker (null if unset).
@@ -58,9 +57,9 @@ function LoadingCard({ ticker }: { ticker: string }) {
     <div className={CARD} role="status">
       <p className="text-muted">Loading {ticker} stock data…</p>
       <div className="animate-pulse space-y-3">
-        <div className="h-10 w-48 bg-bone/15" />
-        <div className="h-4 w-full bg-bone/15" />
-        <div className="h-4 w-2/3 bg-bone/15" />
+        <div className="h-10 w-48 bg-fg/5" />
+        <div className="h-4 w-full bg-fg/5" />
+        <div className="h-4 w-2/3 bg-fg/5" />
       </div>
     </div>
   );
@@ -150,24 +149,24 @@ async function StockDetails({ ticker }: { ticker: string }) {
 
 // Big price, coloured daily change, and what/where the stock is.
 function QuoteSummary({ quote }: { quote: StockQuote }) {
-  // Yellow for up, red for down, grey for unchanged (yellow and red both read on the black card). The arrow below carries the direction too.
+  // Main text colour for up, the danger red for down, soft grey for unchanged. The arrow below carries the direction too.
   const changeColor =
-    quote.direction === "UP" ? "text-lime-pop" : quote.direction === "DOWN" ? "text-signal" : "text-muted";
+    quote.direction === "UP" ? "text-fg" : quote.direction === "DOWN" ? "text-danger" : "text-muted";
   // An arrow as well as colour, so the direction is clear to colour-blind readers too.
   const arrow = quote.direction === "UP" ? "▲" : quote.direction === "DOWN" ? "▼" : "";
   return (
     <div>
-      <p className="label-mono m-0 text-muted">
+      <p className="eyebrow m-0 text-muted">
         {quote.name} · {quote.symbol}
         {quote.exchange && <> · {quote.exchange}</>}
       </p>
       <div className="flex flex-wrap items-baseline gap-x-4">
         <span className="font-display text-7xl leading-none">
           {quote.last ?? "—"}
-          {quote.currency && <span className="label-mono ml-2 text-muted">{quote.currency}</span>}
+          {quote.currency && <span className="eyebrow ml-2 text-muted">{quote.currency}</span>}
         </span>
         {quote.change && (
-          <span className={`font-display text-3xl ${changeColor}`}>
+          <span className={`font-heading text-2xl ${changeColor}`}>
             {arrow} {quote.change}
             {quote.changePct && <> ({quote.changePct})</>}
           </span>
@@ -199,7 +198,7 @@ function QuoteStats({ quote }: { quote: StockQuote }) {
     <dl className="m-0 grid grid-cols-2 gap-4 sm:grid-cols-4">
       {shown.map(([label, value]) => (
         <div key={label}>
-          <dt className="label-mono text-muted">{label}</dt>
+          <dt className="eyebrow text-muted">{label}</dt>
           <dd className="m-0 font-semibold">{value}</dd>
         </div>
       ))}
@@ -226,20 +225,20 @@ function NewsList({
   return (
     <div>
       {/* `mt-10`: space above, so the heading doesn't sit tight under the stock numbers. */}
-      <h3 className="mb-4 mt-10 text-4xl">Recent stories</h3>
+      <h3 className="mb-4 mt-10 text-2xl">Recent stories</h3>
       <NewsCarousel label="Recent stories">
         {news.map((n) => (
-          // A card with no border: a slightly lighter block set apart by its fill and the gap. Every
+          // A card with no border: the raised surface, set apart by its fill and the gap. Every
           // card is the same size (500px wide, or the row's width minus a sliver of the next card on
           // a narrow screen, so there is always a hint that more is to the right), `shrink-0` stops the
           // row squeezing it, and `snap-start` makes it stop at the left edge when scrolling.
-          <li key={n.url} className="flex h-[500px] w-[min(500px,calc(100%-2rem))] shrink-0 snap-start flex-col overflow-hidden bg-ink-soft">
+          <li key={n.url} className="flex h-[500px] w-[min(500px,calc(100%-2rem))] shrink-0 snap-start flex-col overflow-hidden bg-raised rounded-2xl">
             <StoryPicture image={n.image} source={n.source} />
             <div className="flex flex-1 flex-col px-5 pb-5 pt-4">
               {/* target="_blank" opens the article in a new tab; rel="noopener noreferrer"
                   stops that outside page from controlling or seeing our tab. The URL is
                   always https (checked by the scraper), so it can't run script. */}
-              <a href={n.url} target="_blank" rel="noopener noreferrer" className="line-clamp-3 text-2xl font-bold leading-snug">
+              <a href={n.url} target="_blank" rel="noopener noreferrer" className="line-clamp-3 font-heading text-xl leading-snug">
                 {n.title}
               </a>
               {/* A paywalled story says so right above its summary, in words (not only a colour), so

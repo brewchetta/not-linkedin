@@ -20,7 +20,7 @@ import { boardTime, firstParam } from "../../happy-hour/shared";
 
 const PER_PAGE = 10;
 const SMALL_BUTTON =
-  "ml-0 cursor-pointer border-2 border-bone bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-bone hover:bg-bone hover:text-ink";
+  "ml-0 cursor-pointer border-2 border-line bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-fg hover:bg-raised hover:text-fg";
 
 export default async function AdminChatReportsPage({ searchParams }: PageProps<"/admin/chat">) {
   const query = await searchParams;
@@ -46,21 +46,21 @@ export default async function AdminChatReportsPage({ searchParams }: PageProps<"
       ) : (
         <ul className="m-0 list-none space-y-6 p-0">
           {rows.map((r) => (
-            <li key={r.message_id} className="panel p-5">
-              <p className="label-mono m-0 text-muted">
+            <li key={r.message_id} className="card p-5">
+              <p className="eyebrow m-0 text-muted">
                 Live chat in <Link href={categoryHref(r.room)}>{r.room}</Link>
               </p>
               {/* Who really wrote it. For an alias message we show the alias AND the account behind it. */}
               <p className="m-0 mt-3 text-lg">
                 <Link href={adminAccountHref(r.author_id)}>{r.author_name}</Link>{" "}
-                <span className="label-mono text-muted">@{r.author_handle} · {r.author_type}</span>
+                <span className="eyebrow text-muted">@{r.author_handle} · {r.author_type}</span>
                 {r.is_anonymous && <span className="tag-quiet ml-2 px-1">sent as alias “{r.alias}”</span>}
               </p>
-              <p className="label-mono mb-0 mt-1 text-muted">
+              <p className="eyebrow mb-0 mt-1 text-muted">
                 {boardTime(r.message_created_at)}
                 {r.message_hidden ? " · already hidden" : ""}
               </p>
-              <p className="m-0 mt-3 whitespace-pre-wrap break-words border-l-4 border-bone/40 pl-4 text-base leading-relaxed">{r.body}</p>
+              <p className="m-0 mt-3 whitespace-pre-wrap break-words border-l-4 border-line/40 pl-4 text-base leading-relaxed">{r.body}</p>
 
               <h3 className="mb-2 mt-6 text-xl">
                 {Number(r.report_count)} {Number(r.report_count) === 1 ? "report" : "reports"}
@@ -75,11 +75,11 @@ export default async function AdminChatReportsPage({ searchParams }: PageProps<"
                 ))}
               </ul>
 
-              <form action={resolveChatReports} className="mt-5 space-y-3 border-t-2 border-bone/30 pt-4">
+              <form action={resolveChatReports} className="mt-5 space-y-3 border-t-2 border-line/30 pt-4">
                 <input type="hidden" name="message_id" value={String(r.message_id)} />
                 <input type="hidden" name="page" value={String(page)} />
                 <fieldset className="m-0 border-0 p-0">
-                  <legend className="label-mono text-muted">Decision</legend>
+                  <legend className="eyebrow text-muted">Decision</legend>
                   {(Object.keys(CHAT_RESOLVE_ACTIONS) as (keyof typeof CHAT_RESOLVE_ACTIONS)[]).map((a, i) => (
                     <label key={a} className="mt-1 flex items-center gap-2 text-base">
                       <input type="radio" name="action" value={a} required defaultChecked={i === 0} />
@@ -88,7 +88,7 @@ export default async function AdminChatReportsPage({ searchParams }: PageProps<"
                   ))}
                 </fieldset>
                 <div>
-                  <label htmlFor={`chat-note-${r.message_id}`} className="label-mono block text-muted">
+                  <label htmlFor={`chat-note-${r.message_id}`} className="eyebrow block text-muted">
                     Note for the record (optional, not emailed)
                   </label>
                   <textarea id={`chat-note-${r.message_id}`} name="note" rows={2} maxLength={MAX_CHAT_NOTE_LENGTH} className="w-full" />
@@ -106,7 +106,7 @@ export default async function AdminChatReportsPage({ searchParams }: PageProps<"
       {pages > 1 && (
         <nav aria-label="Pages" className="mt-8 flex items-center gap-4">
           {page > 1 ? <Link href={adminChatHref({ page: page - 1 })}>← Previous</Link> : <span className="text-muted">← Previous</span>}
-          <span className="label-mono text-muted">Page {page} of {pages}</span>
+          <span className="eyebrow text-muted">Page {page} of {pages}</span>
           {page < pages ? <Link href={adminChatHref({ page: page + 1 })}>Next →</Link> : <span className="text-muted">Next →</span>}
         </nav>
       )}

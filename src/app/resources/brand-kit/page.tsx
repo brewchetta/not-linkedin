@@ -18,7 +18,7 @@ const HOURLY_LIMIT = perAccountBudget.creativeGenerate("-").limit;
 export default function BrandKitPage() {
   return (
     <>
-      <p className="label-mono m-0 text-muted">
+      <p className="eyebrow m-0 text-muted">
         <Link href="/resources">Resources</Link> / Brand kit
       </p>
       <h1>Brand identity starter kit</h1>

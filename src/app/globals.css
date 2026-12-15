@@ -59,6 +59,7 @@
   --color-danger: #c21d17; /* errors and destructive actions. */
   --color-danger-tint: #c21d17; /* the error box. Worker: a solid red-ink block (paper text). Corporate: a pale red tint (ink text). */
   --color-on-danger-tint: #f0ece4;
+  --color-emphasis: #c21d17; /* small coloured text that should stand out (eyebrows, counts, "new"). Worker: red-ink (5.1:1). Corporate: steel. */
   --color-highlight: rgba(226, 36, 31, 0.32); /* marker swipe behind key words. Only fg text goes on it (9.9:1). */
   --color-inverse: #111111; /* dark sections and cards. */
   --color-on-inverse: #f0ece4; /* text on them (16:1). */
@@ -137,6 +138,7 @@
   --color-danger: #b42318;
   --color-danger-tint: #f6e5e3;
   --color-on-danger-tint: #15171a;
+  --color-emphasis: #47698f; /* steel: 4.8:1 on mist, 5.4:1 on white */
   --color-highlight: #cfe0f1;
   --color-inverse: #15171a;
   --color-on-inverse: #ffffff;
@@ -579,6 +581,8 @@ body {
     --color-fg-soft: var(--color-on-inverse-soft);
     /* `muted` is computed once on <html>, so it has to be re-pointed here as well. */
     --color-muted: var(--color-on-inverse-soft);
+    --color-emphasis: var(--color-on-inverse-soft); /* red-ink on ink is only 3.1:1 */
+    --chip-text: var(--color-inverse); /* solid chips and tags turn light with dark text */
     --color-link: var(--color-on-inverse);
     --color-link-hover: var(--color-on-inverse-soft);
     --focus-ring: var(--color-on-inverse);
@@ -696,11 +700,14 @@ body {
   }
 
   /* Tags: ink block, Courier Prime bold capitals. Quiet = dashed outline. Accent = red-ink block. */
+  /* Solid tags and chips use the CURRENT text colour as their fill (`--color-fg`) and the ground
+     colour for their text (`--chip-text`), so inside a dark `.on-inverse` card they turn paper with
+     ink text instead of vanishing (ink on ink). Outlined ones use `currentColor`, for the same reason. */
   [data-side="worker"] .tag {
     display: inline-block;
     padding: 3px 8px;
-    background: var(--color-ink);
-    color: var(--color-paper);
+    background: var(--color-fg);
+    color: var(--chip-text, var(--color-paper));
     font-family: var(--font-mono);
     font-weight: 700;
     font-size: 0.75rem;
@@ -711,8 +718,8 @@ body {
   [data-side="worker"] .tag-quiet {
     padding: 2px 7px;
     background: transparent;
-    color: var(--color-ink);
-    border: 1px dashed var(--color-ink);
+    color: inherit;
+    border: 1px dashed currentColor;
   }
   [data-side="worker"] .tag-accent {
     background: var(--color-red-ink);
@@ -732,13 +739,13 @@ body {
     text-transform: uppercase;
   }
   [data-side="worker"] .chip-on {
-    background: var(--color-ink);
-    color: var(--color-paper);
+    background: var(--color-fg);
+    color: var(--chip-text, var(--color-paper));
   }
   [data-side="worker"] .chip-off {
     padding: 3px 9px;
-    color: var(--color-ink);
-    border: 1px dashed var(--color-ink);
+    color: inherit;
+    border: 1px dashed currentColor;
   }
 
   /* Alerts: error = red-ink block, notice = ink block; paper text on both (and a paper focus ring). */
@@ -997,6 +1004,115 @@ body {
   }
   [data-side="corporate"] .starburst {
     clip-path: circle(50%);
+  }
+
+  /*
+    ---------- Block highlight and tape ----------
+    .highlight-block  a solid block behind one or two BIG words (24px+ only). Worker: big red with ink
+                      text (4.05:1, which is why it is for big text only), tilted. Corporate: sky with ink.
+    .tape             a strip of masking tape laid over a card or picture edge. Decoration only, so
+                      mark it aria-hidden. Position and rotate it with utilities. Not drawn on corporate.
+  */
+  .highlight-block {
+    display: inline-block;
+    padding: 0 0.15em 0.04em;
+    color: var(--color-ink);
+  }
+  [data-side="worker"] .highlight-block {
+    background: var(--color-red);
+    rotate: -2deg;
+  }
+  [data-side="corporate"] .highlight-block {
+    background: var(--color-sky);
+    border-radius: 12px;
+  }
+  .tape {
+    position: absolute;
+    pointer-events: none;
+  }
+  [data-side="worker"] .tape {
+    background: rgba(240, 236, 228, 0.8);
+    box-shadow: 0 0 0 1px rgba(17, 17, 17, 0.12);
+  }
+  [data-side="corporate"] .tape {
+    display: none;
+  }
+
+  /*
+    ---------- Score bands (scoreBand in src/lib/company-score-inputs.ts) ----------
+    A block that carries a printed score. Each band sets its fill AND its text colour, so the number is
+    always readable (the word or number is printed, so colour is never the only signal).
+  */
+  [data-side="worker"] .band-high {
+    background: var(--color-ink);
+    color: var(--color-paper); /* 16:1 */
+  }
+  [data-side="worker"] .band-mid {
+    background: var(--color-paper-raised);
+    color: var(--color-ink);
+    box-shadow: inset 0 0 0 2px var(--color-ink);
+  }
+  [data-side="worker"] .band-low {
+    background: var(--color-red-ink);
+    color: var(--color-paper); /* 5.1:1 */
+  }
+  [data-side="corporate"] .band-high {
+    background: var(--color-ink);
+    color: #ffffff;
+  }
+  [data-side="corporate"] .band-mid {
+    background: var(--color-sky);
+    color: var(--color-ink);
+  }
+  [data-side="corporate"] .band-low {
+    background: #f6e5e3;
+    color: var(--color-ink);
+    box-shadow: inset 0 0 0 2px var(--color-danger);
+  }
+
+  /*
+    ---------- Side-only decoration ----------
+    `.worker-only` / `.corporate-only` hide a purely decorative element on the other side (e.g. the red
+    "shadow" starburst behind the score). Never use them to hide content or controls: both sides must
+    be able to do the same things.
+  */
+  [data-side="corporate"] .worker-only,
+  [data-side="worker"] .corporate-only {
+    display: none;
+  }
+
+  /* "Your" chat bubbles and the confirm button in the chat window (ChatWidget.tsx, a dark window). */
+  [data-side="worker"] .chat-mine {
+    background: var(--color-red-ink);
+    color: var(--color-paper); /* 5.1:1 */
+  }
+  [data-side="corporate"] .chat-mine {
+    background: var(--color-sky);
+    color: var(--color-ink); /* 13:1 */
+  }
+
+  /*
+    ---------- Tilt and offset shadow ----------
+    The worker look sets things slightly crooked and casts hard red offset shadows; the corporate look
+    is straight with a soft lift. Pages use these classes instead of `-rotate-*` / `shadow-[...]`, so
+    the corporate side doesn't inherit the zine's tilt.
+      .tilt / .tilt-sm / .tilt-right    -2deg / -1deg / +1.5deg on the worker side, none on corporate
+      .offset-shadow                    red offset (worker) / soft lift (corporate)
+  */
+  [data-side="worker"] .tilt {
+    rotate: -2deg;
+  }
+  [data-side="worker"] .tilt-sm {
+    rotate: -1deg;
+  }
+  [data-side="worker"] .tilt-right {
+    rotate: 1.5deg;
+  }
+  [data-side="worker"] .offset-shadow {
+    box-shadow: 5px 5px 3px var(--color-red);
+  }
+  [data-side="corporate"] .offset-shadow {
+    box-shadow: var(--shadow-lift);
   }
 
   /*

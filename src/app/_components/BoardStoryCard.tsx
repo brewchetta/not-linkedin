@@ -37,8 +37,8 @@ export async function companiesForTicker(supabase: SupabaseClient, ticker: strin
 
 export default function BoardStoryCard({ story, companies }: { story: StoryCardData; companies: { handle: string; name: string }[] }) {
   return (
-    <section aria-label="The news story" className="panel space-y-3 p-5">
-      <p className="label-mono m-0 text-muted">
+    <section aria-label="The news story" className="card space-y-3 p-5">
+      <p className="eyebrow m-0 text-muted">
         <span className="tag mr-2">News story</span>
         {story.source}
       </p>

@@ -22,12 +22,12 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
       <h2 className="mt-0">Find an account</h2>
       <form action={adminUsersHref()} method="get" className="flex max-w-xl flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1">
-          <label htmlFor="admin-q" className="label-mono block text-muted">
+          <label htmlFor="admin-q" className="eyebrow block text-muted">
             Handle or name
           </label>
           <input id="admin-q" name="q" defaultValue={q} maxLength={80} className="w-full" />
         </div>
-        <button type="submit" className="btn-punk [--shadow:var(--color-signal)]">
+        <button type="submit" className="btn">
           Search
         </button>
       </form>
@@ -36,9 +36,9 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
       {results.length > 0 && (
         <ul className="m-0 mt-6 list-none space-y-3 p-0">
           {results.map((a) => (
-            <li key={a.account_id} className="panel p-4">
+            <li key={a.account_id} className="card p-4">
               <Link href={adminAccountHref(a.account_id)} className="text-xl">{a.display_name}</Link>{" "}
-              <span className="label-mono text-muted">@{a.handle} · {a.account_type}</span>
+              <span className="eyebrow text-muted">@{a.handle} · {a.account_type}</span>
               {a.is_disabled && <span className="tag ml-2">Disabled</span>}
             </li>
           ))}

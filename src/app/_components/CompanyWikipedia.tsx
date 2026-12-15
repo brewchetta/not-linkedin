@@ -37,13 +37,13 @@ async function Summary({ companyId, company }: { companyId: string; company: Wik
   return (
     <div className="p-6">
       <h3 className="m-0 text-3xl">{d.title}</h3>
-      {d.description && <p className="label-mono m-0 mt-2 text-muted">{d.description}</p>}
-      {d.inceptionYear && <p className="label-mono m-0 mt-2 text-muted">Founded {d.inceptionYear}</p>}
+      {d.description && <p className="eyebrow m-0 mt-2 text-muted">{d.description}</p>}
+      {d.inceptionYear && <p className="eyebrow m-0 mt-2 text-muted">Founded {d.inceptionYear}</p>}
       <p className="mt-4 max-w-3xl text-lg leading-snug">{d.extract}</p>
       {d.confidence === "name" && (
-        <p className="label-mono m-0 mt-2 text-muted">Matched by name only; this could be a different company with the same name.</p>
+        <p className="eyebrow m-0 mt-2 text-muted">Matched by name only; this could be a different company with the same name.</p>
       )}
-      <p className="label-mono m-0 mt-4 text-muted">
+      <p className="eyebrow m-0 mt-4 text-muted">
         From{" "}
         <a href={d.url} target="_blank" rel="noopener noreferrer" className={LINK}>
           the Wikipedia article &ldquo;{d.title}&rdquo;

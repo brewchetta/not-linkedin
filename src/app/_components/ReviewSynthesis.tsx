@@ -14,8 +14,9 @@
 import { getReviewSynthesis } from "@/lib/review-synthesis-run";
 import { synthesisLabel, type Theme } from "@/lib/review-synthesis";
 
-// Black panel, bone border and a hard RED shadow (the reviews card above uses yellow).
-const PANEL = "border-4 border-bone bg-ink p-6 shadow-[8px_8px_0_var(--color-signal)]";
+// The side's `.card`. (No shadow: the worker card's torn edge is cut with clip-path, which would cut
+// a shadow off too.) The "AI summary" tag sets it apart from the plain cards around it.
+const PANEL = "card p-6";
 
 // "Dec 2026". UTC so the date doesn't depend on the server's time zone.
 const monthYear = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", year: "numeric" });
@@ -28,7 +29,7 @@ export default async function ReviewSynthesis({ companyId, companyName }: { comp
     // Fallback: the real reviews below are the source anyway.
     return (
       <div role="note" className={`${PANEL} m-0`}>
-        <p className="label-mono m-0 text-muted">AI summary</p>
+        <p className="eyebrow m-0 text-muted">AI summary</p>
         <p className="m-0 mt-2 text-muted">
           {result.state === "pending"
             ? `An AI summary of ${companyName}'s reviews is being written. Check back in a few minutes.`
@@ -43,11 +44,11 @@ export default async function ReviewSynthesis({ companyId, companyName }: { comp
     <section aria-labelledby="synthesis-heading" className={PANEL}>
       <div className="flex flex-wrap items-center gap-3">
         <span className="tag">AI summary</span>
-        <h3 id="synthesis-heading" className="m-0 font-display text-3xl uppercase">
+        <h3 id="synthesis-heading" className="m-0 font-heading text-2xl uppercase">
           What reviewers say
         </h3>
       </div>
-      <p className="label-mono mb-0 mt-2 text-muted">
+      <p className="eyebrow mb-0 mt-2 text-muted">
         {synthesisLabel(reviewCount)} · written {monthYear.format(new Date(generatedAt))}
       </p>
 
@@ -68,9 +69,9 @@ export default async function ReviewSynthesis({ companyId, companyName }: { comp
 function ThemeList({ title, symbol, themes, empty }: { title: string; symbol: string; themes: Theme[]; empty: string }) {
   return (
     <div>
-      {/* The symbol sits in a ink-on-yellow block so the two lists differ by shape and word, not just colour. */}
-      <h4 className="m-0 flex items-center gap-2 font-display text-2xl uppercase">
-        <span aria-hidden="true" className="inline-block min-w-8 bg-acid px-2 text-center text-ink">
+      {/* The symbol sits in a small solid tag so the two lists differ by symbol and word, not just colour. */}
+      <h4 className="m-0 flex items-center gap-2 font-heading text-xl uppercase">
+        <span aria-hidden="true" className="tag min-w-8 text-center">
           {symbol}
         </span>
         {title}
@@ -82,7 +83,7 @@ function ThemeList({ title, symbol, themes, empty }: { title: string; symbol: st
           {themes.map((t) => (
             <li key={t.theme}>
               <strong className="block">{t.theme}</strong>
-              <span className="block text-bone/90">{t.detail}</span>
+              <span className="block text-fg">{t.detail}</span>
             </li>
           ))}
         </ul>

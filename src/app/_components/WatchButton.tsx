@@ -36,12 +36,12 @@ export default async function WatchButton({
       <form action={watching ? unwatchCompany : watchCompany}>
         <input type="hidden" name="company_id" value={companyId} />
         <input type="hidden" name="back" value={back} />
-        <button type="submit" className={watching ? "btn-punk btn-ghost min-h-11 text-lg" : "btn-punk min-h-11 text-lg"}>
+        <button type="submit" className={watching ? "btn-secondary min-h-11 text-lg" : "btn min-h-11 text-lg"}>
           {watching ? "Stop watching" : "Watch this company"}
         </button>
       </form>
       {message && (
-        <p role={isError ? "alert" : "status"} className={isError ? "alert-punk mt-3" : "label-mono mt-3 text-acid"}>
+        <p role={isError ? "alert" : "status"} className={isError ? "alert mt-3" : "eyebrow mt-3 text-emphasis"}>
           {message}
         </p>
       )}

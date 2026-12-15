@@ -17,7 +17,7 @@ import { archiveEvent, setEventReminder } from "../calendar-actions";
 import EventSignup from "./EventSignup";
 
 const SMALL_BUTTON =
-  "ml-0 cursor-pointer border-2 border-bone bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-bone hover:bg-bone hover:text-ink";
+  "ml-0 cursor-pointer border-2 border-line bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-fg hover:bg-raised hover:text-fg";
 
 export default function EventBox({
   event,
@@ -34,26 +34,26 @@ export default function EventBox({
   const typeLabel = isEventType(event.event_type) ? EVENT_TYPES[event.event_type].label : "Event";
   const wantReminder = event.i_am_subscribed ? "off" : "on";
   return (
-    <section aria-label="Event details" className="panel mb-6 max-w-3xl space-y-3 p-5">
-      <p className="label-mono m-0 text-muted">
+    <section aria-label="Event details" className="card mb-6 max-w-3xl space-y-3 p-5">
+      <p className="eyebrow m-0 text-muted">
         <span className="tag mr-2">{typeLabel}</span>
         {formatEventWhen(event.starts_at, event.ends_at)}
       </p>
       <dl className="m-0 grid gap-x-6 gap-y-1 text-base sm:grid-cols-[auto_1fr]">
-        <dt className="label-mono text-muted">Where</dt>
+        <dt className="eyebrow text-muted">Where</dt>
         <dd className="m-0">
           {event.location ?? (event.is_online ? "Online" : "Not given")}
           {event.location && event.is_online ? " (and online)" : ""}
         </dd>
-        <dt className="label-mono text-muted">Organizer</dt>
+        <dt className="eyebrow text-muted">Organizer</dt>
         <dd className="m-0">
           <Link href={`/p/${event.organizer_handle}`}>{event.organizer_name}</Link>
         </dd>
-        <dt className="label-mono text-muted">Places</dt>
+        <dt className="eyebrow text-muted">Places</dt>
         <dd className="m-0">{capacityLabel(event.capacity)}</dd>
         {event.industry && (
           <>
-            <dt className="label-mono text-muted">Industry</dt>
+            <dt className="eyebrow text-muted">Industry</dt>
             <dd className="m-0">
               <Link href={calendarHref(null, { types: [], industry: event.industry, skill: "" })}>{event.industry}</Link>
             </dd>
@@ -61,7 +61,7 @@ export default function EventBox({
         )}
         {event.skills.length > 0 && (
           <>
-            <dt className="label-mono text-muted">Skills</dt>
+            <dt className="eyebrow text-muted">Skills</dt>
             <dd className="m-0 flex flex-wrap gap-2">
               {event.skills.map((skill) => (
                 <Link key={skill} className="chip" href={calendarHref(null, { types: [], industry: "", skill })}>

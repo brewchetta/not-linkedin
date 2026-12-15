@@ -60,7 +60,7 @@ export default async function ScreeningSessionPage({ params }: PageProps<"/jobs/
 
       {/* The flag: shown only if the assistant recommended this candidate. */}
       {entry && (
-        <section className="mt-4 panel p-5">
+        <section className="mt-4 card p-5">
           <h2 className="mt-0">
             {entry.status === "flagged" && "Recommended by the assistant"}
             {entry.status === "shortlisted" && "Shortlisted"}
@@ -80,7 +80,7 @@ export default async function ScreeningSessionPage({ params }: PageProps<"/jobs/
                 <button
                   type="submit"
                   disabled={entry.status === status}
-                  className={status === "dismissed" ? "btn-punk btn-ghost min-h-11 text-lg" : "btn-punk min-h-11 text-lg"}
+                  className={status === "dismissed" ? "btn-secondary min-h-11 text-lg" : "btn min-h-11 text-lg"}
                 >
                   {status === "shortlisted" ? "Shortlist" : "Dismiss"}
                 </button>
@@ -102,7 +102,7 @@ export default async function ScreeningSessionPage({ params }: PageProps<"/jobs/
           </p>
           <ul className="space-y-3">
             {assessment.ratings.map((r) => (
-              <li key={r.skill} className="list-none panel p-4">
+              <li key={r.skill} className="list-none card p-4">
                 <div className="flex items-center justify-between">
                   <strong>{r.skill}</strong>
                   <span className="tag tag-quiet">{r.rating}/5</span>
@@ -119,10 +119,10 @@ export default async function ScreeningSessionPage({ params }: PageProps<"/jobs/
       )}
 
       <h2>Conversation</h2>
-      <div className="space-y-3 panel p-5">
+      <div className="space-y-3 card p-5">
         {(rows ?? []).map((m, i) => (
           <p key={i} className="m-0 whitespace-pre-wrap text-sm leading-relaxed">
-            <strong className={m.role === "user" ? "text-lime-pop" : "text-cyan-glow"}>
+            <strong className={m.role === "user" ? "text-emphasis" : "text-emphasis"}>
               {m.role === "user" ? name : "Assistant"}:
             </strong>{" "}
             {m.content}

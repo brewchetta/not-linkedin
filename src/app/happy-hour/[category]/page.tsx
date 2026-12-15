@@ -72,12 +72,12 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
       <h1 className="mt-4">{category.name}</h1>
       <p className="max-w-2xl">{category.description}</p>
 
-      {error && <p role="alert" className="alert-punk">{error}</p>}
+      {error && <p role="alert" className="alert">{error}</p>}
       {notice && <p role="status" className="tag">{notice}</p>}
 
       <div className="my-6">
         {category.can_start ? (
-          <Link href={newThreadHref(slug)} className="btn-punk [--shadow:var(--color-signal)]">
+          <Link href={newThreadHref(slug)} className="btn">
             Start a thread
           </Link>
         ) : (
@@ -100,11 +100,11 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
               handle: t.opener_handle,
             });
             return (
-              <li key={t.thread_id} className="panel p-5">
+              <li key={t.thread_id} className="card p-5">
                 <h2 className="m-0 text-2xl">
                   <Link href={threadHref(t.thread_id)}>{t.title}</Link>
                 </h2>
-                <p className="label-mono mb-0 mt-2 text-muted">
+                <p className="eyebrow mb-0 mt-2 text-muted">
                   {t.story_id ? (
                     <>
                       <span className="tag mr-2">News story</span>
@@ -132,7 +132,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
       {pages > 1 && (
         <nav aria-label="Pages" className="mt-8 flex items-center gap-4">
           {page > 1 ? <Link href={categoryHref(slug, { page: page - 1 })}>← Previous</Link> : <span className="text-muted">← Previous</span>}
-          <span className="label-mono text-muted">
+          <span className="eyebrow text-muted">
             Page {page} of {pages}
           </span>
           {page < pages ? <Link href={categoryHref(slug, { page: page + 1 })}>Next →</Link> : <span className="text-muted">Next →</span>}

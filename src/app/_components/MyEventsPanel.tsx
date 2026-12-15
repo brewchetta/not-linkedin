@@ -14,8 +14,8 @@ import { MY_SIGNUPS_HREF } from "@/lib/signups";
 export default function MyEventsPanel({ rows }: { rows: SignupRow[] }) {
   const { shown, total, hasMore } = panelEvents(rows, MY_EVENTS_PANEL_LIMIT);
   return (
-    // `panel` = black box, bone border, hard offset shadow (no blur), like the rest of the site.
-    <aside aria-labelledby="my-events-heading" className="panel p-4">
+    // `.card` = the side's card (torn paper or glass), like the rest of the site.
+    <aside aria-labelledby="my-events-heading" className="card p-4">
       <h2 id="my-events-heading" className="m-0 text-2xl">Your upcoming events</h2>
       {shown.length === 0 ? (
         <p className="mb-0 mt-3 text-sm">
@@ -29,9 +29,9 @@ export default function MyEventsPanel({ rows }: { rows: SignupRow[] }) {
             // The link goes to the event inside its day view; without a readable date, to the calendar.
             const href = day ? `${dayHref(day)}#event-${r.event_id}` : CALENDAR_HOME;
             return (
-              <li key={r.event_id} className="m-0 border-t-2 border-bone/30 pt-3 first:border-t-0 first:pt-0">
+              <li key={r.event_id} className="m-0 border-t-2 border-line/30 pt-3 first:border-t-0 first:pt-0">
                 <Link href={href} className="font-bold">{r.title}</Link>
-                <p className="label-mono m-0 mt-1 text-muted">
+                <p className="eyebrow m-0 mt-1 text-muted">
                   {isEventType(r.event_type) ? EVENT_TYPES[r.event_type].label : "Event"} · {panelWhen(r.starts_at)}
                 </p>
               </li>

@@ -22,9 +22,9 @@ export default async function LoginVerifyPage({ searchParams }: PageProps<"/logi
 
   return (
     <section className="mx-auto max-w-md py-12">
-      {/* The same bone-bordered black card with a hard yellow shadow as the login page. */}
-      <div className="panel p-8">
-        <p className="label-mono mb-3 text-acid">Step 2 of 2</p>
+      {/* The same card as the login page. */}
+      <div className="card p-8">
+        <p className="eyebrow mb-3 text-emphasis">Step 2 of 2</p>
         <h1 className="mb-3 mt-0 text-5xl">Enter your code</h1>
         {/* Deliberately NOT "we sent a code to your email": we say the same thing whether or not
             the email has an account, so this page can't be used to find out who is registered. */}
@@ -35,13 +35,13 @@ export default async function LoginVerifyPage({ searchParams }: PageProps<"/logi
 
         {/* `role="alert"` makes screen readers announce the error right away. */}
         {typeof error === "string" && (
-          <p role="alert" className="alert-punk mb-5 text-sm">
+          <p role="alert" className="alert mb-5 text-sm">
             {error}
           </p>
         )}
 
         <form action={verifyLoginCode} className="space-y-5">
-          <label className="label-mono block">
+          <label className="eyebrow block">
             Code
             {/* inputMode="numeric" opens the number pad on phones; autoComplete="one-time-code"
                 lets phones offer the code from the message with one tap. */}
@@ -54,14 +54,14 @@ export default async function LoginVerifyPage({ searchParams }: PageProps<"/logi
               className="mt-2 w-full text-center text-3xl tracking-[0.4em]"
             />
           </label>
-          <button type="submit" className="btn-punk min-h-14 w-full text-2xl [--shadow:var(--color-signal)]">
+          <button type="submit" className="btn min-h-14 w-full text-2xl">
             Log in
           </button>
         </form>
 
         {/* Its own tiny form so "different email" is a button that clears the cookie. */}
         <form action={startOverLoginCode} className="mt-4">
-          <button type="submit" className="border-0 bg-transparent p-0 font-mono text-sm font-bold uppercase text-acid underline shadow-none">
+          <button type="submit" className="border-0 bg-transparent p-0 font-mono text-sm font-bold uppercase text-emphasis underline shadow-none">
             Use a different email
           </button>
         </form>

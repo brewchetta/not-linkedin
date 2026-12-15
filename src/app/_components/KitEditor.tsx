@@ -78,17 +78,17 @@ export default function KitEditor({ kit, brief }: { kit: BrandKit; brief: Brief 
         <p className="mt-1">Everything below is editable. Changes are checked as you type, and nothing is saved.</p>
       </div>
 
-      <div className="panel grid gap-4 p-5">
+      <div className="card grid gap-4 p-5">
         <label className="grid gap-1">
-          <span className="label-mono">Name</span>
+          <span className="eyebrow">Name</span>
           <input type="text" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
         </label>
         <label className="grid gap-1">
-          <span className="label-mono">Tagline</span>
+          <span className="eyebrow">Tagline</span>
           <input type="text" value={draft.tagline} onChange={(e) => setDraft({ ...draft, tagline: e.target.value })} />
         </label>
         <label className="grid gap-1">
-          <span className="label-mono">Voice notes (one per line)</span>
+          <span className="eyebrow">Voice notes (one per line)</span>
           <textarea rows={5} value={draft.voiceText} onChange={(e) => setDraft({ ...draft, voiceText: e.target.value })} />
         </label>
       </div>
@@ -96,16 +96,16 @@ export default function KitEditor({ kit, brief }: { kit: BrandKit; brief: Brief 
       <div>
         <div className="flex flex-wrap items-center gap-3">
           <h3 className="m-0">Palette</h3>
-          <button type="button" className="btn-punk btn-ghost" onClick={anotherPalette} disabled={paletteBusy}>
+          <button type="button" className="btn-secondary" onClick={anotherPalette} disabled={paletteBusy}>
             {paletteBusy ? "Thinking…" : "Another palette"}
           </button>
         </div>
-        <p className="label-mono mt-2 text-muted">
+        <p className="eyebrow mt-2 text-muted">
           Asks the AI for a different set of colours, using your brief and your current name. It replaces all five colours
           (your attached files are not sent again).
         </p>
         {paletteError && (
-          <p role="alert" className="alert-punk m-0 mt-2">
+          <p role="alert" className="alert m-0 mt-2">
             {paletteError}
           </p>
         )}
@@ -114,8 +114,8 @@ export default function KitEditor({ kit, brief }: { kit: BrandKit; brief: Brief 
             // Contrast is only shown when the colour is a real #rrggbb; otherwise the validator message covers it.
             const swatch = FULL_HEX.test(color.hex) ? checkSwatches([color])[0] : null;
             return (
-              <li key={color.role} className="panel grid items-center gap-3 p-3 sm:grid-cols-[5rem_1fr_9rem_1fr]">
-                <span className="label-mono">{color.role}</span>
+              <li key={color.role} className="card grid items-center gap-3 p-3 sm:grid-cols-[5rem_1fr_9rem_1fr]">
+                <span className="eyebrow">{color.role}</span>
                 <input
                   type="text"
                   aria-label={`${color.role} colour name`}
@@ -139,7 +139,7 @@ export default function KitEditor({ kit, brief }: { kit: BrandKit; brief: Brief 
                   />
                 </span>
                 {/* Contrast in WORDS, never by colour alone. */}
-                <span className="label-mono">
+                <span className="eyebrow">
                   {swatch ? `${swatch.bestText} text ${swatch.ratio.toFixed(1)}:1 · ${swatch.passes ? "Pass" : "Low contrast"}` : "Enter a value like #1a2b3c"}
                 </span>
               </li>
@@ -147,7 +147,7 @@ export default function KitEditor({ kit, brief }: { kit: BrandKit; brief: Brief 
           })}
         </ul>
         {checked.ok && (
-          <p className="label-mono mt-3">
+          <p className="eyebrow mt-3">
             {(() => {
               const t = kitTextContrast(checked.kit);
               return `Text on background ${t.ratio.toFixed(1)}:1 · ${t.passes ? "Pass" : "Low contrast: pick a darker text or a lighter background"}`;
@@ -159,20 +159,20 @@ export default function KitEditor({ kit, brief }: { kit: BrandKit; brief: Brief 
       {savedPalettes.length > 0 && (
         <div>
           <h3 className="m-0">Earlier palettes</h3>
-          <p className="label-mono mt-2 text-muted">
+          <p className="eyebrow mt-2 text-muted">
             Every time you ask for another palette, the one you leave is kept here (the last {MAX_SAVED_PALETTES}). Not saved
             anywhere: they are gone when you leave the page.
           </p>
           <ul className="m-0 mt-3 grid list-none gap-3 p-0 sm:grid-cols-2">
-            <li className="panel grid gap-2 p-3">
-              <span className="label-mono">Current</span>
+            <li className="card grid gap-2 p-3">
+              <span className="eyebrow">Current</span>
               <PaletteStrip palette={draft.palette} />
             </li>
             {savedPalettes.map((palette, i) => (
-              <li key={palette.map((c) => c.hex).join("")} className="panel grid gap-2 p-3">
-                <span className="label-mono">Choice {i + 1}</span>
+              <li key={palette.map((c) => c.hex).join("")} className="card grid gap-2 p-3">
+                <span className="eyebrow">Choice {i + 1}</span>
                 <PaletteStrip palette={palette} />
-                <button type="button" className="btn-punk btn-ghost w-fit" onClick={() => goBackToPalette(i)}>
+                <button type="button" className="btn-secondary w-fit" onClick={() => goBackToPalette(i)}>
                   Use this palette
                 </button>
               </li>
@@ -185,32 +185,32 @@ export default function KitEditor({ kit, brief }: { kit: BrandKit; brief: Brief 
         <div className="flex flex-wrap items-center gap-3">
           <h3 className="m-0">Fonts</h3>
         </div>
-        <p className="label-mono mt-2 text-muted">Pick a pairing. If a sample doesn&apos;t load, use the font links under it.</p>
+        <p className="eyebrow mt-2 text-muted">Pick a pairing. If a sample doesn&apos;t load, use the font links under it.</p>
         <ul className="m-0 mt-3 grid list-none gap-3 p-0 sm:grid-cols-2">
           {FONT_PAIRINGS.map((p) => {
             const selected = draft.fontId === p.id;
             return (
-              <li key={p.id} className={`panel grid gap-2 p-4 ${selected ? "shadow-[6px_6px_0_var(--color-signal)]" : ""}`}>
+              <li key={p.id} className={`card grid gap-2 p-4 ${selected ? "outline-[3px] outline-offset-[-9px] outline-line outline-solid" : ""}`}>
                 <button
                   type="button"
                   aria-pressed={selected}
                   onClick={() => setDraft({ ...draft, fontId: p.id })}
-                  className="m-0 ml-0 grid w-full gap-1 border-0 bg-transparent p-0 text-left text-base normal-case tracking-normal text-bone"
+                  className="m-0 ml-0 grid w-full gap-1 border-0 bg-transparent p-0 text-left text-base normal-case tracking-normal text-fg"
                 >
                   {/* The sample uses the kit's own name and tagline (what you typed), in this pairing's fonts. */}
                   <span className="text-3xl leading-tight" style={{ fontFamily: `"${p.heading}", sans-serif` }}>
                     {draft.name || "Your name"}
                   </span>
                   <span style={{ fontFamily: `"${p.body}", sans-serif` }}>{draft.tagline || "Your tagline"}</span>
-                  <span className="label-mono">
+                  <span className="eyebrow">
                     {p.heading} + {p.body} · {selected ? "Selected" : "Select"}
                   </span>
                   {(failedFonts.has(p.heading) || failedFonts.has(p.body)) && (
-                    <span className="label-mono">This sample didn&apos;t load: use the font links below.</span>
+                    <span className="eyebrow">This sample didn&apos;t load: use the font links below.</span>
                   )}
                 </button>
-                <p className="label-mono m-0 text-muted">{p.feel}</p>
-                <p className="label-mono m-0">
+                <p className="eyebrow m-0 text-muted">{p.feel}</p>
+                <p className="eyebrow m-0">
                   <a href={specimenUrl(p.heading)} target="_blank" rel="noopener noreferrer">
                     {p.heading}
                   </a>{" "}
@@ -229,7 +229,7 @@ export default function KitEditor({ kit, brief }: { kit: BrandKit; brief: Brief 
       {checked.ok && (
         <div>
           <h3 className="m-0">Preview</h3>
-          <p className="label-mono mt-2 text-muted">
+          <p className="eyebrow mt-2 text-muted">
             Your kit applied to a logo, a business card and a web page. A rough mock-up to look at: the contact details are
             placeholders, and the letter in the mark is made from the name&apos;s first letters.
           </p>
@@ -242,7 +242,7 @@ export default function KitEditor({ kit, brief }: { kit: BrandKit; brief: Brief 
       {checked.ok ? (
         <Exports kit={checked.kit} />
       ) : (
-        <p role="alert" className="alert-punk m-0">
+        <p role="alert" className="alert m-0">
           {editErrorMessage(checked.error)} The export is hidden until this is fixed.
         </p>
       )}
@@ -294,11 +294,11 @@ function PaletteStrip({ palette }: { palette: PaletteColor[] }) {
     <div className="grid gap-1">
       <div className="flex">
         {palette.map((c) => (
-          <span key={c.role} title={`${c.role}: ${c.name} ${c.hex}`} className="h-10 flex-1 border border-bone/30" style={{ backgroundColor: c.hex }} />
+          <span key={c.role} title={`${c.role}: ${c.name} ${c.hex}`} className="h-10 flex-1 border border-line/30" style={{ backgroundColor: c.hex }} />
         ))}
       </div>
-      <p className="label-mono m-0">{palette.map((c) => c.hex).join(" ")}</p>
-      <p className="label-mono m-0 text-muted">
+      <p className="eyebrow m-0">{palette.map((c) => c.hex).join(" ")}</p>
+      <p className="eyebrow m-0 text-muted">
         Text on background {contrast.ratio.toFixed(1)}:1 · {contrast.passes ? "Pass" : "Low contrast"}
       </p>
     </div>
@@ -343,14 +343,14 @@ function ExportBox({ title, text, filename, mime }: { title: string; text: strin
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="label-mono">{title}</span>
-        <button type="button" className="btn-punk btn-ghost" onClick={copy}>
+        <span className="eyebrow">{title}</span>
+        <button type="button" className="btn-secondary" onClick={copy}>
           Copy
         </button>
-        <button type="button" className="btn-punk btn-ghost" onClick={download}>
+        <button type="button" className="btn-secondary" onClick={download}>
           Download {filename}
         </button>
-        <span role="status" className="label-mono">
+        <span role="status" className="eyebrow">
           {status}
         </span>
       </div>

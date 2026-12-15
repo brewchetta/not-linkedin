@@ -13,7 +13,7 @@ export const metadata = { title: "App feature cost estimator | NotLinkedIn" };
 export default function CostEstimatorPage() {
   return (
     <>
-      <p className="label-mono m-0 text-muted">
+      <p className="eyebrow m-0 text-muted">
         <Link href="/resources">Resources</Link> / Cost estimator
       </p>
       <h1>App feature cost estimator</h1>

@@ -1,12 +1,12 @@
 "use client";
 
 // The band across the top of a news story card (see CompanyStock.tsx): CNBC's picture when the
-// story has one and it loads, otherwise a solid yellow block with the source's name.
+// story has one and it loads, otherwise a solid dark block (`.on-inverse`) with the source's name.
 //
 // Why a client component? We only store a LINK to the picture on CNBC's image server (we never
 // copy the file), and that server can refuse or lose the picture at any time (when we tried it
 // from a script it answered "Access Denied"). A broken picture would leave a blank grey band, so
-// this component notices the failed load in the browser and switches to the yellow block. A
+// this component notices the failed load in the browser and switches to the dark block. A
 // server component can't do that, because it can't react to something that happens in the browser.
 import { useEffect, useRef, useState } from "react";
 
@@ -27,13 +27,13 @@ export default function StoryPicture({ image, source }: { image: string | null; 
     return (
       // aria-hidden: the headline below already says what the story is, and the source is
       // repeated under it.
-      <div className="flex h-44 shrink-0 items-center justify-center bg-acid px-4 text-center text-ink" aria-hidden>
-        <span className="font-display text-4xl uppercase leading-none">{source}</span>
+      <div className="on-inverse flex h-44 shrink-0 items-center justify-center px-4 text-center" aria-hidden>
+        <span className="font-heading text-3xl uppercase leading-none">{source}</span>
       </div>
     );
   }
   return (
-    <div className="relative h-44 shrink-0 bg-bone/10">
+    <div className="relative h-44 shrink-0 bg-fg/5">
       {/* A plain <img>, not next/image: the link is CNBC's own image host (checked by the scraper)
           and we deliberately don't run it through our image optimiser, so nothing is copied or
           stored on our side. `alt=""` because it is decoration: the headline says what the story

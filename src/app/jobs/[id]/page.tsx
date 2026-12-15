@@ -93,7 +93,7 @@ export default async function JobListingPage({ params }: PageProps<"/jobs/[id]">
         <p>
           <Link
             href={`/jobs/${listing.id}/interview`}
-            className="btn-punk [--shadow:var(--color-signal)]"
+            className="btn"
           >
             Chat with the screening assistant
           </Link>
@@ -127,7 +127,7 @@ export default async function JobListingPage({ params }: PageProps<"/jobs/[id]">
 
           <ol className="mt-4 space-y-4">
             {top.map(({ candidate, score, match }) => (
-              <li key={candidate.id} className="list-none panel p-5">
+              <li key={candidate.id} className="list-none card p-5">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <Avatar url={candidate.avatar_url} name={candidate.display_name} size="sm" />

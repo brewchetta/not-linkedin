@@ -38,7 +38,7 @@ export default async function RosterPage({ params }: PageProps<"/happy-hour/sign
       {people.length === 0 && <p>Nobody has signed up yet.</p>}
       <ul className="mt-4 space-y-3 p-0">
         {people.map((p) => (
-          <li key={p.handle} className="list-none panel flex items-center gap-3 p-4">
+          <li key={p.handle} className="list-none card flex items-center gap-3 p-4">
             <Avatar url={p.avatar_url} name={p.display_name} size="sm" />
             <div>
               <Link href={`/p/${p.handle}`} className="font-bold">{p.display_name}</Link>

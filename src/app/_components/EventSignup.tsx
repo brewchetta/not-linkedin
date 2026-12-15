@@ -84,12 +84,12 @@ export default async function EventSignup({
 
   return (
     <div className="mt-4" id={`signup-${eventId}`}>
-      <p className="label-mono m-0 text-muted">{describeSpots(eventType, info.capacity, info.signup_count)}</p>
+      <p className="eyebrow m-0 text-muted">{describeSpots(eventType, info.capacity, info.signup_count)}</p>
 
       {action.kind === "signup" && (
         <form action={signUpForEvent} className="mt-2">
           {hidden}
-          <button type="submit" className="btn-punk min-h-11 text-lg">{words.join}</button>
+          <button type="submit" className="btn min-h-11 text-lg">{words.join}</button>
         </form>
       )}
       {action.kind === "cancel" && (
@@ -97,7 +97,7 @@ export default async function EventSignup({
           {hidden}
           <p className="tag m-0 mb-2 inline-block">{words.going}</p>
           <br />
-          <button type="submit" className="btn-punk btn-ghost min-h-11 text-lg">{words.leave}</button>
+          <button type="submit" className="btn-secondary min-h-11 text-lg">{words.leave}</button>
         </form>
       )}
       {action.kind === "none" && <p className="m-0 mt-2 text-sm">{NOTE_FOR_REASON[action.reason]}</p>}
@@ -110,7 +110,7 @@ export default async function EventSignup({
             <form action={setSignupsClosed}>
               {hidden}
               <input type="hidden" name="closed" value={info.closed ? "0" : "1"} />
-              <button type="submit" className="btn-punk btn-ghost min-h-11 text-base">
+              <button type="submit" className="btn-secondary min-h-11 text-base">
                 {info.closed ? "Reopen signups" : "Close signups"}
               </button>
             </form>
@@ -118,8 +118,8 @@ export default async function EventSignup({
         </div>
       )}
 
-      {errorMessage && <p role="alert" className="alert-punk mt-3">{errorMessage}</p>}
-      {noticeMessage && <p role="status" className="label-mono mt-3 text-acid">{noticeMessage}</p>}
+      {errorMessage && <p role="alert" className="alert mt-3">{errorMessage}</p>}
+      {noticeMessage && <p role="status" className="eyebrow mt-3 text-emphasis">{noticeMessage}</p>}
     </div>
   );
 }

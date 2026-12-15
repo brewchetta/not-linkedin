@@ -75,10 +75,10 @@ export default function BrandPreview({ kit }: { kit: BrandKit }) {
 function Figure({ caption, ratio, narrow, children }: { caption: string; ratio: { width: number; height: number }; narrow?: boolean; children: ReactNode }) {
   return (
     <figure className="m-0 grid gap-2">
-      <svg viewBox={`0 0 ${ratio.width} ${ratio.height}`} className={`block h-auto w-full border border-bone/30 ${narrow ? "max-w-sm" : "max-w-2xl"}`} xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox={`0 0 ${ratio.width} ${ratio.height}`} className={`block h-auto w-full border border-line/30 ${narrow ? "max-w-sm" : "max-w-2xl"}`} xmlns="http://www.w3.org/2000/svg">
         {children}
       </svg>
-      <figcaption className="label-mono">{caption}</figcaption>
+      <figcaption className="eyebrow">{caption}</figcaption>
     </figure>
   );
 }

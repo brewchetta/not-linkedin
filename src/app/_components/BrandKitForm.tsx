@@ -34,25 +34,25 @@ export default function BrandKitForm() {
 
   return (
     <>
-      <form key={formKey} action={generate} className="panel mt-8 grid max-w-2xl gap-4 p-5" aria-busy={pending}>
+      <form key={formKey} action={generate} className="card mt-8 grid max-w-2xl gap-4 p-5" aria-busy={pending}>
         <label className="grid gap-1">
-          <span className="label-mono">What does the business do?</span>
+          <span className="eyebrow">What does the business do?</span>
           <textarea name={BRIEF_FIELDS.what} rows={3} required maxLength={MAX_WHAT_LENGTH} defaultValue={values.what} />
         </label>
         <label className="grid gap-1">
-          <span className="label-mono">Who is it for?</span>
+          <span className="eyebrow">Who is it for?</span>
           <textarea name={BRIEF_FIELDS.audience} rows={2} required maxLength={MAX_AUDIENCE_LENGTH} defaultValue={values.audience} />
         </label>
         <label className="grid gap-1">
-          <span className="label-mono">Tone words (optional, for example: warm, blunt, playful)</span>
+          <span className="eyebrow">Tone words (optional, for example: warm, blunt, playful)</span>
           <input name={BRIEF_FIELDS.tone} type="text" maxLength={MAX_TONE_LENGTH} defaultValue={values.tone} />
         </label>
         <label className="grid gap-1">
-          <span className="label-mono">Things to avoid (optional)</span>
+          <span className="eyebrow">Things to avoid (optional)</span>
           <input name={BRIEF_FIELDS.avoid} type="text" maxLength={MAX_AVOID_LENGTH} defaultValue={values.avoid} />
         </label>
         <label className="grid gap-1">
-          <span className="label-mono">Inspiration (optional): up to {MAX_INSPIRATION_FILES} images or PDFs</span>
+          <span className="eyebrow">Inspiration (optional): up to {MAX_INSPIRATION_FILES} images or PDFs</span>
           <input
             name={INSPIRATION_FIELD}
             type="file"
@@ -69,15 +69,15 @@ export default function BrandKitForm() {
           </span>
         </label>
         {pickProblem && (
-          <p role="alert" className="alert-punk m-0">
+          <p role="alert" className="alert m-0">
             {pickProblem}
           </p>
         )}
-        <button type="submit" className="btn-punk w-fit" disabled={pending || pickProblem !== null}>
+        <button type="submit" className="btn w-fit" disabled={pending || pickProblem !== null}>
           {pending ? "Making your kit…" : "Generate kit"}
         </button>
         {state.status === "error" && (
-          <p role="alert" className="alert-punk m-0">
+          <p role="alert" className="alert m-0">
             {generateErrorMessage(state.error)}
           </p>
         )}

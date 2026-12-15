@@ -85,7 +85,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
           </p>
         )}
 
-        <p className="label-mono m-0 text-muted">Monthly active users: {fullCount(mau)}</p>
+        <p className="eyebrow m-0 text-muted">Monthly active users: {fullCount(mau)}</p>
         <div className="mt-2 flex flex-wrap items-center gap-4">
           <div className="w-44">
             <NumberBox label="Type an exact number" value={mau} min={MIN_MAU} max={MAX_MAU} onChange={(n) => setMau(clampMau(n))} />
@@ -106,8 +106,8 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
               key={p.label}
               type="button"
               onClick={() => setMau(p.mau)}
-              // `.chip-off` only sets bone text; a bare <button> otherwise gets the global yellow background,
-              // which made bone text on yellow. `bg-transparent` (a utility) overrides it so it sits on ink.
+              // A bare <button> gets the global button fill; `bg-transparent` (a utility) overrides it so the
+              // outlined `.chip-off` sits on the page.
               className={`chip ${mau === p.mau ? "chip-on" : "chip-off bg-transparent"}`}
               aria-pressed={mau === p.mau}
             >
@@ -118,7 +118,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       </section>
 
       {ev.problems.length > 0 && (
-        <div role="alert" className="alert-punk">
+        <div role="alert" className="alert">
           <p className="m-0 font-bold">
             {ev.problems.length === 1 ? "One selected plan" : `${ev.problems.length} selected plans`} can&apos;t handle this
             usage and {ev.problems.length === 1 ? "is" : "are"} left out of the total.
@@ -139,7 +139,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
         <h2 id="est-breakdown">Where it goes</h2>
         <table className="w-full text-left">
           <thead>
-            <tr className="label-mono text-muted">
+            <tr className="eyebrow text-muted">
               <th>Part</th>
               <th>Plan</th>
               <th className="text-right">Per month</th>
@@ -189,7 +189,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
             <button
               key={kind}
               type="button"
-              className="btn-punk btn-ghost min-h-11"
+              className="btn-secondary min-h-11"
               disabled={ai.length >= MAX_AI_FEATURES}
               onClick={() => {
                 setAi((list) => [...list, newAiFeature(kind, `f${nextId}`)]);
@@ -206,10 +206,10 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
             const r = ev.ai.features.find((x) => x.feature.id === f.id)?.result;
             const isAgent = f.kind === "agent";
             return (
-              <li key={f.id} className="panel p-5">
+              <li key={f.id} className="card p-5">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <p className="label-mono m-0 text-muted">{KIND_LABEL[f.kind]}</p>
+                    <p className="eyebrow m-0 text-muted">{KIND_LABEL[f.kind]}</p>
                     <input
                       aria-label="Feature name"
                       value={f.name}
@@ -226,7 +226,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
                 </div>
                 <div className="mt-4 grid gap-4 sm:grid-cols-3">
                   <label className="block">
-                    <span className="label-mono text-muted">Model</span>
+                    <span className="eyebrow text-muted">Model</span>
                     <select value={f.model} onChange={(e) => updateAi(f.id, { model: e.target.value })} className="w-full">
                       {LLM.models.map((m) => (
                         <option key={m.id} value={m.id}>
@@ -247,7 +247,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
                   <NumberBox label="Prompt cache hit rate (%)" value={Math.round(f.cacheHit * 100)} min={0} max={100} onChange={(v) => updateAi(f.id, { cacheHit: v / 100 })} />
                   <NumberBox label="Share sent via batch API (%)" value={Math.round(f.batchShare * 100)} min={0} max={100} onChange={(v) => updateAi(f.id, { batchShare: v / 100 })} />
                 </div>
-                <button type="button" className="btn-punk btn-ghost mt-4 min-h-11" onClick={() => setAi((list) => list.filter((x) => x.id !== f.id))}>
+                <button type="button" className="btn-secondary mt-4 min-h-11" onClick={() => setAi((list) => list.filter((x) => x.id !== f.id))}>
                   Remove
                 </button>
               </li>
@@ -273,7 +273,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
             </p>
           </>
         ) : (
-          <p role="alert" className="alert-punk">
+          <p role="alert" className="alert">
             {price.payers <= 0
               ? "Nobody pays at these settings."
               : "Fees and margin add up to 100% of revenue, so no price can cover costs. Lower the margin or the fee rate."}
@@ -333,7 +333,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead>
-              <tr className="label-mono text-muted">
+              <tr className="eyebrow text-muted">
                 <th>Users</th>
                 <th className="text-right">Per month</th>
                 <th className="text-right">Per user</th>
@@ -407,7 +407,7 @@ function NumberBox({
   const shown = parseAmount(text, min, max) === value ? text : String(value);
   return (
     <label className="block">
-      <span className="label-mono text-muted">{label}</span>
+      <span className="eyebrow text-muted">{label}</span>
       <input
         type="number"
         min={min}
@@ -439,7 +439,7 @@ function CategoryRow({
   const meters = METERS.filter((m) => m.category === c.id);
   const value = c.mode === "manual" ? (c.chosen?.id ?? "auto") : c.mode;
   return (
-    <li className="panel p-5">
+    <li className="card p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h3 className="m-0">{meta.label}</h3>
@@ -452,7 +452,7 @@ function CategoryRow({
         </div>
       </div>
       <label className="mt-4 block">
-        <span className="label-mono text-muted">Plan</span>
+        <span className="eyebrow text-muted">Plan</span>
         <select value={value} onChange={(e) => onSelect(e.target.value)} className="w-full">
           <option value="auto">Cheapest available</option>
           <option value="off">Not used</option>
@@ -488,7 +488,7 @@ function CategoryRow({
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             {meters.map((m) => (
               <label key={m.id} className="block">
-                <span className="label-mono text-muted">{m.label} ({m.unit})</span>
+                <span className="eyebrow text-muted">{m.label} ({m.unit})</span>
                 <input
                   type="number"
                   min={0}

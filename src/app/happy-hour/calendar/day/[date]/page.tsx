@@ -79,14 +79,15 @@ export default async function CalendarDayPage({ params, searchParams }: PageProp
           {events.map((e) => {
             const length = durationLabel(e.starts_at, e.ends_at);
             return (
-              // An event I signed up for gets a red hard shadow (instead of the usual yellow) AND the words
-              // "You're going", so it never relies on colour alone.
+              // An event I signed up for gets a thick inner outline AND the words "You're going", so it
+              // never relies on colour alone. (An outline drawn inside the card, because the worker card's
+              // torn edge is cut with clip-path, which would cut off anything drawn outside it.)
               <li
                 key={e.event_id}
                 id={`event-${e.event_id}`}
-                className={`panel m-0 max-w-3xl space-y-3 p-5 ${e.i_am_going ? "[--shadow:var(--color-signal)]" : ""}`}
+                className={`card m-0 max-w-3xl space-y-3 p-5 ${e.i_am_going ? "outline-[3px] outline-offset-[-9px] outline-line outline-solid" : ""}`}
               >
-                <p className="label-mono m-0 text-muted">
+                <p className="eyebrow m-0 text-muted">
                   {e.i_am_going && <span className="tag mr-2">{GOING_TAG}</span>}
                   <span className={e.i_am_going ? "tag-quiet mr-2 px-1" : "tag mr-2"}>{typeLabel(e.event_type)}</span>
                   {formatEventWhen(e.starts_at, e.ends_at)}
@@ -99,26 +100,26 @@ export default async function CalendarDayPage({ params, searchParams }: PageProp
                 {/* The whole description, with the organizer's line breaks kept. React escapes it, so it is plain text. */}
                 <p className="m-0 max-w-prose whitespace-pre-line">{e.description}</p>
                 <dl className="m-0 grid gap-x-6 gap-y-1 text-base sm:grid-cols-[auto_1fr]">
-                  <dt className="label-mono text-muted">Where</dt>
+                  <dt className="eyebrow text-muted">Where</dt>
                   <dd className="m-0">
                     {e.location ?? (e.is_online ? "Online" : "Not given")}
                     {e.location && e.is_online ? " (and online)" : ""}
                   </dd>
-                  <dt className="label-mono text-muted">Organizer</dt>
+                  <dt className="eyebrow text-muted">Organizer</dt>
                   <dd className="m-0">
                     <Link href={`/p/${e.organizer_handle}`}>{e.organizer_name}</Link>
                   </dd>
-                  <dt className="label-mono text-muted">Places</dt>
+                  <dt className="eyebrow text-muted">Places</dt>
                   <dd className="m-0">{capacityLabel(e.capacity)}</dd>
                   {e.industry && (
                     <>
-                      <dt className="label-mono text-muted">Industry</dt>
+                      <dt className="eyebrow text-muted">Industry</dt>
                       <dd className="m-0">{e.industry}</dd>
                     </>
                   )}
                   {e.skills.length > 0 && (
                     <>
-                      <dt className="label-mono text-muted">Skills</dt>
+                      <dt className="eyebrow text-muted">Skills</dt>
                       <dd className="m-0 flex flex-wrap gap-2">
                         {e.skills.map((skill) => (
                           <Link key={skill} className="chip" href={calendarHref(month, { types: [], industry: "", skill })}>

@@ -146,16 +146,16 @@ describe("buildScoreInputs", () => {
 describe("scoreBand", () => {
   // Both sides of both boundaries: 65 and 45.
   it("is yellow from 65 up", () => {
-    assert.equal(scoreBand(65).burst, "bg-acid");
-    assert.equal(scoreBand(100).bar, "bg-acid");
+    assert.equal(scoreBand(65).burst, "band-high");
+    assert.equal(scoreBand(100).bar, "bg-fg");
   });
   it("is bone from 45 to 64", () => {
-    assert.equal(scoreBand(64).burst, "bg-bone");
-    assert.equal(scoreBand(45).bar, "bg-bone");
+    assert.equal(scoreBand(64).burst, "band-mid");
+    assert.equal(scoreBand(45).bar, "bg-fg-soft");
   });
   it("is red below 45", () => {
-    assert.equal(scoreBand(44).burst, "bg-signal");
-    assert.equal(scoreBand(0).bar, "bg-signal");
+    assert.equal(scoreBand(44).burst, "band-low");
+    assert.equal(scoreBand(0).bar, "bg-danger");
   });
 });
 

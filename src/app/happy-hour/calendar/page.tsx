@@ -58,11 +58,11 @@ export default async function CalendarPage({ searchParams }: PageProps<"/happy-h
         Workshops, volunteering, office hours and more. Every event has its own discussion thread on the board. Times are US Eastern.
       </p>
       <p className="m-0">
-        <Link href={NEW_EVENT_HREF} className="btn-punk">Add an event</Link>
+        <Link href={NEW_EVENT_HREF} className="btn">Add an event</Link>
         <Link href={MY_SIGNUPS_HREF} className="ml-4">My signups</Link>
       </p>
 
-      {error && <p role="alert" className="alert-punk mt-6">{error}</p>}
+      {error && <p role="alert" className="alert mt-6">{error}</p>}
       {notice && <p role="status" className="tag mt-6">{notice}</p>}
 
       {/* The filters, month switcher, grid and list live in a Client Component so that clicking
@@ -71,13 +71,13 @@ export default async function CalendarPage({ searchParams }: PageProps<"/happy-h
 
       {/* The private opt-in. People only: only they have skills to match. */}
       {!isCompany && (
-        <form action={saveSkillAlertOptIn} className="panel mt-10 max-w-2xl space-y-2 p-5">
+        <form action={saveSkillAlertOptIn} className="card mt-10 max-w-2xl space-y-2 p-5">
           <h2 className="m-0 text-2xl">Events that match your skills</h2>
           <label className="flex items-center gap-2">
             <input type="checkbox" name="notify_skill_events" defaultChecked={skillAlerts} /> Tell me about new events that match my skills
           </label>
           <p className="m-0 text-sm text-muted">{SKILL_ALERT_NOTE}</p>
-          <button type="submit" className="btn-punk">Save</button>
+          <button type="submit" className="btn">Save</button>
         </form>
       )}
     </>

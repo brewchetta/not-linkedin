@@ -20,7 +20,7 @@ export default async function HappyHourPage() {
         own name or, if you are a person, under a random alias.
       </p>
       <p className="max-w-2xl">
-        <Link href="/happy-hour/calendar" className="btn-punk">Community calendar</Link>
+        <Link href="/happy-hour/calendar" className="btn">Community calendar</Link>
       </p>
       <p className="max-w-2xl text-sm text-muted">
         If you archive a post, other people can no longer see it, but we keep a copy.
@@ -33,12 +33,12 @@ export default async function HappyHourPage() {
           {categories.map((c) => {
             const threads = Number(c.thread_count);
             return (
-              <li key={c.slug} className="panel flex flex-col p-5">
+              <li key={c.slug} className="card flex flex-col p-5">
                 <h2 className="m-0 text-3xl">
                   <Link href={categoryHref(c.slug)}>{c.name}</Link>
                 </h2>
                 <p className="mb-0 mt-2 text-base">{c.description}</p>
-                <p className="label-mono mb-0 mt-auto pt-4 text-muted">
+                <p className="eyebrow mb-0 mt-auto pt-4 text-muted">
                   {c.who_can_start === "staff" && <span className="tag mr-2">Staff post</span>}
                   {threads === 1 ? "1 thread" : `${threads} threads`}
                   {c.last_post_at && <> · latest {boardTime(c.last_post_at)}</>}

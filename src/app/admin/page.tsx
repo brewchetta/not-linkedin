@@ -27,7 +27,7 @@ import { resolveLanguageFlag, resolveReports } from "../admin-actions";
 import { boardTime, firstParam } from "../happy-hour/shared";
 
 const SMALL_BUTTON =
-  "ml-0 cursor-pointer border-2 border-bone bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-bone hover:bg-bone hover:text-ink";
+  "ml-0 cursor-pointer border-2 border-line bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-fg hover:bg-raised hover:text-fg";
 
 export default async function AdminHomePage({ searchParams }: PageProps<"/admin">) {
   const query = await searchParams;
@@ -83,7 +83,7 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
         ))}
       </nav>
 
-      {error && <p role="alert" className="alert-punk">{error}</p>}
+      {error && <p role="alert" className="alert">{error}</p>}
       {notice && <p role="status" className="tag">{notice}</p>}
 
       {tab === "open" && openFlags > 0 && (
@@ -99,13 +99,13 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
         ) : (
           <ul className="m-0 list-none space-y-6 p-0">
             {flags.map((f) => (
-              <li key={f.flag_id} className="panel p-5">
+              <li key={f.flag_id} className="card p-5">
                 <p className="m-0 text-xl">
                   <Link href={adminAccountHref(f.account_id)}>{f.display_name}</Link>{" "}
-                  <span className="label-mono text-muted">@{f.handle} · {f.account_type}</span>
+                  <span className="eyebrow text-muted">@{f.handle} · {f.account_type}</span>
                   {f.account_disabled && <span className="tag ml-2">Account disabled</span>}
                 </p>
-                <p className="label-mono mb-0 mt-2 text-muted">
+                <p className="eyebrow mb-0 mt-2 text-muted">
                   {Number(f.attempt_count)} blocked {Number(f.attempt_count) === 1 ? "attempt" : "attempts"} · first {boardTime(f.first_attempt_at)} · latest{" "}
                   {boardTime(f.last_attempt_at)}
                 </p>
@@ -114,16 +114,16 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
                   {(f.attempts ?? []).map((a, i) => (
                     <li key={i} className="text-sm">
                       <span className="tag mr-2">{a.category}</span>
-                      <span className="label-mono text-muted">{a.kind.replace("_", " ")} · {boardTime(a.created_at)}</span>
-                      <span className="mt-1 block whitespace-pre-wrap break-words border-l-4 border-bone/40 pl-3 text-base">{a.body}</span>
+                      <span className="eyebrow text-muted">{a.kind.replace("_", " ")} · {boardTime(a.created_at)}</span>
+                      <span className="mt-1 block whitespace-pre-wrap break-words border-l-4 border-line/40 pl-3 text-base">{a.body}</span>
                     </li>
                   ))}
                 </ul>
-                <form action={resolveLanguageFlag} className="mt-5 space-y-3 border-t-2 border-bone/30 pt-4">
+                <form action={resolveLanguageFlag} className="mt-5 space-y-3 border-t-2 border-line/30 pt-4">
                   <input type="hidden" name="flag_id" value={String(f.flag_id)} />
                   <input type="hidden" name="page" value={String(page)} />
                   <fieldset className="m-0 border-0 p-0">
-                    <legend className="label-mono text-muted">Decision</legend>
+                    <legend className="eyebrow text-muted">Decision</legend>
                     {(Object.keys(FLAG_ACTIONS) as (keyof typeof FLAG_ACTIONS)[]).map((a, i) => (
                       <label key={a} className="mt-1 flex items-center gap-2 text-base">
                         <input type="radio" name="action" value={a} required defaultChecked={i === 0} />
@@ -132,7 +132,7 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
                     ))}
                   </fieldset>
                   <div>
-                    <label htmlFor={`flag-note-${f.flag_id}`} className="label-mono block text-muted">
+                    <label htmlFor={`flag-note-${f.flag_id}`} className="eyebrow block text-muted">
                       Note for the record (optional, not emailed)
                     </label>
                     <textarea id={`flag-note-${f.flag_id}`} name="note" rows={2} maxLength={MAX_NOTE_LENGTH} className="w-full" />
@@ -152,12 +152,12 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
         ) : (
           <ul className="m-0 list-none space-y-4 p-0">
             {disabled.map((d) => (
-              <li key={d.account_id} className="panel p-5">
+              <li key={d.account_id} className="card p-5">
                 <p className="m-0 text-xl">
                   <Link href={adminAccountHref(d.account_id)}>{d.display_name}</Link>{" "}
-                  <span className="label-mono text-muted">@{d.handle} · {d.account_type}</span>
+                  <span className="eyebrow text-muted">@{d.handle} · {d.account_type}</span>
                 </p>
-                <p className="label-mono mb-0 mt-2 text-muted">
+                <p className="eyebrow mb-0 mt-2 text-muted">
                   Disabled {boardTime(d.disabled_at)}
                   {d.disabled_by_handle ? ` by @${d.disabled_by_handle}` : ""}
                 </p>
@@ -171,8 +171,8 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
       ) : (
         <ul className="m-0 list-none space-y-6 p-0">
           {queue.map((r) => (
-            <li key={r.post_id} className="panel p-5">
-              <p className="label-mono m-0 text-muted">
+            <li key={r.post_id} className="card p-5">
+              <p className="eyebrow m-0 text-muted">
                 {r.category_name} · in{" "}
                 <Link href={threadHref(r.thread_id, { post: r.post_id })}>{r.thread_title}</Link>
               </p>
@@ -180,14 +180,14 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
               {/* Who really wrote it. For an alias post we show the alias AND the account behind it. */}
               <p className="m-0 mt-3 text-lg">
                 <Link href={adminAccountHref(r.author_id)}>{r.author_name}</Link>{" "}
-                <span className="label-mono text-muted">@{r.author_handle} · {r.author_type}</span>
+                <span className="eyebrow text-muted">@{r.author_handle} · {r.author_type}</span>
                 {r.is_anonymous && <span className="tag-quiet ml-2 px-1">posted as alias “{r.alias}”</span>}
                 {r.author_disabled && <span className="tag ml-2">Account disabled</span>}
               </p>
-              <p className="label-mono mb-0 mt-1 text-muted">
+              <p className="eyebrow mb-0 mt-1 text-muted">
                 {boardTime(r.post_created_at)} · {postStateLabel(r.post_hidden_reason)}
               </p>
-              <p className="m-0 mt-3 whitespace-pre-wrap break-words border-l-4 border-bone/40 pl-4 text-base leading-relaxed">{r.body}</p>
+              <p className="m-0 mt-3 whitespace-pre-wrap break-words border-l-4 border-line/40 pl-4 text-base leading-relaxed">{r.body}</p>
 
               <h2 className="mb-2 mt-6 text-xl">
                 {Number(r.report_count)} {Number(r.report_count) === 1 ? "report" : "reports"}
@@ -205,12 +205,12 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
               </ul>
 
               {tab === "open" && (
-                <form action={resolveReports} className="mt-5 space-y-3 border-t-2 border-bone/30 pt-4">
+                <form action={resolveReports} className="mt-5 space-y-3 border-t-2 border-line/30 pt-4">
                   <input type="hidden" name="post_id" value={r.post_id} />
                   <input type="hidden" name="tab" value={tab} />
                   <input type="hidden" name="page" value={String(page)} />
                   <fieldset className="m-0 border-0 p-0">
-                    <legend className="label-mono text-muted">Decision</legend>
+                    <legend className="eyebrow text-muted">Decision</legend>
                     {(Object.keys(RESOLVE_ACTIONS) as (keyof typeof RESOLVE_ACTIONS)[]).map((a, i) => (
                       <label key={a} className="mt-1 flex items-center gap-2 text-base">
                         <input type="radio" name="action" value={a} required defaultChecked={i === 0} />
@@ -219,7 +219,7 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
                     ))}
                   </fieldset>
                   <div>
-                    <label htmlFor={`note-${r.post_id}`} className="label-mono block text-muted">
+                    <label htmlFor={`note-${r.post_id}`} className="eyebrow block text-muted">
                       Note (optional). Kept as a record AND included in the email to the author if you hide the post.
                     </label>
                     <textarea id={`note-${r.post_id}`} name="note" rows={2} maxLength={MAX_NOTE_LENGTH} className="w-full" />
@@ -238,7 +238,7 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
       {pages > 1 && (
         <nav aria-label="Pages" className="mt-8 flex items-center gap-4">
           {page > 1 ? <Link href={adminHref({ tab, page: page - 1 })}>← Previous</Link> : <span className="text-muted">← Previous</span>}
-          <span className="label-mono text-muted">
+          <span className="eyebrow text-muted">
             Page {page} of {pages}
           </span>
           {page < pages ? <Link href={adminHref({ tab, page: page + 1 })}>Next →</Link> : <span className="text-muted">Next →</span>}

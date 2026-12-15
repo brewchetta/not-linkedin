@@ -25,7 +25,7 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
           <p className="mt-6">Stop the daily job-match emails to this account?</p>
           {/* Plain form, so it works without JavaScript. The signed token stays in the address. */}
           <form method="post" action={`${UNSUBSCRIBE_POST_PATH}?u=${parsed.personId}&k=${parsed.topic}&t=${parsed.token}`} className="mt-6">
-            <button type="submit" className="btn-punk">Yes, unsubscribe me</button>
+            <button type="submit" className="btn">Yes, unsubscribe me</button>
           </form>
         </>
       ) : (

@@ -17,15 +17,16 @@ import { perAccountBudget } from "@/lib/api-limits";
 // (MatchResult.score can be null, but we only keep jobs that have a real score here).
 type Scored = { job: JobWithDescription; match: MatchResult; score: number };
 
-// The colours of a card's percentage block, by how good the match is: 70%+ yellow, 40%+ bone,
-// anything lower a black block with a bone outline. Ink text on yellow/bone and bone text on
-// black all pass contrast. (Pure decoration of a number the page also prints, so nothing is
-// lost if someone can't tell the colours apart.) The class names are written out in full
-// because Tailwind only generates classes it can find as complete strings in the source.
+// The face of a match card, by how good the match is (the "poster card" of the worker design
+// system: ink, red or paper). 70%+ = the dark inverse card, 40%+ = the accent card, lower = a plain
+// raised card with an outline. Every pairing passes contrast (paper on ink 16:1, paper on red-ink
+// 5.1:1, ink on paper 17:1). The percentage is printed on every card, so nothing is lost if someone
+// can't tell the colours apart. Class names are written out in full because Tailwind only generates
+// classes it can find as complete strings in the source.
 function scoreBlock(score: number): string {
-  if (score >= 70) return "bg-acid text-ink";
-  if (score >= 40) return "bg-bone text-ink";
-  return "border-4 border-bone bg-ink text-bone";
+  if (score >= 70) return "on-inverse";
+  if (score >= 40) return "bg-accent text-on-accent";
+  return "bg-raised text-fg ring-2 ring-line ring-inset";
 }
 
 export default async function MatchesPage({ searchParams }: PageProps<"/matches">) {
@@ -109,17 +110,17 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
 
   return (
     <>
-      {/* The page header is a full-width red poster block with a giant headline. The negative
-          margins (-mx-6 -mt-8) pull it out to the edges of the page column, cancelling the
-          padding the layout adds around <main>; the same px-6 puts the text back in line. */}
-      <section className="on-light -mx-6 -mt-8 mb-12 border-b-[6px] border-ink bg-signal px-6 py-14 text-ink">
-        <p className="label-mono mb-4">Ranked by how much of the job you already cover</p>
+      {/* The page header is a full-width poster block (the accent colour: red-ink on the worker side)
+          with a giant headline. The negative margins pull it out to the edges of the page, cancelling
+          the padding the layout adds around <main>; the matching px puts the text back in line. */}
+      <section className="-mx-4 -mt-8 mb-12 bg-accent px-6 py-14 text-on-accent sm:-mx-12 sm:px-12">
+        <p className="eyebrow mb-4">Ranked by how much of the job you already cover</p>
         <h1 className="m-0 text-[clamp(4rem,13vw,10rem)] leading-[0.85]">
           Job
           <br />
           matches
         </h1>
-        <p className="mb-0 mt-8 max-w-xl text-xl font-semibold leading-snug">
+        <p className="mb-0 mt-8 max-w-[52ch] text-[19px] leading-[30px]">
           No vibes. Postings are ranked by how much of what the job asks for you already have. Skills a posting calls
           &ldquo;required&rdquo; count more than &ldquo;nice to have&rdquo; ones.
         </p>
@@ -140,7 +141,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
               Job title
             </label>
             <input id="job-search" name="q" defaultValue={q} placeholder="Job title, e.g. designer" className="min-w-64 flex-1" />
-            <button type="submit" className="btn-punk [--shadow:var(--color-signal)]">
+            <button type="submit" className="btn">
               Search jobs
             </button>
           </form>
@@ -153,38 +154,35 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
           )}
           {jobs && scored.length + unscored.length === 0 && <p>No postings found. Try a different search.</p>}
 
-          {/* One card per job, best match first. Each card is a row: a big percentage "block" on
-              the left (yellow for strong matches, bone for middling, outlined for weak ones) and the
-              job details on the right. On hover the card lifts and a yellow hard shadow appears. */}
-          <ul className="mt-10 space-y-10 p-0">
+          {/* The poster wall: one card per job, best match first, in a grid that wraps (one column on
+              phones). Each card is a poster: the big percentage, the job title, the company line, the
+              skill chips and the apply link. The card's colour comes from scoreBlock() above. */}
+          <ul className="mt-10 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-6 p-0">
             {scored.map(({ job, match, score }, i) => (
-              <li
-                key={job.id}
-                className="flex list-none flex-wrap gap-x-9 gap-y-6 border-4 border-bone bg-ink p-6 transition hover:-translate-x-1 hover:-translate-y-1 hover:shadow-[12px_12px_0_var(--color-acid)] sm:p-8"
-              >
-                <div className={`flex w-full flex-col justify-between gap-3 p-4 sm:w-48 ${scoreBlock(score)}`}>
-                  {/* `i + 1` is the rank, because the list is already sorted best first. */}
-                  <span className="label-mono">#{i + 1} match</span>
-                  <span className="font-display text-[6.5rem] leading-[0.9]">
-                    {score}
-                    <span className="text-5xl">%</span>
-                  </span>
-                </div>
-                <div className="min-w-0 flex-1 basis-80">
-                  <h2 className="m-0 text-[clamp(2.25rem,4.6vw,3.75rem)] leading-none">
-                    <a href={job.url} target="_blank" rel="noopener noreferrer" className="text-bone no-underline hover:text-acid">
+              <li key={job.id} className={`flex flex-col gap-3 p-6 ${scoreBlock(score)} ${i === 0 ? "tilt-sm" : ""}`}>
+                {/* `i + 1` is the rank, because the list is already sorted best first. */}
+                <span className="eyebrow">#{i + 1} match</span>
+                <span className="font-display text-[4.5rem] leading-[0.85]">
+                  {score}
+                  <span className="text-4xl">%</span>
+                </span>
+                <div className="min-w-0">
+                  <h2 className="m-0 text-xl leading-tight">
+                    {/* `text-current` keeps the title in the card's own text colour (light on the dark
+                        and accent cards); the underline on hover shows it is a link. */}
+                    <a href={job.url} target="_blank" rel="noopener noreferrer" className="text-current no-underline hover:text-current hover:underline">
                       {job.title}
                     </a>
                   </h2>
-                  <p className="label-mono mb-0 mt-3 text-muted">
+                  <p className="mb-0 mt-2 font-mono text-sm">
                     {job.company}
                     {job.locations.length > 0 && ` / ${job.locations.join(", ")}`}
                     {job.salary && ` / ${job.salary}`}
                   </p>
-                  {/* The JOB's skills, most important first: ones you have are solid yellow with a
+                  {/* The JOB's skills, most important first: ones you have are solid chips with a
                       check; ones you lack are dashed outlines. "required" is spelled out in words (not
                       only by style) so you can see which gaps matter most. */}
-                  <p className="mb-6 mt-5 flex flex-wrap gap-2.5">
+                  <p className="mb-5 mt-4 flex flex-wrap gap-2">
                     {match.covered.map((s) => (
                       <span key={s.name} className="chip chip-on">
                         ✓ {s.name}
@@ -204,7 +202,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
                       href={job.applyUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn-punk [--shadow:var(--color-signal)]"
+                      className="eyebrow text-current underline decoration-2 underline-offset-4 hover:text-current"
                     >
                       Apply →
                     </a>
@@ -231,7 +229,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
           )}
 
           {/* Credit the data source and link back to it. */}
-          <p className="mt-8 text-sm text-white/50">
+          <p className="mt-8 text-sm text-fg-soft">
             Job data from{" "}
             <a href="https://jobyap.com" target="_blank" rel="noopener noreferrer">
               JobYap

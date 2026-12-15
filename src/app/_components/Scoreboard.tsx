@@ -23,13 +23,13 @@ export default async function Scoreboard() {
 
   return (
     <section aria-labelledby="scoreboard-heading" className="my-14 sm:mx-6">
-      <p className="label-mono mb-3 text-acid">The charts / refreshed daily</p>
+      <p className="eyebrow mb-3 text-emphasis">The charts / refreshed daily</p>
       <h2 id="scoreboard-heading" className="section-heading m-0 mb-8 leading-[0.9]">
         Top {Math.min(SCOREBOARD_SIZE, board.length)} companies to work for
       </h2>
 
-      {/* The chart: a black panel with a bone border and a hard yellow shadow (`.panel`), tilted a hair. */}
-      <div className="panel -rotate-[0.6deg] p-3 sm:p-6">
+      {/* The chart sits on a card (torn paper on the worker side, glass on the corporate side). */}
+      <div className="card p-3 sm:p-6">
         {/* An ordered list, best first: screen readers announce "list, 10 items" and the position of each, even though no numbers are drawn. */}
         <ol className="m-0 list-none space-y-3 p-0">
           {board.map((entry) => (
@@ -40,7 +40,7 @@ export default async function Scoreboard() {
         <p className="mb-0 mt-6 text-xs text-muted">
           Scores combine anonymous employee reviews, the share-price trend and the tone of recent headlines. A company
           only appears once it has {MIN_SCOREBOARD_REVIEWS} or more reviews. An experimental summary, not advice.{" "}
-          <a href="/signup" className="text-acid">
+          <a href="/signup">
             Join the crew
           </a>{" "}
           to see how each score is made.
@@ -51,13 +51,13 @@ export default async function Scoreboard() {
 }
 
 // One line of the chart: photo, name + facts, score. No rank numbers are drawn; the order says it. The
-// company(ies) in first place get a yellow outline.
+// company(ies) in first place get a thicker outline and a tilted score.
 function Row({ entry }: { entry: ScoreboardEntry }) {
   const first = entry.rank === 1;
   return (
     <li
       className={`flex items-center gap-2 border-2 p-2 sm:gap-5 sm:p-4 ${
-        first ? "border-acid bg-ink-soft" : "border-bone/30"
+        first ? "border-line" : "border-transparent border-b-line/30"
       }`}
     >
       {/* The photo is dropped on phones: the name needs the room more than the picture does. */}
@@ -67,24 +67,24 @@ function Row({ entry }: { entry: ScoreboardEntry }) {
 
       {/* `min-w-0` lets a long company name shrink and wrap instead of pushing the score off-screen. */}
       <div className="min-w-0 flex-1">
-        <p className="m-0 break-words font-display text-lg uppercase leading-tight sm:text-3xl">{entry.name}</p>
-        <p className="label-mono m-0 mt-1 text-muted">
+        <p className="m-0 break-words font-heading text-lg uppercase leading-tight sm:text-2xl">{entry.name}</p>
+        <p className="eyebrow m-0 mt-1 text-fg-soft">
           {entry.industry ? `${entry.industry} / ` : ""}
           {entry.reviewCount} {entry.reviewCount === 1 ? "review" : "reviews"}
         </p>
       </div>
 
-      {/* The score: a square coloured by band (yellow good, bone middling, red poor) with ink text.
+      {/* The score: a square coloured by band (`band-*`, which also picks a readable text colour).
           The number is always printed, so the colour is never the only signal. The "/100" is read
           aloud by the sr-only text. */}
       <div
-        className={`${scoreBand(entry.score).burst} shrink-0 px-2 py-1.5 text-center text-ink sm:px-3 sm:py-2 shadow-[4px_4px_0_var(--color-signal)] ${
-          first ? "-rotate-3" : ""
+        className={`${scoreBand(entry.score).burst} shrink-0 px-2 py-1.5 text-center sm:px-3 sm:py-2 offset-shadow ${
+          first ? "tilt" : ""
         }`}
       >
         <span className="block font-display text-3xl leading-none sm:text-5xl">{entry.score}</span>
         {/* Sighted readers see "/ 100"; screen readers hear "out of 100" instead of "slash". */}
-        <span className="label-mono block text-[0.65rem]">
+        <span className="eyebrow block text-[0.65rem]">
           <span aria-hidden>/ 100</span>
           <span className="sr-only">out of 100</span>
         </span>

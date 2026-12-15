@@ -26,7 +26,7 @@ export default function IndustryBanner({
   if (!photo) return <div>{children}</div>;
 
   return (
-    <header className="relative mb-8 flex min-h-56 flex-col justify-end overflow-hidden rounded-3xl border-4 border-bone bg-ink-soft p-6 shadow-[10px_10px_0_var(--color-signal)] sm:min-h-72 sm:p-10">
+    <header className="relative mb-8 flex min-h-56 flex-col justify-end overflow-hidden on-inverse rounded-3xl p-6 offset-shadow sm:min-h-72 sm:p-10">
       {/*
         A plain <img> instead of next/image on purpose: Unsplash's rules ask us
         to hotlink their image URLs directly (that is how they count views), and
@@ -41,14 +41,14 @@ export default function IndustryBanner({
         alt=""
         className="absolute inset-0 h-full w-full object-cover"
       />
-      {/* Dark gradient so the white text stays readable on any photo. */}
+      {/* Dark gradient so the light text stays readable on any photo (`on-inverse` above flips the text colours to light). */}
       <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/60 to-ink/10" />
 
       {/* `relative` lifts the text above the absolutely-positioned image/overlay. */}
       <div className="relative">{children}</div>
 
       {/* Credit line required by Unsplash's API guidelines. */}
-      <p className="relative mt-4 mb-0 text-xs text-white/70">
+      <p className="relative mt-4 mb-0 text-xs text-fg-soft">
         Photo by{" "}
         <a href={photo.photographerUrl} target="_blank" rel="noopener noreferrer">
           {photo.photographerName}

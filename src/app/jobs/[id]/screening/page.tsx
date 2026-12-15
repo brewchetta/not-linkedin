@@ -68,7 +68,7 @@ export default async function JobScreeningPage({ params }: PageProps<"/jobs/[id]
           const person = personById.get(s.candidate_id);
           const flag = statusBySession.get(s.id);
           return (
-            <li key={s.id} className="list-none panel p-5">
+            <li key={s.id} className="list-none card p-5">
               <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <Avatar url={person?.avatar_url} name={person?.display_name ?? "Candidate"} size="sm" />

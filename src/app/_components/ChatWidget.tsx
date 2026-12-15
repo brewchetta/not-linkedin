@@ -12,14 +12,16 @@
 // The saved conversation is loaded LAZILY, the first time the bubble is opened, so ordinary page
 // views don't pay for a database query they may never need.
 //
-// THE LOOK ("Night Deck"): the rest of the site is square-cornered with hard, flat shadows (see the
-// rules at the top of globals.css). The chat window deliberately breaks those two rules, and only
-// here, so it reads as a conversation instead of a stack of boxes:
+// THE LOOK ("Night Deck"): a dark window (`.on-inverse`, so the text tokens like `text-fg` and
+// `text-muted` turn light inside it) in BOTH looks of the site. On the worker side it deliberately
+// breaks the zine's square corners, and only here, so it reads as a conversation instead of a stack
+// of boxes:
 //   - rounded message bubbles, each with one tighter corner (the "tail") on the speaker's side;
 //   - First Mate's replies are light "paper" bubbles with a pirate avatar and a name label, yours
-//     are yellow, so the two sides are obvious at a glance;
+//     use `.chat-mine` (red-ink with paper text on the worker side, sky with ink on the corporate
+//     side), so the two sides of the conversation are obvious at a glance;
 //   - soft, layered shadows (several blurred shadows stacked) to give the window and the bubbles depth.
-// Tailwind note: this project zeroes `rounded-xs ... rounded-4xl` in globals.css (the site is
+// Tailwind note: the worker side zeroes `rounded-xs ... rounded-4xl` in globals.css (the zine is
 // square), so rounded corners here are written as arbitrary values like `rounded-[16px]`;
 // `rounded-full` still works because it is not zeroed.
 import { useEffect, useRef, useState } from "react";
@@ -38,29 +40,29 @@ type Message = { role: "user" | "assistant"; content: string };
 // A soft, two-layer shadow for bubbles: a tight dark edge plus a wider, fainter spread.
 const BUBBLE_SHADOW = "shadow-[0_1px_2px_rgba(0,0,0,0.4),0_4px_10px_rgba(0,0,0,0.3)]";
 
-// The round icon buttons in the header (clear, expand, close). `bg-bone/10` = bone at 10% opacity,
-// a faint lighter circle on the dark panel. `p-0 rounded-full` undo the global button style
-// (globals.css paints every <button> yellow, square and padded). 44px square = a comfortable tap target.
+// The round icon buttons in the header (clear, expand, close). `bg-fg/10` = the (light, inside the
+// dark window) text colour at 10% opacity: a faint lighter circle. `p-0 rounded-full` undo the global
+// button style (globals.css gives every <button> a fill and padding). 44px square = a comfortable tap target.
 const ICON_BTN =
-  "flex h-11 w-11 flex-none items-center justify-center rounded-full bg-bone/10 p-0 text-bone transition-colors hover:bg-bone/20";
+  "flex h-11 w-11 flex-none items-center justify-center rounded-full bg-fg/10 p-0 text-fg transition-colors hover:bg-fg/20";
 
 // The little text buttons (Yes / No) in the "clear chat?" bar.
 const PILL_BTN = "rounded-full px-4 py-2 text-sm leading-none";
 
 // ---------- Small pieces ----------
 
-// The pirate avatar (a skull over crossed bones in a yellow circle). Drawn as an inline SVG so it
-// needs no image file and uses the site's own colours (`fill-acid`, `stroke-ink`... are Tailwind
+// The pirate avatar (a skull over crossed bones in a light circle). Drawn as an inline SVG so it
+// needs no image file and uses the site's own colours (`fill-emphasis`, `stroke-ink`... are Tailwind
 // utilities made from the colours in globals.css). aria-hidden: it is decoration, the name label
 // next to it says who is speaking.
 function PirateAvatar({ size }: { size: number }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 32 32" width={size} height={size} className="flex-none">
-      <circle cx="16" cy="16" r="16" className="fill-acid" />
+      <circle cx="16" cy="16" r="16" className="fill-emphasis" />
       <path d="M8 26L24 20M24 26L8 20" className="stroke-ink" strokeWidth="2.4" strokeLinecap="round" fill="none" />
       <path
         d="M16 6c-4.4 0-7 2.6-7 6.2 0 2.1 1 3.6 2.4 4.6V21h9.2v-4.2c1.4-1 2.4-2.5 2.4-4.6C23 8.6 20.4 6 16 6z"
-        className="fill-bone stroke-ink"
+        className="fill-paper stroke-ink"
         strokeWidth="1.6"
       />
       <circle cx="13" cy="12.5" r="1.7" className="fill-ink" />
@@ -73,15 +75,15 @@ function PirateAvatar({ size }: { size: number }) {
 // An assistant reply as text, with company and listing paths (/p/acme, /jobs/<id>) turned into
 // links. React escapes all text, so nothing the AI writes can inject HTML, and splitLinks only
 // ever makes links to those two kinds of path on OUR site.
-// The reply bubble is light (bone), so links are ink, bold and underlined: the site's normal yellow
-// link colour would be unreadable on it. `hover:text-ink` is needed because the global stylesheet
-// turns every link bone on hover, which would vanish on a bone bubble.
+// The reply bubble is light (paper), so links are ink, bold and underlined: inside the dark window the
+// link colour is the light one, which would vanish on the light bubble. `hover:text-ink` keeps them
+// ink on hover too.
 function ReplyText({ text }: { text: string }) {
   return (
     <>
       {splitLinks(text).map((s, i) =>
         s.type === "link" ? (
-          <Link key={i} href={s.href} className="font-bold text-ink underline underline-offset-4 hover:bg-acid hover:text-ink">
+          <Link key={i} href={s.href} className="font-bold text-ink underline underline-offset-4 hover:bg-highlight hover:text-ink">
             {s.text}
           </Link>
         ) : (
@@ -107,7 +109,7 @@ function AssistantRow({ expanded, children }: { expanded: boolean; children: Rea
         </p>
         <div
           className={
-            "rounded-[16px_16px_16px_4px] bg-bone px-3.5 py-2.5 leading-normal text-ink " +
+            "rounded-[16px_16px_16px_4px] bg-raised px-3.5 py-2.5 leading-normal text-ink " +
             BUBBLE_SHADOW +
             (expanded ? " text-base" : " text-sm")
           }
@@ -219,25 +221,23 @@ export default function ChatWidget() {
         <section
           id="chat-panel"
           aria-label="Chat with First Mate, the pirate assistant"
-          // The window: a dark panel with 20px corners, a hairline light edge (`border-bone/15` =
-          // bone at 15% opacity) and a layered soft shadow. On the site's black pages a black shadow
-          // is nearly invisible, so the hairline edge and the faint top highlight (the `inset`
-          // shadow) are what lift the window; the blurred shadows show on the lighter sections.
+          // The window: a dark panel (`on-inverse`) with 20px corners, a hairline light edge
+          // (`border-fg/15`: the light text colour at 15% opacity) and a layered soft shadow.
           // The calc() parts keep the window inside the screen: 100vw/100vh is the whole window,
           // minus room for the page margin and the round button underneath. Expanded gets a fixed
           // height (not just a maximum) so it really is bigger even when the chat is short.
           className={
-            "flex flex-col rounded-[20px] border border-bone/15 bg-ink-soft " +
+            "on-inverse flex flex-col rounded-[20px] border border-fg/15 " +
             "shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_2px_4px_rgba(0,0,0,0.35),0_14px_30px_rgba(0,0,0,0.45),0_34px_70px_rgba(0,0,0,0.4)] " +
             (expanded
               ? "h-[min(46rem,calc(100vh-7rem))] w-[min(48rem,calc(100vw-2rem))]"
               : "max-h-[min(36rem,calc(100vh-7rem))] w-[min(24rem,calc(100vw-2rem))]")
           }
         >
-          <header className="flex h-16 flex-none items-center gap-3 border-b border-bone/10 pl-4 pr-2.5">
+          <header className="flex h-16 flex-none items-center gap-3 border-b border-fg/10 pl-4 pr-2.5">
             <PirateAvatar size={36} />
             <div className="min-w-0 flex-1">
-              <h2 className="m-0 text-[22px] leading-none text-bone">First Mate</h2>
+              <h2 className="m-0 text-[22px] leading-none text-fg">First Mate</h2>
               <p className="mb-0 mt-[5px] font-mono text-[11px] font-bold uppercase leading-none tracking-[0.08em] text-muted">
                 AI pirate assistant
               </p>
@@ -300,19 +300,19 @@ export default function ChatWidget() {
           {/* The "are you sure?" step for Clear chat: a slim bar under the header instead of
               swapping the header buttons (there is no room for words up there any more). */}
           {confirmingClear && (
-            <div className="flex flex-none items-center gap-2 border-b border-bone/10 px-4 py-2">
+            <div className="flex flex-none items-center gap-2 border-b border-fg/10 px-4 py-2">
               <span className="flex-1 text-sm text-muted">Clear this conversation?</span>
-              <button type="button" onClick={clear} className={PILL_BTN + " bg-acid text-ink"}>
+              <button type="button" onClick={clear} className={PILL_BTN + " chat-mine"}>
                 Yes
               </button>
-              <button type="button" onClick={() => setConfirmingClear(false)} className={PILL_BTN + " bg-bone/10 text-bone hover:bg-bone/20"}>
+              <button type="button" onClick={() => setConfirmingClear(false)} className={PILL_BTN + " bg-fg/10 text-fg hover:bg-fg/20"}>
                 No
               </button>
             </div>
           )}
 
           {/* aria-live makes screen readers announce new messages as they arrive. The two
-              `scrollbar-*` classes give the scrollbar a thin, faint-bone look that fits the dark panel
+              `scrollbar-*` classes give the scrollbar a thin, faint light look that fits the dark panel
               (the browser default is a bright grey bar). */}
           <div
             role="log"
@@ -331,7 +331,7 @@ export default function ChatWidget() {
                 <div
                   key={i}
                   className={
-                    "max-w-[82%] self-end whitespace-pre-wrap rounded-[16px_16px_4px_16px] bg-acid px-3.5 py-2.5 leading-normal text-ink " +
+                    "max-w-[82%] self-end whitespace-pre-wrap rounded-[16px_16px_4px_16px] chat-mine px-3.5 py-2.5 leading-normal " +
                     BUBBLE_SHADOW +
                     (expanded ? " text-base" : " text-sm")
                   }
@@ -374,12 +374,12 @@ export default function ChatWidget() {
             </p>
           )}
 
-          <form onSubmit={send} className="flex flex-none flex-col gap-2 border-t border-bone/10 p-3">
+          <form onSubmit={send} className="flex flex-none flex-col gap-2 border-t border-fg/10 p-3">
             <label htmlFor="chat-input" className="sr-only">
               Your message to First Mate
             </label>
             <div className="flex items-end gap-2">
-              {/* The global textarea style is a square bone box with a thick border; these classes
+              {/* The global textarea style is a square field with a rule underneath; these classes
                   round it and swap the border for a soft inner shadow. */}
               <textarea
                 id="chat-input"
@@ -418,8 +418,9 @@ export default function ChatWidget() {
         </section>
       )}
 
-      {/* The round yellow button that opens and closes the chat: a pill with a soft shadow (it used
-          to be the site's square "punk" button with a hard red shadow). */}
+      {/* The round button that opens and closes the chat: a pill with a soft shadow. Its fill and font
+          come from the side's plain-button style in globals.css (ink with paper text on the worker
+          side, the ink pill on the corporate side). */}
       <button
         ref={openButtonRef}
         type="button"

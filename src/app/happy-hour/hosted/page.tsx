@@ -34,8 +34,8 @@ export default async function HostedEventsPage() {
             const day = dateKeyInZone(r.starts_at);
             const status = hostedStatus(r);
             return (
-              <li key={r.event_id} className="panel m-0 p-4">
-                <p className="label-mono m-0 text-muted">
+              <li key={r.event_id} className="card m-0 p-4">
+                <p className="eyebrow m-0 text-muted">
                   <span className="tag mr-2">{isEventType(r.event_type) ? EVENT_TYPES[r.event_type].label : "Event"}</span>
                   {formatEventWhen(r.starts_at, r.ends_at)}
                 </p>

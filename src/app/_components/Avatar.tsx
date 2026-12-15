@@ -56,7 +56,7 @@ export default function Avatar({
     );
   }
 
-  // No photo yet: a yellow block showing the first letter of the name, in the display font.
+  // No photo yet: a circle showing the first letter of the name (colours and font from `.avatar`).
   return (
     <span
       // The letter is decoration; role="img" + aria-label tells screen readers what it stands for.

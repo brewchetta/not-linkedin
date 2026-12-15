@@ -35,7 +35,7 @@ import { boardTime, firstParam, getViewer } from "../../shared";
 // A small button that looks like a link-with-a-border (`li button` in globals.css adds a left
 // margin; ml-0 resets it).
 const SMALL_BUTTON =
-  "ml-0 cursor-pointer border-2 border-bone bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-bone hover:bg-bone hover:text-ink";
+  "ml-0 cursor-pointer border-2 border-line bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-fg hover:bg-raised hover:text-fg";
 
 export default async function ThreadPage({ params, searchParams }: PageProps<"/happy-hour/t/[id]">) {
   const { id: rawId } = await params;
@@ -109,7 +109,7 @@ export default async function ThreadPage({ params, searchParams }: PageProps<"/h
         </div>
       )}
 
-      {calendarError && <p role="alert" className="alert-punk">{calendarError}</p>}
+      {calendarError && <p role="alert" className="alert">{calendarError}</p>}
       {calendarNotice && <p role="status" className="tag">{calendarNotice}</p>}
       {calendarEvent && <EventBox
           event={calendarEvent}
@@ -119,7 +119,7 @@ export default async function ThreadPage({ params, searchParams }: PageProps<"/h
         />}
 
       {notice && <p role="status" className="tag">{notice}</p>}
-      {reportError && <p role="alert" className="alert-punk">{reportError}</p>}
+      {reportError && <p role="alert" className="alert">{reportError}</p>}
 
       {posts.length === 0 ? (
         <p>No posts yet. Be the first to reply.</p>
@@ -129,9 +129,9 @@ export default async function ThreadPage({ params, searchParams }: PageProps<"/h
             const author = authorLabel({ isAnonymous: p.is_anonymous, alias: p.alias, name: p.author_name, handle: p.author_handle });
             return (
               // `id` is the anchor a reply redirects to (#post-<id>); scroll-mt keeps it clear of the top.
-              <li key={p.post_id} id={`post-${p.post_id}`} className="panel scroll-mt-6 p-5">
-                <p className="label-mono m-0 text-muted">
-                  {author.handle ? <Link href={`/p/${author.handle}`}>{author.name}</Link> : <span className="text-bone">{author.name}</span>}
+              <li key={p.post_id} id={`post-${p.post_id}`} className="card scroll-mt-6 p-5">
+                <p className="eyebrow m-0 text-muted">
+                  {author.handle ? <Link href={`/p/${author.handle}`}>{author.name}</Link> : <span className="text-fg">{author.name}</span>}
                   {/* Say it in words, not only by style: an alias is not a verified name. */}
                   {p.is_anonymous && <span className="tag-quiet ml-2 px-1">alias</span>}
                   {p.author_type === "company" && <span className="tag ml-2">Company</span>}
@@ -146,12 +146,12 @@ export default async function ThreadPage({ params, searchParams }: PageProps<"/h
                 {/* Report: only on other people's posts. A <details> opens the form without JavaScript. */}
                 {!p.is_mine && (
                   <details className="mt-3">
-                    <summary className="label-mono cursor-pointer text-muted">Report this post</summary>
+                    <summary className="eyebrow cursor-pointer text-muted">Report this post</summary>
                     <form action={reportBoardPost} className="mt-2 max-w-xl space-y-2">
                       <input type="hidden" name="post_id" value={p.post_id} />
                       <input type="hidden" name="thread_id" value={threadId} />
                       <input type="hidden" name="page" value={String(page)} />
-                      <label className="label-mono block text-muted" htmlFor={`report-reason-${p.post_id}`}>
+                      <label className="eyebrow block text-muted" htmlFor={`report-reason-${p.post_id}`}>
                         Why?
                       </label>
                       <select id={`report-reason-${p.post_id}`} name="reason" required defaultValue="">
@@ -164,7 +164,7 @@ export default async function ThreadPage({ params, searchParams }: PageProps<"/h
                           </option>
                         ))}
                       </select>
-                      <label className="label-mono block text-muted" htmlFor={`report-details-${p.post_id}`}>
+                      <label className="eyebrow block text-muted" htmlFor={`report-details-${p.post_id}`}>
                         Anything we should know? (optional)
                       </label>
                       <textarea id={`report-details-${p.post_id}`} name="details" rows={3} maxLength={MAX_REPORT_DETAILS_LENGTH} className="w-full" />
@@ -196,7 +196,7 @@ export default async function ThreadPage({ params, searchParams }: PageProps<"/h
       {pages > 1 && (
         <nav aria-label="Pages" className="mt-8 flex items-center gap-4">
           {page > 1 ? <Link href={threadHref(threadId, { page: page - 1 })}>← Previous</Link> : <span className="text-muted">← Previous</span>}
-          <span className="label-mono text-muted">
+          <span className="eyebrow text-muted">
             Page {page} of {pages}
           </span>
           {page < pages ? <Link href={threadHref(threadId, { page: page + 1 })}>Next →</Link> : <span className="text-muted">Next →</span>}
