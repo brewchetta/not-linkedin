@@ -233,12 +233,18 @@ describe("buildEventRecord", () => {
   });
 
   it("report and admin events are info and keep only the details given (never text, notes or ids)", () => {
-    for (const type of ["board.post_reported", "admin.reports_resolved", "admin.account_disabled", "admin.account_enabled", "moderation.email_sent", "board.post_blocked", "admin.language_flag_resolved"] as const) {
+    for (const type of ["board.post_reported", "admin.reports_resolved", "admin.account_disabled", "admin.account_enabled", "moderation.email_sent", "board.post_blocked", "admin.language_flag_resolved", "board.chat_sent", "board.chat_reported", "admin.chat_reports_resolved"] as const) {
       assert.equal(SECURITY_EVENT_TYPES[type], "info", type);
     }
     const rec = buildEventRecord({ type: "admin.reports_resolved", actorId: USER, details: { action: "hide_post" } }, production);
     assert.equal(rec.actor_id, USER);
     assert.deepEqual(rec.details, { action: "hide_post" });
+  });
+
+  it("chat events: the rate-limit one is a warning, details keep only the room word and the anonymous flag", () => {
+    assert.equal(SECURITY_EVENT_TYPES["board.chat_rate_limited"], "warn");
+    const rec = buildEventRecord({ type: "board.chat_sent", actorId: USER, details: { anonymous: true, category: "venting" } }, production);
+    assert.deepEqual(rec.details, { anonymous: true, category: "venting" });
   });
 
   it("board budgets belong to an account, so a refusal is logged with the actor", () => {
@@ -299,6 +305,7 @@ describe("the event types", () => {
       "auth.signin_failed",
       "auth.signin_rate_limited",
       "auth.signup_rate_limited",
+      "board.chat_rate_limited",
       "budget.shared_exhausted",
       "external.failed",
       "upload.rejected",
@@ -307,8 +314,8 @@ describe("the event types", () => {
     // The site chatbot's events are for reconstruction only (info): they carry counts and tool names.
     assert.equal(SECURITY_EVENT_TYPES["chat.message"], "info");
     assert.equal(SECURITY_EVENT_TYPES["chat.cleared"], "info");
-    // 9 warn types (the list above) + 1 error type are not info.
-    assert.equal(bySeverity("info").length, Object.keys(SECURITY_EVENT_TYPES).length - 10);
+    // 10 warn types (the list above) + 1 error type are not info.
+    assert.equal(bySeverity("info").length, Object.keys(SECURITY_EVENT_TYPES).length - 11);
   });
 });
 

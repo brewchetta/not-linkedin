@@ -182,6 +182,19 @@ const withQuery = (path: string, params: URLSearchParams, hash = "") => {
 
 export const BOARD_HOME = "/happy-hour";
 
+// A short extra note shown above the "start a thread" form of some categories (migration 0038).
+// Only Venting has one: it points people at the existing alias checkbox, and is honest that an
+// alias hides you from other MEMBERS, not from admins looking at a reported post (the same
+// promise the form itself makes). Looked up with Object.hasOwn so a made-up slug such as
+// "constructor" can never find an inherited property.
+const CATEGORY_HINTS: Record<string, string> = {
+  venting:
+    "Venting is for letting off steam about work. Tick the alias box if you'd rather not use your name: other members won't see who you are, but site admins can if a post is reported. Honest frustration is welcome; slurs, threats and abuse are blocked.",
+};
+export function categoryHint(slug: string): string | null {
+  return Object.hasOwn(CATEGORY_HINTS, slug) ? CATEGORY_HINTS[slug] : null;
+}
+
 // A category's thread list. Page 1 has no `page` in its address (a clean URL; same convention as /search).
 export function categoryHref(slug: string, opts: { page?: number; error?: BoardErrorCode; notice?: BoardNotice } = {}): string {
   const params = new URLSearchParams();
