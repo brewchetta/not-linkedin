@@ -32,6 +32,11 @@ Check in this app:
   authenticated), return aggregates only for companies with 3+ reviews and nothing that points at a reviewer; the loader
   must never call `getCompanyStockSnapshot` (it scrapes) and must fail closed (no board) rather than fall back to a
   user client.
+- AI review summary (migration 0039, `src/lib/review-synthesis*.ts`, `src/app/_components/ReviewSynthesis.tsx`): review text
+  reaches Anthropic through a service-role-only, identity-free function (no reviewer id/job/date/employment flag, nothing
+  below 10 reviews, random order); the model's output is untrusted (strict `parseSynthesis`, 3-review support floor,
+  no links/markup, `containsDistinctiveQuote` anonymity check); the cache table and claim function are service-role only;
+  Claude calls are budgeted (`review-synthesis-calls`) and fail closed; failures log only a reason word (A09).
 - News comments (migration 0022, `src/app/news-comment-actions.ts`, `src/app/_components/NewsComments.tsx`): the six
   `news_*` tables have RLS on and no user grants; the `security definer` RPCs re-check `auth.uid()`, account type
   (companies may not use an alias), bans (NL001) and visibility (hidden comments / archived stories);

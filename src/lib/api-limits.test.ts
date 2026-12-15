@@ -170,6 +170,7 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
       ["embedding-requests", 300, 3600],
       ["resume-import-calls", 60, 3600],
       ["wikipedia-requests", 700, 3600],
+      ["review-synthesis-calls", 20, 3600],
     ]);
   });
 
@@ -222,6 +223,12 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
     assert.equal(SHARED_BUDGETS.wikipediaRequests.windowSeconds, 3600);
     // One company's fetch is charged WIKI_MAX_REQUESTS at once, so it must fit in the budget many times.
     assert.ok(SHARED_BUDGETS.wikipediaRequests.limit >= WIKI_MAX_REQUESTS * 50);
+  });
+
+  it("the review-summary cap is 20 Claude calls an hour with its own counter", () => {
+    assert.equal(SHARED_BUDGETS.reviewSynthesisCalls.key, "review-synthesis-calls");
+    assert.equal(SHARED_BUDGETS.reviewSynthesisCalls.limit, 20);
+    assert.equal(SHARED_BUDGETS.reviewSynthesisCalls.windowSeconds, 3600);
   });
 
   it("the Wikipedia per-minute budget stays under Wikimedia's 10 (no contact) and 200 (with contact) a minute", () => {

@@ -80,6 +80,12 @@ one breaks a promise made to users:
   path is `get_scoreboard_inputs()`, executable by the SERVICE ROLE ONLY: try to call it as anon and as signed-in
   person/company (it must be refused), and check the page and any response never expose a reviewer, a review text or a
   company with fewer than 3 reviews. The page must never trigger a CNBC scrape (it only reads stored data).
+- AI review summary (migration 0039, `company_review_syntheses`, `get_review_synthesis_state/_inputs`, `claim_review_synthesis`):
+  everything is SERVICE ROLE ONLY (try the table and each function as anon, person and company: all must be refused),
+  `get_review_synthesis_inputs` must return nothing below 10 reviews and never a reviewer id, job, date or employment
+  flag. The company profile shows the summary only at 10+ reviews; check the page never shows a long verbatim stretch of
+  one review, no links/emails in the summary, and that reloading does not trigger new Claude calls (cached; hourly budget
+  `review-synthesis-calls`).
 - News comments (`news_*` tables, migration 0022; NOT shown on the site at the moment, but the database functions are still callable through the API, so test them there): comments under an alias must never reveal the author
   (`news_comments.author_id`, `news_comment_aliases`, likers and reporters have no user grants; only the RPCs
   `create_news_comment`, `get_news_comments`, `delete_my_news_comment`, `set_my_comment_like`,
