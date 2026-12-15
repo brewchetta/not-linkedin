@@ -56,6 +56,10 @@ export const SECURITY_EVENT_TYPES = {
   "resume.import_applied": "info",
   // Education entries added or removed by hand (see "Education" in CLAUDE.md). The actor only: NEVER the
   // school, degree or years.
+  // "Brand identity starter kit" (see that section of CLAUDE.md): a kit was generated, or Claude's draft was
+  // refused by our own output check. The actor only: NEVER the brief the person typed or any generated text.
+  "creative.generated": "info",
+  "creative.blocked": "info",
   "education.added": "info",
   "education.deleted": "info",
   // Company benefits and perks (see "Company perks" in CLAUDE.md). The actor only: NEVER which perk or its detail text.
@@ -296,7 +300,7 @@ export function formatLogLine(record: SecurityEventRecord): string {
 // private parts. Keys look like "fec-requests" (shared), "unsplash:<user id>" (per account) or
 // "signin:ip:<ip address>" (sign-in limits). We keep only the first part ("family"), so the
 // log never copies an IP address or email fingerprint out of a key.
-const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "resume-import", "board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change"]);
+const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "resume-import", "board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate"]);
 
 // Budget families whose refusals src/app/actions.ts logs ITSELF (as `auth.*_rate_limited`
 // events, with proper fingerprints), so the generic logging in src/lib/api-budget.ts skips

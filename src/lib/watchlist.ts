@@ -120,6 +120,33 @@ export function describeLatestJob(latest: string | null, openJobs: number, now: 
   return `${jobs}, newest posted ${days} days ago`;
 }
 
+// One open job of a watched company, as the watchlist page shows it (a link to /jobs/<id>).
+export type WatchJob = { id: string; company_id: string; title: string; created_at: string };
+
+// At most this many job links are shown under each watched company (the newest ones); the rest are
+// reached through the company's profile.
+export const MAX_JOBS_SHOWN = 5;
+
+// Groups job listings by company and sorts each group newest first, then keeps only the first MAX_JOBS_SHOWN, so the page can print every
+// company's open jobs in the order people care about. Pure (no database), so it is unit tested.
+// Why a Map: company ids come from the database, and a plain object keyed by them is the kind of thing
+// that breaks on a key like "__proto__". Jobs posted at exactly the same moment keep their input order
+// (Array.prototype.sort is stable), so the result never shuffles between page loads.
+export function groupJobsByCompany(jobs: WatchJob[]): Map<string, WatchJob[]> {
+  const byCompany = new Map<string, WatchJob[]>();
+  for (const job of jobs) {
+    const list = byCompany.get(job.company_id);
+    if (list) list.push(job);
+    else byCompany.set(job.company_id, [job]);
+  }
+  for (const list of byCompany.values()) {
+    list.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    // Cut AFTER sorting, so what is kept is the newest five.
+    list.length = Math.min(list.length, MAX_JOBS_SHOWN);
+  }
+  return byCompany;
+}
+
 export const WATCHLIST_PATH = "/watchlist";
 
 // Where the actions send the person afterwards, with a fixed code in the query string. `back` is only ever

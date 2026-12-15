@@ -13,9 +13,11 @@ import {
   MAX_WATCHED,
   WATCHLIST_PATH,
   describeLatestJob,
+  groupJobsByCompany,
   splitTopTen,
   watchlistErrorMessage,
   watchlistNoticeMessage,
+  type WatchJob,
   type WatchRow,
 } from "@/lib/watchlist";
 
@@ -32,10 +34,25 @@ export default async function WatchlistPage({ searchParams }: PageProps<"/watchl
   const { data } = await supabase.rpc("get_my_watchlist");
   const rows = (data ?? []) as WatchRow[];
   const { top, rest } = splitTopTen(rows);
+
+  // The open jobs of every watched company, in ONE query (not one per company). Any signed-in user may
+  // read `job_listings` (RLS policy "read job_listings"), so this needs no admin client and reveals
+  // nothing about who watches whom. Newest first is applied again per company in `groupJobsByCompany`.
+  const companyIds = rows.map((r) => r.company_id);
+  const { data: jobData } = companyIds.length
+    ? await supabase
+        .from("job_listings")
+        .select("id, company_id, title, created_at")
+        .in("company_id", companyIds)
+        .order("created_at", { ascending: false })
+    : { data: [] };
+  const jobsByCompany = groupJobsByCompany((jobData ?? []) as WatchJob[]);
   // One clock reading for the whole page, so every "N days ago" agrees.
   const now = new Date();
 
-  const renderEntry = (w: WatchRow) => (
+  const renderEntry = (w: WatchRow) => {
+    const jobs = jobsByCompany.get(w.company_id) ?? [];
+    return (
     <li key={w.entry_id} className="list-none panel p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -58,6 +75,28 @@ export default async function WatchlistPage({ searchParams }: PageProps<"/watchl
           </button>
         </form>
       </div>
+      {/* Links to each open job, most recently posted first. */}
+      {jobs.length > 0 && (
+        <ul className="mt-4 space-y-1 p-0" aria-label={`Open jobs at ${w.company_name}`}>
+          {jobs.map((j) => (
+            <li key={j.id} className="list-none">
+              <Link href={`/jobs/${j.id}`} className="font-bold">
+                {j.title}
+              </Link>
+              {/* ml-3 = a clear gap; a plain text space was too narrow next to the mono label. */}
+              <span className="label-mono ml-3 text-muted">
+                {new Date(j.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}
+              </span>
+            </li>
+          ))}
+          {/* The list is cut at MAX_JOBS_SHOWN; say how many are left and where to find them. */}
+          {w.open_jobs > jobs.length && (
+            <li className="list-none label-mono text-muted">
+              <Link href={`/p/${w.handle}#open-heading`}>+ {w.open_jobs - jobs.length} more on their profile</Link>
+            </li>
+          )}
+        </ul>
+      )}
       {/* The private note. A plain form (works without JavaScript); saving an empty box removes the note. */}
       <form action={saveWatchNote} className="mt-4">
         <input type="hidden" name="company_id" value={w.company_id} />
@@ -79,7 +118,8 @@ export default async function WatchlistPage({ searchParams }: PageProps<"/watchl
         </button>
       </form>
     </li>
-  );
+    );
+  };
 
   return (
     <>
