@@ -9,6 +9,7 @@ import {
   googleFontsUrl,
   kitFromDraft,
   pairingById,
+  specimenUrl,
   toCssVariables,
   toJson,
 } from "./kit-export.ts";
@@ -165,6 +166,20 @@ describe("googleFontsUrl", () => {
     for (const pairing of FONT_PAIRINGS) {
       const url = googleFontsUrl(pairing);
       assert.match(url, /^https:\/\/fonts\.googleapis\.com\/css2\?family=[A-Za-z0-9+]+&family=[A-Za-z0-9+]+:wght@400;700&display=swap$/, pairing.id);
+    }
+  });
+});
+
+describe("specimenUrl", () => {
+  it("builds the Google Fonts page, turning spaces into +", () => {
+    assert.equal(specimenUrl("Anton"), "https://fonts.google.com/specimen/Anton");
+    assert.equal(specimenUrl("Source Sans 3"), "https://fonts.google.com/specimen/Source+Sans+3");
+  });
+  it("every font in every pairing gets a plain https link on one host", () => {
+    for (const p of FONT_PAIRINGS) {
+      for (const name of [p.heading, p.body]) {
+        assert.match(specimenUrl(name), /^https:\/\/fonts\.google\.com\/specimen\/[A-Za-z0-9+]+$/, name);
+      }
     }
   });
 });

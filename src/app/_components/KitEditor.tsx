@@ -9,14 +9,14 @@
 // WHERE THE RULES ARE: every check lives in `src/lib/kit-export.ts` / `creative-brief.ts` (pure, tested). This file
 // only holds the draft text, asks `kitFromDraft` whether it is a valid kit, and shows the answer. If it is not
 // valid, the exports are hidden and one plain sentence says what to fix; the person can never copy a broken kit.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   FONT_PAIRINGS,
   checkSwatches,
   kitTextContrast,
   type BrandKit,
 } from "@/lib/creative-brief";
-import { draftFromKit, editErrorMessage, kitFromDraft, pairingById, toCssVariables, toJson, type KitDraft } from "@/lib/kit-export";
+import { draftFromKit, editErrorMessage, googleFontsUrl, kitFromDraft, specimenUrl, toCssVariables, toJson, type KitDraft } from "@/lib/kit-export";
 
 // `<input type="color">` only accepts a full #rrggbb value, so a half-typed hex falls back to black for the picker.
 const FULL_HEX = /^#[0-9a-fA-F]{6}$/;
@@ -24,6 +24,7 @@ const FULL_HEX = /^#[0-9a-fA-F]{6}$/;
 export default function KitEditor({ kit }: { kit: BrandKit }) {
   const [draft, setDraft] = useState<KitDraft>(() => draftFromKit(kit));
   const checked = kitFromDraft(draft);
+  const failedFonts = useGoogleFonts();
 
   const setColor = (index: number, patch: Partial<KitDraft["palette"][number]>) =>
     setDraft((d) => ({ ...d, palette: d.palette.map((c, i) => (i === index ? { ...c, ...patch } : c)) }));
@@ -104,17 +105,45 @@ export default function KitEditor({ kit }: { kit: BrandKit }) {
 
       <div>
         <h3 className="m-0">Fonts</h3>
-        <label className="mt-2 grid max-w-md gap-1">
-          <span className="label-mono">Pairing</span>
-          <select value={draft.fontId} onChange={(e) => setDraft({ ...draft, fontId: e.target.value })}>
-            {FONT_PAIRINGS.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.heading} + {p.body}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="label-mono m-0 mt-2 text-muted">{pairingById(draft.fontId)?.feel}</p>
+        <p className="label-mono mt-2 text-muted">Pick a pairing. If a sample doesn&apos;t load, use the font links under it.</p>
+        <ul className="m-0 mt-3 grid list-none gap-3 p-0 sm:grid-cols-2">
+          {FONT_PAIRINGS.map((p) => {
+            const selected = draft.fontId === p.id;
+            return (
+              <li key={p.id} className={`panel grid gap-2 p-4 ${selected ? "shadow-[6px_6px_0_var(--color-signal)]" : ""}`}>
+                <button
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setDraft({ ...draft, fontId: p.id })}
+                  className="m-0 ml-0 grid w-full gap-1 border-0 bg-transparent p-0 text-left text-base normal-case tracking-normal text-bone"
+                >
+                  {/* The sample uses the kit's own name and tagline (what you typed), in this pairing's fonts. */}
+                  <span className="text-3xl leading-tight" style={{ fontFamily: `"${p.heading}", sans-serif` }}>
+                    {draft.name || "Your name"}
+                  </span>
+                  <span style={{ fontFamily: `"${p.body}", sans-serif` }}>{draft.tagline || "Your tagline"}</span>
+                  <span className="label-mono">
+                    {p.heading} + {p.body} · {selected ? "Selected" : "Select"}
+                  </span>
+                  {(failedFonts.has(p.heading) || failedFonts.has(p.body)) && (
+                    <span className="label-mono">This sample didn&apos;t load: use the font links below.</span>
+                  )}
+                </button>
+                <p className="label-mono m-0 text-muted">{p.feel}</p>
+                <p className="label-mono m-0">
+                  <a href={specimenUrl(p.heading)} target="_blank" rel="noopener noreferrer">
+                    {p.heading}
+                  </a>{" "}
+                  ·{" "}
+                  <a href={specimenUrl(p.body)} target="_blank" rel="noopener noreferrer">
+                    {p.body}
+                  </a>{" "}
+                  (Google Fonts)
+                </p>
+              </li>
+            );
+          })}
+        </ul>
       </div>
 
       {checked.ok ? (
@@ -126,6 +155,42 @@ export default function KitEditor({ kit }: { kit: BrandKit }) {
       )}
     </section>
   );
+}
+
+// Adds one Google Fonts stylesheet per pairing to <head> (once), then asks the browser whether each font really
+// loaded. Returns the names of fonts that did NOT, so the card can say so instead of silently showing a fallback.
+// WHY an effect and not a <link> in the JSX: this is a plain, explicit "add it to the page" that works the same
+// wherever the component is rendered, and it lets us check the result. The font names come from OUR fixed list.
+function useGoogleFonts(): Set<string> {
+  const [failed, setFailed] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    let cancelled = false;
+    for (const p of FONT_PAIRINGS) {
+      const id = `kit-font-${p.id}`;
+      if (document.getElementById(id)) continue;
+      const link = document.createElement("link");
+      link.id = id;
+      link.rel = "stylesheet";
+      link.href = googleFontsUrl(p);
+      document.head.appendChild(link);
+    }
+    const names: string[] = FONT_PAIRINGS.flatMap((p) => [p.heading, p.body]);
+    Promise.all(
+      names.map((name) =>
+        // `load` resolves with the faces it found: an empty list means no such font was available.
+        document.fonts
+          .load(`16px "${name}"`)
+          .then((faces): string | null => (faces.length > 0 ? null : name))
+          .catch(() => name),
+      ),
+    ).then((results) => {
+      if (!cancelled) setFailed(new Set(results.filter((n): n is string => n !== null)));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return failed;
 }
 
 // The two exports: copy buttons, download buttons and the text itself in a read-only box (so the person can still

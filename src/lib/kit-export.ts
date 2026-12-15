@@ -103,6 +103,12 @@ export function googleFontsUrl(fonts: Pick<FontPairing, "heading" | "body">): st
   return `https://fonts.googleapis.com/css2?family=${family(fonts.heading)}&family=${family(fonts.body)}:wght@400;700&display=swap`;
 }
 
+// The font's page on Google Fonts, for a person to look at if the live sample doesn't load. The name comes from
+// OUR list, so it is only letters, digits and spaces; spaces become `+` as Google expects.
+export function specimenUrl(fontName: string): string {
+  return `https://fonts.google.com/specimen/${fontName.replace(/ /g, "+")}`;
+}
+
 // Text that goes inside a CSS comment must not be able to close it. "*/" becomes "* /" (the meaning is unchanged
 // for a human reader, and the comment can't end early).
 function commentSafe(text: string): string {
