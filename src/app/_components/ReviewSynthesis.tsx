@@ -1,4 +1,4 @@
-// "What reviewers say": the AI-written summary of a company's reviews (pros, cons and an overview),
+// "What reviewers say": the AI-written summary of a company's reviews (pros and cons),
 // shown inside the Reviews section of the company profile (CompanyReviews.tsx).
 //
 // An async Server Component, drawn inside <Suspense> by CompanyReviews: when a new summary has to be
@@ -50,8 +50,6 @@ export default async function ReviewSynthesis({ companyId, companyName }: { comp
       <p className="label-mono mb-0 mt-2 text-muted">
         {synthesisLabel(reviewCount)} · written {monthYear.format(new Date(generatedAt))}
       </p>
-
-      <p className="mb-0 mt-4 max-w-3xl text-lg leading-snug">{report.overview}</p>
 
       <div className="mt-6 grid gap-6 md:grid-cols-2">
         <ThemeList title="Pros" symbol="+" themes={report.pros} empty="No pro was raised by enough reviewers." />

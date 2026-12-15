@@ -18,7 +18,6 @@ import {
   MIN_REGEN_INTERVAL_HOURS,
   MIN_REVIEWS_FOR_SYNTHESIS,
   MIN_THEME_SUPPORT,
-  OVERVIEW_MAX,
   REGEN_GROWTH_FRACTION,
   REVIEW_TEXT_MAX,
   SUPPORT_RULE,
@@ -51,7 +50,6 @@ describe("policy numbers (pinned with literals)", () => {
     assert.equal(CLAIM_COOLDOWN_SECONDS, 600);
     assert.equal(MIN_THEME_SUPPORT, 3);
     assert.equal(MAX_THEMES_PER_SIDE, 5);
-    assert.equal(OVERVIEW_MAX, 600);
     assert.equal(THEME_MAX, 80);
     assert.equal(DETAIL_MAX, 240);
     assert.equal(HEADLINE_MAX, 120);
@@ -320,7 +318,6 @@ describe("the prompt", () => {
 describe("parseSynthesis", () => {
   const theme = (name: string, support = 4, detail = "Detail text.") => ({ theme: name, detail, support });
   const good = (over: Record<string, unknown> = {}) => ({
-    overview: "Reviewers mostly like it.",
     pros: [theme("Friendly colleagues", 6)],
     cons: [theme("Long hours", 5)],
     ...over,
@@ -330,7 +327,6 @@ describe("parseSynthesis", () => {
     const r = parseSynthesis(good(), 12);
     assert.ok(r.ok);
     assert.deepEqual(r.report, {
-      overview: "Reviewers mostly like it.",
       pros: [{ theme: "Friendly colleagues", detail: "Detail text.", support: 6 }],
       cons: [{ theme: "Long hours", detail: "Detail text.", support: 5 }],
     });
@@ -404,7 +400,7 @@ describe("parseSynthesis", () => {
   });
 
   it("a missing list is fine (empty), a list that is not an array is refused", () => {
-    const noCons = parseSynthesis({ overview: "ok", pros: [theme("A", 4)] }, 12);
+    const noCons = parseSynthesis({ pros: [theme("A", 4)] }, 12);
     assert.ok(noCons.ok);
     assert.deepEqual(noCons.report.cons, []);
     assert.deepEqual(parseSynthesis(good({ pros: "lots" }), 12), { ok: false, reason: "bad_list" });
@@ -414,17 +410,6 @@ describe("parseSynthesis", () => {
   it("refuses an answer with no themes at all", () => {
     assert.deepEqual(parseSynthesis(good({ pros: [], cons: [] }), 12), { ok: false, reason: "no_themes" });
     assert.deepEqual(parseSynthesis(good({ pros: [theme("A", 2)], cons: [] }), 12), { ok: false, reason: "no_themes" });
-  });
-
-  it("overview: missing or blank is refused; 600 characters kept, 601 cut to 600 with an ellipsis", () => {
-    for (const bad of [undefined, "", "  \n ", 5]) {
-      assert.deepEqual(parseSynthesis(good({ overview: bad }), 12), { ok: false, reason: "overview" });
-    }
-    const exact = parseSynthesis(good({ overview: "o".repeat(600) }), 12);
-    const over = parseSynthesis(good({ overview: "o".repeat(601) }), 12);
-    assert.ok(exact.ok && over.ok);
-    assert.equal(exact.report.overview, "o".repeat(600));
-    assert.equal(over.report.overview, "o".repeat(599) + "…");
   });
 
   it("theme 80 / detail 240 characters stay whole, one more is cut", () => {
@@ -437,9 +422,8 @@ describe("parseSynthesis", () => {
     assert.equal(cut.report.pros[0].detail, "d".repeat(239) + "…");
   });
 
-  it("links, email addresses and markup: refuse the overview, drop a theme", () => {
+  it("links, email addresses and markup: drop the theme", () => {
     for (const bad of ["see https://evil.example", "go to http://x.y", "visit www.evil.com", "mail a@b.co now", "<b>bold</b>", "x > y"]) {
-      assert.deepEqual(parseSynthesis(good({ overview: bad }), 12), { ok: false, reason: "unsafe_text" }, bad);
       const inTheme = parseSynthesis(good({ pros: [theme(bad, 4), theme("Clean", 4)] }), 12);
       assert.ok(inTheme.ok);
       assert.deepEqual(
@@ -452,26 +436,26 @@ describe("parseSynthesis", () => {
       assert.equal(inDetail.report.pros.length, 1, bad);
     }
     // An @ with spaces around it is ordinary text ("meet @ 5pm").
-    assert.ok(parseSynthesis(good({ overview: "People meet @ five" }), 12).ok);
+    assert.ok(parseSynthesis(good({ pros: [{ theme: "Social", detail: "People meet @ five", support: 4 }] }), 12).ok);
   });
 
   it("control characters are removed from the text", () => {
-    const r = parseSynthesis(good({ overview: "A\u0000B‮C" }), 12);
+    const r = parseSynthesis(good({ pros: [{ theme: "A\u0000B", detail: "C‮D", support: 4 }] }), 12);
     assert.ok(r.ok);
-    assert.equal(r.report.overview, "ABC");
+    assert.equal(r.report.pros[0].theme, "AB");
+    assert.equal(r.report.pros[0].detail, "CD");
   });
 });
 
 describe("readStoredReport", () => {
   it("returns a valid stored report and null for damaged data", () => {
     const stored = {
-      overview: "Fine.",
       pros: [{ theme: "A", detail: "a", support: 5 }],
       cons: [],
     };
     assert.deepEqual(readStoredReport(stored, 12), stored);
     assert.equal(readStoredReport(null, 12), null);
-    assert.equal(readStoredReport({ overview: "x", pros: [], cons: [] }, 12), null);
+    assert.equal(readStoredReport({ pros: [], cons: [] }, 12), null);
     // The support ceiling is the stored review count: 5 > 4 reviews is not possible.
     assert.equal(readStoredReport(stored, 4), null);
   });
@@ -495,9 +479,8 @@ describe("containsDistinctiveQuote", () => {
     rev({ cons: "The management team does not listen to feedback at all" }),
     rev({ cons: "Honestly the management team does not listen to feedback ever" }),
   ];
-  const report = (overview: string, detail = "ok"): SynthesisReport => ({
-    overview,
-    pros: [{ theme: "T", detail, support: 3 }],
+  const report = (text: string): SynthesisReport => ({
+    pros: [{ theme: "T", detail: text, support: 3 }],
     cons: [],
   });
 
@@ -518,9 +501,8 @@ describe("containsDistinctiveQuote", () => {
     assert.equal(containsDistinctiveQuote(report("FREE snacks, in the kitchen: ARE great every time"), reviews), true);
   });
 
-  it("checks theme and detail text too, not just the overview", () => {
+  it("checks theme and detail text too, not just the first field", () => {
     const r: SynthesisReport = {
-      overview: "Fine overall",
       pros: [{ theme: "Perks", detail: "the free snacks in the kitchen are great", support: 3 }],
       cons: [{ theme: "the free snacks in the kitchen are great", detail: "x", support: 3 }],
     };
@@ -566,8 +548,8 @@ describe("migration 0039 drift", () => {
 
   it("the report size cap is the one the code assumes (the biggest possible report is far smaller)", () => {
     assert.ok(sql.includes("char_length(report::text) <= 8000"));
-    // 600 + 2 sides * 5 themes * (80 + 240 + ~30 of JSON) is about 4,100: well under the cap.
-    const biggest = OVERVIEW_MAX + 2 * MAX_THEMES_PER_SIDE * (THEME_MAX + DETAIL_MAX + 40);
+    // 2 sides * 5 themes * (80 + 240 + ~30 of JSON) is about 3,600: well under the cap.
+    const biggest = 2 * MAX_THEMES_PER_SIDE * (THEME_MAX + DETAIL_MAX + 40);
     assert.ok(biggest < 8000);
   });
 

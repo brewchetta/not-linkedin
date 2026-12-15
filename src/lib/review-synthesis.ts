@@ -3,8 +3,7 @@
 //
 // WHAT THE FEATURE DOES
 //   Once a company has 10 or more reviews, Claude (Haiku) reads them and writes a short report with
-//   three parts: an OVERVIEW ("what to know": one short paragraph on the overall picture, including
-//   where reviewers disagree), the main PROS and the main CONS. The report is cached in the database
+//   two parts: the main PROS and the main CONS (the owner's decision: no third "overall" section). The report is cached in the database
 //   (company_review_syntheses, migration 0039) and only regenerated when something real changed.
 //   The part that talks to Claude and the database is src/lib/review-synthesis-run.ts.
 //
@@ -53,7 +52,6 @@ export const CLAIM_COOLDOWN_SECONDS = 600;
 export const MIN_THEME_SUPPORT = 3;
 export const MAX_THEMES_PER_SIDE = 5;
 // Text limits (the database caps the whole report at 8000 characters as well).
-export const OVERVIEW_MAX = 600;
 export const THEME_MAX = 80;
 export const DETAIL_MAX = 240;
 // How much of each review's text the model sees.
@@ -199,8 +197,8 @@ export const ANONYMITY_RULE =
   "The reviews are anonymous and must stay that way. PARAPHRASE: never quote a review or reuse its distinctive wording. Describe themes in general terms. Never mention names of people, teams, products, projects, offices, cities, dates, job titles or any detail that could point at one reviewer.";
 export const SUPPORT_RULE = `Only include a pro or a con if at least ${MIN_THEME_SUPPORT} different reviews support it, and set "support" to your best count of the reviews that mention it (a whole number). Leave out anything raised by fewer reviews, even if it is striking. It is fine for pros or cons to have fewer than ${MAX_THEMES_PER_SIDE} items, or none.`;
 export const HONESTY_RULE =
-  'Report what reviewers say, not facts about the company: write "reviewers say" or "several reviewers mention", not "the company does". Do not invent anything, and do not give advice. The overview is two to four short sentences on the overall picture and on where reviewers disagree.';
-export const OUTPUT_RULE = `Reply by calling the ${SYNTHESIS_TOOL_NAME} tool exactly once. Limits: overview ${OVERVIEW_MAX} characters, theme ${THEME_MAX}, detail ${DETAIL_MAX}, at most ${MAX_THEMES_PER_SIDE} pros and ${MAX_THEMES_PER_SIDE} cons. Plain text only: no links, email addresses, markup or lists.`;
+  'Report what reviewers say, not facts about the company: write "reviewers say" or "several reviewers mention", not "the company does". Do not invent anything, and do not give advice.';
+export const OUTPUT_RULE = `Reply by calling the ${SYNTHESIS_TOOL_NAME} tool exactly once. Limits: theme ${THEME_MAX}, detail ${DETAIL_MAX}, at most ${MAX_THEMES_PER_SIDE} pros and ${MAX_THEMES_PER_SIDE} cons. Plain text only: no links, email addresses, markup or lists.`;
 
 export function buildSynthesisSystemPrompt(): string {
   // No user-written text goes in here (the company name and reviews are in the DATA block of the
@@ -220,15 +218,14 @@ const THEME_ITEM_SCHEMA = {
 
 export const SYNTHESIS_TOOL: ChatTool = {
   name: SYNTHESIS_TOOL_NAME,
-  description: "Submit the overview, pros and cons you wrote from the reviews.",
+  description: "Submit the pros and cons you wrote from the reviews.",
   input_schema: {
     type: "object",
     properties: {
-      overview: { type: "string", description: `Overall picture, at most ${OVERVIEW_MAX} characters.` },
       pros: { type: "array", items: THEME_ITEM_SCHEMA },
       cons: { type: "array", items: THEME_ITEM_SCHEMA },
     },
-    required: ["overview", "pros", "cons"],
+    required: ["pros", "cons"],
   },
 };
 
@@ -272,10 +269,10 @@ export function buildSynthesisRequest(model: string, companyName: string, review
 // ---------- Checking the model's answer ----------
 
 export type Theme = { theme: string; detail: string; support: number };
-export type SynthesisReport = { overview: string; pros: Theme[]; cons: Theme[] };
+export type SynthesisReport = { pros: Theme[]; cons: Theme[] };
 
 // Why an answer was refused (fixed words, safe to log).
-export type SynthesisFailure = "not_object" | "overview" | "unsafe_text" | "bad_list" | "no_themes";
+export type SynthesisFailure = "not_object" | "bad_list" | "no_themes";
 
 // Text that must never be shown: links, email addresses, angle brackets (markup).
 const UNSAFE_TEXT = /https?:\/\/|www\.|\S@\S|[<>]/i;
@@ -308,24 +305,21 @@ function parseThemes(list: unknown, reviewsUsed: number): { themes: Theme[]; dro
 }
 
 // Strictly validates the tool input. `reviewsUsed` is how many reviews the model was shown (a theme
-// cannot be backed by more reviews than that). Bad individual themes are DROPPED; a bad overview, a
-// non-list, unsafe text in the overview or no themes at all refuse the whole answer.
+// cannot be backed by more reviews than that). Bad individual themes are DROPPED; a non-list or no
+// themes at all refuse the whole answer.
 export function parseSynthesis(
   input: unknown,
   reviewsUsed: number,
 ): { ok: true; report: SynthesisReport; dropped: number } | { ok: false; reason: SynthesisFailure } {
   if (typeof input !== "object" || input === null || Array.isArray(input)) return { ok: false, reason: "not_object" };
   const raw = input as Record<string, unknown>;
-  const overview = truncateText(cleanLine(raw.overview), OVERVIEW_MAX);
-  if (!overview) return { ok: false, reason: "overview" };
-  if (UNSAFE_TEXT.test(overview)) return { ok: false, reason: "unsafe_text" };
   const pros = parseThemes(raw.pros, reviewsUsed);
   const cons = parseThemes(raw.cons, reviewsUsed);
   if (!pros || !cons) return { ok: false, reason: "bad_list" };
   if (pros.themes.length + cons.themes.length === 0) return { ok: false, reason: "no_themes" };
   return {
     ok: true,
-    report: { overview, pros: pros.themes, cons: cons.themes },
+    report: { pros: pros.themes, cons: cons.themes },
     dropped: pros.dropped + cons.dropped,
   };
 }
@@ -366,7 +360,7 @@ export function containsDistinctiveQuote(report: SynthesisReport, reviews: Promp
     for (const field of [r.headline, r.pros, r.cons]) for (const g of ngrams(field, n)) inThisReview.add(g);
     for (const g of inThisReview) reviewsWith.set(g, (reviewsWith.get(g) ?? 0) + 1);
   }
-  const reportTexts = [report.overview, ...[...report.pros, ...report.cons].flatMap((t) => [t.theme, t.detail])];
+  const reportTexts = [...[...report.pros, ...report.cons].flatMap((t) => [t.theme, t.detail])];
   for (const text of reportTexts) {
     for (const g of ngrams(text, n)) if (reviewsWith.get(g) === 1) return true;
   }

@@ -37,7 +37,7 @@ create table company_review_syntheses (
   -- 'error'    = the LAST attempt failed (`error` says why; an older `report` is kept and still shown).
   status text not null default 'pending' check (status in ('pending', 'ready', 'error')),
 
-  -- The validated report: {"overview": "...", "pros": [{"theme","detail","support"}], "cons": [...]}.
+  -- The validated report: {"pros": [{"theme","detail","support"}], "cons": [...]}.
   -- Our code validates the model's output before saving (src/lib/review-synthesis.ts); the size cap
   -- here is a second fence so a bug can't fill the table.
   report jsonb,
