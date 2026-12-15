@@ -18,6 +18,8 @@ import {
   type CategoryRow,
   type ThreadRow,
 } from "@/lib/board";
+import { CHAT_HISTORY_LIMIT, isChatRoom, parseChatMessage, type ChatMessage } from "@/lib/board-chat";
+import BoardChat from "../../_components/BoardChat";
 import { clampPage, pageRange, parsePage, totalPages } from "@/lib/pagination";
 import { boardTime, firstParam, getViewer } from "../shared";
 
@@ -27,7 +29,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
   const slug = parseCategorySlug(rawSlug);
   if (!slug) notFound();
 
-  const { supabase } = await getViewer();
+  const { supabase, isCompany, name } = await getViewer();
   const { data: categoryData } = await supabase.rpc("get_board_categories");
   const category = ((categoryData ?? []) as CategoryRow[]).find((c) => c.slug === slug);
   if (!category) notFound();
@@ -50,6 +52,14 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
   }
   const total = Number(threads[0]?.total_count ?? 0);
   const pages = totalPages(total, THREADS_PER_PAGE);
+
+  // Venting, Coworking and Collabs also have a live chat room (migration 0039). Its recent history is
+  // loaded here, on the server, so the room is readable before the browser starts listening.
+  let chat: ChatMessage[] | null = null;
+  if (isChatRoom(slug)) {
+    const { data: rows } = await supabase.rpc("get_board_chat", { p_room: slug, p_limit: CHAT_HISTORY_LIMIT });
+    chat = ((rows ?? []) as unknown[]).map((row) => parseChatMessage(row)).filter((m): m is ChatMessage => m !== null);
+  }
 
   const error = boardErrorMessage(firstParam(query.error));
   const notice = boardNoticeMessage(firstParam(query.notice));
@@ -75,6 +85,9 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
         )}
       </div>
 
+      {chat && isChatRoom(slug) && <BoardChat room={slug} initial={chat} viewerIsCompany={isCompany} viewerName={name} />}
+
+      <h2 className="text-3xl">Threads</h2>
       {threads.length === 0 ? (
         <p>No threads yet. {category.can_start && "Be the first to start one."}</p>
       ) : (

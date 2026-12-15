@@ -159,16 +159,16 @@ describe("who can touch the tables and functions", () => {
 
 // ---------- Categories ----------
 describe("categories", () => {
-  it("lists the seven categories in order, with can_start false for announcements unless staff", async () => {
+  it("lists the nine categories in order, with can_start false for announcements unless staff", async () => {
     const ana = await createPerson();
     const rows = assertOk<{ slug: string; sort_order: number; who_can_start: string; can_start: boolean }[]>(
       await ana.client.rpc("get_board_categories"),
       "list categories",
     );
     assert.deepEqual(rows.map((r) => r.slug), [
-      "announcements", "career-opportunities", "current-events", "office-hours", "volunteering", "workshops", "collabs",
+      "announcements", "career-opportunities", "current-events", "office-hours", "volunteering", "workshops", "collabs", "venting", "coworking",
     ]);
-    assert.deepEqual(rows.map((r) => r.sort_order), [1, 2, 3, 4, 5, 6, 7]);
+    assert.deepEqual(rows.map((r) => r.sort_order), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
     assert.equal(rows[0].who_can_start, "staff");
     assert.equal(rows[0].can_start, false, "an ordinary person can't start there");
     assert.ok(rows.slice(1).every((r) => r.can_start), "everywhere else they can");

@@ -9,6 +9,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { logSecurityEvent } from "@/lib/security-events";
 import { ADMIN_HOME, adminUsersHref } from "@/lib/moderation";
+import { ADMIN_CHAT_HREF } from "@/lib/board-chat";
 
 // The pages are different for every visit (they read the session), so never build them ahead of time.
 export const dynamic = "force-dynamic";
@@ -33,6 +34,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
       <nav aria-label="Admin" className="mb-8 flex flex-wrap gap-x-6 gap-y-2">
         <Link href={ADMIN_HOME}>Reports</Link>
         <Link href={adminUsersHref()}>Find an account</Link>
+        <Link href={ADMIN_CHAT_HREF}>Chat reports</Link>
       </nav>
       {children}
     </>
