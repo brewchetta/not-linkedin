@@ -505,15 +505,8 @@ body {
 }
 
 /*
-  Full-width pages. The page content normally sits in a centred column (`<main>` has
-  `max-w-6xl`, and so does the nav bar, see layout.tsx). A page that contains an element marked
-  `data-full-width` (today only the company profile) lifts that limit for itself, so the page
-  uses the whole width of the screen, still with the 1.5rem side gutters. `:has()` looks "up" from
-  the marker, which is what lets one page change the layout around it without every page needing
-  its own layout file. These rules are deliberately OUTSIDE any @layer: unlayered CSS beats
-  Tailwind's utility classes, which is what lets them override `max-w-6xl`.
+  Page width. There is deliberately NO max-width on `<main>` or the nav bar (see layout.tsx): every
+  page uses the whole width of the screen, with 1.5rem side gutters (the "full-width" look the
+  company profile pioneered). Readable text keeps its own limit (`max-w-3xl`, `max-w-prose`...) on
+  the paragraph, and forms keep theirs, so lines never get uncomfortably long.
 */
-main:has([data-full-width]),
-body:has([data-full-width]) nav[aria-label="Main"] {
-  max-width: none;
-}
