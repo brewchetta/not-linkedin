@@ -137,6 +137,9 @@ export const perAccountBudget = {
   // touches more than a handful of events an hour. Organizer open/close switches get their own, lower limit.
   signupChange: (id: string): BudgetSpec => ({ key: `signup-change:${id}`, limit: 60, windowSeconds: HOUR }),
   signupOrganizer: (id: string): BudgetSpec => ({ key: `signup-organizer:${id}`, limit: 30, windowSeconds: HOUR }),
+  // Company perks (see "Company perks" in CLAUDE.md). Nothing outside is called; this only slows a script that
+  // adds and removes perks in a loop. A company sets up its list once and edits it now and then.
+  perkChange: (id: string): BudgetSpec => ({ key: `perk-change:${id}`, limit: 30, windowSeconds: HOUR }),
   // How many times a COMPANY may change the settings that trigger outside requests (stock
   // ticker, industry) per day. Saving the profile WITHOUT changing them is free.
   companySettings: (id: string): BudgetSpec => ({ key: `company-settings:${id}`, limit: 5, windowSeconds: DAY }),
