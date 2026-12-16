@@ -161,7 +161,7 @@ function QuoteSummary({ quote }: { quote: StockQuote }) {
         {quote.exchange && <> · {quote.exchange}</>}
       </p>
       <div className="flex flex-wrap items-baseline gap-x-4">
-        <span className="font-display text-7xl leading-none">
+        <span className="font-heading text-6xl leading-none">
           {quote.last ?? "—"}
           {quote.currency && <span className="eyebrow ml-2 text-muted">{quote.currency}</span>}
         </span>

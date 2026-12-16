@@ -91,7 +91,7 @@ export default async function ThreadPage({ params, searchParams }: PageProps<"/h
       </p>
       {/* Thread titles can be up to 120 characters, so they use a smaller size than the global h1
           (5.5rem, line-height 0.9, whose capitals stick out above the line and covered the links). */}
-      <h1 className="mt-4 text-3xl leading-[1.1] sm:text-5xl">{header.title}</h1>
+      <h1 className="mt-4 text-2xl leading-[1.1] sm:text-4xl">{header.title}</h1>
 
       {header.story_id && header.story_url && (
         <div className="mb-6 max-w-3xl">

@@ -50,7 +50,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
           <div className="flex flex-wrap items-center gap-6">
             <Avatar url={account.avatar_url} name={c?.name ?? account.display_name} size="lg" />
             <div>
-              <h1 className="m-0 text-[clamp(3rem,9vw,7rem)]">{c?.name ?? account.display_name}</h1>
+              <h1 className="m-0 text-[clamp(2.25rem,6vw,4.5rem)] leading-[1.02]">{c?.name ?? account.display_name}</h1>
               <p className="eyebrow m-0 mt-3 text-emphasis">Company / @{account.handle}</p>
               {/* Watch / Stop watching (only for a signed-in account that isn't this company). */}
               <WatchButton
@@ -163,7 +163,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
         <div className="flex flex-wrap items-center gap-6">
           <Avatar url={account.avatar_url} name={account.display_name} size="lg" />
           <div>
-            <h1 className="m-0 text-[clamp(3rem,9vw,7rem)]">{account.display_name}</h1>
+            <h1 className="m-0 text-[clamp(2.25rem,6vw,4.5rem)] leading-[1.02]">{account.display_name}</h1>
             <p className="eyebrow m-0 mt-3 text-emphasis">
               @{account.handle}
               {p?.headline && <> / {p.headline}</>}

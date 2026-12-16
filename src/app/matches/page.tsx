@@ -115,7 +115,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
           the padding the layout adds around <main>; the matching px puts the text back in line. */}
       <section className="-mx-4 -mt-8 mb-12 bg-accent px-6 py-14 text-on-accent sm:-mx-12 sm:px-12">
         <p className="eyebrow mb-4">Ranked by how much of the job you already cover</p>
-        <h1 className="m-0 text-[clamp(4rem,13vw,10rem)] leading-[0.85]">
+        <h1 className="m-0 font-display text-[clamp(4rem,13vw,10rem)] leading-[0.85]">
           Job
           <br />
           matches

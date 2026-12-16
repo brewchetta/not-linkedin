@@ -31,7 +31,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
     <>
       <p className="eyebrow m-0 text-muted">Staff only</p>
-      <h1 className="mt-4 text-4xl sm:text-6xl">Admin panel</h1>
+      <h1 className="mt-4 text-3xl sm:text-5xl">Admin panel</h1>
       <nav aria-label="Admin" className="mb-8 flex flex-wrap gap-x-6 gap-y-2">
         <Link href={ADMIN_HOME}>Reports</Link>
         <Link href={adminUsersHref()}>Find an account</Link>

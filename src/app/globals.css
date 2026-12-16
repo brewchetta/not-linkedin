@@ -107,7 +107,8 @@
 
   /*
     Fonts. next/font (layout.tsx) loads every face and puts it in a variable; these tokens pick
-    the right ones per side. `font-display` = the biggest headlines, `font-heading` = section and card
+    the right ones per side. `font-display` = Rubik Dirt: only the logo, a few hero headlines and scores/numerals
+    (use sparingly), `font-heading` = every other heading, section and card
     titles, `font-sans` = reading text (the default), `font-mono` = small labels and meta lines,
     `font-marker` = hand-written scribbles (worker only).
   */
@@ -320,13 +321,18 @@ body {
   }
 
   /* ---------- Worker side ---------- */
-  /* Headlines: Rubik Dirt (photocopied, distressed). Section and card titles: Archivo Black. Both uppercase. */
+  /*
+    Rubik Dirt (the photocopied, distressed face, `font-display`) is kept SPARINGLY so it stays
+    special: it is used for the logo, for a few hero headlines that ask for it with the `font-display`
+    class (the front page "Own the work.", the "Job matches" banner), and for scores and big numerals.
+    Every other heading, including plain h1, is Archivo Black (`font-heading`), uppercase.
+  */
   [data-side="worker"] h1 {
-    font-family: var(--font-display);
+    font-family: var(--font-heading);
     font-weight: 400;
-    font-size: clamp(3rem, 8vw, 6rem);
-    line-height: 0.9;
-    letter-spacing: -0.01em;
+    font-size: clamp(2.25rem, 5.5vw, 3.75rem);
+    line-height: 1.02;
+    letter-spacing: 0;
     text-transform: uppercase;
     margin-bottom: 1rem;
   }

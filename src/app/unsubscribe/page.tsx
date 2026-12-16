@@ -17,7 +17,7 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
 
   return (
     <main className="mx-auto max-w-xl px-6 py-16">
-      <h1 className="font-display text-5xl uppercase">Unsubscribe</h1>
+      <h1 className="text-4xl uppercase">Unsubscribe</h1>
       {result && Object.hasOwn(RESULTS, result) ? (
         <p className="mt-6">{RESULTS[result]}</p>
       ) : parsed ? (

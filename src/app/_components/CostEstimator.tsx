@@ -73,7 +73,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       {/* ---- the headline number ---- */}
       <section aria-labelledby="est-total">
         <h2 id="est-total">Estimated monthly cost</h2>
-        <p className="m-0 font-display text-6xl">
+        <p className="m-0 font-heading text-5xl">
           {money(ev.total)} <span className="text-2xl">/ month</span>
         </p>
         <p className="text-muted">
@@ -265,7 +265,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
         </p>
         {price.feasible ? (
           <>
-            <p className="m-0 font-display text-5xl">{moneyPrecise(price.pricePerPayer)}</p>
+            <p className="m-0 font-heading text-4xl">{moneyPrecise(price.pricePerPayer)}</p>
             <p className="max-w-2xl">
               per paying user, per month.{" "}
               {point && <>Charge {moneyPrecise(point)} to land on a friendly price point. </>}

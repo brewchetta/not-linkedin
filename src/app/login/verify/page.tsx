@@ -25,7 +25,7 @@ export default async function LoginVerifyPage({ searchParams }: PageProps<"/logi
       {/* The same card as the login page. */}
       <div className="card p-8">
         <p className="eyebrow mb-3 text-emphasis">Step 2 of 2</p>
-        <h1 className="mb-3 mt-0 text-5xl">Enter your code</h1>
+        <h1 className="mb-3 mt-0 text-4xl">Enter your code</h1>
         {/* Deliberately NOT "we sent a code to your email": we say the same thing whether or not
             the email has an account, so this page can't be used to find out who is registered. */}
         <p className="mb-6 text-base font-semibold text-muted">
