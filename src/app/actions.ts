@@ -23,6 +23,7 @@ import { perAccountBudget } from "@/lib/api-limits";
 import { clientIp, signInBudgets, signUpBudgets } from "@/lib/login-limits";
 import { MAX_INDUSTRY_LENGTH } from "@/lib/industries";
 import { parseEducationForm } from "@/lib/education";
+import { parseListing, type ListingFormState } from "@/lib/job-listing";
 // Security logging (audit F8). Each call below records one event; see src/lib/security-log.ts
 // for what an event may contain. Always log BEFORE redirect(): redirect() works by throwing,
 // so nothing after it runs.
@@ -616,41 +617,40 @@ export async function saveCompanyProfile(formData: FormData) {
 
 // ---------- Job listings (company) ----------
 
-// Limits for a listing. They match the CHECK constraints in migration 0006, so the
-// person gets a friendly message here instead of a raw database error.
-const MAX_LISTING_TITLE = 120;
-const MAX_LISTING_DESCRIPTION = 10000;
-
-// Sends the company back to the edit page with a message about their listing.
-// (A separate URL parameter from `error`, which belongs to the photo section.)
-function listingError(message: string): never {
-  redirect(`/profile/edit?listing_error=${encodeURIComponent(message)}`);
-}
-
-export async function addJobListing(formData: FormData) {
-  // Why a Server Action: the checks below run on the server, where they can't be
-  // skipped. The database then enforces the same rules again (RLS + CHECKs) as a
-  // second lock, because anyone can call the Supabase API without using our form.
+// The form is a Client Component using `useActionState` (src/app/_components/JobPostingForm.tsx), so
+// that when a posting is refused the company's text is sent BACK and stays in the editor (a long
+// rich-text description is painful to retype). On success the action redirects, as before.
+//
+// The rules (title length, description limit, allowed formatting, https-only links) are in
+// src/lib/job-listing.ts and src/lib/rich-text.ts, shared with the editor's live hints and the tests.
+// The database then enforces the lengths again (CHECKs in migration 0006) and RLS decides who may
+// insert, because anyone can call the Supabase API without using our form.
+export async function addJobListing(_previous: ListingFormState, formData: FormData): Promise<ListingFormState> {
+  // Why a Server Action: the checks below run on the server, where they can't be skipped.
   const { supabase, user } = await requireUser();
-  const title = str(formData, "title");
-  const description = str(formData, "description");
-  if (!title || !description) listingError("A job posting needs a title and a description.");
-  if (title.length > MAX_LISTING_TITLE) listingError(`The title can be at most ${MAX_LISTING_TITLE} characters.`);
-  if (description.length > MAX_LISTING_DESCRIPTION) {
-    listingError(`The description can be at most ${MAX_LISTING_DESCRIPTION.toLocaleString("en-US")} characters.`);
-  }
+  const rawTitle = formData.get("title");
+  const rawDescription = formData.get("description");
+  // What we send back if something is wrong: exactly what was typed (as text only), so the form refills.
+  const typed = {
+    title: typeof rawTitle === "string" ? rawTitle : "",
+    description: typeof rawDescription === "string" ? rawDescription : "",
+  };
+
+  const parsed = parseListing(rawTitle, rawDescription);
+  if (!parsed.ok) return { error: parsed.error, ...typed };
 
   // company_id must be the signed-in user. RLS only allows that, and the foreign key
   // to `companies` means a person account can't create a listing at all.
+  // What is stored is the CLEANED markdown (parsed.value.description), never the raw form text.
   const { data: listing, error } = await supabase
     .from("job_listings")
-    .insert({ company_id: user.id, title, description })
+    .insert({ company_id: user.id, title: parsed.value.title, description: parsed.value.description })
     .select("id")
     .single();
   if (error) {
     // The form is only shown to companies, so a person reaching this is unusual.
     await logSecurityEvent({ type: "access.denied", actorId: user.id, subject: "job_listings.insert", details: { code: error.code ?? null } });
-    listingError("Only company accounts can post jobs.");
+    return { error: "company_only", ...typed };
   }
   await logSecurityEvent({ type: "job_listing.created", actorId: user.id, subject: listing?.id ?? null });
   revalidatePath("/profile/edit");
