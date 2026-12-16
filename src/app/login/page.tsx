@@ -27,7 +27,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       {/* Two columns on large screens (text + form on the left, the album cover on the right);
           a single column on phones. `items-start` keeps the left column at the top while the
           cover sits beside it. `gap-y` only matters when the columns stack. */}
-      <section className={`grid gap-x-12 gap-y-14 py-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:py-10 ${SHOW_ALBUM_COVER ? "items-center" : "items-start"}`}>
+      <section className={`grid gap-x-8 gap-y-14 py-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:py-10 ${SHOW_ALBUM_COVER ? "items-center" : "items-start"}`}>
         {/* ---------- Left column: headline + login form ---------- */}
         <div>
           <p className="eyebrow mb-5 text-emphasis">Vol. 1 / The worker-owned job network</p>
@@ -53,7 +53,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <p aria-hidden="true" className="scribble tilt-sm mb-10">no feed. we mean it.</p>
 
           {/* The login card: torn paper on the worker side, glass on the corporate side (`.card`). */}
-          <div className="max-w-xl card p-8 sm:p-10">
+          <div className="card w-full max-w-3xl p-8 sm:p-10">
             <h2 className="mb-6 mt-0 text-4xl">Log in</h2>
 
             {/* `role="alert"` makes screen readers announce the error right away. `.alert` is the
