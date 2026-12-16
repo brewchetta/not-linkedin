@@ -32,15 +32,13 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <div>
           <p className="eyebrow mb-5 text-center text-emphasis">Vol. 1 / The worker-owned job network</p>
 
-          {/* The headline. Two lines: "Own the", then "work." on a tilted red block (`.highlight-block`:
-              ink on big red is 4.05:1, allowed only because the text is huge). Sizes use clamp():
-              never smaller than the first number, never bigger than the last, and scaling with the
-              screen width in between. */}
-          <h1 className="m-0 text-center font-display leading-[0.88]">
-            <span className="block text-[clamp(3.5rem,10vw,7.5rem)]">Own the</span>
-            <span className="highlight-block mt-2 px-3 text-[clamp(4.5rem,13vw,9.5rem)] leading-[0.95]">
-              work.
-            </span>
+          {/* The headline, all on ONE line (`whitespace-nowrap`): "Own the" and then "work." on a tilted red
+              block (`.highlight-block`: ink on big red is 4.05:1, allowed only because the text is huge).
+              Sizes use clamp(): never smaller than the first number, never bigger than the last, and
+              scaling with the screen width in between. The size is smaller from `lg` up, where the headline
+              shares the row with the top-ten list and its column is narrower. */}
+          <h1 className="m-0 whitespace-nowrap text-center font-display text-[clamp(2.25rem,9vw,6.5rem)] leading-[1] lg:text-[clamp(2.5rem,5.2vw,6.5rem)]">
+            Own the <span className="highlight-block px-[0.2em]">work.</span>
           </h1>
 
           {/* The intro, with a marker swipe (`.highlight`) behind the key phrase. */}
