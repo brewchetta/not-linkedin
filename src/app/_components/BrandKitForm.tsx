@@ -3,10 +3,10 @@
 // The brief form of the brand identity starter kit. The result is shown by KitEditor (editable, with export and a
 // preview).
 //
-// A KIT IS MADE FROM TEXT AND CHOICES ONLY: there is no file input. One sentence in the first box is enough;
-// every other control is an optional, guided way to say what the person likes (an industry, who the customers are,
-// mood words, four personality dials, colour likes and dislikes, a starting colour, a name to keep). Each starts
-// on "no preference", so touching nothing is valid.
+// A KIT NEEDS ONLY TEXT AND CHOICES. One sentence in the first box is enough; every other control is an optional,
+// guided way to say what the person likes (an industry, who the customers are, mood words, four personality dials,
+// colour likes and dislikes, a starting colour, a name to keep). Each starts on "no preference", so touching nothing
+// is valid. At the end, up to 3 inspiration images or PDFs can be attached as an OPTIONAL extra.
 //
 // Why a Client Component? `useActionState` gives us the Server Action's answer and a "pending" flag without
 // a page reload, so the person sees "Making your kit..." and keeps what they typed. A few controls also keep a little
@@ -15,6 +15,7 @@
 import { useActionState, useState } from "react";
 import { generateBrandKit } from "../creative-actions";
 import KitEditor from "./KitEditor";
+import { INSPIRATION_ACCEPT, INSPIRATION_FIELD, MAX_INSPIRATION_FILES, inspirationErrorMessage, precheckPicks } from "@/lib/inspiration-files";
 import {
   BRIEF_COLOR_FAMILIES,
   BRIEF_CUSTOMERS,
@@ -48,6 +49,8 @@ const IDLE: GenerateState = { status: "idle" };
 
 export default function BrandKitForm() {
   const [state, generate, pending] = useActionState(generateBrandKit, IDLE);
+  // A quick problem message for the picked files, shown before anything is uploaded (the server checks again).
+  const [pickProblem, setPickProblem] = useState<string | null>(null);
   // After an error or a result the form is refilled with what the person typed and ticked (React resets a form after
   // an action, so the values come back through `defaultValue` / initial state; the `key` makes them apply to the new state).
   const values = state.status === "idle" ? emptyBrief() : state.values;
@@ -57,7 +60,29 @@ export default function BrandKitForm() {
     <>
       <form key={formKey} action={generate} className="card mt-8 grid max-w-2xl gap-6 p-5" aria-busy={pending}>
         <BriefFields values={values} />
-        <button type="submit" className="btn w-fit" disabled={pending}>
+        <label className="grid gap-1">
+          <span className="eyebrow">Inspiration files (optional): up to {MAX_INSPIRATION_FILES} images or PDFs</span>
+          <input
+            name={INSPIRATION_FIELD}
+            type="file"
+            multiple
+            accept={INSPIRATION_ACCEPT}
+            onChange={(e) => {
+              const code = precheckPicks(Array.from(e.target.files ?? []));
+              setPickProblem(code ? (inspirationErrorMessage(code) ?? null) : null);
+            }}
+          />
+          <span className="text-sm text-fg-soft">
+            You do not need any. Mood boards, photos, a competitor&apos;s look, a style guide: the AI uses them for feeling, not to copy.
+            Files are sent to Anthropic with your brief and are not kept. Choose them again if you retry.
+          </span>
+        </label>
+        {pickProblem && (
+          <p role="alert" className="alert m-0">
+            {pickProblem}
+          </p>
+        )}
+        <button type="submit" className="btn w-fit" disabled={pending || pickProblem !== null}>
           {pending ? "Making your kit…" : "Generate kit"}
         </button>
         {state.status === "error" && (

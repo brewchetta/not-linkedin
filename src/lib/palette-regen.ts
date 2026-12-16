@@ -10,7 +10,7 @@
 //
 // The brief's guided choices (colours liked and avoided, mood words, personality dials) are sent again, so the new
 // palette still respects them; the starting colour is left out, because this button exists to try a DIFFERENT
-// direction.
+// direction. Attached inspiration files are NOT sent again (we never kept them).
 //
 // Pure: no framework imports, no network, no clock (palette-regen.test.ts).
 import { SCREENING_MODEL, type ChatRequest, type ChatTool } from "./claude-chat.ts";

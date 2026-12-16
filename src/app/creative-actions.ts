@@ -4,8 +4,9 @@
 // starter kit" in CLAUDE.md.
 //
 // ONE STEP: the person writes a short brief and ticks a few optional choices; we ask Claude for a kit; our code
-// checks the answer; the page shows it. NO FILES are involved anywhere (the form has no file input and this action
-// reads none). NOTHING IS STORED (no table, no file): the kit lives only in the page until the person leaves it.
+// checks the answer; the page shows it. Up to 3 inspiration images/PDFs may be attached as an OPTIONAL extra (a kit
+// never needs them). NOTHING IS STORED (no table, no file): files are read into memory and forgotten, and the kit lives
+// only in the page until the person leaves it.
 //
 // THE RULES THIS ACTION FOLLOWS (the same as resume-import-actions.ts and screening-actions.ts)
 //   - Who is calling comes from the SESSION, never from the form. Any signed-in person or company may use it.
@@ -24,6 +25,7 @@ import { logSecurityEvent } from "@/lib/security-events";
 import { callClaude } from "@/lib/claude-chat";
 import { buildPaletteRequest, paletteTexts, parsePaletteReply, parseRegenInput, type PaletteRegenState } from "@/lib/palette-regen";
 import { screenAll } from "@/lib/output-screen";
+import { INSPIRATION_FIELD, isEmptyPick, parseInspirationFiles } from "@/lib/inspiration-files";
 import {
   applyChosenName,
   buildKitRequest,
@@ -55,6 +57,17 @@ export async function generateBrandKit(_previous: GenerateState, formData: FormD
   const parsed = parseBriefForm(formData);
   if (!parsed.ok) return fail(parsed.error);
 
+  // 1b. The attached inspiration files (OPTIONAL). A blank file input still sends one empty entry, so those are
+  // dropped. The browser's file type is NOT trusted: `parseInspirationFiles` decides from the real first bytes and
+  // sizes. The files are read into memory only (the body is already capped at 6 MB by next.config.ts) and never stored.
+  const picks = formData.getAll(INSPIRATION_FIELD).filter((v): v is File => v instanceof File && !isEmptyPick(v));
+  const parsedFiles = parseInspirationFiles(await Promise.all(picks.map(async (f) => new Uint8Array(await f.arrayBuffer()))));
+  if (!parsedFiles.ok) {
+    // The reason word and how many files only: never a file name or its contents.
+    await logSecurityEvent({ type: "upload.rejected", actorId: userId, subject: "brand_kit", details: { reason: parsedFiles.error, files: picks.length } });
+    return fail(parsedFiles.error);
+  }
+
   // 2. The feature needs the Claude key. Without it nothing is spent and the person is told it's unavailable.
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return fail("not_configured");
@@ -64,7 +77,7 @@ export async function generateBrandKit(_previous: GenerateState, formData: FormD
 
   // 4. Ask Claude. The tool is offered, not forced (the API rejects a forced choice for this model); the request
   // is built in one place so a test can pin that. A failed call stores nothing.
-  const result = await callClaude(apiKey, buildKitRequest(parsed.brief));
+  const result = await callClaude(apiKey, buildKitRequest(parsed.brief, parsedFiles.files));
   if (!result.ok) {
     // The reason and HTTP status only: nothing from the brief.
     await logSecurityEvent({ type: "external.failed", actorId: userId, subject: "anthropic", details: { reason: result.reason, status: result.status ?? null } });
@@ -87,9 +100,9 @@ export async function generateBrandKit(_previous: GenerateState, formData: FormD
     return fail("unusable");
   }
 
-  // 7. Success. Logged with the actor only (and which font pairing, a value from OUR list): never the brief, the
-  // choices or the kit.
-  await logSecurityEvent({ type: "creative.generated", actorId: userId, details: { font: kit.fonts.id } });
+  // 7. Success. Logged with the actor only (the font pairing, a value from OUR list, and how many files): never the
+  // brief, the choices, a file name or the kit.
+  await logSecurityEvent({ type: "creative.generated", actorId: userId, details: { font: kit.fonts.id, files: parsedFiles.files.length } });
   return {
     status: "done",
     kit,

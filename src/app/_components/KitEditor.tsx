@@ -102,7 +102,7 @@ export default function KitEditor({ kit, brief }: { kit: BrandKit; brief: Brief 
         </div>
         <p className="eyebrow mt-2 text-muted">
           Asks the AI for a different set of colours, using your brief, your choices (except the starting colour) and your
-          current name. It replaces all five colours.
+          current name. It replaces all five colours (your attached files are not sent again).
         </p>
         {paletteError && (
           <p role="alert" className="alert m-0 mt-2">
