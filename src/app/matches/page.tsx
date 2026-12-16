@@ -140,7 +140,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
             <label htmlFor="job-search" className="sr-only">
               Job title
             </label>
-            <input id="job-search" name="q" defaultValue={q} placeholder="Job title, e.g. designer" className="min-w-64 flex-1" />
+            <input id="job-search" name="q" defaultValue={q} placeholder="Job title, e.g. designer" className="search-field min-w-64 flex-1" />
             <button type="submit" className="btn">
               Search jobs
             </button>

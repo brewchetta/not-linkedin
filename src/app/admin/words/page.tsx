@@ -119,7 +119,7 @@ export default async function BlockedWordsPage({ searchParams }: PageProps<"/adm
       <form method="get" action={wordsHref()} className="mb-4 flex flex-wrap items-end gap-3">
         <div className="min-w-64 flex-1">
           <label htmlFor="word-search" className="eyebrow block text-muted">Search the list</label>
-          <input id="word-search" name="q" type="search" defaultValue={q} maxLength={80} className="w-full" />
+          <input id="word-search" name="q" type="search" defaultValue={q} maxLength={80} className="search-field w-full" />
         </div>
         <button type="submit" className={SMALL_BUTTON}>Search</button>
         {q && <Link href={wordsHref()} className="text-sm">Clear</Link>}

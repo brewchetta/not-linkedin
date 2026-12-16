@@ -295,6 +295,32 @@ body {
     color: var(--color-fg-faint);
     opacity: 1;
   }
+  /*
+    Search bars (owner, Dec 16 2026): a black field with white text and a lighter grey placeholder, on both
+    looks. White on ink is 17:1; the placeholder grey #b8b8b8 is about 10:1 on ink. The selector repeats the
+    long :not() list of the field rules above on purpose: that is what gives it the specificity to win over
+    them. The focus ring is pushed 2px OUT (offset 2px) so a ring of the same dark colour still shows as a gap
+    and an outline round the black field. Add `search-field` to any search input.
+  */
+  [data-side] input.search-field:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]) {
+    background-color: var(--color-ink);
+    color: #ffffff;
+    border-color: var(--color-ink);
+  }
+  [data-side] input.search-field:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):hover {
+    background-color: var(--color-ink);
+  }
+  input.search-field::placeholder {
+    color: #b8b8b8;
+    opacity: 1;
+  }
+  input.search-field:focus-visible {
+    outline-offset: 2px;
+  }
+  /* The browser's little "clear" cross in a search box is dark by default: make it white. */
+  input.search-field::-webkit-search-cancel-button {
+    filter: invert(1);
+  }
   /* A field's ring sits ON its edge (offset 0) so it never covers the label above it. */
   input:focus-visible,
   textarea:focus-visible,

@@ -34,7 +34,7 @@ export default function BoardSearchForm({
           defaultValue={defaultValue}
           maxLength={MAX_SEARCH_LENGTH}
           placeholder="Words in a title or a post"
-          className="w-full"
+          className="search-field w-full"
         />
       </div>
       {category && <input type="hidden" name="category" value={category} />}

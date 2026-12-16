@@ -25,7 +25,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
           <label htmlFor="admin-q" className="eyebrow block text-muted">
             Handle or name
           </label>
-          <input id="admin-q" name="q" defaultValue={q} maxLength={80} className="w-full" />
+          <input id="admin-q" name="q" defaultValue={q} maxLength={80} className="search-field w-full" />
         </div>
         <button type="submit" className="btn">
           Search

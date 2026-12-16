@@ -140,11 +140,11 @@ export default function CalendarBoard({
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="cal-industry" className="eyebrow block text-muted">Industry</label>
-            <input id="cal-industry" name="industry" type="search" maxLength={MAX_FILTER_LENGTH} defaultValue={filters.industry} placeholder="e.g. Healthcare" className="w-full" />
+            <input id="cal-industry" name="industry" type="search" maxLength={MAX_FILTER_LENGTH} defaultValue={filters.industry} placeholder="e.g. Healthcare" className="search-field w-full" />
           </div>
           <div>
             <label htmlFor="cal-skill" className="eyebrow block text-muted">Skill</label>
-            <input id="cal-skill" name="skill" type="search" maxLength={MAX_FILTER_LENGTH} defaultValue={filters.skill} placeholder="e.g. SQL" className="w-full" />
+            <input id="cal-skill" name="skill" type="search" maxLength={MAX_FILTER_LENGTH} defaultValue={filters.skill} placeholder="e.g. SQL" className="search-field w-full" />
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-4">

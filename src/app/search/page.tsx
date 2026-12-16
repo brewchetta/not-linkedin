@@ -124,7 +124,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
           name="q"
           defaultValue={q}
           placeholder="Search by name, industry, or job title"
-          className="min-w-64 flex-1"
+          className="search-field min-w-64 flex-1"
         />
         {/* Only companies get the "who" filter. A person's search is always companies, so there is nothing
             to choose and no `type` field is sent (the server ignores one anyway). */}
