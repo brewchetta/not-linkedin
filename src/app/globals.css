@@ -1193,6 +1193,49 @@ body {
     height: 10px;
     pointer-events: none;
   }
+  /*
+    The underline is DRAWN IN from left to right whenever it appears (owner, Dec 16 2026).
+    Worker: the hand-drawn path has `pathLength="1"`, so a dash pattern of length 1 that starts fully
+    pushed off the end (`stroke-dashoffset: 1`) and slides back to 0 looks like a pen drawing it.
+    The opacity step hides the round pen-cap dot a zero-length dash would otherwise show at the start.
+    Corporate: the straight line grows from the left (`scaleX`, origin left).
+    People who ask for reduced motion see the finished underline with no animation.
+  */
+  .nav-underline path {
+    stroke-dasharray: 1;
+    animation: nav-underline-draw 0.55s cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+  [data-side="corporate"] .nav-underline {
+    transform-origin: left center;
+    animation: nav-underline-grow 0.4s cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+  @keyframes nav-underline-draw {
+    0% {
+      stroke-dashoffset: 1;
+      opacity: 0;
+    }
+    2% {
+      opacity: 1;
+    }
+    100% {
+      stroke-dashoffset: 0;
+      opacity: 1;
+    }
+  }
+  @keyframes nav-underline-grow {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .nav-underline path,
+    [data-side="corporate"] .nav-underline {
+      animation: none;
+    }
+  }
   /* Smaller buttons in the bar than in the page. */
   .site-nav-button {
     min-height: 44px;
