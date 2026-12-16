@@ -8,8 +8,9 @@
 // names) and must really differ from the current palette. Only the palette is regenerated: fonts are chosen
 // by the person from the six sample cards.
 //
-// The attached inspiration files are NOT sent again (we never kept them); the palette is made from the brief and
-// the kit. The Server Action says so in the UI.
+// The brief's guided choices (colours liked and avoided, mood words, personality dials) are sent again, so the new
+// palette still respects them; the starting colour is left out, because this button exists to try a DIFFERENT
+// direction. Attached inspiration files are NOT sent again (we never kept them).
 //
 // Pure: no framework imports, no network, no clock (palette-regen.test.ts).
 import { SCREENING_MODEL, type ChatRequest, type ChatTool } from "./claude-chat.ts";
@@ -21,7 +22,8 @@ import {
   MAX_TAGLINE_LENGTH,
   PALETTE_ROLES,
   lineWithin,
-  parseBriefForm,
+  briefLines,
+  parseBriefObject,
   parsePalette,
   type Brief,
   type GenerateErrorCode,
@@ -49,6 +51,10 @@ export const PALETTE_DATA_RULE =
 export const PALETTE_DIFFERENT_RULE =
   "The new palette must look clearly different from the current one: different main hues, not the same colours made a little lighter or darker. It must still suit the business, the tone and the name.";
 
+// The brief's colour choices still apply to the new palette (only the starting colour is dropped from the data).
+export const PALETTE_PREFERENCES_RULE =
+  "Keep the person's choices from the brief: follow the mood words and personality dials, welcome the colour families they like, and never use a colour from a family listed as one to avoid.";
+
 export const PALETTE_OUTPUT_RULE = `You must answer by calling the ${PALETTE_TOOL_NAME} tool exactly once. Never answer in plain text and do not write any other text.`;
 
 export const PALETTE_FIELD_RULE =
@@ -56,16 +62,13 @@ export const PALETTE_FIELD_RULE =
   "Choose a 'text' colour that is easy to read on the 'background' colour.";
 
 export function buildPaletteSystemPrompt(): string {
-  return [PALETTE_ROLE_RULE, PALETTE_DATA_RULE, PALETTE_DIFFERENT_RULE, KIT_ORIGINALITY_RULE, PALETTE_OUTPUT_RULE, PALETTE_FIELD_RULE].join("\n\n");
+  return [PALETTE_ROLE_RULE, PALETTE_DATA_RULE, PALETTE_DIFFERENT_RULE, PALETTE_PREFERENCES_RULE, KIT_ORIGINALITY_RULE, PALETTE_OUTPUT_RULE, PALETTE_FIELD_RULE].join("\n\n");
 }
 
 // The user turn: everything between the DATA markers, dashes escaped, each value on one line.
 export function buildPaletteMessage(input: RegenInput): string {
   const lines = [
-    `What the business does: ${input.brief.what}`,
-    `Who it is for: ${input.brief.audience}`,
-    `Tone words: ${input.brief.tone || "(none given)"}`,
-    `Things to avoid: ${input.brief.avoid || "(none given)"}`,
+    ...briefLines(input.brief, { seed: false }),
     `Kit name: ${input.name}`,
     `Tagline: ${input.tagline}`,
     ...input.palette.map((c) => `Current ${c.role}: ${c.hex} (${c.name})`),
@@ -119,14 +122,13 @@ export function buildPaletteTool(): ChatTool {
 // ---------- Checking what comes in and what comes back ----------
 
 // The action receives plain values from the browser (not a form), so EVERYTHING is re-checked here: the brief with
-// the same rules as the main form, the name and tagline with the kit's limits, the palette with `parsePalette`.
+// the same rules as the main form (`parseBriefObject`), the name and tagline with the kit's limits, the palette with `parsePalette`.
 // Anything wrong gives null (the action just says it couldn't do it).
 export function parseRegenInput(raw: unknown): RegenInput | null {
   if (typeof raw !== "object" || raw === null) return null;
   const input = raw as Record<string, unknown>;
-  const brief = typeof input.brief === "object" && input.brief !== null ? (input.brief as Record<string, unknown>) : null;
-  if (brief === null) return null;
-  const parsedBrief = parseBriefForm({ get: (name: string) => brief[name] ?? null });
+  // A missing or non-object brief reads as "nothing typed", which the brief rules refuse (what_missing).
+  const parsedBrief = parseBriefObject(input.brief);
   if (!parsedBrief.ok) return null;
   const name = lineWithin(input.name, MAX_NAME_LENGTH);
   const tagline = lineWithin(input.tagline, MAX_TAGLINE_LENGTH);

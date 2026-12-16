@@ -3,8 +3,10 @@
 // The Server Action behind the "Brand identity starter kit" (Resources > Brand kit). See "Brand identity
 // starter kit" in CLAUDE.md.
 //
-// ONE STEP: the person writes a short brief; we ask Claude for a kit; our code checks the answer; the page
-// shows it. NOTHING IS STORED (no table, no file): the kit lives only in the page until the person leaves it.
+// ONE STEP: the person writes a short brief and ticks a few optional choices; we ask Claude for a kit; our code
+// checks the answer; the page shows it. Up to 3 inspiration images/PDFs may be attached as an OPTIONAL extra (a kit
+// never needs them). NOTHING IS STORED (no table, no file): files are read into memory and forgotten, and the kit lives
+// only in the page until the person leaves it.
 //
 // THE RULES THIS ACTION FOLLOWS (the same as resume-import-actions.ts and screening-actions.ts)
 //   - Who is calling comes from the SESSION, never from the form. Any signed-in person or company may use it.
@@ -25,6 +27,7 @@ import { buildPaletteRequest, paletteTexts, parsePaletteReply, parseRegenInput, 
 import { screenAll } from "@/lib/output-screen";
 import { INSPIRATION_FIELD, isEmptyPick, parseInspirationFiles } from "@/lib/inspiration-files";
 import {
+  applyChosenName,
   buildKitRequest,
   checkSwatches,
   echoValues,
@@ -50,11 +53,11 @@ export async function generateBrandKit(_previous: GenerateState, formData: FormD
   const values = echoValues(formData);
   const fail = (error: GenerateErrorCode): GenerateState => ({ status: "error", error, values });
 
-  // 1. The brief itself (cheap checks first: nothing is spent on a bad form).
+  // 1. The brief itself: the typed text AND the guided choices (cheap checks first: nothing is spent on a bad form).
   const parsed = parseBriefForm(formData);
   if (!parsed.ok) return fail(parsed.error);
 
-  // 1b. The attached inspiration files (optional). A blank file input still sends one empty entry, so those are
+  // 1b. The attached inspiration files (OPTIONAL). A blank file input still sends one empty entry, so those are
   // dropped. The browser's file type is NOT trusted: `parseInspirationFiles` decides from the real first bytes and
   // sizes. The files are read into memory only (the body is already capped at 6 MB by next.config.ts) and never stored.
   const picks = formData.getAll(INSPIRATION_FIELD).filter((v): v is File => v instanceof File && !isEmptyPick(v));
@@ -88,20 +91,23 @@ export async function generateBrandKit(_previous: GenerateState, formData: FormD
     return fail("read_failed");
   }
 
-  // 6. Check the words. The person just sees "try again"; the log records the category of the problem only.
-  const problem = screenKit(kitResult.kit);
+  // 6. A name the person already had wins over the model's (the prompt asks for it; this makes sure), THEN check the
+  // words of the whole kit. The person just sees "try again"; the log records the category of the problem only.
+  const kit = applyChosenName(kitResult.kit, parsed.brief);
+  const problem = screenKit(kit);
   if (problem !== null) {
     await logSecurityEvent({ type: "creative.blocked", actorId: userId, details: { category: problem } });
     return fail("unusable");
   }
 
-  // 7. Success. Logged with the actor only (and which font pairing, a value from OUR list): never the brief or the kit.
-  await logSecurityEvent({ type: "creative.generated", actorId: userId, details: { font: kitResult.kit.fonts.id, files: parsedFiles.files.length } });
+  // 7. Success. Logged with the actor only (the font pairing, a value from OUR list, and how many files): never the
+  // brief, the choices, a file name or the kit.
+  await logSecurityEvent({ type: "creative.generated", actorId: userId, details: { font: kit.fonts.id, files: parsedFiles.files.length } });
   return {
     status: "done",
-    kit: kitResult.kit,
-    swatches: checkSwatches(kitResult.kit.palette),
-    textContrast: kitTextContrast(kitResult.kit),
+    kit,
+    swatches: checkSwatches(kit.palette),
+    textContrast: kitTextContrast(kit),
     values,
   };
 }
@@ -110,7 +116,7 @@ export async function generateBrandKit(_previous: GenerateState, formData: FormD
 // form), and gets back a DIFFERENT validated palette. Same rules as `generateBrandKit`: the person comes from the
 // session; everything received is untrusted and re-checked (`parseRegenInput`); the budget is taken BEFORE the paid
 // call; the answer is validated (`parsePaletteReply`) and its colour names language-checked; nothing is stored and
-// nothing private is logged. The attached inspiration files are not re-sent (we never kept them).
+// nothing private is logged.
 export async function regeneratePalette(raw: unknown): Promise<PaletteRegenState> {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
