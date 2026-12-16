@@ -5,6 +5,7 @@
 // board is for signed-in accounts only.
 import Link from "next/link";
 import { categoryHref, type CategoryRow } from "@/lib/board";
+import BoardSearchForm from "../_components/BoardSearchForm";
 import { boardTime, getViewer } from "./shared";
 
 export default async function HappyHourPage() {
@@ -22,6 +23,10 @@ export default async function HappyHourPage() {
       <p className="max-w-2xl">
         <Link href="/happy-hour/calendar" className="btn">Community calendar</Link>
       </p>
+      {/* Search every thread, archived ones included (migration 0043). */}
+      <div className="my-6">
+        <BoardSearchForm />
+      </div>
       <p className="max-w-2xl text-sm text-muted">
         If you archive a post, other people can no longer see it, but we keep a copy.
       </p>

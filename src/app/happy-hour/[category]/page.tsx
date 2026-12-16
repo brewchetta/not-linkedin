@@ -5,8 +5,11 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {
+  ARCHIVED_TAG,
+  ARCHIVED_VIEW,
   BOARD_HOME,
   THREADS_PER_PAGE,
+  archivedCountLabel,
   authorLabel,
   boardErrorMessage,
   boardNoticeMessage,
@@ -20,6 +23,7 @@ import {
 } from "@/lib/board";
 import { CHAT_HISTORY_LIMIT, isChatRoom, parseChatMessage, type ChatMessage } from "@/lib/board-chat";
 import BoardChat from "../../_components/BoardChat";
+import BoardSearchForm from "../../_components/BoardSearchForm";
 import { clampPage, pageRange, parsePage, totalPages } from "@/lib/pagination";
 import { boardTime, firstParam, getViewer } from "../shared";
 
@@ -34,21 +38,27 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
   const category = ((categoryData ?? []) as CategoryRow[]).find((c) => c.slug === slug);
   if (!category) notFound();
 
+  // `?view=archived` lists the category's Archived (inactive for 90 days) threads instead of the
+  // live ones (migration 0043). Anything else in `view` means the normal list.
+  const archived = firstParam(query.view) === ARCHIVED_VIEW;
+  const archivedCount = Number(category.archived_count ?? 0);
+
   const page = parsePage(query.page);
   const { from } = pageRange(page, THREADS_PER_PAGE);
   const { data: threadData } = await supabase.rpc("get_board_threads", {
     p_category_slug: slug,
     p_limit: THREADS_PER_PAGE,
     p_offset: from,
+    p_archived: archived,
   });
   const threads = (threadData ?? []) as ThreadRow[];
 
   // The total is on every row. A page past the end (an old bookmark) has no rows, so we ask for
   // the first row to learn the total and send the visitor to the real last page.
   if (threads.length === 0 && page > 1) {
-    const { data: first } = await supabase.rpc("get_board_threads", { p_category_slug: slug, p_limit: 1, p_offset: 0 });
+    const { data: first } = await supabase.rpc("get_board_threads", { p_category_slug: slug, p_limit: 1, p_offset: 0, p_archived: archived });
     const total = Number(first?.[0]?.total_count ?? 0);
-    redirect(categoryHref(slug, { page: clampPage(page, totalPages(total, THREADS_PER_PAGE)) }));
+    redirect(categoryHref(slug, { archived, page: clampPage(page, totalPages(total, THREADS_PER_PAGE)) }));
   }
   const total = Number(threads[0]?.total_count ?? 0);
   const pages = totalPages(total, THREADS_PER_PAGE);
@@ -75,7 +85,8 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
       {error && <p role="alert" className="alert">{error}</p>}
       {notice && <p role="status" className="tag">{notice}</p>}
 
-      <div className="my-6">
+      <div className="my-6 space-y-4">
+        <BoardSearchForm category={slug} categoryName={category.name} />
         {category.can_start ? (
           <Link href={newThreadHref(slug)} className="btn">
             Start a thread
@@ -87,9 +98,21 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
 
       {chat && isChatRoom(slug) && <BoardChat room={slug} initial={chat} viewerIsCompany={isCompany} viewerName={name} />}
 
-      <h2 className="text-3xl">Threads</h2>
+      <h2 className="text-3xl">{archived ? "Archived threads" : "Threads"}</h2>
+      {/* Threads nobody has posted in for 90 days move to their own list: still readable and
+          searchable, and a new reply brings them back. */}
+      <p className="mt-0 text-sm">
+        {archived ? (
+          <>
+            Nobody has posted in these for 90 days. You can still read them, and a reply brings a thread back to the live list.{" "}
+            <Link href={categoryHref(slug)}>← Back to live threads</Link>
+          </>
+        ) : archivedCount > 0 ? (
+          <Link href={categoryHref(slug, { archived: true })}>{archivedCountLabel(archivedCount)}</Link>
+        ) : null}
+      </p>
       {threads.length === 0 ? (
-        <p>No threads yet. {category.can_start && "Be the first to start one."}</p>
+        <p>{archived ? "No archived threads." : <>No threads yet. {category.can_start && "Be the first to start one."}</>}</p>
       ) : (
         <ul className="m-0 list-none space-y-4 p-0">
           {threads.map((t) => {
@@ -105,6 +128,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
                   <Link href={threadHref(t.thread_id)}>{t.title}</Link>
                 </h2>
                 <p className="eyebrow mb-0 mt-2 text-muted">
+                  {archived && <span className="tag mr-2">{ARCHIVED_TAG}</span>}
                   {t.story_id ? (
                     <>
                       <span className="tag mr-2">News story</span>
@@ -131,11 +155,11 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
 
       {pages > 1 && (
         <nav aria-label="Pages" className="mt-8 flex items-center gap-4">
-          {page > 1 ? <Link href={categoryHref(slug, { page: page - 1 })}>← Previous</Link> : <span className="text-muted">← Previous</span>}
+          {page > 1 ? <Link href={categoryHref(slug, { archived, page: page - 1 })}>← Previous</Link> : <span className="text-muted">← Previous</span>}
           <span className="eyebrow text-muted">
             Page {page} of {pages}
           </span>
-          {page < pages ? <Link href={categoryHref(slug, { page: page + 1 })}>Next →</Link> : <span className="text-muted">Next →</span>}
+          {page < pages ? <Link href={categoryHref(slug, { archived, page: page + 1 })}>Next →</Link> : <span className="text-muted">Next →</span>}
         </nav>
       )}
     </>
