@@ -52,8 +52,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
               intro, so screen readers skip it. */}
           <p aria-hidden="true" className="scribble tilt-sm mb-10">no feed. we mean it.</p>
 
-          {/* The login card: torn paper on the worker side, glass on the corporate side (`.card`). */}
-          <div className="card w-full max-w-4xl p-8 sm:p-10">
+          {/* The login card: torn paper on the worker side, glass on the corporate side (`.card`). It is centred in its
+              grid cell (`mx-auto`), and its buttons are only as wide as their labels. */}
+          <div className="card mx-auto w-full max-w-4xl p-8 sm:p-10">
             <h2 className="mb-6 mt-0 text-4xl">Log in</h2>
 
             {/* `role="alert"` makes screen readers announce the error right away. `.alert` is the
@@ -84,7 +85,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
                 />
               </label>
               {/* The primary action (`.btn`: the tilted red-ink block on the worker side). */}
-              <button type="submit" className="btn w-full min-h-14 text-xl">
+              <button type="submit" className="btn min-h-14 px-10 text-xl">
                 Log in
               </button>
             </form>
@@ -101,7 +102,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
                   <input name="email" type="email" required autoComplete="email" className="mt-2 w-full text-base normal-case tracking-normal" />
                 </label>
                 {/* The quieter option: the secondary pill, so "Log in" stays the loud one. */}
-                <button type="submit" className="btn-secondary w-full">
+                <button type="submit" className="btn-secondary">
                   Email me a code
                 </button>
               </form>
