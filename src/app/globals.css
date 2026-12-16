@@ -44,6 +44,16 @@
   Values here are the WORKER side; the corporate values are set further down.
 */
 @theme {
+  /*
+    Small text is bigger than Tailwind's defaults (owner, Dec 16 2026): `text-xs` is 14px (was 12px) and
+    `text-sm` is 16px (was 14px). Small red text (eyebrows, tags) is the hardest to read, so the shared
+    `.eyebrow`, `.tag` and `.chip` classes below were raised too. Do not size anything below 14px.
+  */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.5;
+
   /* --- Semantic colours: what pages should use. Each has a value per side. --- */
   --color-page: #f0ece4; /* the page ground. Worker: paper. Corporate: mist. */
   --color-raised: #f8f5ef; /* cards and fields that sit on the page. Worker: paper-raised. Corporate: white. */
@@ -386,7 +396,7 @@ body {
   }
   [data-side="worker"] li button {
     padding: 0.15rem 0.7rem;
-    font-size: 0.85rem;
+    font-size: 0.95rem;
   }
   [data-side="worker"] fieldset {
     border: 1px solid var(--color-line);
@@ -400,7 +410,7 @@ body {
   }
   [data-side="worker"] legend {
     padding-inline: 0.5rem;
-    font-size: 0.8125rem;
+    font-size: 0.9375rem;
     letter-spacing: 0.14em;
     text-transform: uppercase;
   }
@@ -488,7 +498,7 @@ body {
   }
   [data-side="corporate"] li button {
     padding: 0.4rem 0.9rem;
-    font-size: 0.85rem;
+    font-size: 0.95rem;
   }
   [data-side="corporate"] fieldset {
     border: 1px solid var(--color-line);
@@ -500,7 +510,7 @@ body {
     padding-inline: 0.5rem;
     font-stretch: var(--wide);
     font-weight: 600;
-    font-size: 0.75rem;
+    font-size: 0.875rem;
     letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--color-fg-soft);
@@ -706,7 +716,7 @@ body {
     color: var(--chip-text, var(--color-paper));
     font-family: var(--font-mono);
     font-weight: 700;
-    font-size: 0.75rem;
+    font-size: 0.875rem;
     line-height: 1.4;
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -729,7 +739,7 @@ body {
     gap: 0.4rem;
     padding: 4px 10px;
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: 0.875rem;
     line-height: 1.3;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -771,7 +781,7 @@ body {
   [data-side="worker"] .eyebrow,
   [data-side="worker"] .label-mono {
     font-family: var(--font-mono);
-    font-size: 0.8125rem;
+    font-size: 1rem;
     font-weight: 700;
     line-height: 1.3;
     letter-spacing: 0.14em;
@@ -910,7 +920,7 @@ body {
     border-radius: 999px;
     background: var(--color-sky);
     color: var(--color-ink);
-    font-size: 0.8125rem;
+    font-size: 0.9375rem;
     font-weight: 600;
     line-height: 1;
     white-space: nowrap;
@@ -931,7 +941,7 @@ body {
     gap: 0.4rem;
     padding: 6px 12px;
     border-radius: 999px;
-    font-size: 0.8125rem;
+    font-size: 0.9375rem;
     font-weight: 500;
     line-height: 1.2;
   }
@@ -968,7 +978,7 @@ body {
   [data-side="corporate"] .label-mono {
     font-family: var(--font-sans);
     font-stretch: var(--wide);
-    font-size: 0.75rem;
+    font-size: 0.875rem;
     font-weight: 600;
     line-height: 1.3;
     letter-spacing: 0.16em;
@@ -990,7 +1000,7 @@ body {
     background: linear-gradient(180deg, transparent 58%, var(--color-sky) 58%);
   }
   [data-side="corporate"] .scribble {
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
     color: var(--color-slate);
   }
   [data-side="corporate"] .avatar {
@@ -1167,7 +1177,7 @@ body {
     padding: 8px 48px;
     border-bottom: 1px solid var(--color-line);
     font-family: var(--font-mono);
-    font-size: 0.8125rem;
+    font-size: 0.9375rem;
     letter-spacing: 0.14em;
     text-transform: uppercase;
   }
@@ -1207,7 +1217,7 @@ body {
   }
   [data-side="worker"] .site-nav-button {
     padding: 0 1.2rem;
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
   }
   @media (max-width: 640px) {
     [data-side="worker"] .site-masthead,

@@ -104,7 +104,7 @@ function AssistantRow({ expanded, children }: { expanded: boolean; children: Rea
       <PirateAvatar size={28} />
       <div className="min-w-0">
         {/* aria-hidden: screen readers already hear "First Mate:" from the hidden prefix in the bubble. */}
-        <p aria-hidden="true" className="mb-1 ml-1 mt-0 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-muted">
+        <p aria-hidden="true" className="mb-1 ml-1 mt-0 font-mono text-[13px] font-bold uppercase tracking-[0.08em] text-muted">
           First Mate
         </p>
         <div
@@ -238,7 +238,7 @@ export default function ChatWidget() {
             <PirateAvatar size={36} />
             <div className="min-w-0 flex-1">
               <h2 className="m-0 text-[22px] leading-none text-fg">First Mate</h2>
-              <p className="mb-0 mt-[5px] font-mono text-[11px] font-bold uppercase leading-none tracking-[0.08em] text-muted">
+              <p className="mb-0 mt-[5px] font-mono text-[13px] font-bold uppercase leading-none tracking-[0.08em] text-muted">
                 AI pirate assistant
               </p>
             </div>

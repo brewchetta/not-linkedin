@@ -84,7 +84,7 @@ function Row({ entry }: { entry: ScoreboardEntry }) {
       >
         <span className="block font-display text-3xl leading-none sm:text-5xl">{entry.score}</span>
         {/* Sighted readers see "/ 100"; screen readers hear "out of 100" instead of "slash". */}
-        <span className="eyebrow block text-[0.65rem]">
+        <span className="eyebrow block text-[0.8rem]">
           <span aria-hidden>/ 100</span>
           <span className="sr-only">out of 100</span>
         </span>
