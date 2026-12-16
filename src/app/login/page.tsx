@@ -1,6 +1,7 @@
 import { signIn } from "../actions";
 import { sendLoginCode } from "../otp-actions";
 import AlbumCover from "../_components/AlbumCover";
+import LoginHelp from "../_components/LoginHelp";
 import Scoreboard from "../_components/Scoreboard";
 
 // Login page. This is also the de facto front page: the proxy
@@ -143,6 +144,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </span>
         </div>
       </div>
+
+      {/* Help at the very bottom: a short FAQ and a contact-us form (the form is a stand-in for now,
+          see LoginHelp.tsx). */}
+      <LoginHelp />
     </>
   );
 }
