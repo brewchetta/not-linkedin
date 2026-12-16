@@ -1,8 +1,9 @@
-// Brand identity starter kit (a Resource) — STAGE 3: the form makes a draft that you can edit and export.
+// Brand identity starter kit (a Resource): a short brief plus a few guided choices (no files) makes a draft that you can
+// edit, preview and export.
 //
 // The page is a thin Server Component: the interactive form and the result live in the BrandKitForm client
 // component, the rules in `src/lib/creative-brief.ts`, and the Claude call in the Server Action
-// (`src/app/creative-actions.ts`). Stage 4 will add a brand preview.
+// (`src/app/creative-actions.ts`).
 //
 // Signed-out visitors never get here: `src/proxy.ts` redirects every page except login to /login.
 import Link from "next/link";
@@ -23,16 +24,17 @@ export default function BrandKitPage() {
       </p>
       <h1>Brand identity starter kit</h1>
       <p className="max-w-2xl">
-        Describe a business in a few lines and get a starting point for its brand: a name, a tagline, voice notes, a
-        five-colour palette and a font pairing. It is a draft to edit, not a finished identity.
+        Describe a business in a sentence, then (if you like) click a few choices for its mood, personality and colours,
+        and get a starting point for its brand: a name, a tagline, voice notes, a five-colour palette and a font
+        pairing. No files needed. It is a draft to edit, not a finished identity.
       </p>
       {/* Privacy + honesty notes, up front: what we send, what we keep, and that AI can be wrong. */}
       <ul className="max-w-2xl">
         <li>
-          What you type here, and any images or PDFs you attach for inspiration, are sent to Anthropic (the company
-          behind Claude) to write the draft. Don&apos;t include anything private.
+          What you type and the choices you click here are sent to Anthropic (the company behind Claude) to write the
+          draft. Nothing else leaves this page, because there is nothing to upload. Don&apos;t include anything private.
         </li>
-        <li>We don&apos;t save your brief, your files or the kit. If you leave this page, they are gone, so export what you want to keep.</li>
+        <li>We don&apos;t save your brief, your choices or the kit. If you leave this page, they are gone, so export what you want to keep.</li>
         <li>
           You can make up to {HOURLY_LIMIT} requests an hour. A new kit and each &ldquo;Another palette&rdquo; click count
           as one request each.

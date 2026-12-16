@@ -21,7 +21,6 @@ import {
   DEFAULT_TIMEOUT_MS,
   MAX_TIMEOUT_MS,
   parseChatReply,
-  imageBlock,
   pdfDocumentBlock,
   SCREENING_MODEL,
   timeoutFor,
@@ -329,22 +328,6 @@ describe("pdfDocumentBlock and PDF messages (used by the resume import)", () => 
     const result = await callClaude("k", { ...withForcedTool, messages: [{ role: "user", content: [pdfDocumentBlock(Uint8Array.from([1]))] }] });
     assert.ok(result.ok);
     assert.deepEqual(result.reply.toolCalls, [{ id: "tu_1", name: "submit_assessment", input: { ok: 1 } }]);
-  });
-});
-
-describe("imageBlock (used by the brand kit's inspiration uploads)", () => {
-  it("wraps the bytes as base64 with the given media type", () => {
-    // 0xFF 0xD8 0xFF = a JPEG start. Base64 of one 3-byte group: ff d8 ff -> 111111 111101 100011 111111 -> "/9j/".
-    assert.deepEqual(imageBlock(Uint8Array.from([0xff, 0xd8, 0xff]), "image/jpeg"), {
-      type: "image",
-      source: { type: "base64", media_type: "image/jpeg", data: "/9j/" },
-    });
-  });
-  it("keeps whatever media type it is given, and goes into the request body as is", () => {
-    const block = imageBlock(Uint8Array.from([1, 2, 3]), "image/webp");
-    assert.equal(block.source.media_type, "image/webp");
-    const body = buildChatRequestBody({ ...request, messages: [{ role: "user", content: [block, { type: "text", text: "Look." }] }] }) as { messages: { content: unknown[] }[] };
-    assert.deepEqual(body.messages[0].content, [block, { type: "text", text: "Look." }]);
   });
 });
 

@@ -35,12 +35,7 @@ export type ToolResultBlock = { type: "tool_result"; tool_use_id: string; conten
 // text and lets Claude read it (so scanned or oddly laid-out PDFs work too, with no extra npm package).
 // It only ever goes in a USER turn, and the model never sends one back.
 export type DocumentBlock = { type: "document"; source: { type: "base64"; media_type: "application/pdf"; data: string } };
-// A picture for the model to look at (the brand kit's "inspiration" uploads). Same rules as the document block:
-// base64 bytes, USER turns only. The type must be one of the four the API accepts; callers decide it from the
-// file's real bytes (inspiration-files.ts), never from what the browser claimed.
-export type ImageMediaType = "image/jpeg" | "image/png" | "image/webp" | "image/gif";
-export type ImageBlock = { type: "image"; source: { type: "base64"; media_type: ImageMediaType; data: string } };
-export type ChatContentBlock = TextBlock | ToolUseBlock | ToolResultBlock | DocumentBlock | ImageBlock;
+export type ChatContentBlock = TextBlock | ToolUseBlock | ToolResultBlock | DocumentBlock;
 
 export type ChatMessage = { role: "user" | "assistant"; content: string | ChatContentBlock[] };
 // A tool the model may "call" (really: fill in). `input_schema` is a JSON Schema.
@@ -99,11 +94,6 @@ export function buildChatRequestBody(req: ChatRequest): Record<string, unknown> 
 // A PDF as a content block, from the file's bytes (a Buffer or Uint8Array). Pure: only wraps the data.
 export function pdfDocumentBlock(bytes: Uint8Array): DocumentBlock {
   return { type: "document", source: { type: "base64", media_type: "application/pdf", data: Buffer.from(bytes).toString("base64") } };
-}
-
-// An image as a content block, from the file's bytes. Pure: only wraps the data.
-export function imageBlock(bytes: Uint8Array, mediaType: ImageMediaType): ImageBlock {
-  return { type: "image", source: { type: "base64", media_type: mediaType, data: Buffer.from(bytes).toString("base64") } };
 }
 
 // The timeout to use for a request: the default, or the request's own value kept between 1 second and
