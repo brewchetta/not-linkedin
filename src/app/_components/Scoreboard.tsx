@@ -81,7 +81,7 @@ function Row({ entry }: { entry: ScoreboardEntry }) {
         </p>
       </div>
 
-      {/* The score: a red square with black text and a dark grey shadow (`band-*`: every band looks the same now).
+      {/* The score: a block coloured by band (`band-*`: on the worker side always red with black text and a grey shadow; corporate keeps its palette).
           The number is always printed, so the colour is never the only signal. The "/100" is read
           aloud by the sr-only text. */}
       <div

@@ -79,9 +79,9 @@ function ScoreCard({ score }: { score: Score }) {
       <div className="flex flex-col items-center gap-8 sm:flex-row">
         {/* The score sticker: `.starburst` (a starburst on the worker side, a circle on the corporate
             side), slightly tilted on the worker side. clip-path cuts away any shadow, so the worker's
-            dark grey "shadow" is a second starburst underneath, shifted down and right (`worker-only`). */}
+            dark grey "shadow" is a second starburst underneath, shifted down and right (`worker-only`: the corporate look has its own palette and no hard shadow). */}
         <div className="relative size-60 shrink-0 tilt-right">
-          <div aria-hidden className="starburst absolute inset-0 translate-x-2.5 translate-y-2.5 bg-score-shadow" />
+          <div aria-hidden className="worker-only starburst absolute inset-0 translate-x-2.5 translate-y-2.5 bg-score-shadow" />
           <div
             className={`starburst absolute inset-0 flex flex-col items-center justify-center text-center ${band(score.score).burst}`}
           >

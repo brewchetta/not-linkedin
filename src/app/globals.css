@@ -1076,23 +1076,36 @@ body {
 
   /*
     ---------- Score bands (scoreBand in src/lib/company-score-inputs.ts) ----------
-    A block that carries a printed score. Owner, Dec 16 2026: EVERY score block is the same big red with
-    black text and a dark grey offset shadow, whatever the band and in both looks, so the score reads as
-    one recognisable "sticker". The three band class names are kept (scoreBand still returns them) but
-    they now draw the same thing. Black (#000) on the big red is 4.5:1, enough even for the small
+    A block that carries a printed score. Owner, Dec 16 2026: on the WORKER side every score block is the same big red with
+    black text and a dark grey offset shadow, whatever the band, so the score reads as
+    one recognisable "sticker". The three band class names are kept (scoreBand still returns them); on the worker
+    side they draw the same thing, on the corporate side they keep their three palette looks. Black (#000) on the big red is 4.5:1, enough even for the small
     "out of 100" line; the big red is why these blocks may only carry large or bold numerals and short
     labels. The shadow is a plain offset box-shadow, which a clip-path (the starburst) cuts off, so the
     sticker draws its own grey copy of the shape underneath (see CompanyScore.tsx).
   */
   [data-side="worker"] .band-high,
   [data-side="worker"] .band-mid,
-  [data-side="worker"] .band-low,
-  [data-side="corporate"] .band-high,
-  [data-side="corporate"] .band-mid,
-  [data-side="corporate"] .band-low {
+  [data-side="worker"] .band-low {
     background: var(--color-red);
     color: #000000;
     box-shadow: 5px 5px 0 var(--color-score-shadow);
+  }
+  /* The corporate look keeps its own palette (owner, Dec 16 2026: a company viewing a company profile
+     must see the corporate colours): ink for a good score, sky for middling, a pale red tint with a red
+     outline for poor. The red block above is the WORKER look only. */
+  [data-side="corporate"] .band-high {
+    background: var(--color-ink);
+    color: #ffffff;
+  }
+  [data-side="corporate"] .band-mid {
+    background: var(--color-sky);
+    color: var(--color-ink);
+  }
+  [data-side="corporate"] .band-low {
+    background: #f6e5e3;
+    color: var(--color-ink);
+    box-shadow: inset 0 0 0 2px var(--color-danger);
   }
 
   /*

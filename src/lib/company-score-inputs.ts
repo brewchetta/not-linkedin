@@ -73,7 +73,7 @@ export function buildScoreInputs(args: {
 // The band of a 0-100 number: good (65+), middling (45+), poor (below 45).
 //   burst: a class for a block that CARRIES the printed number (the score sticker, the scoreboard
 //          square). The `band-*` classes in globals.css set both the fill and a readable text colour
-//          for each side; since Dec 16 2026 all three bands draw the same red block with black text and a dark grey shadow (the bands still differ in the BAR).
+//          for each side; since Dec 16 2026 on the worker side all three bands draw the same red block with black text and a dark grey shadow (corporate keeps ink / sky / pale red; the BAR differs by band on both).
 //   bar:   the fill of a progress bar (a mark, not text): darker = better, red = poor.
 // Class names are written out in full so Tailwind can find them. The number is always printed too,
 // so colour is never the only signal.
