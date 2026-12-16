@@ -1092,8 +1092,8 @@ body {
     box-shadow: 5px 5px 0 var(--color-score-shadow);
   }
   /* The corporate look keeps its own palette (owner, Dec 16 2026: a company viewing a company profile
-     must see the corporate colours): ink for a good score, sky for middling, a pale red tint with a red
-     outline for poor. The red block above is the WORKER look only. */
+     must see the corporate colours): ink for a good score, sky for middling, white with a slate ring for poor
+     (never red). The red block above is the WORKER look only. */
   [data-side="corporate"] .band-high {
     background: var(--color-ink);
     color: #ffffff;
@@ -1103,9 +1103,9 @@ body {
     color: var(--color-ink);
   }
   [data-side="corporate"] .band-low {
-    background: #f6e5e3;
+    background: #ffffff;
     color: var(--color-ink);
-    box-shadow: inset 0 0 0 2px var(--color-danger);
+    box-shadow: inset 0 0 0 3px var(--color-slate); /* a slate ring, no red: it read as an odd pink bubble on the circle */
   }
 
   /*
