@@ -32,6 +32,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <div>
           <p className="eyebrow mb-5 text-center text-emphasis">Vol. 1 / The worker-owned job network</p>
 
+          {/* `w-min` makes this box exactly as wide as its widest unbreakable piece, which is the one-line headline, so the
+              intro paragraph below wraps to the SAME width as the headline. */}
+          <div className="mx-auto w-min">
           {/* The headline, all on ONE line (`whitespace-nowrap`): "Own the" and then "work." on a tilted red
               block (`.highlight-block`: ink on big red is 4.05:1, allowed only because the text is huge).
               Sizes use clamp(): never smaller than the first number, never bigger than the last, and
@@ -42,13 +45,14 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </h1>
 
           {/* The intro, with a marker swipe (`.highlight`) behind the key phrase. */}
-          <p className="mx-auto mt-10 mb-3 max-w-[52ch] text-center text-[19px] leading-[30px]">
+          <p className="mb-0 mt-10 text-center text-[19px] leading-[30px]">
             A job network that <span className="highlight">belongs to the people who do the work</span>. Anonymous
             company reviews. Skill-based matches. No feed.
           </p>
+          </div>
           {/* One hand-written note (worker: Permanent Marker in red-ink). Decoration that repeats the
               intro, so screen readers skip it. */}
-          <p aria-hidden="true" className="scribble tilt-sm mb-10 text-center">no feed. we mean it.</p>
+          <p aria-hidden="true" className="scribble tilt-sm mb-10 mt-3 text-center">no feed. we mean it.</p>
 
           {/* The login card: torn paper on the worker side, glass on the corporate side (`.card`). It is centred in its
               grid cell (`mx-auto`), and its buttons are only as wide as their labels. */}
