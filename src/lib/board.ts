@@ -20,6 +20,22 @@ export const MAX_REPORT_DETAILS_LENGTH = 500; // board_post_reports.details chec
 // attempts inside this many hours open a flag for the admins. A drift test reads the migration.
 export const LANGUAGE_FLAG_ATTEMPTS = 3;
 export const LANGUAGE_FLAG_WINDOW_HOURS = 24;
+// ---------- Inactive ("Archived") threads and search (migration 0043) ----------
+// A thread nobody has posted in for this many days is shown as "Archived": it leaves the normal
+// category lists but stays readable, searchable and open for replies (a new post revives it). This
+// is a DIFFERENT thing from an author archiving their own post (that hides it from everyone). The
+// SAME number is `board_inactive_after()` in migration 0043 (a drift test reads that file).
+export const INACTIVE_AFTER_DAYS = 90;
+// The search turns what a person types into at most this many words, each at least
+// MIN_SEARCH_WORD_LENGTH and cut to MAX_SEARCH_WORD_LENGTH characters (`board_search_query` in
+// migration 0043 applies the same rule; the typed text may be at most MAX_SEARCH_LENGTH characters).
+export const MAX_SEARCH_WORDS = 8;
+export const MIN_SEARCH_WORD_LENGTH = 2;
+export const MAX_SEARCH_WORD_LENGTH = 40;
+export const MAX_SEARCH_LENGTH = 100;
+// How many results one page of search shows (the database clamps the size to 1-50).
+export const SEARCH_RESULTS_PER_PAGE = 20;
+
 // How many rows one page shows. get_board_threads clamps its page size to 1-50 and
 // get_board_posts to 1-100, so these are well inside what the database allows.
 export const THREADS_PER_PAGE = 20;
@@ -62,6 +78,34 @@ export function parseThreadForm(get: FormGetter): Parsed<ThreadInput> {
   return { ok: true, value: { title, ...post.value } };
 }
 
+// ---------- Searching threads (migration 0043) ----------
+// What the search box sent, cleaned: the text as typed (whitespace folded, so it can go back into
+// the box and the address), and the words the database will look for.
+export type SearchInput = { text: string; words: string[] };
+
+// Mirrors `board_search_query` in migration 0043: only runs of letters and digits count, lower-cased,
+// words of one character are dropped, at most MAX_SEARCH_WORDS words of MAX_SEARCH_WORD_LENGTH
+// characters. Everything else (quotes, `%`, `_`, `&`, `|`, `!`, `\`...) is a separator, so a typed
+// symbol can never become a search operator or a wildcard. The database repeats the rule, because
+// anyone can call the function directly; this copy gives friendly early answers and the "words" list.
+export function searchWords(raw: string): string[] {
+  const runs = raw.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  return runs
+    .filter((w) => w.length >= MIN_SEARCH_WORD_LENGTH)
+    .slice(0, MAX_SEARCH_WORDS)
+    .map((w) => w.slice(0, MAX_SEARCH_WORD_LENGTH));
+}
+
+// Checks the search box. Over-long text is refused, not cut (like every other board field), and a
+// query with no usable word is refused with its own message. `raw` may be anything the address held.
+export function parseSearchInput(raw: unknown): Parsed<SearchInput> {
+  const text = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim() : "";
+  if (text.length > MAX_SEARCH_LENGTH) return { ok: false, error: "search_too_long" };
+  const words = searchWords(text);
+  if (words.length === 0) return { ok: false, error: "search_empty" };
+  return { ok: true, value: { text, words } };
+}
+
 // ---------- Reporting a post (migration 0028) ----------
 // The reasons a reporter can pick, in the order the form lists them. The database has a CHECK with
 // the same four words (a drift test reads the migration). The labels are what people read.
@@ -99,6 +143,8 @@ export const BOARD_ERRORS = {
   too_long: `Posts can be at most ${MAX_POST_LENGTH} characters.`,
   title_too_long: `Titles can be at most ${MAX_TITLE_LENGTH} characters.`,
   rate_limited: "You're posting too often. Please wait a while and try again.",
+  search_empty: `Type at least one word of ${MIN_SEARCH_WORD_LENGTH} letters or more to search.`,
+  search_too_long: `Searches can be at most ${MAX_SEARCH_LENGTH} characters.`,
   report_reason: "Pick a reason for your report.",
   details_too_long: `Report details can be at most ${MAX_REPORT_DETAILS_LENGTH} characters.`,
   already_reported: "You have already reported that post. Our admins will look at it.",
@@ -181,6 +227,9 @@ const withQuery = (path: string, params: URLSearchParams, hash = "") => {
 };
 
 export const BOARD_HOME = "/happy-hour";
+// `?view=archived` on a category page lists its Archived (inactive) threads instead of the live ones.
+export const ARCHIVED_VIEW = "archived";
+export const SEARCH_PATH = `${BOARD_HOME}/search`;
 
 // A short extra note shown above the "start a thread" form of some categories (migration 0038).
 // Only Venting has one: it points people at the existing alias checkbox, and is honest that an
@@ -196,12 +245,27 @@ export function categoryHint(slug: string): string | null {
 }
 
 // A category's thread list. Page 1 has no `page` in its address (a clean URL; same convention as /search).
-export function categoryHref(slug: string, opts: { page?: number; error?: BoardErrorCode; notice?: BoardNotice } = {}): string {
+// `archived: true` is the same category's list of Archived (inactive) threads.
+export function categoryHref(
+  slug: string,
+  opts: { page?: number; archived?: boolean; error?: BoardErrorCode; notice?: BoardNotice } = {},
+): string {
   const params = new URLSearchParams();
+  if (opts.archived) params.set("view", ARCHIVED_VIEW);
   pageParam(params, opts.page);
   if (opts.error) params.set("error", opts.error);
   if (opts.notice) params.set("notice", opts.notice);
   return withQuery(`${BOARD_HOME}/${slug}`, params);
+}
+
+// The search results page. `q` is the text typed (already cleaned by parseSearchInput); `category`
+// narrows it to one category; page 1 has no `page`. An empty text gives the bare search address.
+export function searchHref(q: string, opts: { category?: string | null; page?: number } = {}): string {
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (opts.category) params.set("category", opts.category);
+  pageParam(params, opts.page);
+  return withQuery(SEARCH_PATH, params);
 }
 
 // The "start a thread" form of a category. An error code brings the person back to it.
@@ -254,6 +318,23 @@ export function replyCountLabel(count: number): string {
   return count === 1 ? "1 reply" : `${count} replies`;
 }
 
+// The tag drawn on an inactive thread. Always words, never only a colour.
+export const ARCHIVED_TAG = "Archived";
+// Said on an Archived thread's page, above the reply box.
+export const ARCHIVED_THREAD_NOTE = `This thread is archived: nobody has posted in it for ${INACTIVE_AFTER_DAYS} days. You can still read it. If you reply, it comes back to the live list.`;
+
+// "No archived threads" / "1 archived thread" / "5 archived threads" (the link from a category).
+export function archivedCountLabel(count: number): string {
+  if (count <= 0) return "No archived threads";
+  return count === 1 ? "1 archived thread" : `${count} archived threads`;
+}
+
+// "No threads found" / "1 thread found" / "12 threads found".
+export function searchResultCountLabel(count: number): string {
+  if (count <= 0) return "No threads found";
+  return count === 1 ? "1 thread found" : `${count} threads found`;
+}
+
 // The text on a news card's link: "Start the discussion" until someone has posted, then "Discuss (3)".
 export function discussLinkLabel(replyCount: number | null): string {
   return replyCount && replyCount > 0 ? `Discuss (${replyCount})` : "Start the discussion";
@@ -270,6 +351,8 @@ export type CategoryRow = {
   can_start: boolean;
   thread_count: number | string;
   last_post_at: string | null;
+  // Readable but inactive threads (migration 0043); thread_count counts only the live ones.
+  archived_count?: number | string;
 };
 
 export type ThreadRow = {
@@ -287,6 +370,16 @@ export type ThreadRow = {
   opener_name: string | null;
   opener_avatar_url: string | null;
   opener_type: string | null;
+  // True when the thread is Archived for inactivity (migration 0043).
+  is_archived?: boolean;
+};
+
+// One row of search_board_threads (migration 0043): a thread row plus where it lives and why it matched.
+export type SearchRow = ThreadRow & {
+  category_slug: string;
+  category_name: string;
+  title_match: boolean;
+  snippet: string | null;
 };
 
 // One row of get_board_story (the story a thread discusses, or could discuss).
@@ -315,6 +408,8 @@ export type ThreadHeader = {
   story_image_url: string | null;
   story_ticker: string | null;
   story_archived: boolean | null;
+  // True when the thread is Archived for inactivity (migration 0043).
+  is_archived?: boolean;
 };
 
 export type PostRow = {

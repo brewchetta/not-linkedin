@@ -11,6 +11,8 @@ import { notFound, redirect } from "next/navigation";
 import {
   ARCHIVE_NOTE,
   ARCHIVE_THREAD_NOTE,
+  ARCHIVED_TAG,
+  ARCHIVED_THREAD_NOTE,
   BOARD_HOME,
   MAX_REPORT_DETAILS_LENGTH,
   POSTS_PER_PAGE,
@@ -92,6 +94,14 @@ export default async function ThreadPage({ params, searchParams }: PageProps<"/h
       {/* Thread titles can be up to 120 characters, so they use a smaller size than the global h1
           (5.5rem, line-height 0.9, whose capitals stick out above the line and covered the links). */}
       <h1 className="mt-4 text-2xl leading-[1.1] sm:text-4xl">{header.title}</h1>
+      {/* An Archived thread (nobody posted for 90 days, migration 0043) is still readable: it says
+          so in words, and a reply brings it back to the live list. */}
+      {header.is_archived && (
+        <p role="status" className="m-0 mt-3 max-w-3xl text-base">
+          <span className="tag mr-2">{ARCHIVED_TAG}</span>
+          {ARCHIVED_THREAD_NOTE}
+        </p>
+      )}
 
       {header.story_id && header.story_url && (
         <div className="mb-6 max-w-3xl">
