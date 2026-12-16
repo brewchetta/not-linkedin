@@ -53,7 +53,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <p aria-hidden="true" className="scribble tilt-sm mb-10">no feed. we mean it.</p>
 
           {/* The login card: torn paper on the worker side, glass on the corporate side (`.card`). */}
-          <div className="card w-full max-w-3xl p-8 sm:p-10">
+          <div className="card w-full max-w-4xl p-8 sm:p-10">
             <h2 className="mb-6 mt-0 text-4xl">Log in</h2>
 
             {/* `role="alert"` makes screen readers announce the error right away. `.alert` is the
