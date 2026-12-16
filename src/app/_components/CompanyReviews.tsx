@@ -183,23 +183,24 @@ function Averages({ summary, total }: { summary: Record<string, number | string 
   return (
     <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
       <div>
-        <p className="m-0 font-display text-8xl leading-[0.9]">
+        {/* tracking-[0.1em]: the numerals are spaced out (owner, Dec 16 2026), so "4.2" doesn't run together. */}
+        <p className="m-0 mb-2 font-display text-8xl leading-[0.9] tracking-[0.1em]">
           {overall?.toFixed(1) ?? "—"}
-          <span className="eyebrow ml-2 text-muted">/ 5</span>
+          <span className="eyebrow ml-4 tracking-[0.2em] text-muted">/ 5</span>
         </p>
         {overall !== null && <Stars value={overall} />}
-        <p className="eyebrow m-0 text-muted">
+        <p className="eyebrow m-0 mt-2 text-muted">
           {total} {total === 1 ? "review" : "reviews"}
         </p>
       </div>
       {/* <dl>: label/value pairs. The same category names as on the review form. */}
-      <dl className="m-0 grid flex-1 grid-cols-2 gap-4 sm:grid-cols-5">
+      <dl className="m-0 grid flex-1 grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-5">
         {RATING_CATEGORIES.filter((c) => c.key !== "overall").map((c) => (
           <div key={c.key}>
             <dt className="eyebrow text-muted" title={c.description}>
               {c.label}
             </dt>
-            <dd className="m-0 font-heading text-2xl">{avg(c.key)?.toFixed(1) ?? "—"}</dd>
+            <dd className="m-0 mt-1 font-heading text-2xl tracking-[0.12em]">{avg(c.key)?.toFixed(1) ?? "—"}</dd>
           </div>
         ))}
       </dl>

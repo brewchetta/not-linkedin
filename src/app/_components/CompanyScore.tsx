@@ -86,7 +86,7 @@ function ScoreCard({ score }: { score: Score }) {
             className={`starburst absolute inset-0 flex flex-col items-center justify-center text-center ${band(score.score).burst}`}
           >
             <span className="eyebrow">The score</span>
-            <span className="font-display text-[6.5rem] leading-[0.95]">{score.score}</span>
+            <span className="font-display text-[6.5rem] leading-[0.95] tracking-[0.08em]">{score.score}</span>
             <span className="eyebrow">out of 100</span>
           </div>
         </div>
@@ -100,7 +100,7 @@ function ScoreCard({ score }: { score: Score }) {
                 <span className="font-heading text-xl uppercase">
                   {p.label} <span className="eyebrow text-muted">/ {Math.round(p.weight * 100)}% of score</span>
                 </span>
-                <span className="font-heading text-xl">{Math.round(p.value)}</span>
+                <span className="font-heading text-xl tracking-[0.12em]">{Math.round(p.value)}</span>
               </div>
               {/* role="img" + aria-label: the bar is decorative, the number says it all. */}
               <div className="my-1.5 h-5 border-2 border-line" role="img" aria-label={`${Math.round(p.value)} out of 100`}>

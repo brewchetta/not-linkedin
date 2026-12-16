@@ -82,7 +82,7 @@ function Row({ entry }: { entry: ScoreboardEntry }) {
           first ? "tilt" : ""
         }`}
       >
-        <span className="block font-display text-3xl leading-none sm:text-5xl">{entry.score}</span>
+        <span className="block font-display text-3xl leading-none tracking-[0.08em] sm:text-5xl">{entry.score}</span>
         {/* Sighted readers see "/ 100"; screen readers hear "out of 100" instead of "slash". */}
         <span className="eyebrow block text-[0.8rem]">
           <span aria-hidden>/ 100</span>
