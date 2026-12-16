@@ -1009,8 +1009,11 @@ body {
     color: var(--color-ink);
     font-weight: 700;
   }
+  /* A real round shape (border-radius), NOT clip-path: a clip-path circle cut the square's inset ring
+     (the poor-score ring) off everywhere except four patches at the top, bottom, left and right. */
   [data-side="corporate"] .starburst {
-    clip-path: circle(50%);
+    clip-path: none;
+    border-radius: 50%;
   }
 
   /*
