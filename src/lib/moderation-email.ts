@@ -55,7 +55,7 @@ export function excerpt(text: string, max = MAX_EXCERPT_LENGTH): string {
 // ---------- Look (same palette as the job-match email) ----------
 const INK = "#0B0B0B";
 const BONE = "#F1EBDD";
-const SIGNAL = "#FF2A1F";
+const SIGNAL = "#E2241F"; // the site's one red (Dec 16 2026); text on it is ink, never white
 const MUTED = "#C9C2AF";
 const DISPLAY = "Impact, Haettenschweiler, 'Arial Narrow Bold', 'Arial Narrow', sans-serif";
 const SANS = "Arial, Helvetica, sans-serif";

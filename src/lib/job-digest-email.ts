@@ -25,7 +25,7 @@ import type { DigestSection } from "./job-digest-sections.ts";
 // The palette (the same four colours as the website's @theme tokens).
 const INK = "#0B0B0B";
 const BONE = "#F1EBDD";
-const SIGNAL = "#FF2A1F";
+const SIGNAL = "#E2241F"; // the site's one red (Dec 16 2026); text on it is ink, never white
 const MUTED = "#C9C2AF";
 
 // System-font stand-ins for the website's fonts (see the note above).

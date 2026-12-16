@@ -21,10 +21,10 @@ const MONO = { fontFamily: "var(--font-mono)", fontWeight: 700 } as const;
 // artwork identical if someone copies the SVG out of the page.)
 const INK = "#0B0B0B";
 const BONE = "#F1EBDD";
-// The cover's red is the SAME red as the site's buttons and cards (`--color-red-ink`), read from the stylesheet
+// The cover's red is the SAME red as the site's buttons and cards (`--color-red`, the one red for every red background), read from the stylesheet
 // so it can never drift from them: an inline SVG can use CSS variables in `style`. (It used to be its own
 // brighter #FF2A1F, which looked different from every other red on the page.)
-const RED = "var(--color-red-ink)";
+const RED = "var(--color-red)";
 
 // An 18-point starburst centred on (500, 520): 36 corner points alternating between a far
 // radius (380) and a near radius (300), computed once with cos/sin and pasted here so the

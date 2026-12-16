@@ -61,14 +61,14 @@
   --color-fg-soft: #5e594f; /* secondary text and hints (5.9:1). Never for headings. */
   --color-fg-faint: #706a5f; /* placeholders ONLY (4.55:1 on paper, 4.9:1 on raised). */
   --color-line: #111111; /* rules, field edges, dividers. Worker: ink. Corporate: control-border grey. */
-  --color-accent: #c21d17; /* the main action's fill. Worker: red-ink. Corporate: ink. */
-  --color-on-accent: #f0ece4; /* text on the accent fill (5.1:1 on red-ink). */
+  --color-accent: #e2241f; /* the main action's fill. Worker: THE red (every red background is this one red, Dec 16 2026). Corporate: ink. */
+  --color-on-accent: #000000; /* text on the accent fill: BLACK, never white, on red (4.5:1 on the red). */
   --color-accent-hover: #111111; /* the main action on hover. Worker: ink. Corporate: steel. */
   --color-link: #111111; /* links in text (always underlined too). Worker: ink. Corporate: blue. */
   --color-link-hover: #c21d17;
   --color-danger: #c21d17; /* errors and destructive actions. */
-  --color-danger-tint: #c21d17; /* the error box. Worker: a solid red-ink block (paper text). Corporate: a pale red tint (ink text). */
-  --color-on-danger-tint: #f0ece4;
+  --color-danger-tint: #e2241f; /* the error box. Worker: a solid red block (black text). Corporate: a pale red tint (ink text). */
+  --color-on-danger-tint: #000000;
   --color-emphasis: #c21d17; /* small coloured text that should stand out (eyebrows, counts, "new"). Worker: red-ink (5.1:1). Corporate: steel. */
   --color-highlight: rgba(226, 36, 31, 0.32); /* marker swipe behind key words. Only fg text goes on it (9.9:1). */
   --color-inverse: #111111; /* dark sections and cards. */
@@ -387,7 +387,8 @@ body {
     border-radius: 0;
   }
   [data-side="worker"] button:hover {
-    background: var(--color-red-ink);
+    background: var(--color-red);
+    color: #000000; /* black on the red, never white */
   }
   [data-side="worker"] button:disabled {
     background: var(--color-paper-raised);
@@ -618,8 +619,8 @@ body {
   [data-side="worker"] .btn,
   [data-side="worker"] .btn-punk {
     padding: 0 1.5rem;
-    background: var(--color-red-ink);
-    color: var(--color-paper);
+    background: var(--color-red);
+    color: #000000; /* 4.5:1 on the red; white on red is not used anywhere */
     font-family: var(--font-heading);
     font-size: 1.125rem;
     letter-spacing: 0.04em;
@@ -684,8 +685,8 @@ body {
     text-transform: uppercase;
   }
   [data-side="worker"] .btn-danger:hover {
-    background: var(--color-red-ink);
-    color: var(--color-paper);
+    background: var(--color-red);
+    color: #000000;
   }
   /* Disabled: no fading (it would fail the contrast floor); a dashed outline and soft text instead. */
   [data-side="worker"] .btn:disabled,
@@ -729,8 +730,8 @@ body {
     border: 1px dashed currentColor;
   }
   [data-side="worker"] .tag-accent {
-    background: var(--color-red-ink);
-    color: var(--color-paper);
+    background: var(--color-red);
+    color: #000000;
   }
 
   /* Skill chips: ink block = you have it, dashed outline = missing. */
@@ -755,7 +756,7 @@ body {
     border: 1px dashed currentColor;
   }
 
-  /* Alerts: error = red-ink block, notice = ink block; paper text on both (and a paper focus ring). */
+  /* Alerts: error = the red block with BLACK text, notice = ink block with paper text (and a matching focus ring). */
   [data-side="worker"] .alert,
   [data-side="worker"] .alert-punk,
   [data-side="worker"] .alert-notice {
@@ -772,7 +773,15 @@ body {
   }
   [data-side="worker"] .alert,
   [data-side="worker"] .alert-punk {
-    background: var(--color-red-ink);
+    background: var(--color-red);
+    /* Black text on the red (not paper): every text colour the alert hands to its children is black too. */
+    color: #000000;
+    --focus-ring: #000000;
+    --color-fg: #000000;
+    --color-fg-soft: #000000;
+    --color-muted: #000000;
+    --color-link: #000000;
+    --color-link-hover: #000000;
   }
   [data-side="worker"] .alert-notice {
     background: var(--color-ink);
@@ -1124,8 +1133,8 @@ body {
 
   /* "Your" chat bubbles and the confirm button in the chat window (ChatWidget.tsx, a dark window). */
   [data-side="worker"] .chat-mine {
-    background: var(--color-red-ink);
-    color: var(--color-paper); /* 5.1:1 */
+    background: var(--color-red);
+    color: #000000; /* 4.5:1 */
   }
   [data-side="corporate"] .chat-mine {
     background: var(--color-sky);
