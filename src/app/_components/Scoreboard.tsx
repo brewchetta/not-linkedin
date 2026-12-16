@@ -51,23 +51,30 @@ export default async function Scoreboard() {
 }
 
 // One line of the chart: photo, name + facts, score. No rank numbers are drawn; the order says it. The
-// company(ies) in first place get a thicker outline and a tilted score.
+// company(ies) in first place get a black starburst behind their photo (no other special styling).
 function Row({ entry }: { entry: ScoreboardEntry }) {
   const first = entry.rank === 1;
   return (
-    <li
-      className={`flex items-center gap-2 border-2 p-2 sm:gap-5 sm:p-4 ${
-        first ? "border-line" : "border-transparent border-b-line/30"
-      }`}
-    >
+    <li className="flex items-center gap-2 border-b border-line/30 p-2 sm:gap-5 sm:p-4">
       {/* The photo is dropped on phones: the name needs the room more than the picture does. */}
-      <div className="hidden sm:block">
-        <Avatar url={entry.avatarUrl} name={entry.name} size="md" />
+      <div className="relative hidden sm:block">
+        {/* The company (or companies, if tied) in first place get a black starburst behind the photo
+            (`.starburst` is a starburst on the worker side and a circle on the corporate side). It is
+            decoration, `-inset-3` makes it stick out past the photo without changing the row's size,
+            and the words below say who is first for screen readers. */}
+        {first && <div aria-hidden className="starburst absolute -inset-3 bg-ink" />}
+        {/* A paper ring around the photo, so the dark initial circle doesn't melt into the black burst. */}
+        <span className="relative block rounded-full ring-4 ring-raised">
+          <Avatar url={entry.avatarUrl} name={entry.name} size="md" />
+        </span>
       </div>
 
       {/* `min-w-0` lets a long company name shrink and wrap instead of pushing the score off-screen. */}
       <div className="min-w-0 flex-1">
-        <p className="m-0 break-words font-heading text-lg uppercase leading-tight sm:text-2xl">{entry.name}</p>
+        <p className="m-0 break-words font-heading text-lg uppercase leading-tight sm:text-2xl">
+          {first && <span className="sr-only">Top ranked: </span>}
+          {entry.name}
+        </p>
         <p className="eyebrow m-0 mt-1 text-fg-soft">
           {entry.industry ? `${entry.industry} / ` : ""}
           {entry.reviewCount} {entry.reviewCount === 1 ? "review" : "reviews"}
@@ -78,9 +85,7 @@ function Row({ entry }: { entry: ScoreboardEntry }) {
           The number is always printed, so the colour is never the only signal. The "/100" is read
           aloud by the sr-only text. */}
       <div
-        className={`${scoreBand(entry.score).burst} shrink-0 px-2 py-1.5 text-center sm:px-3 sm:py-2 offset-shadow ${
-          first ? "tilt" : ""
-        }`}
+        className={`${scoreBand(entry.score).burst} shrink-0 px-2 py-1.5 text-center sm:px-3 sm:py-2 offset-shadow`}
       >
         <span className="block font-display text-3xl leading-none tracking-[0.08em] sm:text-5xl">{entry.score}</span>
         {/* Sighted readers see "/ 100"; screen readers hear "out of 100" instead of "slash". */}
