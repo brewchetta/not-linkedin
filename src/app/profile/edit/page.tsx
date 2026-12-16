@@ -4,7 +4,6 @@ import Link from "next/link";
 import {
   addEducation,
   addExperience,
-  addJobListing,
   addPreference,
   addSkill,
   deleteEducation,
@@ -23,6 +22,7 @@ import Avatar from "../../_components/Avatar";
 import AvatarFileInput from "../../_components/AvatarFileInput";
 import ResumeFileInput from "../../_components/ResumeFileInput";
 import IndustryPhotoPicker from "../../_components/IndustryPhotoPicker";
+import JobPostingForm from "../../_components/JobPostingForm";
 import { INDUSTRIES } from "@/lib/industries";
 import { MAX_RESUME_BYTES, formatFileSize, resumeErrorMessage } from "@/lib/resume";
 import { describeStudy, describeYears, educationErrorMessage } from "@/lib/education";
@@ -32,7 +32,7 @@ import { availableCategories, perkErrorMessage, perkLabel, sortPerks } from "@/l
 
 export default async function EditProfilePage({ searchParams }: PageProps<"/profile/edit">) {
   // `error` is set by the avatar Server Actions when an upload is rejected.
-  // `listing_error` is set by the job-posting Server Action when a posting is rejected.
+  // (A refused job posting is reported inside the form itself, see JobPostingForm.tsx.)
   // `ticker_error` is set by saveCompanyProfile when the stock ticker isn't valid.
   // `resume_error` is a short CODE set by the resume Server Actions; it is turned into text only
   // through the fixed list in src/lib/resume.ts, never shown as it is.
@@ -40,7 +40,6 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
   const {
     saved,
     error,
-    listing_error: listingError,
     ticker_error: tickerError,
     resume_error: resumeErrorCode,
     education_error: educationErrorCode,
@@ -215,7 +214,6 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         {/* Job postings the company lists on NotLinkedIn. Each one has a page that shows
             the company its top candidate matches (see src/app/jobs/[id]/page.tsx). */}
         <h2>Job postings</h2>
-        {typeof listingError === "string" && <p role="alert">{listingError}</p>}
         {listings?.length ? (
           <ul>
             {listings.map((l) => (
@@ -230,21 +228,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         ) : (
           <p>No postings yet.</p>
         )}
-        <form action={addJobListing}>
-          <p><label>Job title <input name="title" maxLength={120} required /></label></p>
-          <p>
-            <label>
-              Description <br />
-              <textarea name="description" rows={8} cols={60} maxLength={10000} required />
-            </label>
-            <br />
-            <small>
-              We match candidates by the skills named in your description. Name specific skills, and put
-              must-haves under a &ldquo;Requirements&rdquo; heading and extras under &ldquo;Nice to have&rdquo;.
-            </small>
-          </p>
-          <button type="submit">Post job</button>
-        </form>
+        <JobPostingForm />
       </>
     );
   }

@@ -1045,6 +1045,35 @@ body {
   }
 
   /*
+    ---------- Callout (RichText.tsx: a "> ..." block in a job description) ----------
+    A box that sets a note apart from the text around it. It is told apart by its shape and thick
+    left edge, never by colour alone. Worker: raised paper, ink outline, a heavy ink left edge.
+    Corporate: a sky panel with soft corners and an ink left edge. Both use readable ink text.
+  */
+  .callout {
+    margin: 1.25rem 0;
+    padding: 0.9rem 1.25rem;
+    color: var(--color-fg);
+  }
+  .callout > p {
+    margin: 0 0 0.5rem;
+  }
+  .callout > p:last-child {
+    margin-bottom: 0;
+  }
+  [data-side="worker"] .callout {
+    background: var(--color-paper-raised);
+    border: 2px solid var(--color-line);
+    border-left-width: 10px;
+  }
+  [data-side="corporate"] .callout {
+    background: var(--color-sky);
+    color: var(--color-ink);
+    border-radius: 18px;
+    box-shadow: inset 5px 0 0 var(--color-ink);
+  }
+
+  /*
     ---------- Score bands (scoreBand in src/lib/company-score-inputs.ts) ----------
     A block that carries a printed score. Each band sets its fill AND its text colour, so the number is
     always readable (the word or number is printed, so colour is never the only signal).

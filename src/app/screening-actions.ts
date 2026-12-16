@@ -24,6 +24,7 @@ import { takeAllBudgets } from "@/lib/api-budget";
 import { SHARED_BUDGETS, perAccountBudget } from "@/lib/api-limits";
 import { logSecurityEvent } from "@/lib/security-events";
 import { analyzeJob } from "@/lib/match";
+import { toMatchingText } from "@/lib/rich-text";
 import { callClaude } from "@/lib/claude-chat";
 import {
   ASSESSMENT_TOOL_NAME,
@@ -187,7 +188,8 @@ export async function sendScreeningMessage(sessionId: string, text: string): Pro
     analyzeJob({
       vocabulary: (vocab ?? []).map((r) => r.name as string),
       jobTitle: listing.title,
-      description: listing.description,
+      // Link addresses are removed so a URL can't count as a skill mention (rich-text.ts).
+      description: toMatchingText(listing.description),
     }),
   );
   const mySkills = (personSkills ?? [])
