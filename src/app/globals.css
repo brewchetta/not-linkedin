@@ -30,11 +30,11 @@
     - Keyboard focus is always visible: an ink ring on light grounds, a light ring inside dark
       sections (put `.on-inverse` on the section).
 
-  STILL HERE FROM THE OLD PUNK LOOK (legacy): the colour names `bone`, `acid`, `signal`, `ink-soft`,
-  `lime-pop`, `cyan-glow`, `electric` and the classes `.btn-punk`, `.btn-ghost`, `.panel`, `.alert-punk`,
-  `.label-mono`, `.chip-on/off`, `.receipt`, `.starburst`, `.on-light`. The classes now draw the NEW look
-  (they are aliases of the new classes), so old pages change with everything else. The legacy COLOUR
-  names keep their old values until each page is restyled; remove them once nothing uses them.
+  NO YELLOW OR ORANGE (owner, Dec 16 2026): the palette is ink, paper and red (plus sky/slate/steel on the
+  corporate side). The old punk colour names (`bone`, `acid`, `signal`, `ink-soft`, `lime-pop`, `cyan-glow`,
+  `electric`, `focus`) were REMOVED because nothing uses them any more; do not bring them back. A few old CLASS
+  names (`.btn-punk`, `.btn-ghost`, `.panel`, `.alert-punk`, `.label-mono`, `.on-light`) are kept as aliases
+  that draw the new look.
 */
 
 @import "tailwindcss";
@@ -81,16 +81,6 @@
   --color-sky-ink: #2e3b47;
   --color-mist: #eef0f3;
   --color-control-border: #636b78; /* field and outline-button edges (5.4:1 on white). */
-
-  /* --- Legacy colours from the old punk look: kept so unrestyled pages still render. Do not use in new code. --- */
-  --color-bone: #f1ebdd;
-  --color-signal: #ff2a1f;
-  --color-acid: #ffe500;
-  --color-focus: #111111; /* the old cyan focus colour; rings now use --focus-ring (see the base layer). */
-  --color-ink-soft: #1c1b17;
-  --color-lime-pop: #ffe500;
-  --color-cyan-glow: #ffe500;
-  --color-electric: #ff2a1f;
 
   /*
     Corners. The worker side has none (edges are torn, not rounded), so Tailwind's rounded-* scale is

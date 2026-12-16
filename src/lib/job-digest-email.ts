@@ -3,9 +3,9 @@
 //
 // THE LOOK
 // It borrows the site's "worker-owned LP" design (see src/app/globals.css and the Job matches
-// page): ink black and bone paper, signal red and acid yellow, huge condensed shouting type, small
-// monospace labels, a big percentage block per job (yellow for 70%+, bone for 40%+, outlined
-// below, exactly like `scoreBlock` on /matches), yellow "have it" skill chips and dashed "missing"
+// page): ink black and bone paper, signal red, huge condensed shouting type, small
+// monospace labels, a big percentage block per job (red for 70%+, bone for 40%+, outlined
+// below, exactly like `scoreBlock` on /matches), bone "have it" skill chips and dashed "missing"
 // chips, square corners and hard offset "shadows".
 //
 // WHY IT IS BUILT FROM TABLES AND INLINE STYLES
@@ -26,7 +26,6 @@ import type { DigestSection } from "./job-digest-sections.ts";
 const INK = "#0B0B0B";
 const BONE = "#F1EBDD";
 const SIGNAL = "#FF2A1F";
-const ACID = "#FFE500";
 const MUTED = "#C9C2AF";
 
 // System-font stand-ins for the website's fonts (see the note above).
@@ -83,10 +82,10 @@ export function safeHttpsUrl(value: string | null | undefined): string | null {
 }
 
 // The colours of a job's percentage block. Same thresholds as `scoreBlock` in
-// src/app/matches/page.tsx: 70%+ yellow, 40%+ bone, otherwise a black block with a bone outline.
-// Ink text on yellow and bone, bone text on black (all pass contrast).
+// src/app/matches/page.tsx: 70%+ red, 40%+ bone, otherwise a black block with a bone outline.
+// Ink text on red and bone, bone text on black (all pass contrast).
 export function scoreColors(score: number): { background: string; color: string; border: string } {
-  if (score >= 70) return { background: ACID, color: INK, border: ACID };
+  if (score >= 70) return { background: SIGNAL, color: INK, border: SIGNAL };
   if (score >= 40) return { background: BONE, color: INK, border: BONE };
   return { background: INK, color: BONE, border: BONE };
 }
@@ -102,9 +101,9 @@ function skillLabel(skill: DigestSkill): string {
 // ---------- HTML pieces ----------
 
 function chip(label: string, have: boolean): string {
-  // Have it: solid yellow with a check mark. Don't have it: dashed bone outline.
+  // Have it: solid bone with a check mark. Don't have it: dashed bone outline.
   const style = have
-    ? `background:${ACID};color:${INK};border:2px solid ${ACID};`
+    ? `background:${BONE};color:${INK};border:2px solid ${BONE};`
     : `background:${INK};color:${BONE};border:2px dashed ${BONE};`;
   return (
     `<span style="display:inline-block;margin:0 6px 6px 0;padding:3px 8px;font-family:${MONO};font-size:11px;` +
@@ -124,13 +123,13 @@ function chipList(skills: DigestSkill[], have: boolean): string {
   return shown.join("");
 }
 
-// A button: yellow block, ink text, thick ink outline, and the fake hard shadow (red right and
+// A button: bone block, ink text, thick ink outline, and the fake hard shadow (red right and
 // bottom border on the wrapper).
 function button(label: string, href: string): string {
   return (
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>` +
     `<td style="border-right:5px solid ${SIGNAL};border-bottom:5px solid ${SIGNAL};">` +
-    `<a href="${escapeHtml(href)}" style="display:inline-block;padding:10px 20px;background:${ACID};color:${INK};` +
+    `<a href="${escapeHtml(href)}" style="display:inline-block;padding:10px 20px;background:${BONE};color:${INK};` +
     `border:3px solid ${INK};font-family:${DISPLAY};font-size:18px;letter-spacing:1px;text-transform:uppercase;` +
     `text-decoration:none;">${escapeHtml(label)}</a>` +
     `</td></tr></table>`
@@ -172,7 +171,7 @@ function jobCard(job: DigestJob, rank: number): string {
   );
 }
 
-// One extra section (see job-digest-sections.ts): a small yellow label, then one row per item.
+// One extra section (see job-digest-sections.ts): a small bone label, then one row per item.
 // The shape is generic on purpose, so a new kind of section needs no change here.
 function sectionHtml(section: DigestSection): string {
   const rows = section.items
@@ -193,7 +192,7 @@ function sectionHtml(section: DigestSection): string {
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 28px 0;"><tr>` +
     `<td style="border-right:8px solid ${SIGNAL};border-bottom:8px solid ${SIGNAL};">` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${INK}" style="background:${INK};border:4px solid ${BONE};">` +
-    `<tr><td bgcolor="${ACID}" style="background:${ACID};color:${INK};padding:10px 14px;font-family:${MONO};font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;">${escapeHtml(section.heading)}</td></tr>` +
+    `<tr><td bgcolor="${BONE}" style="background:${BONE};color:${INK};padding:10px 14px;font-family:${MONO};font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;">${escapeHtml(section.heading)}</td></tr>` +
     rows +
     (section.moreNote
       ? `<tr><td style="padding:10px 14px;border-top:2px solid ${BONE};font-family:${MONO};font-size:11px;color:${MUTED};">${escapeHtml(section.moreNote)}</td></tr>`

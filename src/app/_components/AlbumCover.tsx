@@ -1,4 +1,4 @@
-// The "album cover" artwork: a black megaphone on a yellow starburst, red background,
+// The "album cover" artwork: a black megaphone on a pale (bone) starburst, red background,
 // the title across the top and a record-sleeve strip along the bottom. It is the hero
 // picture of the login page, drawn entirely as SVG (no image file), so it stays sharp at
 // any size and costs no extra request.
@@ -22,7 +22,6 @@ const MONO = { fontFamily: "var(--font-mono)", fontWeight: 700 } as const;
 const INK = "#0B0B0B";
 const BONE = "#F1EBDD";
 const RED = "#FF2A1F";
-const YELLOW = "#FFE500";
 
 // An 18-point starburst centred on (500, 520): 36 corner points alternating between a far
 // radius (380) and a near radius (300), computed once with cos/sin and pasted here so the
@@ -43,7 +42,7 @@ export default function AlbumCover({ className }: { className?: string }) {
       viewBox="0 0 1000 1000"
       // A text description for screen readers, since the picture carries the brand message.
       role="img"
-      aria-label="Album cover for NotLinkedIn, The Worker-Owned LP: a black megaphone on a yellow starburst against a red background"
+      aria-label="Album cover for NotLinkedIn, The Worker-Owned LP: a black megaphone on a pale starburst against a red background"
       className={className}
     >
       <defs>
@@ -73,17 +72,17 @@ export default function AlbumCover({ className }: { className?: string }) {
       <rect width="1000" height="1000" fill={RED} />
       <rect width="1000" height="1000" fill="url(#cover-dots)" mask="url(#cover-dotmask)" />
 
-      {/* The starburst: a black copy shifted down-right is the hard shadow, then the yellow one on top. */}
+      {/* The starburst: a black copy shifted down-right is the hard shadow, then the pale one on top. */}
       <g transform="translate(500 500) scale(.86) translate(-500 -520)">
         <polygon points={STAR} fill={INK} transform="translate(22 22)" />
-        <polygon points={STAR} fill={YELLOW} stroke={INK} strokeWidth="9" strokeLinejoin="round" />
+        <polygon points={STAR} fill={BONE} stroke={INK} strokeWidth="9" strokeLinejoin="round" />
       </g>
 
       {/* The megaphone, tilted 14 degrees, with sound waves coming out of it. */}
       <g transform="rotate(-14 500 520)">
         <use href="#cover-mega" fill={RED} transform="translate(-14 12)" />
         <use href="#cover-mega" fill={INK} />
-        <polygon points="350,500 660,470 660,496 350,530" fill={YELLOW} />
+        <polygon points="350,500 660,470 660,496 350,530" fill={BONE} />
         <ellipse cx="660" cy="520" rx="44" ry="222" fill="none" stroke={BONE} strokeWidth="10" />
         <ellipse cx="660" cy="520" rx="26" ry="196" fill={INK} />
         <g fill="none" stroke={INK} strokeWidth="20" strokeLinecap="round">
@@ -125,7 +124,7 @@ export default function AlbumCover({ className }: { className?: string }) {
 
       {/* The black strip along the bottom, like the spine text on a record sleeve. */}
       <rect y="850" width="1000" height="150" fill={INK} />
-      <text x="50" y="940" style={DISPLAY} fontSize="88" textLength="640" lengthAdjust="spacingAndGlyphs" fill={YELLOW}>
+      <text x="50" y="940" style={DISPLAY} fontSize="88" textLength="640" lengthAdjust="spacingAndGlyphs" fill={BONE}>
         THE WORKER-OWNED LP
       </text>
       <text x="50" y="978" style={MONO} fontSize="20" textLength="640" lengthAdjust="spacingAndGlyphs" fill={BONE}>

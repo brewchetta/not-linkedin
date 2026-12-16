@@ -304,7 +304,7 @@ export default function ShipIntro({ children, skipFirstPlay = false }: { childre
                 setForcePlay(true);
                 setFinished(false);
               }}
-              className="border-0 bg-transparent p-0 font-mono text-sm font-bold uppercase tracking-wide text-muted underline shadow-none hover:text-acid"
+              className="border-0 bg-transparent p-0 font-mono text-sm font-bold uppercase tracking-wide text-muted underline shadow-none hover:text-emphasis"
             >
               &#9654; Replay intro
             </button>
@@ -322,7 +322,7 @@ export default function ShipIntro({ children, skipFirstPlay = false }: { childre
             ref={overlayRef}
             // `fixed inset-0` covers the whole window; z-[60] sits above the nav and chat bubble.
             // Clicking anywhere skips. The red ground is the sky colour, so a gap never shows white.
-            className="si-overlay fixed inset-0 z-[60] cursor-pointer overflow-hidden bg-signal"
+            className="si-overlay fixed inset-0 z-[60] cursor-pointer overflow-hidden bg-red"
             style={PALETTE}
             onClick={skip}
           >
@@ -357,7 +357,7 @@ export default function ShipIntro({ children, skipFirstPlay = false }: { childre
                 e.stopPropagation();
                 skip();
               }}
-              className="btn-punk absolute right-8 top-8 z-10 min-h-11 text-lg [--shadow:var(--color-signal)] sm:right-12 sm:top-12"
+              className="btn absolute right-8 top-8 z-10 min-h-11 text-lg sm:right-12 sm:top-12"
             >
               Skip intro
             </button>
