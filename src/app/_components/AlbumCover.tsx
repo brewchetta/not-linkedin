@@ -21,7 +21,10 @@ const MONO = { fontFamily: "var(--font-mono)", fontWeight: 700 } as const;
 // artwork identical if someone copies the SVG out of the page.)
 const INK = "#0B0B0B";
 const BONE = "#F1EBDD";
-const RED = "#FF2A1F";
+// The cover's red is the SAME red as the site's buttons and cards (`--color-red-ink`), read from the stylesheet
+// so it can never drift from them: an inline SVG can use CSS variables in `style`. (It used to be its own
+// brighter #FF2A1F, which looked different from every other red on the page.)
+const RED = "var(--color-red-ink)";
 
 // An 18-point starburst centred on (500, 520): 36 corner points alternating between a far
 // radius (380) and a near radius (300), computed once with cos/sin and pasted here so the
@@ -69,7 +72,7 @@ export default function AlbumCover({ className }: { className?: string }) {
       </defs>
 
       {/* Background and halftone. */}
-      <rect width="1000" height="1000" fill={RED} />
+      <rect width="1000" height="1000" style={{ fill: RED }} />
       <rect width="1000" height="1000" fill="url(#cover-dots)" mask="url(#cover-dotmask)" />
 
       {/* The starburst: a black copy shifted down-right is the hard shadow, then the pale one on top. */}
@@ -80,7 +83,7 @@ export default function AlbumCover({ className }: { className?: string }) {
 
       {/* The megaphone, tilted 14 degrees, with sound waves coming out of it. */}
       <g transform="rotate(-14 500 520)">
-        <use href="#cover-mega" fill={RED} transform="translate(-14 12)" />
+        <use href="#cover-mega" style={{ fill: RED }} transform="translate(-14 12)" />
         <use href="#cover-mega" fill={INK} />
         <polygon points="350,500 660,470 660,496 350,530" fill={BONE} />
         <ellipse cx="660" cy="520" rx="44" ry="222" fill="none" stroke={BONE} strokeWidth="10" />
@@ -93,12 +96,12 @@ export default function AlbumCover({ className }: { className?: string }) {
       </g>
 
       {/* Title across the top. `textLength` forces the text to be exactly 900 units wide, so it
-          fills the cover edge to edge whatever the font's real width is. The bone copy, offset by 8,
-          is a shadow. */}
-      <text x="58" y="198" style={DISPLAY} fontSize="196" textLength="900" lengthAdjust="spacingAndGlyphs" fill={BONE}>
+          fills the cover edge to edge whatever the font's real width is. The ink copy, offset by 8,
+          is a shadow. The face is bone (5.1:1 on this red); ink text would only be 3.3:1. */}
+      <text x="58" y="198" style={DISPLAY} fontSize="196" textLength="900" lengthAdjust="spacingAndGlyphs" fill={INK}>
         NOT LINKEDIN
       </text>
-      <text x="50" y="190" style={DISPLAY} fontSize="196" textLength="900" lengthAdjust="spacingAndGlyphs" fill={INK}>
+      <text x="50" y="190" style={DISPLAY} fontSize="196" textLength="900" lengthAdjust="spacingAndGlyphs" fill={BONE}>
         NOT LINKEDIN
       </text>
 
