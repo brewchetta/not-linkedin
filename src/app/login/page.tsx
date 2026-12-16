@@ -28,15 +28,15 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           a single column on phones. `items-start` keeps the left column at the top while the
           cover sits beside it. `gap-y` only matters when the columns stack. */}
       <section className={`grid gap-x-8 gap-y-14 py-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:py-10 ${SHOW_ALBUM_COVER ? "items-center" : "items-start"}`}>
-        {/* ---------- Left column: headline + login form ---------- */}
+        {/* ---------- Left column: headline + login form (the text above the card is centred, like the card) ---------- */}
         <div>
-          <p className="eyebrow mb-5 text-emphasis">Vol. 1 / The worker-owned job network</p>
+          <p className="eyebrow mb-5 text-center text-emphasis">Vol. 1 / The worker-owned job network</p>
 
           {/* The headline. Two lines: "Own the", then "work." on a tilted red block (`.highlight-block`:
               ink on big red is 4.05:1, allowed only because the text is huge). Sizes use clamp():
               never smaller than the first number, never bigger than the last, and scaling with the
               screen width in between. */}
-          <h1 className="m-0 font-display leading-[0.88]">
+          <h1 className="m-0 text-center font-display leading-[0.88]">
             <span className="block text-[clamp(3.5rem,10vw,7.5rem)]">Own the</span>
             <span className="highlight-block mt-2 px-3 text-[clamp(4.5rem,13vw,9.5rem)] leading-[0.95]">
               work.
@@ -44,13 +44,13 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </h1>
 
           {/* The intro, with a marker swipe (`.highlight`) behind the key phrase. */}
-          <p className="mt-10 mb-3 max-w-[52ch] text-[19px] leading-[30px]">
+          <p className="mx-auto mt-10 mb-3 max-w-[52ch] text-center text-[19px] leading-[30px]">
             A job network that <span className="highlight">belongs to the people who do the work</span>. Anonymous
             company reviews. Skill-based matches. No feed.
           </p>
           {/* One hand-written note (worker: Permanent Marker in red-ink). Decoration that repeats the
               intro, so screen readers skip it. */}
-          <p aria-hidden="true" className="scribble tilt-sm mb-10">no feed. we mean it.</p>
+          <p aria-hidden="true" className="scribble tilt-sm mb-10 text-center">no feed. we mean it.</p>
 
           {/* The login card: torn paper on the worker side, glass on the corporate side (`.card`). It is centred in its
               grid cell (`mx-auto`), and its buttons are only as wide as their labels. */}
