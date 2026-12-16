@@ -81,11 +81,11 @@ function Row({ entry }: { entry: ScoreboardEntry }) {
         </p>
       </div>
 
-      {/* The score: a square coloured by band (`band-*`, which also picks a readable text colour).
+      {/* The score: a red square with black text and a dark grey shadow (`band-*`: every band looks the same now).
           The number is always printed, so the colour is never the only signal. The "/100" is read
           aloud by the sr-only text. */}
       <div
-        className={`${scoreBand(entry.score).burst} shrink-0 px-2 py-1.5 text-center sm:px-3 sm:py-2 offset-shadow`}
+        className={`${scoreBand(entry.score).burst} shrink-0 px-2 py-1.5 text-center sm:px-3 sm:py-2`}
       >
         <span className="block font-display text-3xl leading-none tracking-[0.08em] sm:text-4xl xl:text-5xl">{entry.score}</span>
         {/* Sighted readers see "/ 100"; screen readers hear "out of 100" instead of "slash". */}
