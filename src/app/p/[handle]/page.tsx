@@ -58,8 +58,8 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             />
           }
         >
-          {/* Big round logo/photo on the left, name and handle beside it. */}
-          <div className="flex flex-wrap items-center gap-6">
+          {/* Big round logo/photo on the left, name and handle beside it. `items-start` lines the top of the photo up with the top of the name, however many lines a long name wraps to. */}
+          <div className="flex flex-wrap items-start gap-6">
             <Avatar url={account.avatar_url} name={c?.name ?? account.display_name} size="lg" />
             <div>
               <h1 className="m-0 text-[clamp(2.25rem,6vw,4.5rem)] leading-[1.02]">{c?.name ?? account.display_name}</h1>
@@ -164,8 +164,8 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             : null
         }
       >
-        {/* Same layout as the company banner: round photo, then the text. */}
-        <div className="flex flex-wrap items-center gap-6">
+        {/* Same layout as the company banner: round photo, then the text, top-aligned. */}
+        <div className="flex flex-wrap items-start gap-6">
           <Avatar url={account.avatar_url} name={account.display_name} size="lg" />
           <div>
             <h1 className="m-0 text-[clamp(2.25rem,6vw,4.5rem)] leading-[1.02]">{account.display_name}</h1>
