@@ -58,21 +58,13 @@ function Row({ entry }: { entry: ScoreboardEntry }) {
     <li className="flex items-center gap-2 border-b border-line/30 p-2 sm:gap-5 sm:p-4">
       {/* The photo is dropped on phones: the name needs the room more than the picture does. */}
       <div className="relative mx-2 hidden sm:block">
-        {/* The company (or companies, if tied) in first place sit on a starburst built like the score
-            sticker on a company's profile (CompanyScore.tsx): a black `.starburst` (a circle on the
-            corporate side) with a red copy shifted down and right behind it as its "shadow" (clip-path
-            cuts away real shadows, so the shadow is a second shape; `worker-only` hides it on the
-            corporate side), the pair tilted a little (`tilt-right`). The group is decoration and sticks
-            out past the photo (`-inset-4`) without changing the row's size; the "Top ranked" words
-            below tell screen readers who is first. */}
-        {first && (
-          <div aria-hidden className="tilt-right absolute -inset-4">
-            <div className="worker-only starburst absolute inset-0 translate-x-1.5 translate-y-1.5 bg-red" />
-            <div className="starburst absolute inset-0 bg-ink" />
-          </div>
-        )}
-        {/* A paper ring around the photo, so the dark initial circle doesn't melt into the black burst. */}
-        <span className="relative block rounded-full ring-4 ring-raised">
+        {/* The company (or companies, if tied) in first place sit on a black `.starburst` (a circle on the
+            corporate side), tilted a little (`tilt-right`). It is decoration that sticks out past the
+            photo (`-inset-3`) without changing the row's size, and it touches the photo with no gap;
+            the "Top ranked" words below tell screen readers who is first. (An initial-only avatar is a
+            dark circle, so on the burst you see just its pale letter on black.) */}
+        {first && <div aria-hidden className="tilt-right starburst absolute -inset-3 bg-ink" />}
+        <span className="relative block">
           <Avatar url={entry.avatarUrl} name={entry.name} size="md" />
         </span>
       </div>
