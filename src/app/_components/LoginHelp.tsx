@@ -83,7 +83,8 @@ export default function LoginHelp() {
             Stand-in only: messages are not sent yet.
           </p>
           {/* Not a real <form>: nothing can be submitted. The fields are normal inputs so the layout is
-              real, and the button is `type="button"` with aria-disabled so it never does anything. */}
+              real, and the button is `type="button"` with aria-disabled so it never does anything. The button is
+              level (`transform-none` cancels the worker button's slant) and only as wide as its label. */}
           <div className="space-y-5">
             <label className="eyebrow block" htmlFor="contact-name">
               Your name
@@ -97,7 +98,7 @@ export default function LoginHelp() {
               Message
               <textarea id="contact-message" rows={5} className="mt-2 w-full text-base normal-case tracking-normal" />
             </label>
-            <button type="button" aria-disabled="true" className="btn w-full" title="The contact form is not connected yet">
+            <button type="button" aria-disabled="true" className="btn transform-none" title="The contact form is not connected yet">
               Send message
             </button>
           </div>
