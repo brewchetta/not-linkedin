@@ -234,6 +234,8 @@ Markdown documents in **`knowledge/<area>/<slug>.md`** (career advice plus "how 
 ## Full-width pages (Dec 2026, branch `feature/wide-layout`)
 Every page now uses the whole width of the screen. `<main>` and the nav bar in `layout.tsx` have no `max-width` (only the 1.5rem side gutters), replacing the old centred `max-w-6xl` column and the per-page `data-full-width` marker (removed, with its unlayered CSS rule). Readable text and forms keep their own caps on the element (`max-w-3xl`, `max-w-2xl`, `max-w-xl` on `/signup`...), so long lines don't appear. **Not checked on every page in a browser** (most need a signed-in session): look for grids/cards that stretch awkwardly at 1920px+ (search results, board threads, admin tables, calendar day view, brand kit) and cap those individually.
 
+Profile banner (`_components/IndustryBanner.tsx`, an Unsplash industry photo behind the name): the heading is on the left and, in the LOWER RIGHT corner, the optional `actions` slot (the company page passes the "Watch this company" button, `WatchButton`) sits above the Unsplash photo credit (owner, Dec 16 2026; both right-aligned, wrapping under the heading on narrow screens; with no photo the actions still go bottom right). Not checked signed in.
+
 Company profile headings: the four main section headings (Company score, Stock & news, Reviews, Open positions) use the `.section-heading` class in `globals.css` (`clamp(2.4rem, 5vw, 3.5rem)`, bigger than the plain `h2` at up to 2.75rem, which every other page keeps); "Recent stories" is an `h3` at `text-4xl` with `mt-10` above it, and the company score block has `my-14 sm:mx-6` around it. Not yet looked at in a browser.
 
 ## News comments (comments on the stories in a company's "Stock & news" card)

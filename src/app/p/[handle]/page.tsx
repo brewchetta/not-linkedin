@@ -45,20 +45,25 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
       .order("created_at", { ascending: false });
     return (
       <>
-        <IndustryBanner photo={photo}>
+        {/* "Watch this company" (and the photo credit) sit in the banner's lower right corner (`actions`). It shows only
+            for a signed-in account that isn't this company. */}
+        <IndustryBanner
+          photo={photo}
+          actions={
+            <WatchButton
+              companyId={account.id}
+              companyHandle={account.handle}
+              error={typeof error === "string" ? error : undefined}
+              notice={typeof notice === "string" ? notice : undefined}
+            />
+          }
+        >
           {/* Big round logo/photo on the left, name and handle beside it. */}
           <div className="flex flex-wrap items-center gap-6">
             <Avatar url={account.avatar_url} name={c?.name ?? account.display_name} size="lg" />
             <div>
               <h1 className="m-0 text-[clamp(2.25rem,6vw,4.5rem)] leading-[1.02]">{c?.name ?? account.display_name}</h1>
               <p className="eyebrow m-0 mt-3 text-emphasis">Company / @{account.handle}</p>
-              {/* Watch / Stop watching (only for a signed-in account that isn't this company). */}
-              <WatchButton
-                companyId={account.id}
-                companyHandle={account.handle}
-                error={typeof error === "string" ? error : undefined}
-                notice={typeof notice === "string" ? notice : undefined}
-              />
             </div>
           </div>
         </IndustryBanner>
