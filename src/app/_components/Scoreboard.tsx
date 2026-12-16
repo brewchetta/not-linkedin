@@ -15,14 +15,14 @@ import { scoreBand } from "@/lib/company-score-inputs";
 import { MIN_SCOREBOARD_REVIEWS, SCOREBOARD_SIZE, type ScoreboardEntry } from "@/lib/scoreboard";
 import Avatar from "./Avatar";
 
-export default async function Scoreboard() {
+export default async function Scoreboard({ className = "my-14 sm:mx-6" }: { className?: string } = {}) {
   const board = await getScoreboard();
   // Nothing to show (it couldn't be built, or no company has enough reviews yet): draw nothing
   // rather than an empty chart on the front page.
   if (!board || board.length === 0) return null;
 
   return (
-    <section aria-labelledby="scoreboard-heading" className="my-14 sm:mx-6">
+    <section aria-labelledby="scoreboard-heading" className={className}>
       <p className="eyebrow mb-3 text-emphasis">The charts / refreshed daily</p>
       <h2 id="scoreboard-heading" className="section-heading m-0 mb-8 leading-[0.9]">
         Top {Math.min(SCOREBOARD_SIZE, board.length)} companies to work for
@@ -55,9 +55,9 @@ export default async function Scoreboard() {
 function Row({ entry }: { entry: ScoreboardEntry }) {
   const first = entry.rank === 1;
   return (
-    <li className="flex items-center gap-2 border-b border-line/30 p-2 sm:gap-5 sm:p-4">
+    <li className="flex items-center gap-2 border-b border-line/30 p-2 sm:gap-3 sm:p-3 xl:gap-5 xl:p-4">
       {/* The photo is dropped on phones: the name needs the room more than the picture does. */}
-      <div className="relative mx-2 hidden sm:block">
+      <div className="relative mx-2 hidden sm:block xl:mx-3">
         {/* The company (or companies, if tied) in first place sit on a black `.starburst` (a circle on the
             corporate side), tilted a little (`tilt-right`). It is decoration that sticks out past the
             photo (`-inset-3`) without changing the row's size, and it touches the photo with no gap;
@@ -71,7 +71,7 @@ function Row({ entry }: { entry: ScoreboardEntry }) {
 
       {/* `min-w-0` lets a long company name shrink and wrap instead of pushing the score off-screen. */}
       <div className="min-w-0 flex-1">
-        <p className="m-0 break-words font-heading text-lg uppercase leading-tight sm:text-2xl">
+        <p className="m-0 break-words font-heading text-lg uppercase leading-tight sm:text-xl xl:text-2xl">
           {first && <span className="sr-only">Top ranked: </span>}
           {entry.name}
         </p>
@@ -87,7 +87,7 @@ function Row({ entry }: { entry: ScoreboardEntry }) {
       <div
         className={`${scoreBand(entry.score).burst} shrink-0 px-2 py-1.5 text-center sm:px-3 sm:py-2 offset-shadow`}
       >
-        <span className="block font-display text-3xl leading-none tracking-[0.08em] sm:text-5xl">{entry.score}</span>
+        <span className="block font-display text-3xl leading-none tracking-[0.08em] sm:text-4xl xl:text-5xl">{entry.score}</span>
         {/* Sighted readers see "/ 100"; screen readers hear "out of 100" instead of "slash". */}
         <span className="eyebrow block text-[0.8rem]">
           <span aria-hidden>/ 100</span>

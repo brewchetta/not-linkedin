@@ -9,6 +9,11 @@ import Scoreboard from "../_components/Scoreboard";
 // carries the welcome message and the album-cover artwork.
 // It's a Server Component: it renders on the server, and the form below posts
 // straight to the `signIn` Server Action, so no client-side JavaScript is needed.
+// TEMPORARY (owner, Dec 16 2026): the megaphone "album cover" is hidden and the top-ten scoreboard sits
+// in its place, beside the headline. To bring the cover back (the scoreboard then returns to its own
+// full-width section below the hero), set this to true. The cover component is untouched.
+const SHOW_ALBUM_COVER = false;
+
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   // In Next 16, `searchParams` is a Promise, so we `await` it. We use it to
   // read the `?error=...` message that signIn adds when a login fails.
@@ -22,7 +27,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       {/* Two columns on large screens (text + form on the left, the album cover on the right);
           a single column on phones. `items-start` keeps the left column at the top while the
           cover sits beside it. `gap-y` only matters when the columns stack. */}
-      <section className="grid items-center gap-x-16 gap-y-14 py-6 lg:grid-cols-2 lg:py-10">
+      <section className={`grid gap-x-16 gap-y-14 py-6 lg:grid-cols-2 lg:py-10 ${SHOW_ALBUM_COVER ? "items-center" : "items-start"}`}>
         {/* ---------- Left column: headline + login form ---------- */}
         <div>
           <p className="eyebrow mb-5 text-emphasis">Vol. 1 / The worker-owned job network</p>
@@ -111,21 +116,30 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </div>
         </div>
 
-        {/* ---------- Right column: the album cover ---------- */}
-        {/* `order-first` shows the cover ABOVE the text on phones; `lg:order-last` moves it to the
-            right on desktops. The wrapper is tilted a little, with a red offset shadow and two strips
-            of masking tape holding it to the wall (`.tape` is decoration, so `aria-hidden` hides it
-            from screen readers). */}
-        <div className="relative order-first mx-auto w-full max-w-sm tilt-right sm:max-w-md lg:order-last lg:max-w-none">
-          <div aria-hidden className="tape -left-6 -top-3 z-10 h-8 w-28 -rotate-[24deg]" />
-          <div aria-hidden className="tape -bottom-3 -right-6 z-10 h-8 w-28 -rotate-[20deg]" />
-          <AlbumCover className="block h-auto w-full offset-shadow" />
-        </div>
+        {/* ---------- Right column: the album cover, or (for now) the top-ten scoreboard ---------- */}
+        {SHOW_ALBUM_COVER ? (
+          // `order-first` shows the cover ABOVE the text on phones; `lg:order-last` moves it to the
+          // right on desktops. The wrapper is tilted a little, with a red offset shadow and two strips
+          // of masking tape holding it to the wall (`.tape` is decoration, so `aria-hidden` hides it
+          // from screen readers).
+          <div className="relative order-first mx-auto w-full max-w-sm tilt-right sm:max-w-md lg:order-last lg:max-w-none">
+            <div aria-hidden className="tape -left-6 -top-3 z-10 h-8 w-28 -rotate-[24deg]" />
+            <div aria-hidden className="tape -bottom-3 -right-6 z-10 h-8 w-28 -rotate-[20deg]" />
+            <AlbumCover className="block h-auto w-full offset-shadow" />
+          </div>
+        ) : (
+          // The scoreboard fills the column the cover used to have. On phones it comes after the text
+          // (the grid stacks the columns), and `min-w-0` lets long company names shrink inside the column.
+          <div className="min-w-0">
+            <Scoreboard className="m-0" />
+          </div>
+        )}
       </section>
 
-      {/* The scoreboard: the top 10 companies by company score. It reads
-          only stored data and is cached for an hour (see Scoreboard.tsx), so it never scrapes anything. */}
-      <Scoreboard />
+      {/* The scoreboard: the top 10 companies by company score. It reads only stored data and is cached
+          for an hour (see Scoreboard.tsx), so it never scrapes anything. While the cover is hidden the
+          scoreboard is drawn beside the headline instead (above), so it is not drawn twice. */}
+      {SHOW_ALBUM_COVER && <Scoreboard />}
 
       {/* The slogan band: red-ink with paper text (5.1:1), slightly tilted. It holds the text twice and slides
           left by half its width (see `.animate-marquee` in globals.css), so it loops
