@@ -52,7 +52,7 @@ const ENTER_EMAIL = "Enter a valid email address.";
 // Shown when the feature itself is not set up or broken (no Resend key, no service key, the
 // account lookup failed). It does not depend on the email typed, so it reveals nothing about
 // accounts. (Failures AFTER we know the account exists are NOT shown, see sendLoginCode.)
-const CODES_UNAVAILABLE = "Sign-in codes are not available right now. Please log in with your password.";
+const CODES_UNAVAILABLE = "Sign-in codes are not available right now. Please clock in with your password.";
 
 const str = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
 

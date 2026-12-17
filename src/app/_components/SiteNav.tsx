@@ -6,8 +6,8 @@
 
   Same links, two looks:
     - worker:    a masthead strip ("printed by the people who do the work"; when signed in, also "My
-                 profile" and the LOG OUT barcode: a real Code 39 barcode that reads CHECK OUT, with the
-                 words "Log out" under it), then the Rubik Dirt logo and Courier Prime capitals; the
+                 profile" and the CLOCK OUT barcode: a real Code 39 barcode that reads CHECK OUT, with the
+                 words "Clock out" under it), then the Rubik Dirt logo and Courier Prime capitals; the
                  current page gets a hand-drawn red underline.
     - corporate: one floating glass pill with the wide logo; the current page sits in a white pill.
   The styles are the `.site-*` classes in globals.css.
@@ -60,8 +60,8 @@ export default function SiteNav({ side, user, issueMonth }: Props) {
   return (
     <header className="site-header">
       {/* The worker masthead strip. The tagline is decoration. When someone is signed in the right end holds
-          "My profile" and the log out barcode button (the corporate side has no masthead: its bar keeps
-          "My profile" and a "Log out" button, see below). */}
+          "My profile" and the clock out barcode button (the corporate side has no masthead: its bar keeps
+          "My profile" and a "Clock out" button, see below). */}
       {side === "worker" && (
         <div className="site-masthead">
           <span>Vol. 3 / {issueMonth}</span>
@@ -70,13 +70,13 @@ export default function SiteNav({ side, user, issueMonth }: Props) {
           {user && (
             <div className="site-masthead-end">
               {user.handle && <ProfileLink handle={user.handle} user={user} className="site-nav-user site-masthead-profile" />}
-              {/* Log out is a <form> (not a link) so it can call the signOut Server Action. The whole barcode
+              {/* Clock out (the old "Log out") is a <form> (not a link) so it can call the signOut Server Action. The whole barcode
                   is the button: the picture is hidden from screen readers and the visible words
-                  "Log out" are its name. */}
+                  "Clock out" are its name. */}
               <form action={signOut}>
                 <button type="submit" className="site-checkout">
                   <CheckoutBarcode />
-                  <span>Log out</span>
+                  <span>Clock out</span>
                 </button>
               </form>
             </div>
@@ -97,13 +97,13 @@ export default function SiteNav({ side, user, issueMonth }: Props) {
                 </NavLink>
               ))}
             </div>
-            {/* On the worker side "My profile" and Log out live in the masthead strip above. */}
+            {/* On the worker side "My profile" and Clock out live in the masthead strip above. */}
             {side === "corporate" && (
               <div className="site-nav-end">
                 {user.handle && <ProfileLink handle={user.handle} user={user} className="site-nav-user" />}
                 <form action={signOut}>
                   <button type="submit" className="btn-secondary site-nav-button">
-                    Log out
+                    Clock out
                   </button>
                 </form>
               </div>
@@ -112,7 +112,7 @@ export default function SiteNav({ side, user, issueMonth }: Props) {
         ) : (
           <div className="site-nav-end">
             <NavLink href="/login" className="site-nav-link">
-              Log in
+              Clock in
             </NavLink>
             {/* The main call to action for visitors. */}
             <Link href="/signup" className="btn site-nav-button">
@@ -150,9 +150,9 @@ const BARCODE_HEIGHT = 26;
 const PX_PER_UNIT = 1.1;
 
 /**
- * The log out barcode: a real Code 39 barcode (see src/lib/code39.ts) that a scanner reads as
+ * The clock out barcode: a real Code 39 barcode (see src/lib/code39.ts) that a scanner reads as
  * CHECK OUT. Drawn as SVG rectangles; hidden from screen readers because the button's visible
- * "Log out" label is its name.
+ * "Clock out" label is its name.
  */
 function CheckoutBarcode() {
   // code39() only returns null for text it can't draw; CHECKOUT_TEXT is a constant that can be.

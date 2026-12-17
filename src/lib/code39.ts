@@ -3,7 +3,7 @@
 // Why Code 39? It is the simplest real barcode: every character is drawn as 9 stripes (5 bars and 4
 // gaps, alternating, starting with a bar), exactly 3 of the 9 are WIDE and 6 are NARROW. A phone's
 // barcode scanner that reads Code 39 will read what the masthead draws as the words CHECK OUT.
-// The site uses it for the "log out" barcode in the worker masthead (SiteNav.tsx).
+// The site uses it for the "clock out" barcode in the worker masthead (SiteNav.tsx).
 //
 // How the picture is built: the text is wrapped in the start/stop character "*", each character's 9
 // stripes are laid out left to right, and one narrow gap sits between characters. We return only the

@@ -57,7 +57,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           {/* The login card: torn paper on the worker side, glass on the corporate side (`.card`). It is centred in its
               grid cell (`mx-auto`), and its buttons are only as wide as their labels. */}
           <div className="card mx-auto w-full max-w-4xl p-8 sm:p-10">
-            <h2 className="mb-6 mt-0 text-4xl">Log in</h2>
+            <h2 className="mb-6 mt-0 text-4xl">Clock in</h2>
 
             {/* `role="alert"` makes screen readers announce the error right away. `.alert` is the
                 side's error box (worker: red-ink block with paper text, 5.1:1). */}
@@ -88,7 +88,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
               </label>
               {/* The primary action (`.btn`: the tilted red-ink block on the worker side). */}
               <button type="submit" className="btn min-h-14 px-10 text-xl">
-                Log in
+                Clock in
               </button>
             </form>
 
@@ -103,7 +103,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
                   Email
                   <input name="email" type="email" required autoComplete="email" className="mt-2 w-full text-base normal-case tracking-normal" />
                 </label>
-                {/* The quieter option: the secondary pill, so "Log in" stays the loud one. */}
+                {/* The quieter option: the secondary pill, so "Clock in" stays the loud one. */}
                 <button type="submit" className="btn-secondary">
                   Email me a code
                 </button>

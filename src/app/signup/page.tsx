@@ -58,7 +58,7 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
       <p className="mt-8 font-mono text-sm font-bold uppercase tracking-wide text-muted">
         Have an account?{" "}
         <a href="/login" className="text-emphasis">
-          Log in
+          Clock in
         </a>
       </p>
     </section>

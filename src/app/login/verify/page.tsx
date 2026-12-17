@@ -55,7 +55,7 @@ export default async function LoginVerifyPage({ searchParams }: PageProps<"/logi
             />
           </label>
           <button type="submit" className="btn min-h-14 w-full text-2xl">
-            Log in
+            Clock in
           </button>
         </form>
 
