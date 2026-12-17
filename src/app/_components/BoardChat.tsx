@@ -159,7 +159,7 @@ export default function BoardChat({ room, initial, viewerIsCompany, viewerName }
   }
 
   return (
-    <section aria-labelledby="chat-heading" className="card my-8 p-4 sm:p-5">
+    <section aria-labelledby="chat-heading" className="card p-4 sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="chat-heading" className="m-0 text-2xl">Live chat</h2>
         {/* The status is words, not only a colour. */}

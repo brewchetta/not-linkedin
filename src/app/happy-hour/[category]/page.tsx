@@ -9,6 +9,7 @@ import {
   ARCHIVED_VIEW,
   BOARD_HOME,
   THREADS_PER_PAGE,
+  TRENDING_WINDOW_DAYS,
   archivedCountLabel,
   authorLabel,
   boardErrorMessage,
@@ -17,6 +18,7 @@ import {
   newThreadHref,
   parseCategorySlug,
   replyCountLabel,
+  splitTrending,
   threadHref,
   type CategoryRow,
   type ThreadRow,
@@ -72,6 +74,13 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
     chat = ((rows ?? []) as unknown[]).map((row) => parseChatMessage(row)).filter((m): m is ChatMessage => m !== null);
   }
 
+  // Live-chat categories (Venting, Coworking, Collabs) show the chat on the LEFT and the top trending threads on
+  // the RIGHT, with the rest of the threads below (owner, Dec 17 2026). Only on the first page of the LIVE list:
+  // later pages and the Archived list are plain lists. `chat` is only loaded for chat rooms.
+  const showTrending = chat !== null && !archived && page === 1;
+  const { trending, rest } = showTrending ? splitTrending(threads, new Date()) : { trending: [], rest: threads };
+  const listed = showTrending ? rest : threads;
+
   const error = boardErrorMessage(firstParam(query.error));
   const notice = boardNoticeMessage(firstParam(query.notice));
 
@@ -103,9 +112,16 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
 
   return (
     <HappyHourColumns header={header}>
-      {chat && isChatRoom(slug) && <BoardChat room={slug} initial={chat} viewerIsCompany={isCompany} viewerName={name} />}
+      {chat && isChatRoom(slug) && (
+        // Side by side from the `xl` breakpoint (the content column is too narrow for two panels any earlier, next to
+        // the side panels); stacked below that. With no trending list (page 2, Archived) the chat takes the full width.
+        <div className={`mb-8 grid gap-6 ${showTrending ? "xl:grid-cols-2 xl:items-start" : ""}`}>
+          <BoardChat room={slug} initial={chat} viewerIsCompany={isCompany} viewerName={name} />
+          {showTrending && <TrendingThreads threads={trending} />}
+        </div>
+      )}
 
-      <h2 className="mt-0 text-3xl">{archived ? "Archived threads" : "Threads"}</h2>
+      <h2 className="mt-0 text-3xl">{archived ? "Archived threads" : showTrending ? "More threads" : "Threads"}</h2>
       {/* Threads nobody has posted in for 90 days move to their own list: still readable and
           searchable, and a new reply brings them back. */}
       <p className="mt-0 text-sm">
@@ -120,9 +136,11 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
       </p>
       {threads.length === 0 ? (
         <p>{archived ? "No archived threads." : <>No threads yet. {category.can_start && "Be the first to start one."}</>}</p>
+      ) : listed.length === 0 ? (
+        <p>Every live thread is in the trending list above.</p>
       ) : (
         <ul className="m-0 list-none space-y-4 p-0">
-          {threads.map((t) => {
+          {listed.map((t) => {
             const opener = authorLabel({
               isAnonymous: t.opener_is_anonymous,
               alias: t.opener_alias,
@@ -170,5 +188,34 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
         </nav>
       )}
     </HappyHourColumns>
+  );
+}
+
+/**
+ * The "Trending threads" card next to the live chat: the most replied-to threads with a post in the last
+ * TRENDING_WINDOW_DAYS days (the rule is `splitTrending` in src/lib/board.ts). Plain links, works without JavaScript.
+ */
+function TrendingThreads({ threads }: { threads: ThreadRow[] }) {
+  return (
+    <section aria-labelledby="trending-heading" className="card p-4 sm:p-5">
+      <h2 id="trending-heading" className="m-0 text-2xl">Trending threads</h2>
+      <p className="m-0 mt-2 text-sm text-muted">The most replied-to threads with a post in the last {TRENDING_WINDOW_DAYS} days.</p>
+      {threads.length === 0 ? (
+        <p className="mb-0 mt-4">Nothing is trending yet. Start a thread, or reply to one.</p>
+      ) : (
+        <ol className="m-0 mt-4 list-none space-y-3 p-0">
+          {threads.map((t) => (
+            <li key={t.thread_id} className="m-0 border-t-2 border-line/30 pt-3 first:border-t-0 first:pt-0">
+              <Link href={threadHref(t.thread_id)} className="font-bold">{t.title}</Link>
+              <p className="eyebrow m-0 mt-1 text-muted">
+                {replyCountLabel(Number(t.reply_count))}
+                {" · latest "}
+                {boardTime(t.last_post_at)}
+              </p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }

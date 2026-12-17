@@ -28,6 +28,9 @@ import {
   MIN_SEARCH_WORD_LENGTH,
   POSTS_PER_PAGE,
   REPORT_REASONS,
+  TRENDING_COUNT,
+  TRENDING_WINDOW_DAYS,
+  splitTrending,
   SEARCH_PATH,
   SEARCH_RESULTS_PER_PAGE,
   THREADS_PER_PAGE,
@@ -713,5 +716,80 @@ describe("matches the database (migration 0043: inactive archive and search)", (
       assert.ok(sql.includes(`revoke execute on function ${f} from public, anon;`), f);
       assert.ok(sql.includes(`grant execute on function ${f} to authenticated;`), f);
     }
+  });
+});
+
+describe("splitTrending (live-chat categories)", () => {
+  // Fixed clock: 2026-12-17T12:00:00Z. The window is 7 days, so the cutoff is 2026-12-10T12:00:00Z exactly.
+  const NOW = new Date("2026-12-17T12:00:00Z");
+  const thread = (id: string, replies: number | string, last: string) => ({ thread_id: id, reply_count: replies, last_post_at: last });
+  const ids = (list: { thread_id: string }[]) => list.map((t) => t.thread_id);
+
+  it("pins the policy numbers", () => {
+    assert.equal(TRENDING_COUNT, 5);
+    assert.equal(TRENDING_WINDOW_DAYS, 7);
+  });
+
+  it("ranks by replies, most first, and leaves the others in their incoming order", () => {
+    const threads = [
+      thread("a", 1, "2026-12-17T11:00:00Z"),
+      thread("b", 9, "2026-12-16T11:00:00Z"),
+      thread("c", 4, "2026-12-15T11:00:00Z"),
+    ];
+    const { trending, rest } = splitTrending(threads, NOW);
+    assert.deepEqual(ids(trending), ["b", "c", "a"]); // 9, 4, 1 replies
+    assert.deepEqual(ids(rest), []);
+  });
+
+  it("takes at most 5: exactly 5 eligible all trend, a 6th goes to the rest", () => {
+    const five = ["a", "b", "c", "d", "e"].map((id, i) => thread(id, 10 - i, "2026-12-17T10:00:00Z")); // 10,9,8,7,6
+    assert.deepEqual(ids(splitTrending(five, NOW).trending), ["a", "b", "c", "d", "e"]);
+    assert.deepEqual(ids(splitTrending(five, NOW).rest), []);
+    const six = [...five, thread("f", 1, "2026-12-17T10:00:00Z")];
+    const result = splitTrending(six, NOW);
+    assert.deepEqual(ids(result.trending), ["a", "b", "c", "d", "e"]);
+    assert.deepEqual(ids(result.rest), ["f"], "the 6th (fewest replies) is not trending");
+  });
+
+  it("needs at least one reply: 0 replies is not trending, 1 is", () => {
+    const { trending, rest } = splitTrending([thread("none", 0, "2026-12-17T11:00:00Z"), thread("one", 1, "2026-12-17T11:00:00Z")], NOW);
+    assert.deepEqual(ids(trending), ["one"]);
+    assert.deepEqual(ids(rest), ["none"]);
+  });
+
+  it("window boundary: a latest post exactly 7 days old counts, 1 millisecond older does not", () => {
+    const exactly = thread("exactly", 3, "2026-12-10T12:00:00.000Z"); // = cutoff
+    const older = thread("older", 3, "2026-12-10T11:59:59.999Z"); // 1 ms before the cutoff
+    const { trending, rest } = splitTrending([exactly, older], NOW);
+    assert.deepEqual(ids(trending), ["exactly"]);
+    assert.deepEqual(ids(rest), ["older"]);
+  });
+
+  it("breaks ties by the more recent post, then by id", () => {
+    const threads = [
+      thread("m", 5, "2026-12-16T10:00:00Z"),
+      thread("z", 5, "2026-12-16T12:00:00Z"), // same replies, newer: first
+      thread("b", 5, "2026-12-16T10:00:00Z"), // same replies and time as "m": id decides, "b" before "m"
+    ];
+    assert.deepEqual(ids(splitTrending(threads, NOW).trending), ["z", "b", "m"]);
+  });
+
+  it("reads reply counts that arrive as strings (the database sends bigints as text sometimes)", () => {
+    const { trending } = splitTrending([thread("a", "2", "2026-12-17T11:00:00Z"), thread("b", "10", "2026-12-17T11:00:00Z")], NOW);
+    assert.deepEqual(ids(trending), ["b", "a"], "string counts are read as numbers: 10 replies above 2");
+  });
+
+  it("keeps a thread with an unreadable date out of the trending list", () => {
+    const { trending, rest } = splitTrending([thread("bad", 50, "not a date"), thread("ok", 1, "2026-12-17T11:00:00Z")], NOW);
+    assert.deepEqual(ids(trending), ["ok"]);
+    assert.deepEqual(ids(rest), ["bad"]);
+  });
+
+  it("returns empty lists for no threads and never changes its input", () => {
+    assert.deepEqual(splitTrending([], NOW), { trending: [], rest: [] });
+    const input = [thread("a", 1, "2026-12-17T11:00:00Z"), thread("b", 9, "2026-12-17T11:00:00Z")];
+    const copy = JSON.parse(JSON.stringify(input));
+    splitTrending(input, NOW);
+    assert.deepEqual(input, copy);
   });
 });

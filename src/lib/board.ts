@@ -374,6 +374,38 @@ export type ThreadRow = {
   is_archived?: boolean;
 };
 
+// ---------- "Trending" threads (live-chat categories) ----------
+//
+// Venting, Coworking and Collabs show their live chat on the left and the TOP TRENDING threads on the
+// right, with the rest of the threads below (owner, Dec 17 2026). "Trending" here is a simple, honest
+// rule computed from the threads the page already loaded (the newest page of the live list, so no new
+// database function): a thread counts when it has at least one reply and its latest post is within the
+// last TRENDING_WINDOW_DAYS days; the most replied-to ones win (ties: the more recently active, then
+// the id, so the order never flips between page loads). It is NOT "replies in the last 7 days" (that
+// number is not available without a new database function): a long thread that got one new reply this
+// week can outrank a short thread that is busy now. If that matters, add a function that counts recent posts.
+export const TRENDING_COUNT = 5;
+export const TRENDING_WINDOW_DAYS = 7;
+
+/**
+ * Splits threads into the top trending ones and everything else (the rest keep their incoming order).
+ * `now` is a parameter so tests can fix the clock. Never changes the array it is given.
+ */
+export function splitTrending<T extends { thread_id: string; reply_count: number | string; last_post_at: string }>(
+  threads: readonly T[],
+  now: Date,
+): { trending: T[]; rest: T[] } {
+  const cutoff = now.getTime() - TRENDING_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+  const eligible = threads
+    .map((t) => ({ t, replies: Number(t.reply_count), at: Date.parse(t.last_post_at) }))
+    // `at >= cutoff` is false for an unreadable date (NaN), which keeps such a thread out of the list.
+    .filter((x) => x.replies >= 1 && x.at >= cutoff);
+  eligible.sort((a, b) => b.replies - a.replies || b.at - a.at || (a.t.thread_id < b.t.thread_id ? -1 : a.t.thread_id > b.t.thread_id ? 1 : 0));
+  const trending = eligible.slice(0, TRENDING_COUNT).map((x) => x.t);
+  const picked = new Set(trending.map((t) => t.thread_id));
+  return { trending, rest: threads.filter((t) => !picked.has(t.thread_id)) };
+}
+
 // One row of search_board_threads (migration 0043): a thread row plus where it lives and why it matched.
 export type SearchRow = ThreadRow & {
   category_slug: string;
