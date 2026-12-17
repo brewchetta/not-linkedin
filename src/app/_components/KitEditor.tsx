@@ -207,10 +207,14 @@ export default function KitEditor({ kit, brief, savedCount }: { kit: BrandKit; b
                   className="m-0 ml-0 grid w-full gap-1 border-0 bg-transparent p-0 text-left text-base normal-case tracking-normal text-fg"
                 >
                   {/* The sample uses the kit's own name and tagline (what you typed), in this pairing's fonts. */}
-                  <span className="text-3xl leading-tight" style={{ fontFamily: `"${p.heading}", sans-serif` }}>
+                  {/* `keep-font`: these two lines exist to SHOW the pairing's own fonts, so the page's plain 16px sans
+                      rule (globals.css, `.brand-kit`) must not apply to them. */}
+                  <span className="keep-font text-3xl leading-tight" style={{ fontFamily: `"${p.heading}", sans-serif` }}>
                     {draft.name || "Your name"}
                   </span>
-                  <span style={{ fontFamily: `"${p.body}", sans-serif` }}>{draft.tagline || "Your tagline"}</span>
+                  <span className="keep-font" style={{ fontFamily: `"${p.body}", sans-serif` }}>
+                    {draft.tagline || "Your tagline"}
+                  </span>
                   <span className="eyebrow">
                     {p.heading} + {p.body} · {selected ? "Selected" : "Select"}
                   </span>

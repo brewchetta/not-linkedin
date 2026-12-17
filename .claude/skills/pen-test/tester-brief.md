@@ -251,8 +251,8 @@ an IDOR).
    **Social ad generator** (`/resources/ad-generator`, `ad-actions.ts`, `ad-copy.ts`, `ad-layout.ts`,
    `pdf-image.ts`): sends a short brief to a third party (Anthropic); nothing is stored (no table, no file) and
    the PDF is built in the browser. Try calling `generateAdCopy` as a company and as a person, signed out, with
-   fields over each limit (brand 40, offer 200, audience 100, tone 100), an unknown format such as
-   `constructor`, line breaks and fake `--- END DATA ---` markers in every field, past the budgets (10/hour per
+   fields over each limit (brand 40, offer 200, USP 150, benefit 150, proof 100, audience 100, tone 100), an
+   unknown format or goal such as `constructor` (the goal is an id from a fixed list, never free text), line breaks and fake `--- END DATA ---` markers in every field, past the budgets (10/hour per
    account, 60/hour shared); a hand-made `brand-kit.json` (huge, not JSON, extra keys, CSS or HTML in a colour
    or name) loaded in the browser; that nothing from the brief or the copy is logged; and that the ads are
    drawn only from validated text (no HTML path: they go on a canvas). The real model call can't be controlled

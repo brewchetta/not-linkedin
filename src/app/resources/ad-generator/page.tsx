@@ -22,7 +22,8 @@ const HOURLY_LIMIT = perAccountBudget.adGenerate("-").limit;
 export default async function AdGeneratorPage() {
   const savedKits = await loadSavedKits();
   return (
-    <>
+    // `.ad-generator` (globals.css) gives this page, and only this page, sans-serif text at 16px, like the design tools page.
+    <div className="ad-generator">
       <p className="eyebrow m-0 text-muted">
         <Link href="/resources">Resources</Link> / Ad generator
       </p>
@@ -51,6 +52,6 @@ export default async function AdGeneratorPage() {
         </li>
       </ul>
       <AdGenerator savedKits={savedKits} />
-    </>
+    </div>
   );
 }

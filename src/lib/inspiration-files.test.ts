@@ -96,6 +96,15 @@ describe("isEmptyPick", () => {
     assert.equal(isEmptyPick({ name: "a.png", size: 0 }), false, "a named empty file is a real (bad) file");
     assert.equal(isEmptyPick({ name: "", size: 1 }), false);
   });
+
+  it("the blank input arrives from Next's Server Action decoding named 'undefined': that is an empty pick too", () => {
+    assert.equal(isEmptyPick({ name: "undefined", size: 0 }), true);
+    // ...but only while it has no bytes, and only that exact text (not other look-alikes).
+    assert.equal(isEmptyPick({ name: "undefined", size: 1 }), false);
+    assert.equal(isEmptyPick({ name: "undefined.png", size: 0 }), false);
+    assert.equal(isEmptyPick({ name: "Undefined", size: 0 }), false);
+    assert.equal(isEmptyPick({ name: " ", size: 0 }), false);
+  });
 });
 
 describe("parseInspirationFiles", () => {

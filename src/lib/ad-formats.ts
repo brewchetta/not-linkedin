@@ -37,6 +37,33 @@ export const MAX_AD_OFFER = 200;
 export const MAX_AD_AUDIENCE = 100;
 export const MAX_AD_TONE = 100;
 
+// The optional MARKETING BASICS. They give the model real material (instead of leaving it to invent an angle), and the
+// prompt tells it to use only what is written here.
+//   USP:     the unique selling proposition: what makes this different from the alternatives.
+//   benefit: what the customer GETS (the result for them), as opposed to what the business does.
+//   proof:   a fact the person can back up ("4.9 stars from 300 reviews", "family-run since 1982"). It is the person's own
+//            claim: we pass it on as written and never ask the model to make one up.
+export const MAX_AD_USP = 150;
+export const MAX_AD_BENEFIT = 150;
+export const MAX_AD_PROOF = 100;
+
+// What the ad is for. A fixed list so the model never receives free text for it: the id is the person's choice, `words` are
+// OUR words for it, and `label` is what the form shows. "" (nothing chosen) is allowed and means "no goal given".
+export const AD_GOALS = [
+  { id: "awareness", label: "Get noticed", words: "make people aware of the brand" },
+  { id: "visit", label: "Get visits or enquiries", words: "get people to visit or get in touch" },
+  { id: "signup", label: "Get sign-ups", words: "get people to sign up or subscribe" },
+  { id: "sale", label: "Make a sale", words: "get people to buy" },
+] as const;
+
+export type AdGoal = (typeof AD_GOALS)[number];
+export type AdGoalId = AdGoal["id"];
+
+// The goal with this id, or undefined (so a made-up id from a hand-made request finds nothing).
+export function adGoalById(id: unknown): AdGoal | undefined {
+  return AD_GOALS.find((g) => g.id === id);
+}
+
 // The copy (what Claude writes and the person may edit). Counted in whole characters (code points).
 export const MIN_AD_HEADLINE = 3;
 export const MAX_AD_HEADLINE = 60;
@@ -49,4 +76,14 @@ export const MAX_AD_ANGLE = 40; // a few words on the approach ("Save time", "So
 export const AD_TEMPORARY_NOTE = "Ads are temporary. We don't save them. When you leave this page they are gone, so download the PDF to keep them.";
 
 // The names of the form fields (the page's <input name="...">).
-export const AD_FIELDS = { brand: "brand", offer: "offer", audience: "audience", tone: "tone", format: "format" } as const;
+export const AD_FIELDS = {
+  brand: "brand",
+  offer: "offer",
+  usp: "usp",
+  benefit: "benefit",
+  proof: "proof",
+  audience: "audience",
+  tone: "tone",
+  goal: "goal",
+  format: "format",
+} as const;

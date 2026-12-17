@@ -14,7 +14,19 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { generateAdCopy } from "../ad-actions";
-import { AD_FIELDS, AD_FORMATS, AD_TEMPORARY_NOTE, MAX_AD_AUDIENCE, MAX_AD_BRAND, MAX_AD_OFFER, MAX_AD_TONE } from "@/lib/ad-formats";
+import {
+  AD_FIELDS,
+  AD_FORMATS,
+  AD_GOALS,
+  AD_TEMPORARY_NOTE,
+  MAX_AD_AUDIENCE,
+  MAX_AD_BENEFIT,
+  MAX_AD_BRAND,
+  MAX_AD_OFFER,
+  MAX_AD_PROOF,
+  MAX_AD_TONE,
+  MAX_AD_USP,
+} from "@/lib/ad-formats";
 import { adErrorMessage, type AdState } from "@/lib/ad-copy";
 import { MAX_KIT_FILE_CHARS, STARTER_KIT, kitFileErrorMessage, parseKitFile, type SavedKit } from "@/lib/brand-kit-store";
 import type { BrandKit } from "@/lib/creative-brief";
@@ -57,6 +69,10 @@ export default function AdGenerator({ savedKits }: { savedKits: SavedKit[] }) {
   const first = savedKits.length > 0 ? savedKits[0].kit : STARTER_KIT;
   const [brand, setBrand] = useState(brandFromKit(first, first === STARTER_KIT));
   const [offer, setOffer] = useState("");
+  const [usp, setUsp] = useState("");
+  const [benefit, setBenefit] = useState("");
+  const [proof, setProof] = useState("");
+  const [goal, setGoal] = useState("");
   const [audience, setAudience] = useState("");
   const [tone, setTone] = useState(toneFromKit(first));
   const [format, setFormat] = useState<string>(AD_FORMATS[0].id);
@@ -154,18 +170,71 @@ export default function AdGenerator({ savedKits }: { savedKits: SavedKit[] }) {
               {Array.from(offer).length} of {MAX_AD_OFFER} characters. Only say what is true: the AI won&apos;t invent prices or offers.
             </span>
           </label>
+        </fieldset>
+
+        {/* The marketing basics: all optional, all plain text the person can edit. The server turns them into lines of the
+            brief (between the DATA markers); the goal is an id from OUR list. The AI is told to use only what is written here. */}
+        <fieldset className="grid min-w-0 gap-4">
+          <legend className="eyebrow">3. Marketing basics (optional, but they make better ads)</legend>
           <label className="grid gap-1">
-            <span className="eyebrow">Who is it for? (optional)</span>
+            <span className="eyebrow">What makes you different? (your USP)</span>
+            <textarea
+              name={AD_FIELDS.usp}
+              rows={2}
+              maxLength={MAX_AD_USP}
+              value={usp}
+              onChange={(e) => setUsp(e.target.value)}
+              placeholder="For example: every loaf is baked the morning it is delivered, never the day before"
+            />
+            <span className="text-sm text-fg-soft">
+              {Array.from(usp).length} of {MAX_AD_USP} characters. Your unique selling proposition: the one thing you do that others
+              don&apos;t, or do better.
+            </span>
+          </label>
+          <label className="grid gap-1">
+            <span className="eyebrow">What does the customer get?</span>
+            <textarea
+              name={AD_FIELDS.benefit}
+              rows={2}
+              maxLength={MAX_AD_BENEFIT}
+              value={benefit}
+              onChange={(e) => setBenefit(e.target.value)}
+              placeholder="For example: fresh bread without a trip to the shop"
+            />
+            <span className="text-sm text-fg-soft">
+              {Array.from(benefit).length} of {MAX_AD_BENEFIT} characters. The result for them, not what you do.
+            </span>
+          </label>
+          <label className="grid gap-1">
+            <span className="eyebrow">Proof you can back up</span>
+            <input name={AD_FIELDS.proof} type="text" maxLength={MAX_AD_PROOF} value={proof} onChange={(e) => setProof(e.target.value)} placeholder="For example: 4.9 stars from 300 neighbours" />
+            <span className="text-sm text-fg-soft">
+              {Array.from(proof).length} of {MAX_AD_PROOF} characters. Used exactly as you write it, so only add what is true.
+            </span>
+          </label>
+          <label className="grid gap-1">
+            <span className="eyebrow">Who is it for?</span>
             <input name={AD_FIELDS.audience} type="text" maxLength={MAX_AD_AUDIENCE} value={audience} onChange={(e) => setAudience(e.target.value)} />
           </label>
           <label className="grid gap-1">
-            <span className="eyebrow">Tone (optional)</span>
+            <span className="eyebrow">Tone</span>
             <input name={AD_FIELDS.tone} type="text" maxLength={MAX_AD_TONE} value={tone} onChange={(e) => setTone(e.target.value)} />
+          </label>
+          <label className="grid gap-1">
+            <span className="eyebrow">What should the ad get people to do?</span>
+            <select name={AD_FIELDS.goal} className="w-full min-w-0" value={goal} onChange={(e) => setGoal(e.target.value)}>
+              <option value="">No goal chosen</option>
+              {AD_GOALS.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.label}
+                </option>
+              ))}
+            </select>
           </label>
         </fieldset>
 
         <fieldset className="grid min-w-0 gap-2">
-          <legend className="eyebrow">3. Ad size</legend>
+          <legend className="eyebrow">4. Ad size</legend>
           {AD_FORMATS.map((f) => (
             <label key={f.id} className="flex items-center gap-2">
               <input type="radio" name={AD_FIELDS.format} value={f.id} checked={format === f.id} onChange={() => setFormat(f.id)} />

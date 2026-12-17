@@ -23,7 +23,9 @@ const HOURLY_LIMIT = perAccountBudget.creativeGenerate("-").limit;
 export default async function BrandKitPage() {
   const saved = await loadSavedKits();
   return (
-    <>
+    // `.brand-kit` (globals.css) gives this page, and only this page, sans-serif text at 16px, like the design tools page.
+    // The preview and the font samples opt out with `.keep-font`, because they show the kit's own fonts.
+    <div className="brand-kit">
       <p className="eyebrow m-0 text-muted">
         <Link href="/resources">Resources</Link> / Brand kit
       </p>
@@ -56,6 +58,6 @@ export default async function BrandKitPage() {
       </ul>
       <SavedKitList kits={saved} />
       <BrandKitForm savedCount={saved.length} />
-    </>
+    </div>
   );
 }
