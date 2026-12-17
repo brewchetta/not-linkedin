@@ -25,7 +25,9 @@
 //
 // THE DECISION LOGIC
 //   1. Not a `git commit`?                       -> allow (do nothing)
-//   2. CLAUDE.md is already staged?              -> allow (it was just updated)
+//   2. CLAUDE.md is already staged?              -> allow if it is within the
+//                                                   word limit, otherwise deny
+//                                                   and ask Claude to trim it
 //   3. We already blocked this exact set of
 //      changes once (marker file matches)?        -> allow (Claude reviewed it and
 //                                                   decided no update was needed)
@@ -33,6 +35,12 @@
 //
 //   Step 3 is what stops an infinite loop: without it, a commit where CLAUDE.md
 //   genuinely needs no changes could never succeed.
+//
+// THE LENGTH LIMIT
+//   CLAUDE.md is loaded into every session, so it must stay short: about two
+//   pages, MAX_WORDS words. The instructions below tell Claude to keep detail
+//   in code comments, migration headers and tests instead, and step 2 is a
+//   hard backstop: a commit that stages a longer CLAUDE.md is refused.
 //
 // SAFETY NET
 //   If anything in this script throws, we "fail open" (allow the commit). A bug
@@ -42,6 +50,17 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+
+// ---- Settings ---------------------------------------------------------------
+
+// The most words CLAUDE.md may have (about two pages). Counted the way `wc -w`
+// counts: runs of non-space characters. Keep in step with the note at the top
+// of CLAUDE.md, which also says "two pages".
+const MAX_WORDS = 1300;
+
+function countWords(text) {
+  return text.split(/\s+/).filter(Boolean).length;
+}
 
 // ---- Helpers ----------------------------------------------------------------
 
@@ -96,7 +115,21 @@ try {
   //    already done the update — let the commit through.
   //    `--name-only` lists just the file names; `--cached` = the staging area.
   const stagedFiles = git('diff', '--cached', '--name-only').split('\n').map((f) => f.trim());
-  if (stagedFiles.includes('CLAUDE.md')) allow();
+  if (stagedFiles.includes('CLAUDE.md')) {
+    // `git show :CLAUDE.md` prints the STAGED version (what would be committed),
+    // not the working copy, so the limit applies to exactly what gets saved.
+    const words = countWords(git('show', ':CLAUDE.md'));
+    if (words <= MAX_WORDS) allow();
+    deny(
+      [
+        `Commit paused: the staged CLAUDE.md has ${words} words, over the limit of ${MAX_WORDS} (about two pages).`,
+        '',
+        `Trim it by at least ${words - MAX_WORDS} word(s), \`git add CLAUDE.md\` again and retry the same commit command.`,
+        'Cut the least useful lines first: test counts, "checked in a browser" status notes, long examples, history, anything the code or a migration header already says. Keep the rules that would cause a bug or a privacy leak if forgotten.',
+        'Check the length with `wc -w CLAUDE.md`.',
+      ].join('\n')
+    );
+  }
 
   // 4) Build a fingerprint of the current changes (staged + unstaged, vs. the
   //    last commit). If this fingerprint is unchanged since the last time we
@@ -124,9 +157,10 @@ try {
       'Do this now:',
       '1. Read the current CLAUDE.md.',
       '2. Look at what this commit contains: `git status`, `git diff --cached` (and `git diff` for unstaged changes), plus any new untracked files that are part of the commit.',
-      '3. Update CLAUDE.md wherever it is out of date. Check every section: Stack, Conventions, Privacy rule, Setup, "Core (current phase)", the "Future features" list (move anything that has now been built out of "do NOT start" / into the current phase), and External APIs. Also record new migrations, routes, components or env vars the project now depends on. Keep the existing style and keep it concise.',
-      '4. If you changed it, stage it with `git add CLAUDE.md` and retry the same commit command (include CLAUDE.md in the commit).',
-      '5. If CLAUDE.md is already accurate and needs no changes, simply retry the same commit command unchanged — it will be allowed through.',
+      '3. Update CLAUDE.md ONLY where it is now wrong or missing a rule that would cause a bug or a privacy leak if forgotten. Sections: Stack, Design, Conventions, Privacy and security promises, Testing, Migrations and environments, Feature index, Tooling. Record a new feature as at most ONE line in the Feature index (name + migration number); a new required env var goes in `.env.local.example`, not here.',
+      `4. CLAUDE.md has a hard limit of ${MAX_WORDS} words (about two pages; check with \`wc -w CLAUDE.md\`). Put detail in code comments, migration headers and tests, NOT here: no test counts, status notes ("checked in a browser", "applied to hosted"), history or per-feature walkthroughs. If an edit would go over the limit, shorten or remove older lines to make room. A commit with a longer CLAUDE.md is refused.`,
+      '5. If you changed it, stage it with `git add CLAUDE.md` and retry the same commit command (include CLAUDE.md in the commit).',
+      '6. If CLAUDE.md is already accurate and needs no changes (the usual case for small commits), simply retry the same commit command unchanged — it will be allowed through.',
     ].join('\n')
   );
 } catch {
