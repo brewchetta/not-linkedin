@@ -154,6 +154,10 @@ export const perAccountBudget = {
   // Company perks (see "Company perks" in CLAUDE.md). Nothing outside is called; this only slows a script that
   // adds and removes perks in a loop. A company sets up its list once and edits it now and then.
   perkChange: (id: string): BudgetSpec => ({ key: `perk-change:${id}`, limit: 30, windowSeconds: HOUR }),
+  // Bug reports (migration 0045, see "Bug reports" in CLAUDE.md). Nothing outside is called. The database
+  // enforces the same 5 an hour (and 15 a day) itself, because anyone with the API key can call it; this one
+  // answers first so a script costs one cheap counter, not a database transaction. Staff updates use `adminAction`.
+  bugReport: (id: string): BudgetSpec => ({ key: `bug-report:${id}`, limit: 5, windowSeconds: HOUR }),
   // How many times a COMPANY may change the settings that trigger outside requests (stock
   // ticker, industry) per day. Saving the profile WITHOUT changing them is free.
   companySettings: (id: string): BudgetSpec => ({ key: `company-settings:${id}`, limit: 5, windowSeconds: DAY }),

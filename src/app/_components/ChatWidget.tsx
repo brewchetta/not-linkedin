@@ -27,6 +27,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { clearChat, loadChatHistory, sendChatMessage } from "../chat-actions";
+import ReportBugLink from "./ReportBugLink";
 // Imported from the pure library so the limit shown here is the SAME number the server enforces,
 // and so replies can show company/listing paths as links.
 import { MAX_MESSAGE_LENGTH, splitLinks } from "@/lib/chatbot";
@@ -414,6 +415,11 @@ export default function ChatWidget() {
                 {draft.length}/{MAX_MESSAGE_LENGTH}
               </span>
             </div>
+            {/* A plain link, NOT a chatbot tool: the assistant must never be able to file a report (its tool
+                list is a privacy promise). ReportBugLink adds the page you are on. */}
+            <p className="m-0 text-xs text-muted">
+              Something broken on the site? <ReportBugLink className="text-muted underline">Report a bug</ReportBugLink>
+            </p>
           </form>
         </section>
       )}

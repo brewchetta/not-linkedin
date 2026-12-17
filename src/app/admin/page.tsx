@@ -9,6 +9,7 @@
 import Link from "next/link";
 import { adminHref, adminUsersHref } from "@/lib/moderation";
 import { ADMIN_CHAT_HREF } from "@/lib/board-chat";
+import { ADMIN_BUGS_HOME, type AdminBugCounts } from "@/lib/bug-report";
 import { categoryHref } from "@/lib/board";
 import {
   barPercents,
@@ -116,6 +117,10 @@ export default async function AdminOverviewPage() {
   // function gets an error, which shows the same "unavailable" message below.
   const { data, error } = await supabase.rpc("admin_get_dashboard");
   const d: Dashboard | null = error ? null : parseDashboard(data);
+  // The bug report counts are a separate small call (migration 0045), so the dashboard's own function and its
+  // strict shape check stay untouched. A database without 0045 gets an error here and the tile just isn't drawn.
+  const { data: bugData } = await supabase.rpc("admin_bug_report_counts");
+  const bugCounts = ((bugData ?? []) as AdminBugCounts[])[0] ?? null;
 
   if (!d) {
     return (
@@ -146,6 +151,18 @@ export default async function AdminOverviewPage() {
           <QueueTile label="Reported posts" count={d.moderation.openReports} href={adminHref()} hint="Posts members reported, waiting for a decision." />
           <QueueTile label="Language flags" count={d.moderation.openFlags} href={adminHref({ tab: "flags" })} hint="Accounts that kept trying to post blocked words." />
           <QueueTile label="Chat reports" count={d.moderation.openChatReports} href={ADMIN_CHAT_HREF} hint="Live chat messages members reported." />
+          {bugCounts && (
+            <QueueTile
+              label="Bug reports"
+              count={Number(bugCounts.open_count)}
+              href={ADMIN_BUGS_HOME}
+              hint={
+                Number(bugCounts.security_count) > 0
+                  ? `${Number(bugCounts.security_count)} marked as a security or privacy problem.`
+                  : `${Number(bugCounts.new_count)} not looked at yet.`
+              }
+            />
+          )}
           <Stat
             label="Security alerts"
             value={d.security.openAlerts}
