@@ -11,6 +11,7 @@ import { logSecurityEvent } from "@/lib/security-events";
 import { ADMIN_HOME, ADMIN_REPORTS, adminUsersHref } from "@/lib/moderation";
 import { WORDS_HOME } from "@/lib/blocked-words";
 import { ADMIN_CHAT_HREF } from "@/lib/board-chat";
+import { ADMIN_CONTACT_HREF } from "@/lib/contact";
 
 // The pages are different for every visit (they read the session), so never build them ahead of time.
 export const dynamic = "force-dynamic";
@@ -38,6 +39,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         <Link href={adminUsersHref()}>Find an account</Link>
         <Link href={ADMIN_CHAT_HREF}>Chat reports</Link>
         <Link href={WORDS_HOME}>Blocked words</Link>
+        <Link href={ADMIN_CONTACT_HREF}>Contact messages</Link>
       </nav>
       {children}
     </>

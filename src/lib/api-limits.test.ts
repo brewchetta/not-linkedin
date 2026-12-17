@@ -172,6 +172,7 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
       ["wikipedia-requests", 700, 3600],
       ["review-synthesis-calls", 20, 3600],
       ["creative-calls", 60, 3600],
+      ["contact-messages", 60, 3600],
     ]);
   });
 

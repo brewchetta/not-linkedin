@@ -117,3 +117,19 @@ export function otpVerifyBudgets(email: string, ip: string | null): BudgetSpec[]
   if (ip) specs.push({ key: `otp-verify:ip:${ip}`, limit: 40, windowSeconds: 15 * MINUTE });
   return specs;
 }
+
+// ---------- The "Contact us" form on the login page ----------
+// A PUBLIC form (the visitor is signed out), so there is no account to count: the limits are per email
+// fingerprint and per visitor IP, and the caller ALSO takes the whole-app cap SHARED_BUDGETS.contactMessages.
+// Messages are rare, so the limits are low: 3 an hour per email (a person who got an error can retry a
+// couple of times) and 5 an hour per IP (an office or a school shares one address).
+//
+// As with sign-in, the per-email budget does NOT use the IP (the IP header can be faked unless a trusted
+// proxy sets it, see clientIp), and a budget that needs the IP is left out when it is unknown.
+// The family "contact-send" is listed in AUTH_BUDGET_FAMILIES (src/lib/security-log.ts), so the action logs
+// refusals itself as `contact.rate_limited`, with fingerprints, instead of the generic budget code.
+export function contactBudgets(email: string, ip: string | null): BudgetSpec[] {
+  const specs: BudgetSpec[] = [{ key: `contact-send:email:${emailKey(email)}`, limit: 3, windowSeconds: HOUR }];
+  if (ip) specs.push({ key: `contact-send:ip:${ip}`, limit: 5, windowSeconds: HOUR });
+  return specs;
+}
