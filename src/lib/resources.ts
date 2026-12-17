@@ -33,6 +33,13 @@ export const RESOURCES: readonly Resource[] = [
       "Pick a saved brand kit, describe what you want to advertise and get three ad ideas (headline and button) " +
       "in square, story or wide sizes. Edit them and download a PDF. Ads are temporary and never saved.",
   },
+  {
+    slug: "design-tools",
+    title: "Design tools",
+    description:
+      "Edit a design system's tokens and watch a sample page update live. Check the contrast of every colour pair " +
+      "against our rules, then export CSS variables, design tokens JSON or a Tailwind theme. Import your own to try it.",
+  },
 ];
 
 export const RESOURCES_PATH = "/resources";
