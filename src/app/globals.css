@@ -1471,6 +1471,21 @@ body {
   [data-side="corporate"] .nav-underline path {
     display: none;
   }
+  /*
+    "My profile" is a small photo (32px) + a 10px gap + the words. The underline belongs under the WORDS only
+    (owner, Dec 17 2026), so it starts after the photo and the gap. Worker: the link has no side padding, so
+    the line starts at 32 + 10 - 4 (its usual 4px overhang) = 38px. Corporate: the link has 6px of padding on
+    the left, so the line starts at 6 + 32 + 10 = 48px and ends at the 14px right padding.
+  */
+  .site-nav-user .nav-underline {
+    left: 38px;
+    width: calc(100% - 34px);
+  }
+  [data-side="corporate"] .site-nav-user .nav-underline {
+    left: 48px;
+    right: 14px;
+    width: auto;
+  }
   @media (max-width: 640px) {
     [data-side="corporate"] .site-header {
       padding: 12px 12px 0;
