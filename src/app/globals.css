@@ -1538,3 +1538,17 @@ body {
   page uses the whole width of the screen, with side gutters. Readable text and forms keep their own
   limit (`max-w-3xl`, `max-w-prose`...), so lines never get uncomfortably long.
 */
+
+/*
+  The design tools page (/resources/design-tools) ONLY (owner, Dec 17 2026): sans-serif text at 16px. (12px was tried
+  first; it is under the site's 14px floor, so the owner moved it up to 16px.) It applies only inside the
+  `.design-tools` wrapper that page.tsx puts around the page, so no other page is affected. It sits OUTSIDE every
+  `@layer` on purpose: unlayered rules beat layered ones whatever the specificity, so it also wins over Tailwind
+  utilities such as `text-sm` and `font-mono` on the elements inside. Headings (h1-h3) keep their own look. The
+  preview stage draws a SAMPLE page inside a shadow root, so none of this reaches it: the design system being
+  previewed keeps its own fonts and sizes.
+*/
+.design-tools *:not(h1, h2, h3) {
+  font-family: var(--font-archivo), Arial, system-ui, sans-serif;
+  font-size: 16px;
+}

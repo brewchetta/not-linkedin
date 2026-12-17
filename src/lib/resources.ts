@@ -26,6 +26,13 @@ export const RESOURCES: readonly Resource[] = [
       "Describe a business in a few lines and get a draft brand: name, tagline, voice notes, a five-colour " +
       "palette and a font pairing. (In progress.)",
   },
+  {
+    slug: "design-tools",
+    title: "Design tools",
+    description:
+      "Edit a design system's tokens and watch a sample page update live. Check the contrast of every colour pair " +
+      "against our rules, then export CSS variables, design tokens JSON or a Tailwind theme. Import your own to try it.",
+  },
 ];
 
 export const RESOURCES_PATH = "/resources";

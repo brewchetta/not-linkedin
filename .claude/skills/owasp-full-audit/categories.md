@@ -194,6 +194,12 @@ Check in this app:
   company website/links (`javascript:`/`data:` schemes), news headlines and links from CNBC,
   FEC/TRACER names, `dangerouslySetInnerHTML`, `innerHTML`, markdown rendering, SVG uploads,
   `target="_blank"` without `rel`, URLs built from stored data (`next/image` `src`, `href`).
+- **Pasted design tokens turned into CSS / JSON / PDF** (`/resources/design-tools`, `src/lib/design-tokens*.ts`, `pdf-doc.ts`,
+  `design-tokens-report.ts`, `src/app/_components/Design*.tsx`): untrusted text from an import must never become executable or
+  structural output. Check `parseTokenSet` is the only gate (character allow-lists per type, no `url(` / `var(` / `;` / braces,
+  kebab-case names including mode names, size and count limits), that preview variables are set with `style.setProperty` (never a
+  built stylesheet string), that every exporter re-validates and writes only the clean copy, and that PDF text goes through
+  `encodeText` (brackets and backslashes escaped, Latin-1 only). The page has no server input and no storage.
 - **Command/code injection**: `child_process`, `eval`, `new Function`, dynamic `import()` of user
   input, shell scripts in `scripts/`, `.claude/hooks/*.mjs` (they read tool input), CSV/file
   parsing in `tracer.ts` (CSV/formula injection if exported, path traversal in file arguments).
