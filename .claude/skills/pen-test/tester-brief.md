@@ -98,6 +98,13 @@ one breaks a promise made to users:
   flag. The company profile shows the summary only at 10+ reviews; check the page never shows a long verbatim stretch of
   one review, no links/emails in the summary, and that reloading does not trigger new Claude calls (cached; hourly budget
   `review-synthesis-calls`).
+- Design tools (`/resources/design-tools`, no server code, no database, nothing stored): everything is in the browser. The input is
+  pasted or uploaded CSS / JSON text. Try to make the tool write something dangerous: values with `;`, `}`, `url(...)`,
+  `var(...)`, `@import`, `expression(`, `javascript:`, `</style>`, a huge file (over 100 KB must be refused), thousands of tokens
+  or modes (300 / 4 caps), deep nesting (8 levels), `__proto__` / `constructor` as token, mode or role names, and a mode name that
+  could break out of `[data-theme="..."]`. The imported set must pass `parseTokenSet` before it reaches the preview (set only
+  through `style.setProperty` inside a shadow root), the CSS / JSON / Tailwind exports and the PDF report, and each exporter must
+  refuse a set that did not pass it. Check the page makes no network request when importing, exporting or downloading.
 - News comments (`news_*` tables, migration 0022; NOT shown on the site at the moment, but the database functions are still callable through the API, so test them there): comments under an alias must never reveal the author
   (`news_comments.author_id`, `news_comment_aliases`, likers and reporters have no user grants; only the RPCs
   `create_news_comment`, `get_news_comments`, `delete_my_news_comment`, `set_my_comment_like`,

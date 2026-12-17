@@ -1,0 +1,431 @@
+"use client";
+
+// The interactive part of the design tools (see /resources/design-tools).
+//
+// WHY A CLIENT COMPONENT. Everything here reacts to typing and dragging: change a token and the preview, the roles
+// and the contrast table must all update at once, without a round trip. There is no server and no outside API: the
+// whole tool is pure code in `src/lib/` (token model, importers, exporters, roles, contrast maths; all unit tested)
+// and this file only holds the state and draws it. Nothing is saved yet: reloading the page starts again from the
+// NotLinkedIn sample.
+//
+// THE FLOW. One `TokenSet` is the state. Every change to it (an edit, an import) passes the token gate
+// (`parseTokenSet`, inside `editToken` and the importers), so the preview, the contrast table and the exports only
+// ever see a valid set. A ROLE MAP says which token plays each part of the preview (it is guessed from the names when
+// a set is loaded and the person can correct it); `previewVars` turns set + mode + role map into the CSS variables the
+// preview stage reads, and `contrastRows` measures the pairs that matter.
+import { useMemo, useState, type ChangeEvent } from "react";
+import {
+  PAIR_STATUS_TEXT,
+  ROLES,
+  contrastRows,
+  guessRoleMap,
+  previewRoles,
+  previewVars,
+  summarize,
+  withSiteFonts,
+  type RoleMap,
+} from "@/lib/design-roles";
+import { MAX_INPUT_BYTES, type TokenErrorCode, type TokenSet } from "@/lib/design-tokens";
+import { editToken } from "@/lib/design-tokens-edit";
+import { EXPORT_FORMATS, exportAs, exportFilename, type ExportFormat } from "@/lib/design-tokens-export";
+import { buildTokenReport, reportFilename } from "@/lib/design-tokens-report";
+import {
+  importErrorMessage,
+  importTokens,
+  skipReasonMessage,
+  type ImportErrorCode,
+  type Skipped,
+} from "@/lib/design-tokens-import";
+import { NOTLINKEDIN_SAMPLE } from "@/lib/design-tokens-sample";
+import DesignStage, { STAGE_WIDTHS, type StageWidth } from "./DesignStage";
+import DesignTokenRows from "./DesignTokenRows";
+
+// A card for each section, like the cost estimator. `[&>h2:first-child]:mt-0` removes the big space the worker look
+// puts above an h2 so a heading at the top of a card doesn't float. (Tailwind only sees complete class strings.)
+const SECTION = "card p-6 sm:p-8 [&>h2:first-child]:mt-0";
+
+type ImportState =
+  | { kind: "error"; error: ImportErrorCode | "unreadable-file" }
+  | { kind: "done"; tokens: number; modes: number; skipped: Skipped[]; more: number };
+
+export default function DesignTools() {
+  // The set being edited, the copy it started as (for "Reset edits"), and a counter that tells the rows to drop any
+  // half-typed text when a whole new set is loaded.
+  const [original, setOriginal] = useState<TokenSet>(NOTLINKEDIN_SAMPLE);
+  const [set, setSet] = useState<TokenSet>(NOTLINKEDIN_SAMPLE);
+  const [loadId, setLoadId] = useState(0);
+  const [mode, setMode] = useState(NOTLINKEDIN_SAMPLE.modes[0]);
+  const [roleMap, setRoleMap] = useState<RoleMap>(() => guessRoleMap(NOTLINKEDIN_SAMPLE));
+  const [width, setWidth] = useState<StageWidth>("desktop");
+  const [filter, setFilter] = useState("");
+  const [format, setFormat] = useState<ExportFormat>("css");
+  const [importText, setImportText] = useState("");
+  const [imported, setImported] = useState<ImportState | null>(null);
+  const [exportStatus, setExportStatus] = useState("");
+
+  // ---------- derived ----------
+  // `useMemo` recomputes only when an input changes, so typing in the filter box doesn't redo the maths.
+  const vars = useMemo(() => withSiteFonts(previewVars(set, mode, roleMap)), [set, mode, roleMap]);
+  const roleRows = useMemo(() => previewRoles(set, mode, roleMap), [set, mode, roleMap]);
+  const pairs = useMemo(() => contrastRows(set, mode, roleMap), [set, mode, roleMap]);
+  const summary = summarize(pairs);
+  const exportText = useMemo(() => exportAs(set, format), [set, format]);
+  const edited = set !== original;
+
+  // ---------- loading a whole set ----------
+  function load(next: TokenSet) {
+    setOriginal(next);
+    setSet(next);
+    setMode(next.modes[0]);
+    setRoleMap(guessRoleMap(next));
+    setLoadId((id) => id + 1);
+    setFilter("");
+    setExportStatus("");
+  }
+
+  function runImport() {
+    const result = importTokens(importText);
+    if (!result.ok) {
+      setImported({ kind: "error", error: result.error });
+      return;
+    }
+    load(result.set);
+    setImported({ kind: "done", tokens: result.set.tokens.length, modes: result.set.modes.length, skipped: result.skipped, more: result.moreSkipped });
+  }
+
+  async function readFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = ""; // so choosing the same file again still fires
+    if (!file) return;
+    if (file.size > MAX_INPUT_BYTES) {
+      setImported({ kind: "error", error: "too-large" });
+      return;
+    }
+    try {
+      setImportText(await file.text());
+      setImported(null);
+    } catch {
+      setImported({ kind: "error", error: "unreadable-file" });
+    }
+  }
+
+  // ---------- editing ----------
+  // Passed to every token row. Returns the gate's refusal (shown in the row), or null when the edit was applied.
+  function onEdit(tokenName: string, value: string | null): TokenErrorCode | null {
+    const result = editToken(set, tokenName, mode, value);
+    if (!result.ok) return result.error;
+    setSet(result.set);
+    return null;
+  }
+
+  function setRole(roleId: string, token: string) {
+    setRoleMap((map) => ({ ...map, [roleId]: token === "" ? null : token }));
+  }
+
+  // ---------- exporting ----------
+  const formatInfo = EXPORT_FORMATS.find((f) => f.id === format) as (typeof EXPORT_FORMATS)[number];
+  const filename = exportFilename(set.name, format);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(exportText);
+      setExportStatus("Copied.");
+    } catch {
+      // No clipboard permission (or an insecure page): say how to do it by hand.
+      setExportStatus("Couldn't copy automatically. Select the text in the box and copy it yourself.");
+    }
+  }
+
+  // A download made in the browser from text we already have: nothing goes to a server. The file name is built from
+  // the set's name with every character outside a-z, 0-9 and "-" removed (`exportFilename`).
+  function download() {
+    const url = URL.createObjectURL(new Blob([exportText], { type: `${formatInfo.mime};charset=utf-8` }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(url);
+    setExportStatus(`Downloaded ${filename}.`);
+  }
+
+  // The PDF report is built only when asked for (it lays out every token, role and contrast pair on paper), from the
+  // set and role map as they are right now, entirely in the browser. The bytes become a Blob and a download, like
+  // the text exports above; nothing is sent anywhere.
+  function downloadReport() {
+    try {
+      const bytes = buildTokenReport({ set, roleMap, date: new Date().toISOString().slice(0, 10) });
+      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = reportFilename(set.name);
+      link.click();
+      URL.revokeObjectURL(url);
+      setExportStatus(`Downloaded ${reportFilename(set.name)}.`);
+    } catch {
+      setExportStatus("Couldn't make the PDF report.");
+    }
+  }
+
+  return (
+    <div className="grid gap-8">
+      {/* ---------- Load ---------- */}
+      <section className={SECTION} aria-labelledby="dt-load">
+        <h2 id="dt-load">Start from a design system</h2>
+        <p>
+          You are editing <strong>{set.name}</strong>: {set.tokens.length} tokens in {set.modes.length} {set.modes.length === 1 ? "mode" : "modes"}.
+          Paste CSS custom properties (a <code>:root</code> block, Tailwind <code>@theme</code>, <code>.dark</code> or{" "}
+          <code>[data-theme]</code> blocks) or design tokens JSON to try your own, or go back to the NotLinkedIn sample.
+        </p>
+        <div className="grid gap-3">
+          <label htmlFor="dt-import">CSS or JSON to import</label>
+          <textarea
+            id="dt-import"
+            rows={6}
+            className="font-mono text-sm"
+            value={importText}
+            onChange={(event) => setImportText(event.target.value)}
+            placeholder={":root {\n  --color-fg: #111111;\n  --color-page: #ffffff;\n}"}
+            spellCheck={false}
+          />
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" className="btn" onClick={runImport} disabled={importText.trim() === ""}>
+              Import
+            </button>
+            <label htmlFor="dt-file" className="btn-secondary cursor-pointer">
+              Choose a file
+            </label>
+            <input id="dt-file" type="file" accept=".css,.json,text/css,application/json" className="sr-only" onChange={readFile} />
+            <button type="button" className="btn-secondary" onClick={() => load(NOTLINKEDIN_SAMPLE)}>
+              Use the NotLinkedIn sample
+            </button>
+          </div>
+          <p className="m-0 text-sm text-muted">Everything stays in your browser. Nothing is uploaded or saved yet.</p>
+          {imported?.kind === "error" ? (
+            <p role="alert" className="alert m-0">
+              {imported.error === "unreadable-file" ? "That file could not be read." : importErrorMessage(imported.error)}
+            </p>
+          ) : null}
+          {imported?.kind === "done" ? (
+            <div role="status" className="grid gap-2">
+              <p className="m-0 font-bold">
+                Imported {imported.tokens} {imported.tokens === 1 ? "token" : "tokens"} in {imported.modes} {imported.modes === 1 ? "mode" : "modes"}.
+                {imported.skipped.length + imported.more > 0 ? ` ${imported.skipped.length + imported.more} could not be imported.` : ""}
+              </p>
+              {imported.skipped.length > 0 ? (
+                <details>
+                  <summary>What was left out, and why</summary>
+                  <ul>
+                    {imported.skipped.map((entry, index) => (
+                      <li key={index}>
+                        {entry.name !== undefined ? <code>{entry.name}</code> : "A rule"}
+                        {entry.mode !== undefined ? ` (${entry.mode})` : ""}: {skipReasonMessage(entry.reason)}
+                      </li>
+                    ))}
+                    {imported.more > 0 ? <li>…and {imported.more} more.</li> : null}
+                  </ul>
+                </details>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </section>
+
+      {/* ---------- Editor + preview ---------- */}
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <section className={SECTION} aria-labelledby="dt-tokens">
+          <h2 id="dt-tokens">Tokens</h2>
+          <div className="grid gap-4">
+            {set.modes.length > 1 ? (
+              <fieldset>
+                <legend>Mode you are editing</legend>
+                <div className="flex flex-wrap gap-2">
+                  {set.modes.map((name) => (
+                    <button key={name} type="button" className={name === mode ? "btn" : "btn-secondary"} aria-pressed={name === mode} onClick={() => setMode(name)}>
+                      {name === mode ? "✓ " : ""}
+                      {name}
+                      {name === set.modes[0] ? " (base)" : ""}
+                    </button>
+                  ))}
+                </div>
+                <p className="mb-0 mt-2 text-sm text-muted">
+                  A token with no value of its own in a mode uses the base mode&apos;s value. Typing a value makes an override for this mode only.
+                </p>
+              </fieldset>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-3">
+              <label htmlFor="dt-filter" className="sr-only">
+                Filter tokens by name
+              </label>
+              <input id="dt-filter" type="text" className="min-w-0 flex-1" placeholder="Filter tokens by name" value={filter} onChange={(event) => setFilter(event.target.value)} />
+              <button type="button" className="btn-secondary" disabled={!edited} onClick={() => load(original)}>
+                Reset edits
+              </button>
+            </div>
+            <DesignTokenRows set={set} mode={mode} filter={filter} resetKey={loadId} onEdit={onEdit} />
+          </div>
+        </section>
+
+        <section className={`${SECTION} xl:sticky xl:top-4 xl:self-start`} aria-labelledby="dt-preview">
+          <h2 id="dt-preview">Preview</h2>
+          <div className="grid gap-4">
+            <fieldset>
+              <legend>Width</legend>
+              <div className="flex flex-wrap gap-2">
+                {(Object.keys(STAGE_WIDTHS) as StageWidth[]).map((name) => (
+                  <button key={name} type="button" className={name === width ? "btn" : "btn-secondary"} aria-pressed={name === width} onClick={() => setWidth(name)}>
+                    {name === width ? "✓ " : ""}
+                    {name === "phone" ? "Phone (375px)" : name === "tablet" ? "Tablet (768px)" : "Full width"}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <div className="max-h-[75vh] overflow-auto border border-line">
+              <DesignStage vars={vars} width={width} />
+            </div>
+            <p className="m-0 text-sm text-muted">
+              Roles with no token use a neutral default. The page&apos;s own texture or glass effects can slightly change how colours look here; the contrast
+              numbers below use the exact token values.
+            </p>
+          </div>
+        </section>
+      </div>
+
+      {/* ---------- Roles ---------- */}
+      <section className={SECTION} aria-labelledby="dt-roles">
+        <h2 id="dt-roles">Which token plays which part</h2>
+        <p>
+          The preview and the contrast table are drawn from {ROLES.length} parts. The tool guessed which token plays each one from its name; change any
+          that are wrong.
+        </p>
+        <ul className="m-0 grid list-none gap-3 p-0 md:grid-cols-2">
+          {ROLES.map((role) => {
+            const row = roleRows.find((r) => r.role === role.id);
+            const choices = set.tokens.filter((token) => token.type === role.kind);
+            return (
+              <li key={role.id} className="grid gap-1 border border-line bg-page p-3">
+                <label htmlFor={`dt-role-${role.id}`}>{role.label}</label>
+                <select id={`dt-role-${role.id}`} value={roleMap[role.id] ?? ""} onChange={(event) => setRole(role.id, event.target.value)}>
+                  <option value="">(none: use a neutral default)</option>
+                  {choices.map((token) => (
+                    <option key={token.name} value={token.name}>
+                      {token.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="m-0 text-sm text-muted">
+                  {row?.status === "mapped" ? row.value : row?.status === "unset" ? `No value in ${mode}: default used (${row.value})` : `Default used (${row?.value})`}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {/* ---------- Contrast ---------- */}
+      <section className={SECTION} aria-labelledby="dt-contrast">
+        <h2 id="dt-contrast">Contrast in {mode}</h2>
+        <p>
+          The rules here are NotLinkedIn&apos;s own: nothing below 4.05:1, and small text needs 4.5:1. A border counts as a mark, not text.{" "}
+          <strong>
+            {summary.passing} pass, {summary.failing} fail, {summary.notChecked} not checked.
+          </strong>
+        </p>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left">
+            <caption className="sr-only">Contrast of text and marks on their backgrounds, in the {mode} mode</caption>
+            <thead>
+              <tr>
+                <th scope="col" className="border-b border-line p-2">What</th>
+                <th scope="col" className="border-b border-line p-2">Colour</th>
+                <th scope="col" className="border-b border-line p-2">On</th>
+                <th scope="col" className="border-b border-line p-2">Ratio</th>
+                <th scope="col" className="border-b border-line p-2">Result</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pairs.map((pair) => (
+                <tr key={pair.id}>
+                  <th scope="row" className="border-b border-line p-2 font-normal">
+                    {pair.label}
+                  </th>
+                  <td className="border-b border-line p-2">
+                    <Swatch value={pair.textValue} />
+                  </td>
+                  <td className="border-b border-line p-2">
+                    <Swatch value={pair.backgroundValue} />
+                  </td>
+                  <td className="border-b border-line p-2 font-mono">{pair.ratio === null ? "-" : `${pair.ratio.toFixed(2)}:1`}</td>
+                  <td className="border-b border-line p-2 font-bold">
+                    {pair.verdict !== null ? pair.verdict.label : <span className="font-normal text-muted">{PAIR_STATUS_TEXT[pair.status]}</span>}
+                    {pair.verdict !== null && pair.size === "large" ? <span className="font-normal text-muted"> (as a mark)</span> : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* ---------- Export ---------- */}
+      <section className={SECTION} aria-labelledby="dt-export">
+        <h2 id="dt-export">Export</h2>
+        <div className="grid gap-4">
+          <fieldset>
+            <legend>Format</legend>
+            <div className="grid gap-1">
+              {EXPORT_FORMATS.map((f) => (
+                <label key={f.id} className="flex items-center gap-2 font-normal">
+                  <input type="radio" name="dt-format" checked={format === f.id} onChange={() => { setFormat(f.id); setExportStatus(""); }} />
+                  {f.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" className="btn-secondary" onClick={copy}>
+              Copy
+            </button>
+            <button type="button" className="btn-secondary" onClick={download}>
+              Download {filename}
+            </button>
+            <span role="status" className="text-sm text-muted">
+              {exportStatus}
+            </span>
+          </div>
+          <label htmlFor="dt-export-text" className="sr-only">
+            Exported text
+          </label>
+          <textarea id="dt-export-text" readOnly rows={14} className="font-mono text-sm" value={exportText} />
+          <p className="m-0 text-sm text-muted">
+            JSON keeps everything (mode names and order, every type, descriptions). CSS and Tailwind keep names, values and aliases; types are worked out again
+            when you import them.
+          </p>
+          <div className="grid gap-2 border-t border-line pt-4">
+            <h3 className="m-0">PDF report</h3>
+            <p className="m-0">
+              Every token with its value in every mode (aliases and inherited values explained), which token plays which part, and the contrast of every pair
+              in every mode, as a PDF to share or keep. It shows the set as it is now, including your edits.
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" className="btn" onClick={downloadReport}>
+                Download PDF report ({reportFilename(set.name)})
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+// A small colour sample with its value written next to it (the value is the signal, the swatch is decoration).
+// `value` is always something the token gate accepted for a colour, so it is safe to use as a CSS background.
+function Swatch({ value }: { value: string | null }) {
+  if (value === null) return <span className="text-muted">-</span>;
+  return (
+    <span className="flex items-center gap-2">
+      <span aria-hidden="true" className="inline-block h-6 w-6 shrink-0 border border-line" style={{ background: value }} />
+      <code className="break-all text-sm">{value}</code>
+    </span>
+  );
+}
