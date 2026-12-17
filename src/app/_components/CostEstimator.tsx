@@ -38,12 +38,14 @@ const SHARES = [1, 2, 5, 10, 25, 50, 100];
 
 const KIND_LABEL: Record<AiFeature["kind"], string> = { chat: "Chat", rag: "Document Q&A", agent: "Agent" };
 
-// Every section of the estimator sits in its own card (owner, Dec 17 2026). `[&>h2:first-child]:mt-0` removes the
-// worker look's big space above an h2 so a heading at the top of a card doesn't float. The things INSIDE a card
-// (one row per part of the stack, one per AI feature) are plain bordered boxes on the page colour, not more cards:
-// a card inside a card would be the same colour as the card around it, and on the worker side the torn edge is a
-// clip-path, which would also cut a border. Tailwind only sees complete class strings, so these are written out.
-const SECTION = "card p-6 sm:p-8 [&>h2:first-child]:mt-0";
+// Every section of the estimator sits in its own card (owner, Dec 17 2026). `font-bold` makes all the text in a card
+// heavier (owner: "make the font bolder"); inputs inherit it. `[&>h2:first-child]:mt-0` removes the worker look's
+// big space above an h2 so a heading at the top of a card doesn't float. The things INSIDE a card (one row per part
+// of the stack, one per AI feature) are plain bordered boxes on the page colour, not more cards: a card inside a
+// card would be the same colour as the one around it, and on the worker side the torn edge is a clip-path, which
+// would also cut a border. (Black cards with white text were tried and taken back out at the owner's request.)
+// Tailwind only sees complete class strings, so these are written out.
+const SECTION = "card p-6 sm:p-8 font-bold [&>h2:first-child]:mt-0";
 const ITEM = "border border-line bg-page p-5";
 
 export default function CostEstimator({ nowIso }: { nowIso: string }) {
