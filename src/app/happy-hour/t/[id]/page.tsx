@@ -33,6 +33,7 @@ import BoardComposer from "../../../_components/BoardComposer";
 import BoardStoryCard, { companiesForTicker } from "../../../_components/BoardStoryCard";
 import { archiveBoardPost, replyToThread, reportBoardPost } from "../../../board-actions";
 import { boardTime, firstParam, getViewer } from "../../shared";
+import HappyHourColumns from "@/app/_components/HappyHourColumns";
 
 // A small button that looks like a link-with-a-border (`li button` in globals.css adds a left
 // margin; ml-0 resets it).
@@ -86,7 +87,7 @@ export default async function ThreadPage({ params, searchParams }: PageProps<"/h
   const calendarNotice = calendarNoticeMessage(firstParam(query.calendar_notice));
 
   return (
-    <>
+    <HappyHourColumns>
       {/* relative z-10 keeps the links above the heading, in case its big letters ever reach up. */}
       <p className="relative z-10 m-0">
         <Link href={BOARD_HOME}>Happy Hour</Link> / <Link href={categoryHref(header.category_slug)}>{header.category_name}</Link>
@@ -226,6 +227,6 @@ export default async function ThreadPage({ params, searchParams }: PageProps<"/h
           anchorId="reply"
         />
       </div>
-    </>
+    </HappyHourColumns>
   );
 }

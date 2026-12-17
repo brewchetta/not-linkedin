@@ -9,6 +9,7 @@ import { hostedPanel, hostedStatus } from "@/lib/hosting";
 import { rosterHref } from "@/lib/signups";
 import { getViewer } from "../shared";
 import { loadMyHostedEvents } from "../../signup-data";
+import HappyHourColumns from "@/app/_components/HappyHourColumns";
 
 export default async function HostedEventsPage() {
   await getViewer(); // signed in, or off to /login
@@ -16,7 +17,7 @@ export default async function HostedEventsPage() {
   // The same ordering as the panel, with no cap: `rows.length` is the limit (the database already caps at 100).
   const { shown } = hostedPanel(rows, Math.max(rows.length, 1));
   return (
-    <>
+    <HappyHourColumns>
       <p className="relative z-10 m-0">
         <Link href="/happy-hour">Happy Hour</Link> / Hosted events
       </p>
@@ -53,6 +54,6 @@ export default async function HostedEventsPage() {
           })}
         </ul>
       )}
-    </>
+    </HappyHourColumns>
   );
 }

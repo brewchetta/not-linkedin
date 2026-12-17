@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { MY_SIGNUPS_HREF, signupErrorMessage, signupNoticeMessage, signupWords, takesSignups } from "@/lib/signups";
 import { cancelEventSignup } from "@/app/signup-actions";
+import HappyHourColumns from "@/app/_components/HappyHourColumns";
 
 type Row = {
   event_id: string;
@@ -35,7 +36,7 @@ export default async function MySignupsPage({ searchParams }: PageProps<"/happy-
   const rows = (data ?? []) as Row[];
 
   return (
-    <>
+    <HappyHourColumns>
       <h1>My signups</h1>
       <p className="text-sm text-muted">
         Upcoming events you signed up for. Only you, the organizer of each event and the site admins can see that you did.
@@ -64,6 +65,6 @@ export default async function MySignupsPage({ searchParams }: PageProps<"/happy-
           </li>
         ))}
       </ul>
-    </>
+    </HappyHourColumns>
   );
 }

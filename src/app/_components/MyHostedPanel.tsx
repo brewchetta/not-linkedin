@@ -1,7 +1,7 @@
 // The "Your hosted events" section of the Happy Hour side panel: the upcoming events the viewer
 // ORGANIZES (a person or a company), soonest first, at most 10, each with its signup status in words
 // ("12 / 20 signed up · full") and a link to its organizer-only roster. Purely presentational: the
-// Happy Hour layout hands it the rows (src/app/signup-data.ts holds the one query).
+// `HappyHourColumns` hands it the rows (src/app/signup-data.ts holds the one query).
 //
 // DESIGN CHOICE: the section is drawn ONLY when the person hosts at least one upcoming event. Most
 // people host nothing, and an always-present "you host nothing" box above the list they care about

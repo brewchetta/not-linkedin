@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { categoryHref, type CategoryRow } from "@/lib/board";
 import BoardSearchForm from "../_components/BoardSearchForm";
+import HappyHourColumns from "../_components/HappyHourColumns";
 import { boardTime, getViewer } from "./shared";
 
 export default async function HappyHourPage() {
@@ -13,8 +14,10 @@ export default async function HappyHourPage() {
   const { data } = await supabase.rpc("get_board_categories");
   const categories = (data ?? []) as CategoryRow[];
 
-  return (
-    <>
+  // The heading, intro and search box span the whole width; the two columns (the categories | the side
+  // panels) start BELOW them, so "Your upcoming events" lines up with the first category card.
+  const header = (
+    <div className="mb-8">
       <h1>Happy Hour</h1>
       <p>
         The community board. Pick a category to read what people are talking about, start a thread, or join one. You can post under your
@@ -30,11 +33,15 @@ export default async function HappyHourPage() {
       <p className="max-w-2xl text-sm text-muted">
         If you archive a post, other people can no longer see it, but we keep a copy.
       </p>
+    </div>
+  );
 
+  return (
+    <HappyHourColumns header={header}>
       {categories.length === 0 ? (
         <p>The board isn&apos;t available right now. Please try again later.</p>
       ) : (
-        <ul className="m-0 mt-8 grid list-none gap-6 p-0 sm:grid-cols-2">
+        <ul className="m-0 grid list-none gap-6 p-0 sm:grid-cols-2">
           {categories.map((c) => {
             const threads = Number(c.thread_count);
             return (
@@ -53,6 +60,6 @@ export default async function HappyHourPage() {
           })}
         </ul>
       )}
-    </>
+    </HappyHourColumns>
   );
 }

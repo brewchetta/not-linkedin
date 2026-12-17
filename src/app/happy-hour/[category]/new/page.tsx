@@ -10,6 +10,7 @@ import { boardErrorMessage, categoryHint, categoryHref, parseCategorySlug, type 
 import BoardComposer from "../../../_components/BoardComposer";
 import { startThread } from "../../../board-actions";
 import { firstParam, getViewer } from "../../shared";
+import HappyHourColumns from "@/app/_components/HappyHourColumns";
 
 export default async function NewThreadPage({ params, searchParams }: PageProps<"/happy-hour/[category]/new">) {
   const { category: rawSlug } = await params;
@@ -24,7 +25,7 @@ export default async function NewThreadPage({ params, searchParams }: PageProps<
   if (!category.can_start) redirect(categoryHref(slug));
 
   return (
-    <>
+    <HappyHourColumns>
       <p className="relative z-10 m-0">
         <Link href={categoryHref(slug)}>← {category.name}</Link>
       </p>
@@ -50,6 +51,6 @@ export default async function NewThreadPage({ params, searchParams }: PageProps<
           error={boardErrorMessage(firstParam(query.error))}
         />
       </div>
-    </>
+    </HappyHourColumns>
   );
 }

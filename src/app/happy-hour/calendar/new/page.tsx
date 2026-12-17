@@ -17,6 +17,7 @@ import {
 } from "@/lib/calendar";
 import { createEvent } from "../../../calendar-actions";
 import { firstParam, getViewer } from "../../shared";
+import HappyHourColumns from "@/app/_components/HappyHourColumns";
 
 export default async function NewEventPage({ searchParams }: PageProps<"/happy-hour/calendar/new">) {
   const query = await searchParams;
@@ -26,7 +27,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/happy-h
   const presetType = isEventType(preset) ? preset : "workshop";
 
   return (
-    <>
+    <HappyHourColumns>
       <p className="relative z-10 m-0">
         <Link href={CALENDAR_HOME}>← Calendar</Link>
       </p>
@@ -84,6 +85,6 @@ export default async function NewEventPage({ searchParams }: PageProps<"/happy-h
         </div>
         <button type="submit" className="btn">Add event</button>
       </form>
-    </>
+    </HappyHourColumns>
   );
 }

@@ -27,6 +27,7 @@ import { GOING_TAG, goingFirst } from "@/lib/going";
 import { annotateGoing } from "../../../../signup-data";
 import EventSignup from "../../../../_components/EventSignup";
 import { firstParam, getViewer } from "../../../shared";
+import HappyHourColumns from "@/app/_components/HappyHourColumns";
 
 const typeLabel = (type: string) => (isEventType(type) ? EVENT_TYPES[type].label : "Event");
 
@@ -51,7 +52,7 @@ export default async function CalendarDayPage({ params, searchParams }: PageProp
   const signupNotice = firstParam(query.signup_notice);
 
   return (
-    <>
+    <HappyHourColumns>
       <p className="relative z-10 m-0">
         <Link href="/happy-hour">Happy Hour</Link> / <Link href={CALENDAR_HOME}>Calendar</Link> / {key}
       </p>
@@ -150,6 +151,6 @@ export default async function CalendarDayPage({ params, searchParams }: PageProp
           })}
         </ol>
       )}
-    </>
+    </HappyHourColumns>
   );
 }

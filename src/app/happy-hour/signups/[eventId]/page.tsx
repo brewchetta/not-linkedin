@@ -9,6 +9,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { parseEventId } from "@/lib/signups";
 import Avatar from "@/app/_components/Avatar";
+import HappyHourColumns from "@/app/_components/HappyHourColumns";
 
 type Person = { handle: string; display_name: string; avatar_url: string | null; account_type: string; signed_up_at: string };
 
@@ -29,7 +30,7 @@ export default async function RosterPage({ params }: PageProps<"/happy-hour/sign
   if (!mine?.is_organizer && people.length === 0) notFound();
 
   return (
-    <>
+    <HappyHourColumns>
       <h1>Who signed up</h1>
       <p className="text-sm text-muted">
         {people.length} {people.length === 1 ? "person" : "people"}. This list is private: only you (the organizer) and the
@@ -49,6 +50,6 @@ export default async function RosterPage({ params }: PageProps<"/happy-hour/sign
           </li>
         ))}
       </ul>
-    </>
+    </HappyHourColumns>
   );
 }

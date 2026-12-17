@@ -1,4 +1,4 @@
-// Server-side reads of the viewer's OWN event signups, shared by the Happy Hour layout (the side panel)
+// Server-side reads of the viewer's OWN event signups, shared by the Happy Hour frame (`HappyHourColumns`, the side panel)
 // and the calendar pages (month and day view).
 //
 // One query: the existing RPC `get_my_signups()` (migration 0033) filters on auth.uid() inside the

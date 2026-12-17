@@ -23,6 +23,7 @@ import CalendarBoard from "../../_components/CalendarBoard";
 import { saveSkillAlertOptIn } from "../../calendar-actions";
 import { getViewer } from "../shared";
 import { annotateGoing } from "../../signup-data";
+import HappyHourColumns from "@/app/_components/HappyHourColumns";
 
 export default async function CalendarPage({ searchParams }: PageProps<"/happy-hour/calendar">) {
   const query = await searchParams;
@@ -49,7 +50,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/happy-h
   const notice = calendarNoticeMessage(typeof query.notice === "string" ? query.notice : undefined);
 
   return (
-    <>
+    <HappyHourColumns>
       <p className="relative z-10 m-0">
         <Link href="/happy-hour">Happy Hour</Link> / Calendar
       </p>
@@ -80,6 +81,6 @@ export default async function CalendarPage({ searchParams }: PageProps<"/happy-h
           <button type="submit" className="btn">Save</button>
         </form>
       )}
-    </>
+    </HappyHourColumns>
   );
 }

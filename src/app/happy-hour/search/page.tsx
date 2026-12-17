@@ -30,6 +30,7 @@ import {
 import { clampPage, pageRange, parsePage, totalPages } from "@/lib/pagination";
 import BoardSearchForm from "../../_components/BoardSearchForm";
 import { boardTime, firstParam, getViewer } from "../shared";
+import HappyHourColumns from "@/app/_components/HappyHourColumns";
 
 export default async function BoardSearchPage({ searchParams }: PageProps<"/happy-hour/search">) {
   const query = await searchParams;
@@ -74,7 +75,7 @@ export default async function BoardSearchPage({ searchParams }: PageProps<"/happ
   const problem = !parsed.ok && rawQ !== undefined ? boardErrorMessage(parsed.error) : null;
 
   return (
-    <>
+    <HappyHourColumns>
       <p className="relative z-10 m-0">
         <Link href={BOARD_HOME}>← Happy Hour</Link>
         {scope && (
@@ -165,6 +166,6 @@ export default async function BoardSearchPage({ searchParams }: PageProps<"/happ
           )}
         </>
       )}
-    </>
+    </HappyHourColumns>
   );
 }

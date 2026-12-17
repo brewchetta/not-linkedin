@@ -1,6 +1,6 @@
 // The "Your upcoming events" side panel of the Happy Hour area: the next events the viewer signed up
 // for (at most 10, soonest first), each linking to its day on the calendar, a "see all" link when there
-// are more, and a friendly empty state. Purely presentational: the Happy Hour layout hands it the rows,
+// are more, and a friendly empty state. Purely presentational: `HappyHourColumns` hands it the rows,
 // so this file asks the database nothing (see src/app/signup-data.ts for the one query).
 //
 // PRIVATE: the rows are the viewer's own signups (get_my_signups filters on auth.uid()); this shows

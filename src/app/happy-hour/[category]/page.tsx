@@ -24,6 +24,7 @@ import {
 import { CHAT_HISTORY_LIMIT, isChatRoom, parseChatMessage, type ChatMessage } from "@/lib/board-chat";
 import BoardChat from "../../_components/BoardChat";
 import BoardSearchForm from "../../_components/BoardSearchForm";
+import HappyHourColumns from "../../_components/HappyHourColumns";
 import { clampPage, pageRange, parsePage, totalPages } from "@/lib/pagination";
 import { boardTime, firstParam, getViewer } from "../shared";
 
@@ -74,8 +75,10 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
   const error = boardErrorMessage(firstParam(query.error));
   const notice = boardNoticeMessage(firstParam(query.notice));
 
-  return (
-    <>
+  // The back link, heading, intro and search/start box span the whole width; the two columns (the live chat and
+  // thread list | the side panels) start BELOW them, so "Your upcoming events" lines up with the first section.
+  const header = (
+    <div className="mb-6">
       <p className="relative z-10 m-0">
         <Link href={BOARD_HOME}>← Happy Hour</Link>
       </p>
@@ -85,7 +88,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
       {error && <p role="alert" className="alert">{error}</p>}
       {notice && <p role="status" className="tag">{notice}</p>}
 
-      <div className="my-6 space-y-4">
+      <div className="mt-6 space-y-4">
         <BoardSearchForm category={slug} categoryName={category.name} />
         {category.can_start ? (
           <Link href={newThreadHref(slug)} className="btn">
@@ -95,10 +98,14 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
           <p className="m-0 text-sm text-muted">Only staff can start threads here. Everyone can reply.</p>
         )}
       </div>
+    </div>
+  );
 
+  return (
+    <HappyHourColumns header={header}>
       {chat && isChatRoom(slug) && <BoardChat room={slug} initial={chat} viewerIsCompany={isCompany} viewerName={name} />}
 
-      <h2 className="text-3xl">{archived ? "Archived threads" : "Threads"}</h2>
+      <h2 className="mt-0 text-3xl">{archived ? "Archived threads" : "Threads"}</h2>
       {/* Threads nobody has posted in for 90 days move to their own list: still readable and
           searchable, and a new reply brings them back. */}
       <p className="mt-0 text-sm">
@@ -162,6 +169,6 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
           {page < pages ? <Link href={categoryHref(slug, { archived, page: page + 1 })}>Next →</Link> : <span className="text-muted">Next →</span>}
         </nav>
       )}
-    </>
+    </HappyHourColumns>
   );
 }
