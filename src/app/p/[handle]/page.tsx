@@ -27,6 +27,17 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
     .maybeSingle();
   if (!account) notFound();
 
+  // Is the visitor looking at their OWN profile? Only then do we draw the "Edit profile" button under the
+  // name. This only decides what to SHOW: /profile/edit and every save action check the session themselves
+  // (and row level security stops writes to someone else's rows), so the button is never the protection.
+  const { data: viewer } = await supabase.auth.getUser();
+  const isOwnProfile = viewer.user?.id === account.id;
+  const editButton = isOwnProfile ? (
+    <Link href="/profile/edit" className="btn-secondary mt-4 inline-block">
+      Edit profile
+    </Link>
+  ) : null;
+
   if (account.account_type === "company") {
     const { data: c } = await supabase
       .from("companies")
@@ -64,6 +75,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             <div>
               <h1 className="m-0 text-[clamp(2.25rem,6vw,4.5rem)] leading-[1.02]">{c?.name ?? account.display_name}</h1>
               <p className="eyebrow m-0 mt-3 text-emphasis">Company / @{account.handle}</p>
+              {editButton}
             </div>
           </div>
         </IndustryBanner>
@@ -175,6 +187,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
               {p?.industry && <> / {p.industry}</>}
               {p?.location && <> / {p.location}</>}
             </p>
+            {editButton}
           </div>
         </div>
       </IndustryBanner>

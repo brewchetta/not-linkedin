@@ -49,7 +49,8 @@ function mainLinks(user: NonNullable<Props["user"]>) {
     // Resources: tools and guides (the cost estimator, the brand kit).
     { href: "/resources", label: "Resources" },
     ...(user.isAdmin ? [{ href: "/admin", label: "Admin" }] : []),
-    { href: "/profile/edit", label: "Edit profile" },
+    // "Edit profile" used to be here. It now lives on your own profile page, under your name
+    // (see EditProfileButton in p/[handle]/page.tsx), so it is next to the thing it changes.
   ];
 }
 
