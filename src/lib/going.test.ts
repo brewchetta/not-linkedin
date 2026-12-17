@@ -2,7 +2,7 @@
 // (the 10-item cap: 9, 10, 11) are tested.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { GOING_TAG, MY_EVENTS_PANEL_LIMIT, goingFirst, goingIdSet, markGoing, panelEvents, panelWhen, seeAllLabel, type SignupRow } from "./going.ts";
+import { GOING_TAG, MY_EVENTS_PANEL_LIMIT, goingFirst, goingIdSet, markGoing, panelEvents, panelWhen, seeAllLabel, soonestFirst, type SignupRow } from "./going.ts";
 
 const ev = (event_id: string, starts_at: string, i_am_going?: boolean) => ({ event_id, starts_at, i_am_going });
 const ids = (list: { event_id: string }[]) => list.map((e) => e.event_id);
@@ -63,6 +63,34 @@ describe("goingFirst", () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const odd = { event_id: "odd", starts_at: "2026-12-23T05:00:00Z", i_am_going: "yes" as any };
     assert.deepEqual(ids(goingFirst([ev("a", "2026-12-23T09:00:00Z", true), odd])), ["a", "odd"]);
+  });
+});
+
+describe("soonestFirst (the agenda under the calendar)", () => {
+  it("orders by date and time only: events I am going to stay where their date puts them", () => {
+    // by time: e 07 (going), a 08, b 09 (going), c 10, d 11 (going). goingFirst would give e, b, d, a, c.
+    const list = [
+      ev("a", "2026-12-23T08:00:00Z", false),
+      ev("b", "2026-12-23T09:00:00Z", true),
+      ev("c", "2026-12-23T10:00:00Z", false),
+      ev("d", "2026-12-23T11:00:00Z", true),
+      ev("e", "2026-12-23T07:00:00Z", true),
+    ];
+    assert.deepEqual(ids(soonestFirst(list)), ["e", "a", "b", "c", "d"]);
+  });
+  it("orders across days and months by the real moment, not by text", () => {
+    const list = [ev("jan", "2027-01-02T09:00:00Z"), ev("dec30", "2026-12-30T09:00:00Z"), ev("dec3", "2026-12-03T09:00:00Z")];
+    assert.deepEqual(ids(soonestFirst(list)), ["dec3", "dec30", "jan"]);
+  });
+  it("keeps input order for events at the same moment, puts an unreadable time last and never throws", () => {
+    const t = "2026-12-23T09:00:00Z";
+    assert.deepEqual(ids(soonestFirst([ev("x", t), ev("bad", "not a date"), ev("y", t), ev("early", "2026-12-23T08:00:00Z")])), ["early", "x", "y", "bad"]);
+  });
+  it("is empty for an empty list and does not change the input", () => {
+    assert.deepEqual(soonestFirst([]), []);
+    const input = [ev("b", "2026-12-23T10:00:00Z"), ev("a", "2026-12-23T09:00:00Z")];
+    soonestFirst(input);
+    assert.deepEqual(ids(input), ["b", "a"]);
   });
 });
 

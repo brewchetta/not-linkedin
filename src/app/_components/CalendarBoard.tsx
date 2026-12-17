@@ -39,7 +39,7 @@ import {
   type YearMonth,
 } from "@/lib/calendar";
 import { dayHref } from "@/lib/calendar-day";
-import { GOING_TAG, goingFirst } from "@/lib/going";
+import { GOING_TAG, goingFirst, soonestFirst } from "@/lib/going";
 import { loadCalendarMonth } from "../calendar-actions";
 
 // How many events one day box lists before saying "+N more" (the full list is under the grid).
@@ -117,8 +117,9 @@ export default function CalendarBoard({
 
   const byDay = groupByDay(events);
   const weeks = buildMonthGrid(month);
-  // The list under the grid: events I signed up for first (soonest first), then the rest (soonest first).
-  const monthEvents = goingFirst(eventsInMonth(byDay, month));
+  // The list under the grid is a plain agenda, soonest first by DATE AND TIME (owner, Dec 17 2026): events I signed
+  // up for are marked "You're going" but are not moved to the top. (The grid boxes and the day view still put them first.)
+  const monthEvents = soonestFirst(eventsInMonth(byDay, month));
   const hasFilters = filters.types.length > 0 || filters.industry !== "" || filters.skill !== "";
   const today = currentMonth(new Date());
 
