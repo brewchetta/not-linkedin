@@ -55,7 +55,7 @@ describe("who can read the dashboard", () => {
     const days = parsed.daily.map((d) => d.day);
     assert.deepEqual([...days].sort(), days, "oldest first");
     assert.equal(new Set(days).size, 14, "14 different days");
-    assert.ok(parsed.categories.length >= 9, "the nine board categories are listed");
+    assert.ok(parsed.categories.length >= 10, "the ten board categories are listed");
   });
 });
 
