@@ -314,6 +314,19 @@ body {
     color: #b8b8b8;
     opacity: 1;
   }
+  /*
+    More weight (owner, Dec 17 2026: "it's hard to see"): the typed text AND the placeholder (it inherits the
+    field's weight) are bold. Courier Prime ships 400 and 700 (layout.tsx), so the worker side is 700; the
+    corporate side's Archivo is a variable font, so a firm 600 is enough.
+  */
+  [data-side="worker"] input.search-field:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]) {
+    font-weight: 700;
+    font-size: 1.1875rem; /* 19px, a little bigger than the 17px of other fields */
+  }
+  [data-side="corporate"] input.search-field:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]) {
+    font-weight: 600;
+    font-size: 1.1875rem; /* 19px, a little bigger than the 17px of other fields */
+  }
   input.search-field:focus-visible {
     outline-offset: 2px;
   }
