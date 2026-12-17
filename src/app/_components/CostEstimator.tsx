@@ -170,7 +170,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       {/* ---- the stack: one panel per category ---- */}
       <section aria-labelledby="est-stack" className={SECTION}>
         <h2 id="est-stack">Your stack</h2>
-        <p className="max-w-2xl text-muted">
+        <p className="text-muted">
           Pick a plan for each part, or let the estimator choose the cheapest plan that can serve your usage. Open a row to
           see its line items and change the usage assumptions.
         </p>
@@ -191,7 +191,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       {/* ---- AI features ---- */}
       <section aria-labelledby="est-ai" className={SECTION}>
         <h2 id="est-ai">AI features</h2>
-        <p className="max-w-2xl text-muted">
+        <p className="text-muted">
           Token costs depend on the model, on prompt caching and, for agents, on how many steps a run takes.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
@@ -269,14 +269,14 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       {/* ---- what to charge ---- */}
       <section aria-labelledby="est-price" className={SECTION}>
         <h2 id="est-price">What to charge</h2>
-        <p className="max-w-2xl text-muted">
+        <p className="text-muted">
           The monthly price per paying user that covers everything above, including payment processing fees and an optional
           profit margin.
         </p>
         {price.feasible ? (
           <>
             <p className="m-0 font-heading text-4xl">{moneyPrecise(price.pricePerPayer)}</p>
-            <p className="max-w-2xl">
+            <p>
               per paying user, per month.{" "}
               {point && <>Charge {moneyPrecise(point)} to land on a friendly price point. </>}
               {count(Math.round(price.payers))} paying users out of {count(mau)} cover {pricing.margin > 0 ? "costs and your margin" : "your costs"}.
@@ -337,7 +337,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       {/* ---- how cost scales ---- */}
       <section aria-labelledby="est-scaling" className={SECTION}>
         <h2 id="est-scaling">How cost scales</h2>
-        <p className="max-w-2xl text-muted">
+        <p className="text-muted">
           The same stack priced from 10 to 10 million users. Parts set to Cheapest available switch plans as usage grows.
         </p>
         <div className="overflow-x-auto">
@@ -377,7 +377,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       {/* ---- where the prices come from ---- */}
       <section aria-labelledby="est-sources" className={SECTION}>
         <h2 id="est-sources">Sources</h2>
-        <p className="max-w-2xl text-muted">
+        <p className="text-muted">
           Prices are USD, researched by hand from each vendor&apos;s public pricing page. Treat them as planning estimates.
           Prices not re-checked for 45 days are marked as possibly out of date.
         </p>

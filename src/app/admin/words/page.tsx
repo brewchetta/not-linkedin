@@ -58,7 +58,7 @@ export default async function BlockedWordsPage({ searchParams }: PageProps<"/adm
   return (
     <>
       <h2 className="text-3xl">Blocked words</h2>
-      <p className="max-w-3xl">
+      <p>
         The language screen refuses board posts and chat messages that contain a term on this list. Members never see the list. Terms are
         never deleted: switch one off and it stays here. Changes work straight away.
       </p>

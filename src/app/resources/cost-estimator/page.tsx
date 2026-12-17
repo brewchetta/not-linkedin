@@ -17,7 +17,7 @@ export default function CostEstimatorPage() {
         <Link href="/resources">Resources</Link> / Cost estimator
       </p>
       <h1>App feature cost estimator</h1>
-      <p className="max-w-2xl">
+      <p>
         Pick the parts of your app, set how many monthly active users you expect, and see the monthly bill. Prices come
         from each vendor&apos;s published rates. They are planning estimates, not quotes.
       </p>

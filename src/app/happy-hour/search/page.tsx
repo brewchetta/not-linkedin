@@ -85,7 +85,7 @@ export default async function BoardSearchPage({ searchParams }: PageProps<"/happ
         )}
       </p>
       <h1 className="mt-4 text-3xl leading-[1.1] sm:text-5xl">Search threads</h1>
-      <p className="max-w-2xl">
+      <p>
         Finds threads by the words in their title or in any post, including archived threads (the ones nobody has posted in for a while).
         Names and aliases are not searched.
       </p>

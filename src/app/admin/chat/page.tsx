@@ -38,7 +38,7 @@ export default async function AdminChatReportsPage({ searchParams }: PageProps<"
   return (
     <>
       <h2 className="mt-0">Chat reports</h2>
-      <p className="max-w-2xl text-muted">Open reports on live-chat messages. Messages are kept 30 days, so a report on an older message disappears with it.</p>
+      <p className="text-muted">Open reports on live-chat messages. Messages are kept 30 days, so a report on an older message disappears with it.</p>
       {result && <p role="status" className="tag">{result}</p>}
 
       {rows.length === 0 ? (

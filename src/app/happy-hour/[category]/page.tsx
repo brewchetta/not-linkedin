@@ -80,7 +80,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
         <Link href={BOARD_HOME}>← Happy Hour</Link>
       </p>
       <h1 className="mt-4">{category.name}</h1>
-      <p className="max-w-2xl">{category.description}</p>
+      <p>{category.description}</p>
 
       {error && <p role="alert" className="alert">{error}</p>}
       {notice && <p role="status" className="tag">{notice}</p>}

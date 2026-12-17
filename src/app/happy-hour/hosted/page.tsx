@@ -21,7 +21,7 @@ export default async function HostedEventsPage() {
         <Link href="/happy-hour">Happy Hour</Link> / Hosted events
       </p>
       <h1 className="mt-4">Your hosted events</h1>
-      <p className="max-w-2xl text-sm text-muted">
+      <p className="text-sm text-muted">
         Upcoming events you organize. Only you (and site admins) can see who signed up.
       </p>
       {shown.length === 0 ? (

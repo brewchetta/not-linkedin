@@ -16,7 +16,7 @@ export default async function HappyHourPage() {
   return (
     <>
       <h1>Happy Hour</h1>
-      <p className="max-w-2xl">
+      <p>
         The community board. Pick a category to read what people are talking about, start a thread, or join one. You can post under your
         own name or, if you are a person, under a random alias.
       </p>

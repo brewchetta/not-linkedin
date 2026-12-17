@@ -95,7 +95,7 @@ export default async function ReviewCompanyPage({ params, searchParams }: PagePr
     <>
       {back}
       <h1>{existing ? `Edit your review of ${name}` : `Review ${name}`}</h1>
-      <p className="max-w-2xl text-muted">
+      <p className="text-muted">
         Reviews are <strong>anonymous</strong>. Readers see only whether you still work there, never your name or your
         job title. Please be honest and fair: describe your own experience.
       </p>

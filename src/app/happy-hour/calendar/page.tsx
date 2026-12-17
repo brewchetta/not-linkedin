@@ -54,7 +54,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/happy-h
         <Link href="/happy-hour">Happy Hour</Link> / Calendar
       </p>
       <h1 className="mt-4">Community calendar</h1>
-      <p className="max-w-2xl">
+      <p>
         Workshops, volunteering, office hours and more. Every event has its own discussion thread on the board. Times are US Eastern.
       </p>
       <p className="m-0">

@@ -30,10 +30,10 @@ export default async function NewThreadPage({ params, searchParams }: PageProps<
       </p>
       <h1 className="mt-4">Start a thread</h1>
       {/* A per-category note (today only Venting: it points at the alias checkbox). */}
-      {categoryHint(slug) && <p className="max-w-2xl">{categoryHint(slug)}</p>}
+      {categoryHint(slug) && <p>{categoryHint(slug)}</p>}
       {/* Workshops, volunteering and the other event categories can feed the community calendar. */}
       {eventTypeForCategory(slug) && (
-        <p className="max-w-2xl">
+        <p>
           Is this something with a date and time? <Link href={`${NEW_EVENT_HREF}?type=${eventTypeForCategory(slug)}`}>Add it to the calendar instead</Link>:
           it still gets its own discussion thread here.
         </p>
