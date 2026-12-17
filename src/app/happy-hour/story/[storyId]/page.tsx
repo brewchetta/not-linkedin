@@ -39,7 +39,8 @@ export default async function StoryDiscussionPage({ params, searchParams }: Page
         <Link href={BOARD_HOME}>← Happy Hour</Link>
       </p>
       <h1 className="mt-4">Discuss this story</h1>
-      <div className="mb-6 max-w-3xl">
+      {/* The story card spans the same width as a post in a thread (owner, Dec 17 2026): no max-width here. */}
+      <div className="mb-6">
         <BoardStoryCard story={story} companies={companies} />
       </div>
 

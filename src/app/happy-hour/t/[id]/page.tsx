@@ -104,8 +104,9 @@ export default async function ThreadPage({ params, searchParams }: PageProps<"/h
         </p>
       )}
 
+      {/* The story spans the same width as a post below it (owner, Dec 17 2026): no max-width on this box. */}
       {header.story_id && header.story_url && (
-        <div className="mb-6 max-w-3xl">
+        <div className="mb-6">
           <BoardStoryCard
             story={{
               title: header.title,
