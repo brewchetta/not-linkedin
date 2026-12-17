@@ -49,7 +49,7 @@ export default async function ShortlistPage() {
   const renderEntry = (e: (typeof rows)[number]) => {
     const person = personById.get(e.candidate_id);
     return (
-      <li key={e.id} className="list-none panel p-5">
+      <li key={e.id} className="list-none card p-5">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
             <Avatar url={person?.avatar_url} name={person?.display_name ?? "Candidate"} size="sm" />
@@ -78,7 +78,7 @@ export default async function ShortlistPage() {
               <button
                 type="submit"
                 disabled={e.status === status}
-                className={status === "dismissed" ? "btn-punk btn-ghost min-h-11 text-lg" : "btn-punk min-h-11 text-lg"}
+                className={status === "dismissed" ? "btn-secondary min-h-11 text-lg" : "btn min-h-11 text-lg"}
               >
                 {status === "shortlisted" ? "Shortlist" : "Dismiss"}
               </button>

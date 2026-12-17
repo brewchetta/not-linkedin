@@ -9,18 +9,32 @@ import { readFileSync } from "node:fs";
 import {
   ARCHIVE_NOTE,
   ARCHIVE_THREAD_NOTE,
+  ARCHIVED_THREAD_NOTE,
+  ARCHIVED_TAG,
+  ARCHIVED_VIEW,
   BOARD_ERRORS,
   BOARD_NOTICES,
   categoryHint,
+  INACTIVE_AFTER_DAYS,
   LANGUAGE_FLAG_ATTEMPTS,
   LANGUAGE_FLAG_WINDOW_HOURS,
   MAX_POST_LENGTH,
   MAX_REPORT_DETAILS_LENGTH,
+  MAX_SEARCH_LENGTH,
+  MAX_SEARCH_WORD_LENGTH,
+  MAX_SEARCH_WORDS,
   MAX_STORIES_PER_LOOKUP,
   MAX_TITLE_LENGTH,
+  MIN_SEARCH_WORD_LENGTH,
   POSTS_PER_PAGE,
   REPORT_REASONS,
+  TRENDING_COUNT,
+  TRENDING_WINDOW_DAYS,
+  splitTrending,
+  SEARCH_PATH,
+  SEARCH_RESULTS_PER_PAGE,
   THREADS_PER_PAGE,
+  archivedCountLabel,
   authorLabel,
   boardErrorFromDb,
   boardErrorMessage,
@@ -34,8 +48,12 @@ import {
   parseCategorySlug,
   parsePostForm,
   parseReportForm,
+  parseSearchInput,
   parseThreadForm,
   replyCountLabel,
+  searchHref,
+  searchResultCountLabel,
+  searchWords,
   storyDiscussHref,
   threadHref,
 } from "./board.ts";
@@ -510,5 +528,268 @@ describe("the language screen (migration 0029)", () => {
       assert.match(body, /return null;/, fn);
       assert.ok(body.indexOf("screen_text(") < body.search(/insert into board_(threads|posts)|add_board_post\(/), `${fn} screens before it writes`);
     }
+  });
+});
+
+// ---------- Inactive ("Archived") threads and search (migration 0043) ----------
+describe("inactive-archive and search policy numbers (pinned with literals)", () => {
+  it("are 90 days, at most 8 words of 2-40 letters, 100 typed characters, 20 results a page", () => {
+    assert.equal(INACTIVE_AFTER_DAYS, 90);
+    assert.equal(MAX_SEARCH_WORDS, 8);
+    assert.equal(MIN_SEARCH_WORD_LENGTH, 2);
+    assert.equal(MAX_SEARCH_WORD_LENGTH, 40);
+    assert.equal(MAX_SEARCH_LENGTH, 100);
+    assert.equal(SEARCH_RESULTS_PER_PAGE, 20);
+  });
+});
+
+describe("searchWords", () => {
+  it("keeps runs of letters and digits, lower-cased, and treats everything else as a separator", () => {
+    assert.deepEqual(searchWords("Resume Tips"), ["resume", "tips"]);
+    assert.deepEqual(searchWords("c++ & node.js, 50%_off"), ["node", "js", "50", "off"]);
+    // Operators and wildcards a person might type are only separators.
+    assert.deepEqual(searchWords(`rock'n'roll | "pay" ! (raise) \\ a%b`), ["rock", "roll", "pay", "raise"]);
+  });
+
+  it("drops one-character words (the boundary: 1 is dropped, 2 is kept)", () => {
+    assert.deepEqual(searchWords("a"), []);
+    assert.deepEqual(searchWords("a bc"), ["bc"]);
+    assert.deepEqual(searchWords("ab"), ["ab"]);
+  });
+
+  it("keeps at most 8 words (the 9th is dropped) and cuts a word to 40 characters", () => {
+    const nine = "aa bb cc dd ee ff gg hh ii";
+    assert.deepEqual(searchWords(nine), ["aa", "bb", "cc", "dd", "ee", "ff", "gg", "hh"]);
+    assert.equal(searchWords("x".repeat(40))[0].length, 40);
+    assert.equal(searchWords("x".repeat(41))[0].length, 40);
+    assert.equal(searchWords("x".repeat(500))[0].length, 40);
+  });
+
+  it("reads letters of other alphabets, accents and digits", () => {
+    assert.deepEqual(searchWords("Café ÜBER 日本語"), ["café", "über", "日本語"]);
+  });
+});
+
+describe("parseSearchInput", () => {
+  it("accepts a normal query and folds its whitespace", () => {
+    const r = parseSearchInput("  salary \n  negotiation\t");
+    assert.ok(r.ok);
+    assert.equal(r.value.text, "salary negotiation");
+    assert.deepEqual(r.value.words, ["salary", "negotiation"]);
+  });
+
+  it("allows exactly 100 characters and refuses 101 (too long, not cut)", () => {
+    const ok = parseSearchInput("a".repeat(100));
+    assert.ok(ok.ok);
+    const bad = parseSearchInput("a".repeat(101));
+    assert.equal(bad.ok, false);
+    assert.equal(!bad.ok && bad.error, "search_too_long");
+  });
+
+  it("refuses a query with no usable word, with the empty message", () => {
+    for (const raw of ["", "   ", "a", "% _ & |", "!!!", undefined, null, 42, ["x"]]) {
+      const r = parseSearchInput(raw);
+      assert.equal(r.ok, false, `${String(raw)} should be refused`);
+      assert.equal(!r.ok && r.error, "search_empty", String(raw));
+    }
+  });
+
+  it("the two search messages exist and name the limits", () => {
+    assert.match(BOARD_ERRORS.search_empty, /2 letters/);
+    assert.match(BOARD_ERRORS.search_too_long, /100 characters/);
+  });
+});
+
+describe("addresses and labels for archived threads and search", () => {
+  it("categoryHref can ask for the Archived list, with page and view in a fixed order", () => {
+    assert.equal(ARCHIVED_VIEW, "archived");
+    assert.equal(categoryHref("collabs", { archived: true }), "/happy-hour/collabs?view=archived");
+    assert.equal(categoryHref("collabs", { archived: true, page: 2 }), "/happy-hour/collabs?view=archived&page=2");
+    assert.equal(categoryHref("collabs", { archived: false }), "/happy-hour/collabs");
+  });
+
+  it("searchHref carries the text, the category and the page, and encodes the text", () => {
+    assert.equal(SEARCH_PATH, "/happy-hour/search");
+    assert.equal(searchHref(""), "/happy-hour/search");
+    assert.equal(searchHref("resume tips"), "/happy-hour/search?q=resume+tips");
+    assert.equal(searchHref("resume tips", { category: "collabs" }), "/happy-hour/search?q=resume+tips&category=collabs");
+    assert.equal(searchHref("a&b=c", { page: 1 }), "/happy-hour/search?q=a%26b%3Dc");
+    assert.equal(searchHref("x", { page: 3 }), "/happy-hour/search?q=x&page=3");
+    assert.equal(searchHref("x", { category: null }), "/happy-hour/search?q=x");
+  });
+
+  it("labels say it in words", () => {
+    assert.equal(ARCHIVED_TAG, "Archived");
+    assert.match(ARCHIVED_THREAD_NOTE, /90 days/);
+    assert.match(ARCHIVED_THREAD_NOTE, /reply/);
+    assert.equal(archivedCountLabel(0), "No archived threads");
+    assert.equal(archivedCountLabel(-1), "No archived threads");
+    assert.equal(archivedCountLabel(1), "1 archived thread");
+    assert.equal(archivedCountLabel(2), "2 archived threads");
+    assert.equal(searchResultCountLabel(0), "No threads found");
+    assert.equal(searchResultCountLabel(1), "1 thread found");
+    assert.equal(searchResultCountLabel(12), "12 threads found");
+  });
+});
+
+describe("matches the database (migration 0043: inactive archive and search)", () => {
+  const sql = readFileSync(new URL("../../supabase/migrations/0043_board_inactive_archive_search.sql", import.meta.url), "utf8");
+  // The text of one function: from its `create function` line to the closing `$$;`.
+  const fn = (name: string) => {
+    const start = sql.indexOf(`create function ${name}(`);
+    assert.ok(start > 0, `${name} exists`);
+    return sql.slice(start, sql.indexOf("\n$$;", start));
+  };
+
+  it("the 90 days is written once in the SQL, in the one function everything else asks", () => {
+    assert.match(fn("board_inactive_after"), new RegExp(`interval '${INACTIVE_AFTER_DAYS} days'`));
+    // No other interval literal of days anywhere in the code: only board_inactive_after() knows it.
+    const code = sql.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+    assert.equal(code.match(/interval '\d+ /g)?.length, 1);
+  });
+
+  it("a thread is inactive only when its last activity is STRICTLY older than that, and an unfinished event keeps it active", () => {
+    const body = fn("board_thread_inactive");
+    assert.match(body, /< now\(\) - board_inactive_after\(\)/);
+    // Last activity = the later of the newest post and the event's end (or start, when no end).
+    assert.match(body, /greatest\(/);
+    assert.match(body, /coalesce\(e\.ends_at, e\.starts_at\)/);
+  });
+
+  it("board_inactive_after, board_thread_inactive, board_search_query are closed to users", () => {
+    for (const f of ["board_inactive_after()", "board_thread_inactive(board_threads)", "board_search_query(text)"]) {
+      assert.ok(sql.includes(`revoke execute on function ${f} from public, anon, authenticated;`), f);
+    }
+  });
+
+  it("the search query rule is the same as searchWords: 2+ characters, 8 words, 40 characters, 200 read", () => {
+    const body = fn("board_search_query");
+    assert.match(body, new RegExp(`char_length\\(m\\[1\\]\\) >= ${MIN_SEARCH_WORD_LENGTH}`));
+    assert.match(body, new RegExp(`limit ${MAX_SEARCH_WORDS}\\n`));
+    assert.match(body, new RegExp(`left\\(m\\[1\\], ${MAX_SEARCH_WORD_LENGTH}\\)`));
+    // The database reads at most twice what the form allows (the form refuses longer text).
+    assert.match(body, new RegExp(`left\\(coalesce\\(p_query, ''\\), ${MAX_SEARCH_LENGTH * 2}\\)`));
+    // Letters and digits only: nothing a person types can become a tsquery operator.
+    assert.match(body, /'\[\[:alnum:\]\]\+'/);
+  });
+
+  it("every page size is clamped to 1-50 and the app's page sizes fit", () => {
+    assert.ok(SEARCH_RESULTS_PER_PAGE <= 50);
+    assert.match(fn("search_board_threads"), /least\(coalesce\(p_limit, 20\), 50\)/);
+    assert.match(fn("get_board_threads"), /least\(coalesce\(p_limit, 20\), 50\)/);
+  });
+
+  it("search returns no author id, never searches authors, and only matches visible threads and posts", () => {
+    const body = fn("search_board_threads");
+    const returns = body.slice(body.indexOf("returns table"), body.indexOf("language sql"));
+    assert.doesNotMatch(returns, /author_id|account_id|\buser_id\b/);
+    // The matching text is the thread title, the story title or a post body; accounts are only
+    // joined to show the opener's NAME when they chose to be named (the same CASE as the lists).
+    assert.doesNotMatch(body, /@@[^\n]*(display_name|handle)/);
+    assert.match(body, /board_thread_visible\(t\)/);
+    assert.match(body, /p\.hidden_at is null\s+and to_tsvector\('simple', p\.body\) @@/);
+    assert.match(body, /auth\.uid\(\) is not null/);
+    assert.match(body, /case when o\.is_anonymous then null else a\.handle end/);
+  });
+
+  it("the full-text indexes use the same expressions as the search", () => {
+    assert.match(sql, /create index board_posts_body_search on board_posts using gin \(to_tsvector\('simple', body\)\) where hidden_at is null;/);
+    assert.match(sql, /create index board_threads_title_search on board_threads using gin \(to_tsvector\('simple', coalesce\(title, ''\)\)\);/);
+  });
+
+  it("the live lists leave inactive threads out; the archived list takes the opposite; the header says which", () => {
+    assert.match(fn("get_board_threads"), /board_thread_inactive\(t\) = coalesce\(p_archived, false\)/);
+    assert.match(fn("get_board_categories"), /and not board_thread_inactive\(t\)/);
+    assert.match(fn("get_board_thread"), /board_thread_inactive\(t\)\s*\n\s*from board_threads t/);
+  });
+
+  it("the write functions are NOT redefined here (revival comes from add_board_post bumping last_post_at)", () => {
+    for (const f of ["create_board_post", "create_board_story_post", "create_board_thread", "add_board_post"]) {
+      assert.doesNotMatch(sql, new RegExp(`create (or replace )?function ${f}\\(`), f);
+    }
+    const addPost = readFileSync(new URL("../../supabase/migrations/0027_happy_hour_board.sql", import.meta.url), "utf8");
+    assert.match(addPost, /update board_threads set last_post_at = now\(\) where id = p_thread_id;/);
+  });
+
+  it("the user-facing functions are granted to signed-in users only", () => {
+    for (const f of ["get_board_categories()", "get_board_threads(text, int, int, boolean)", "get_board_thread(uuid)", "search_board_threads(text, text, int, int)"]) {
+      assert.ok(sql.includes(`revoke execute on function ${f} from public, anon;`), f);
+      assert.ok(sql.includes(`grant execute on function ${f} to authenticated;`), f);
+    }
+  });
+});
+
+describe("splitTrending (live-chat categories)", () => {
+  // Fixed clock: 2026-12-17T12:00:00Z. The window is 7 days, so the cutoff is 2026-12-10T12:00:00Z exactly.
+  const NOW = new Date("2026-12-17T12:00:00Z");
+  const thread = (id: string, replies: number | string, last: string) => ({ thread_id: id, reply_count: replies, last_post_at: last });
+  const ids = (list: { thread_id: string }[]) => list.map((t) => t.thread_id);
+
+  it("pins the policy numbers", () => {
+    assert.equal(TRENDING_COUNT, 5);
+    assert.equal(TRENDING_WINDOW_DAYS, 7);
+  });
+
+  it("ranks by replies, most first, and leaves the others in their incoming order", () => {
+    const threads = [
+      thread("a", 1, "2026-12-17T11:00:00Z"),
+      thread("b", 9, "2026-12-16T11:00:00Z"),
+      thread("c", 4, "2026-12-15T11:00:00Z"),
+    ];
+    const { trending, rest } = splitTrending(threads, NOW);
+    assert.deepEqual(ids(trending), ["b", "c", "a"]); // 9, 4, 1 replies
+    assert.deepEqual(ids(rest), []);
+  });
+
+  it("takes at most 5: exactly 5 eligible all trend, a 6th goes to the rest", () => {
+    const five = ["a", "b", "c", "d", "e"].map((id, i) => thread(id, 10 - i, "2026-12-17T10:00:00Z")); // 10,9,8,7,6
+    assert.deepEqual(ids(splitTrending(five, NOW).trending), ["a", "b", "c", "d", "e"]);
+    assert.deepEqual(ids(splitTrending(five, NOW).rest), []);
+    const six = [...five, thread("f", 1, "2026-12-17T10:00:00Z")];
+    const result = splitTrending(six, NOW);
+    assert.deepEqual(ids(result.trending), ["a", "b", "c", "d", "e"]);
+    assert.deepEqual(ids(result.rest), ["f"], "the 6th (fewest replies) is not trending");
+  });
+
+  it("needs at least one reply: 0 replies is not trending, 1 is", () => {
+    const { trending, rest } = splitTrending([thread("none", 0, "2026-12-17T11:00:00Z"), thread("one", 1, "2026-12-17T11:00:00Z")], NOW);
+    assert.deepEqual(ids(trending), ["one"]);
+    assert.deepEqual(ids(rest), ["none"]);
+  });
+
+  it("window boundary: a latest post exactly 7 days old counts, 1 millisecond older does not", () => {
+    const exactly = thread("exactly", 3, "2026-12-10T12:00:00.000Z"); // = cutoff
+    const older = thread("older", 3, "2026-12-10T11:59:59.999Z"); // 1 ms before the cutoff
+    const { trending, rest } = splitTrending([exactly, older], NOW);
+    assert.deepEqual(ids(trending), ["exactly"]);
+    assert.deepEqual(ids(rest), ["older"]);
+  });
+
+  it("breaks ties by the more recent post, then by id", () => {
+    const threads = [
+      thread("m", 5, "2026-12-16T10:00:00Z"),
+      thread("z", 5, "2026-12-16T12:00:00Z"), // same replies, newer: first
+      thread("b", 5, "2026-12-16T10:00:00Z"), // same replies and time as "m": id decides, "b" before "m"
+    ];
+    assert.deepEqual(ids(splitTrending(threads, NOW).trending), ["z", "b", "m"]);
+  });
+
+  it("reads reply counts that arrive as strings (the database sends bigints as text sometimes)", () => {
+    const { trending } = splitTrending([thread("a", "2", "2026-12-17T11:00:00Z"), thread("b", "10", "2026-12-17T11:00:00Z")], NOW);
+    assert.deepEqual(ids(trending), ["b", "a"], "string counts are read as numbers: 10 replies above 2");
+  });
+
+  it("keeps a thread with an unreadable date out of the trending list", () => {
+    const { trending, rest } = splitTrending([thread("bad", 50, "not a date"), thread("ok", 1, "2026-12-17T11:00:00Z")], NOW);
+    assert.deepEqual(ids(trending), ["ok"]);
+    assert.deepEqual(ids(rest), ["bad"]);
+  });
+
+  it("returns empty lists for no threads and never changes its input", () => {
+    assert.deepEqual(splitTrending([], NOW), { trending: [], rest: [] });
+    const input = [thread("a", 1, "2026-12-17T11:00:00Z"), thread("b", 9, "2026-12-17T11:00:00Z")];
+    const copy = JSON.parse(JSON.stringify(input));
+    splitTrending(input, NOW);
+    assert.deepEqual(input, copy);
   });
 });

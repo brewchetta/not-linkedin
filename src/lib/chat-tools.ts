@@ -24,6 +24,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { analyzeJob, scoreJob } from "./match.ts";
+import { toMatchingText } from "./rich-text.ts";
 import { MIN_REVIEWS_TO_SHOW } from "./reviews.ts";
 import { LIBRARY_UNAVAILABLE, runKnowledgeSearch, type KnowledgeSearchDeps } from "./knowledge-search.ts";
 import {
@@ -278,7 +279,7 @@ async function recommendCompanies(db: SupabaseClient, userId: string, accountTyp
   type Best = { score: number; listingId: string; title: string; covered: string[]; missing: string[] };
   const best = new Map<string, Best>();
   for (const l of listingRows.data ?? []) {
-    const jobSkills = analyzeJob({ vocabulary: [...vocabulary, ...mySkills], jobTitle: l.title as string, description: l.description as string });
+    const jobSkills = analyzeJob({ vocabulary: [...vocabulary, ...mySkills], jobTitle: l.title as string, description: toMatchingText(l.description as string) });
     const match = scoreJob(jobSkills, mySkills);
     // No recognisable skills in the listing, or none of them are the person's: not a recommendation.
     if (match.score === null || match.covered.length === 0) continue;

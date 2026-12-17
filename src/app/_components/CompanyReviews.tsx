@@ -27,9 +27,9 @@ import {
 // How many reviews the profile shows. (The database function returns newest first.)
 const RECENT_REVIEW_COUNT = 5;
 
-// The look of the panels (averages, "no reviews yet" notes): black with a thick bone border and
-// a hard yellow shadow. Individual reviews use the paper-receipt look instead (see ReviewCard).
-const CARD = "border-4 border-bone bg-ink p-6 shadow-[8px_8px_0_var(--color-acid)]";
+// The look of the panels (averages, "no reviews yet" notes): the side's `.card`. Individual reviews
+// use the receipt look instead (see ReviewCard).
+const CARD = "card p-6";
 
 // Months only ("Mar 2026"): enough to see how fresh a review is. UTC so the date
 // doesn't shift depending on the server's time zone.
@@ -88,14 +88,14 @@ export default async function CompanyReviews({
         <h2 id="reviews-heading" className="section-heading m-0">Reviews</h2>
         {/* Only people can review. Companies and logged-out visitors see no button. */}
         {viewer?.account_type === "person" && (
-          <Link href={`/p/${companyHandle}/review`} className="btn-punk [--shadow:var(--color-signal)]">
+          <Link href={`/p/${companyHandle}/review`} className="btn">
             {hasMine ? "Edit your review" : "Write a review"}
           </Link>
         )}
       </div>
 
       {justReviewed && (
-        <p role="status" className="mt-4 border-4 border-acid p-3 font-semibold text-acid">
+        <p role="status" className="mt-4 border-4 border-emphasis p-3 font-semibold text-emphasis">
           Thanks! Your anonymous review is saved.
         </p>
       )}
@@ -134,15 +134,14 @@ export default async function CompanyReviews({
               can work out who wrote them. The averages above already include every review.
             </p>
           )}
-          {/* Reviews are paper receipts. clip-path (which cuts the zigzag edge) also cuts off box-shadows,
-              so the hard shadow is a `drop-shadow` filter on this wrapper: filters are applied AFTER the
-              clip, so the shadow follows the zigzag. Each card is tilted a little the other way
-              (odd/even) and gets a different shadow colour, so the pile looks hand-stuck. */}
+          {/* Reviews are receipts (`.receipt`: torn-off paper with a zigzag bottom on the worker side, a
+              glass card on the corporate side). On the worker side each one is tilted a little the
+              other way (odd/even), so the pile looks hand-stuck. */}
           <ul className="m-0 grid list-none gap-10 p-0 pb-4 pt-2 md:grid-cols-2">
             {reviews.map((r, i) => (
               <li
                 key={r.id}
-                className={`${RECEIPT_STYLES[i % RECEIPT_STYLES.length]} ${i % 2 === 0 ? "-rotate-[0.8deg]" : "rotate-[0.7deg]"}`}
+                className={i % 2 === 0 ? "tilt-sm" : "tilt-right"}
               >
                 <ReviewCard review={r} />
               </li>
@@ -163,23 +162,15 @@ export default async function CompanyReviews({
 
 // ---------- Pieces ----------
 
-// The drop-shadow colour for each receipt in turn (red, yellow, cyan, then around again).
-// Written in full so Tailwind finds the class names.
-const RECEIPT_STYLES = [
-  "drop-shadow-[9px_9px_0_var(--color-signal)]",
-  "drop-shadow-[9px_9px_0_var(--color-acid)]",
-  "drop-shadow-[9px_9px_0_var(--color-focus)]",
-] as const;
-
 // "★★★★☆" for a whole number. The text is hidden from screen readers (aria-hidden),
-// which read the real number from the label instead. `onPaper` is for stars drawn on the
-// bone-coloured receipts: yellow stars would be invisible on bone, so they are drawn in ink.
-function Stars({ value, onPaper = false }: { value: number; onPaper?: boolean }) {
+// which read the real number from the label instead. Empty stars are OUTLINES (☆) in the same
+// colour, so filled and empty differ by shape, not by a faint colour that would fail contrast.
+function Stars({ value }: { value: number }) {
   const full = Math.round(value);
   return (
-    <span aria-hidden="true" className={`tracking-wider ${onPaper ? "text-ink" : "text-acid"}`}>
+    <span aria-hidden="true" className="tracking-wider text-fg">
       {"★".repeat(full)}
-      <span className={onPaper ? "text-ink/25" : "text-bone/25"}>{"★".repeat(5 - full)}</span>
+      {"☆".repeat(5 - full)}
     </span>
   );
 }
@@ -192,23 +183,24 @@ function Averages({ summary, total }: { summary: Record<string, number | string 
   return (
     <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
       <div>
-        <p className="m-0 font-display text-8xl leading-[0.9]">
+        {/* tracking-[0.1em]: the numerals are spaced out (owner, Dec 16 2026), so "4.2" doesn't run together. */}
+        <p className="m-0 mb-2 font-display text-8xl leading-[0.9] tracking-[0.1em]">
           {overall?.toFixed(1) ?? "—"}
-          <span className="label-mono ml-2 text-muted">/ 5</span>
+          <span className="eyebrow ml-4 tracking-[0.2em] text-muted">/ 5</span>
         </p>
         {overall !== null && <Stars value={overall} />}
-        <p className="label-mono m-0 text-muted">
+        <p className="eyebrow m-0 mt-2 text-muted">
           {total} {total === 1 ? "review" : "reviews"}
         </p>
       </div>
       {/* <dl>: label/value pairs. The same category names as on the review form. */}
-      <dl className="m-0 grid flex-1 grid-cols-2 gap-4 sm:grid-cols-5">
+      <dl className="m-0 grid flex-1 grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-5">
         {RATING_CATEGORIES.filter((c) => c.key !== "overall").map((c) => (
           <div key={c.key}>
-            <dt className="label-mono text-muted" title={c.description}>
+            <dt className="eyebrow text-muted" title={c.description}>
               {c.label}
             </dt>
-            <dd className="m-0 font-display text-3xl">{avg(c.key)?.toFixed(1) ?? "—"}</dd>
+            <dd className="m-0 mt-1 font-heading text-2xl tracking-[0.12em]">{avg(c.key)?.toFixed(1) ?? "—"}</dd>
           </div>
         ))}
       </dl>
@@ -221,10 +213,10 @@ function ReviewCard({ review: r }: { review: Review }) {
   // Only categories whose reviewer wrote an explanation get listed under the review.
   const notes = COMMENT_CATEGORIES.filter((c) => r[commentField(c.key)]);
   return (
-    // `.receipt` (globals.css) = bone paper, ink text, zigzag bottom edge.
+    // `.receipt` (globals.css): raised paper with a zigzag bottom edge (worker) or a glass card (corporate).
     <article className="receipt space-y-3 p-6 pb-11">
-      <p className="label-mono m-0 flex flex-wrap justify-between gap-2">
-        <span className="bg-ink px-2 py-1 text-bone">{describeReviewer(r.is_current_employee)}</span>
+      <p className="eyebrow m-0 flex flex-wrap justify-between gap-2">
+        <span className="tag">{describeReviewer(r.is_current_employee)}</span>
         <span>
           {monthYear.format(new Date(r.created_at))}
           {r.was_edited && " (edited)"}
@@ -232,30 +224,30 @@ function ReviewCard({ review: r }: { review: Review }) {
       </p>
       <div className="flex flex-wrap items-center gap-x-3">
         <span aria-label={`${overall} out of 5`}>
-          <Stars value={overall} onPaper />
+          <Stars value={overall} />
         </span>
       </div>
-      <h3 className="m-0 text-[2rem]">{r.headline}</h3>
+      <h3 className="m-0 text-2xl">{r.headline}</h3>
       {/* whitespace-pre-line keeps the line breaks the reviewer typed. React escapes the text, so it can't inject HTML.
           "+ PROS" / "- CONS" use symbols as well as words, so the two sections never rely on colour. */}
       {r.pros && (
         <div>
-          <p className="label-mono mb-1">+ Pros</p>
+          <p className="eyebrow mb-1">+ Pros</p>
           <p className="m-0 whitespace-pre-line text-base leading-snug">{r.pros}</p>
         </div>
       )}
       {r.cons && (
         <div>
-          <p className="label-mono mb-1">- Cons</p>
+          <p className="eyebrow mb-1">- Cons</p>
           <p className="m-0 whitespace-pre-line text-base leading-snug">{r.cons}</p>
         </div>
       )}
       <details className="text-sm">
-        <summary className="label-mono cursor-pointer underline">Ratings by category</summary>
+        <summary className="eyebrow cursor-pointer underline">Ratings by category</summary>
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
           {RATING_CATEGORIES.filter((c) => c.key !== "overall").map((c) => (
             <div key={c.key}>
-              <dt className="label-mono text-ink/70">{c.label}</dt>
+              <dt className="eyebrow text-fg-soft">{c.label}</dt>
               <dd className="m-0 font-semibold">{Number(r[ratingField(c.key)])} / 5</dd>
             </div>
           ))}

@@ -8,6 +8,8 @@ import { readFileSync } from "node:fs";
 import {
   ACCOUNT_POSTS_PER_PAGE,
   ADMIN_ERRORS,
+  ADMIN_HOME,
+  ADMIN_REPORTS,
   ADMIN_NOTICES,
   ADMIN_TABS,
   DISABLED_PER_PAGE,
@@ -103,10 +105,15 @@ describe("language flags (migration 0029)", () => {
     assert.deepEqual(parseFlagResolveForm(form({ flag_id: "7", action: "dismiss", note: "n".repeat(1001) })), { ok: false, error: "note_too_long" });
   });
 
+  it("the panel front page is the dashboard and the queue lives under /admin/reports", () => {
+    assert.equal(ADMIN_HOME, "/admin");
+    assert.equal(ADMIN_REPORTS, "/admin/reports");
+  });
+
   it("the flag notices exist, and the Language flags tab links back with tab=flags", () => {
     assert.equal(adminNoticeMessage("flag_dismissed"), ADMIN_NOTICES.flag_dismissed);
     assert.equal(adminNoticeMessage("flag_handled"), ADMIN_NOTICES.flag_handled);
-    assert.equal(adminHref({ tab: "flags" }), "/admin?tab=flags");
+    assert.equal(adminHref({ tab: "flags" }), "/admin/reports?tab=flags");
     assert.equal(parseAdminTab("flags"), "flags");
   });
 });
@@ -180,12 +187,12 @@ describe("messages", () => {
 
 describe("addresses", () => {
   it("the panel home hides defaults (open tab, page 1)", () => {
-    assert.equal(adminHref(), "/admin");
-    assert.equal(adminHref({ tab: "open", page: 1 }), "/admin");
-    assert.equal(adminHref({ tab: "resolved" }), "/admin?tab=resolved");
-    assert.equal(adminHref({ tab: "disabled", page: 3 }), "/admin?tab=disabled&page=3");
-    assert.equal(adminHref({ error: "gone" }), "/admin?error=gone");
-    assert.equal(adminHref({ page: 2, notice: "dismissed" }), "/admin?page=2&notice=dismissed");
+    assert.equal(adminHref(), "/admin/reports");
+    assert.equal(adminHref({ tab: "open", page: 1 }), "/admin/reports");
+    assert.equal(adminHref({ tab: "resolved" }), "/admin/reports?tab=resolved");
+    assert.equal(adminHref({ tab: "disabled", page: 3 }), "/admin/reports?tab=disabled&page=3");
+    assert.equal(adminHref({ error: "gone" }), "/admin/reports?error=gone");
+    assert.equal(adminHref({ page: 2, notice: "dismissed" }), "/admin/reports?page=2&notice=dismissed");
   });
 
   it("account and search addresses", () => {

@@ -29,7 +29,7 @@ import { addBlockedTerm, setBlockedTermEnabled } from "../../admin-actions";
 import { firstParam } from "../../happy-hour/shared";
 
 const SMALL_BUTTON =
-  "ml-0 cursor-pointer border-2 border-bone bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-bone hover:bg-bone hover:text-ink";
+  "ml-0 cursor-pointer border-2 border-line bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-fg hover:bg-raised hover:text-fg";
 
 export default async function BlockedWordsPage({ searchParams }: PageProps<"/admin/words">) {
   const query = await searchParams;
@@ -58,21 +58,21 @@ export default async function BlockedWordsPage({ searchParams }: PageProps<"/adm
   return (
     <>
       <h2 className="text-3xl">Blocked words</h2>
-      <p className="max-w-3xl">
+      <p>
         The language screen refuses board posts and chat messages that contain a term on this list. Members never see the list. Terms are
         never deleted: switch one off and it stays here. Changes work straight away.
       </p>
 
-      {error && <p role="alert" className="alert-punk">{error}</p>}
+      {error && <p role="alert" className="alert">{error}</p>}
       {notice && <p role="status" className="tag">{notice}</p>}
 
-      <section aria-labelledby="check-title" className="panel mb-8 p-5">
+      <section aria-labelledby="check-title" className="card mb-8 p-5">
         <h3 id="check-title" className="m-0 text-xl">Check a text</h3>
         <p className="mb-3 mt-1 text-sm text-muted">See what the screen would do with a text. Nothing is posted or recorded.</p>
         <form method="get" action={wordsHref()} className="flex flex-wrap items-end gap-3">
           {q && <input type="hidden" name="q" value={q} />}
           <div className="min-w-64 flex-1">
-            <label htmlFor="check-text" className="label-mono block text-muted">Text to check</label>
+            <label htmlFor="check-text" className="eyebrow block text-muted">Text to check</label>
             <input id="check-text" name="check" type="text" maxLength={MAX_CHECK_LENGTH} defaultValue={check} className="w-full" />
           </div>
           <button type="submit" className={SMALL_BUTTON}>Check</button>
@@ -85,13 +85,13 @@ export default async function BlockedWordsPage({ searchParams }: PageProps<"/adm
               <p className="m-0"><span className="tag-quiet mr-2 px-1">Allowed</span>no enabled term matches.</p>
             )}
             {checked && (
-              <p className="label-mono mb-0 mt-2 break-words text-muted">The matcher read it as: {checked.normalized || "(nothing)"}</p>
+              <p className="eyebrow mb-0 mt-2 break-words text-muted">The matcher read it as: {checked.normalized || "(nothing)"}</p>
             )}
           </div>
         )}
       </section>
 
-      <section aria-labelledby="add-title" className="panel mb-8 p-5">
+      <section aria-labelledby="add-title" className="card mb-8 p-5">
         <h3 id="add-title" className="m-0 text-xl">Add a term</h3>
         <p className="mb-3 mt-1 text-sm text-muted">
           A word or phrase, lower-case letters and digits, or emoji. For a phrase, write the words with single spaces. Apostrophes are dropped,
@@ -101,11 +101,11 @@ export default async function BlockedWordsPage({ searchParams }: PageProps<"/adm
         <form action={addBlockedTerm} className="flex flex-wrap items-end gap-3">
           <input type="hidden" name="q" value={q} />
           <div className="min-w-64 flex-1">
-            <label htmlFor="new-term" className="label-mono block text-muted">Term</label>
+            <label htmlFor="new-term" className="eyebrow block text-muted">Term</label>
             <input id="new-term" name="term" type="text" required maxLength={MAX_TERM_INPUT_LENGTH} autoComplete="off" className="w-full" />
           </div>
           <div>
-            <label htmlFor="new-category" className="label-mono block text-muted">Category</label>
+            <label htmlFor="new-category" className="eyebrow block text-muted">Category</label>
             <select id="new-category" name="category" required defaultValue="profanity">
               {(Object.keys(WORD_CATEGORIES) as (keyof typeof WORD_CATEGORIES)[]).map((c) => (
                 <option key={c} value={c}>{WORD_CATEGORIES[c]}</option>
@@ -118,14 +118,14 @@ export default async function BlockedWordsPage({ searchParams }: PageProps<"/adm
 
       <form method="get" action={wordsHref()} className="mb-4 flex flex-wrap items-end gap-3">
         <div className="min-w-64 flex-1">
-          <label htmlFor="word-search" className="label-mono block text-muted">Search the list</label>
-          <input id="word-search" name="q" type="search" defaultValue={q} maxLength={80} className="w-full" />
+          <label htmlFor="word-search" className="eyebrow block text-muted">Search the list</label>
+          <input id="word-search" name="q" type="search" defaultValue={q} maxLength={80} className="search-field w-full" />
         </div>
         <button type="submit" className={SMALL_BUTTON}>Search</button>
         {q && <Link href={wordsHref()} className="text-sm">Clear</Link>}
       </form>
 
-      <p className="label-mono text-muted">
+      <p className="eyebrow text-muted">
         {total} {total === 1 ? "term" : "terms"}
         {q ? ` containing “${q}”` : ""}
       </p>
@@ -135,7 +135,7 @@ export default async function BlockedWordsPage({ searchParams }: PageProps<"/adm
       ) : (
         <ul className="m-0 list-none space-y-2 p-0">
           {rows.map((w) => (
-            <li key={w.id} className="panel flex flex-wrap items-center gap-3 px-4 py-2">
+            <li key={w.id} className="card flex flex-wrap items-center gap-3 px-4 py-2">
               <span className="min-w-40 flex-1 break-words text-lg">{w.term}</span>
               <span className="tag-quiet px-1">{Object.hasOwn(WORD_CATEGORIES, w.category) ? WORD_CATEGORIES[w.category as keyof typeof WORD_CATEGORIES] : w.category}</span>
               <span className={w.enabled ? "tag" : "tag-quiet px-1"}>{w.enabled ? "On" : "Off"}</span>
@@ -154,7 +154,7 @@ export default async function BlockedWordsPage({ searchParams }: PageProps<"/adm
       {pages > 1 && (
         <nav aria-label="Pages" className="mt-8 flex items-center gap-4">
           {page > 1 ? <Link href={wordsHref({ q, page: page - 1 })}>← Previous</Link> : <span className="text-muted">← Previous</span>}
-          <span className="label-mono text-muted">Page {page} of {pages}</span>
+          <span className="eyebrow text-muted">Page {page} of {pages}</span>
           {page < pages ? <Link href={wordsHref({ q, page: page + 1 })}>Next →</Link> : <span className="text-muted">Next →</span>}
         </nav>
       )}

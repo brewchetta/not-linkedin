@@ -48,6 +48,14 @@ export function goingFirst<T extends { starts_at: string; i_am_going?: boolean }
   return [...mine, ...rest];
 }
 
+// Plain soonest-first order, with NO special place for the viewer's own events (they keep the "You're going"
+// tag but stay where their date puts them). Used by the list under the calendar, which reads as a date-ordered
+// agenda. Events at the same moment keep their input order (Array.sort is stable); an unreadable start sinks to
+// the end. Returns a new array; the input is untouched.
+export function soonestFirst<T extends { starts_at: string }>(events: readonly T[]): T[] {
+  return [...events].sort(byStart);
+}
+
 // ---------- The side panel ----------
 // One row of get_my_signups() (only the fields the panel needs).
 export type SignupRow = { event_id: string; event_type: string; title: string; starts_at: string; ends_at: string | null };

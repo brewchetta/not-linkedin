@@ -55,14 +55,14 @@ describe("safeHttpsUrl", () => {
 });
 
 describe("scoreColors", () => {
-  // The thresholds mirror scoreBlock() on the /matches page: 70 yellow, 40 bone, below that outlined.
-  it("uses yellow at 70 and above, bone from 40, outlined below (both sides of each boundary)", () => {
-    assert.equal(scoreColors(70).background, "#FFE500");
+  // The thresholds mirror scoreBlock() on the /matches page: 70 red, 40 bone, below that outlined.
+  it("uses red at 70 and above, bone from 40, outlined below (both sides of each boundary)", () => {
+    assert.equal(scoreColors(70).background, "#E2241F");
     assert.equal(scoreColors(69).background, "#F1EBDD");
     assert.equal(scoreColors(40).background, "#F1EBDD");
     assert.equal(scoreColors(39).background, "#0B0B0B");
     assert.equal(scoreColors(0).color, "#F1EBDD", "bone text on the black block");
-    assert.equal(scoreColors(99).color, "#0B0B0B", "ink text on yellow");
+    assert.equal(scoreColors(99).color, "#0B0B0B", "ink text on red");
     assert.equal(scoreColors(50).color, "#0B0B0B", "ink text on bone");
   });
 });

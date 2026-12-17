@@ -14,13 +14,12 @@ import { computeCompanyScore, type CompanyScore as Score } from "@/lib/company-s
 import { buildScoreInputs, reviewAverage, scoreBand as band, type SummaryRow } from "@/lib/company-score-inputs";
 import { getCompanyStockSnapshot } from "@/lib/stock-snapshot";
 
-// The look shared by every panel on this card: black, a thick bone border and a hard yellow shadow.
-const CARD = "border-4 border-bone bg-ink p-6 shadow-[8px_8px_0_var(--color-acid)]";
+// The look shared by every panel on this card: the side's `.card` (torn paper or glass).
+const CARD = "card p-6";
 
 export default function CompanyScore({ companyId, ticker }: { companyId: string; ticker: string | null }) {
   return (
-    // More room around the whole score block (`my-14`, plus side margins from tablet width up so
-    // the card's hard shadow has space).
+    // More room around the whole score block (`my-14`, plus side margins from tablet width up).
     <section aria-labelledby="score-heading" className="my-14 sm:mx-6">
       <h2 id="score-heading" className="section-heading">Company score</h2>
       <Suspense
@@ -71,40 +70,40 @@ async function ScoreDetails({ companyId, ticker }: { companyId: string; ticker: 
   return <ScoreCard score={score} />;
 }
 
-// The big number sits on a starburst coloured by band (`band` = scoreBand in company-score-inputs.ts:
-// yellow 65+, bone 45+, red below; ink text passes contrast on all three). The number is always
+// The big number sits on a sticker coloured by band (`band` = scoreBand in company-score-inputs.ts:
+// the `band-*` classes set a fill AND a readable text colour for each side). The number is always
 // printed too, so the colour is never the only signal.
 function ScoreCard({ score }: { score: Score }) {
   return (
     <div className={`${CARD} space-y-6`}>
       <div className="flex flex-col items-center gap-8 sm:flex-row">
-        {/* The score sticker: a starburst (shape from `.starburst` in globals.css) tilted 5 degrees.
-            clip-path cuts away any shadow, so the "shadow" is a second, red starburst underneath,
-            shifted down and right. */}
-        <div className="relative size-60 shrink-0 rotate-[5deg]">
-          <div aria-hidden className="starburst absolute inset-0 translate-x-2.5 translate-y-2.5 bg-signal" />
+        {/* The score sticker: `.starburst` (a starburst on the worker side, a circle on the corporate
+            side), slightly tilted on the worker side. clip-path cuts away any shadow, so the worker's
+            dark grey "shadow" is a second starburst underneath, shifted down and right (`worker-only`: the corporate look has its own palette and no hard shadow). */}
+        <div className="relative size-60 shrink-0 tilt-right">
+          <div aria-hidden className="worker-only starburst absolute inset-0 translate-x-2.5 translate-y-2.5 bg-score-shadow" />
           <div
-            className={`starburst absolute inset-0 flex flex-col items-center justify-center text-center text-ink ${band(score.score).burst}`}
+            className={`starburst absolute inset-0 flex flex-col items-center justify-center text-center ${band(score.score).burst}`}
           >
-            <span className="label-mono">The score</span>
-            <span className="font-display text-[6.5rem] leading-[0.95]">{score.score}</span>
-            <span className="label-mono">out of 100</span>
+            <span className="eyebrow">The score</span>
+            <span className="font-display text-[6.5rem] leading-[0.95] tracking-[0.08em]">{score.score}</span>
+            <span className="eyebrow">out of 100</span>
           </div>
         </div>
         <div className="w-full flex-1">
-          <p className="label-mono mb-4 text-muted">Combined from {score.parts.length} of 3 signals</p>
+          <p className="eyebrow mb-4 text-muted">Combined from {score.parts.length} of 3 signals</p>
         {/* One row per part: label + share of the score, a bar, and a plain explanation. */}
         <ul className="m-0 list-none space-y-5 p-0">
           {score.parts.map((p) => (
             <li key={p.key}>
               <div className="flex items-baseline justify-between gap-4">
-                <span className="font-display text-2xl uppercase">
-                  {p.label} <span className="label-mono text-muted">/ {Math.round(p.weight * 100)}% of score</span>
+                <span className="font-heading text-xl uppercase">
+                  {p.label} <span className="eyebrow text-muted">/ {Math.round(p.weight * 100)}% of score</span>
                 </span>
-                <span className="font-display text-2xl">{Math.round(p.value)}</span>
+                <span className="font-heading text-xl tracking-[0.12em]">{Math.round(p.value)}</span>
               </div>
               {/* role="img" + aria-label: the bar is decorative, the number says it all. */}
-              <div className="my-1.5 h-5 border-[3px] border-bone" role="img" aria-label={`${Math.round(p.value)} out of 100`}>
+              <div className="my-1.5 h-5 border-2 border-line" role="img" aria-label={`${Math.round(p.value)} out of 100`}>
                 <div className={`h-full ${band(p.value).bar}`} style={{ width: `${Math.round(p.value)}%` }} />
               </div>
               <p className="m-0 text-sm text-muted">{p.detail}</p>

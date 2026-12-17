@@ -35,22 +35,22 @@ export default function BoardComposer({
   anchorId,
 }: BoardComposerProps) {
   return (
-    <form action={action} id={anchorId} className="panel scroll-mt-6 space-y-3 p-5">
+    <form action={action} id={anchorId} className="card scroll-mt-6 space-y-3 p-5">
       {/* role="alert" makes screen readers announce the message when the page reloads. */}
-      {error && <p role="alert" className="alert-punk m-0">{error}</p>}
+      {error && <p role="alert" className="alert m-0">{error}</p>}
       {Object.entries(hidden).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
       {withTitle && (
         <div>
-          <label htmlFor="board-title" className="label-mono block text-muted">
+          <label htmlFor="board-title" className="eyebrow block text-muted">
             Title
           </label>
           <input id="board-title" name="title" required maxLength={MAX_TITLE_LENGTH} className="w-full" />
         </div>
       )}
       <div>
-        <label htmlFor="board-body" className="label-mono block text-muted">
+        <label htmlFor="board-body" className="eyebrow block text-muted">
           {textLabel}
         </label>
         <textarea id="board-body" name="body" required rows={withTitle ? 8 : 4} maxLength={MAX_POST_LENGTH} className="w-full" />
@@ -69,7 +69,7 @@ export default function BoardComposer({
           </p>
         </div>
       )}
-      <button type="submit" className="btn-punk [--shadow:var(--color-signal)]">
+      <button type="submit" className="btn">
         {submitLabel}
       </button>
     </form>

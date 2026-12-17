@@ -9,6 +9,7 @@ import { hostedPanel, hostedStatus } from "@/lib/hosting";
 import { rosterHref } from "@/lib/signups";
 import { getViewer } from "../shared";
 import { loadMyHostedEvents } from "../../signup-data";
+import HappyHourColumns from "@/app/_components/HappyHourColumns";
 
 export default async function HostedEventsPage() {
   await getViewer(); // signed in, or off to /login
@@ -16,12 +17,12 @@ export default async function HostedEventsPage() {
   // The same ordering as the panel, with no cap: `rows.length` is the limit (the database already caps at 100).
   const { shown } = hostedPanel(rows, Math.max(rows.length, 1));
   return (
-    <>
+    <HappyHourColumns>
       <p className="relative z-10 m-0">
         <Link href="/happy-hour">Happy Hour</Link> / Hosted events
       </p>
       <h1 className="mt-4">Your hosted events</h1>
-      <p className="max-w-2xl text-sm text-muted">
+      <p className="text-sm text-muted">
         Upcoming events you organize. Only you (and site admins) can see who signed up.
       </p>
       {shown.length === 0 ? (
@@ -34,8 +35,8 @@ export default async function HostedEventsPage() {
             const day = dateKeyInZone(r.starts_at);
             const status = hostedStatus(r);
             return (
-              <li key={r.event_id} className="panel m-0 p-4">
-                <p className="label-mono m-0 text-muted">
+              <li key={r.event_id} className="card m-0 p-4">
+                <p className="eyebrow m-0 text-muted">
                   <span className="tag mr-2">{isEventType(r.event_type) ? EVENT_TYPES[r.event_type].label : "Event"}</span>
                   {formatEventWhen(r.starts_at, r.ends_at)}
                 </p>
@@ -53,6 +54,6 @@ export default async function HostedEventsPage() {
           })}
         </ul>
       )}
-    </>
+    </HappyHourColumns>
   );
 }

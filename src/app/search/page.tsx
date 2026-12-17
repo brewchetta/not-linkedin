@@ -110,7 +110,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
 
   return (
     <>
-      <p className="label-mono mb-3 text-acid">{peopleAllowed ? "Find your people" : "Find your next crew"}</p>
+      <p className="eyebrow mb-3 text-emphasis">{peopleAllowed ? "Find your people" : "Find your next crew"}</p>
       <h1>Search</h1>
       {/* A plain GET form (no JavaScript): the text and filter go into the URL as ?q=...&type=...
           and this page reads them back above. The labels are visually hidden (`sr-only`) because the
@@ -124,7 +124,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
           name="q"
           defaultValue={q}
           placeholder="Search by name, industry, or job title"
-          className="min-w-64 flex-1"
+          className="search-field min-w-64 flex-1"
         />
         {/* Only companies get the "who" filter. A person's search is always companies, so there is nothing
             to choose and no `type` field is sent (the server ignores one anyway). */}
@@ -140,12 +140,12 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
             </select>
           </>
         )}
-        <button type="submit" className="btn-punk [--shadow:var(--color-signal)]">
+        <button type="submit" className="btn">
           Search
         </button>
       </form>
       {/* One row per result: photo, big name, and a tag saying person or company. Hovering a row
-          lifts it and shows a hard yellow shadow, like the job cards on /matches. */}
+          lifts it a little. */}
       {/* Equal-size cards: grid items already stretch to the tallest one in their row, and the <li> is a
           flex box whose link is `w-full` and fills it, so both cards in a row are the same height and width.
           `min-h-36` also gives every card the same minimum height across rows. */}
@@ -154,7 +154,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
           <li key={r.handle} className="flex">
             <Link
               href={`/p/${r.handle}`}
-              className="flex min-h-36 w-full items-stretch gap-4 border-4 border-bone bg-ink p-4 text-bone no-underline transition hover:-translate-x-1 hover:-translate-y-1 hover:text-bone hover:shadow-[8px_8px_0_var(--color-acid)]"
+              className="flex min-h-36 w-full items-stretch gap-4 card p-4 text-fg no-underline transition hover:-translate-x-1 hover:-translate-y-1 hover:text-fg"
             >
               {/* The photo box is as tall as the text beside it (`self-stretch`) and square (`aspect-square`
                   makes its width follow that height). The photo itself is absolutely positioned to fill
@@ -163,16 +163,16 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
                 <Avatar url={r.avatar_url} name={r.display_name} size="fill" />
               </span>
               <span className="min-w-0 self-center">
-                <span className="block truncate font-display text-3xl uppercase leading-none">{r.display_name}</span>
+                <span className="block truncate font-heading text-2xl uppercase leading-none">{r.display_name}</span>
                 <span className="mt-2 flex flex-wrap items-center gap-2">
                   <span className="tag">{r.account_type}</span>
-                  <span className="label-mono text-muted">@{r.handle}</span>
+                  <span className="eyebrow text-muted">@{r.handle}</span>
                 </span>
                 {/* Companies show their industry (the thing the list is sorted by) on its own line, under
                     the tag and handle. `block` puts it on a new line; `truncate` keeps one long industry
                     from stretching the card. */}
                 {industryOf(r.companies) && (
-                  <span className="label-mono mt-2 block truncate text-muted">{industryOf(r.companies)}</span>
+                  <span className="eyebrow mt-2 block truncate text-muted">{industryOf(r.companies)}</span>
                 )}
               </span>
             </Link>
@@ -186,23 +186,23 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
       {pages > 1 && (
         <nav aria-label="Search result pages" className="mt-12 flex flex-wrap items-center justify-between gap-4">
           {page > 1 ? (
-            <Link href={searchHref({ q, type, page: page - 1 })} rel="prev" className="btn-punk btn-ghost min-h-11 text-lg">
+            <Link href={searchHref({ q, type, page: page - 1 })} rel="prev" className="btn-secondary min-h-11 text-lg">
               Previous
             </Link>
           ) : (
-            <span aria-disabled="true" className="btn-punk btn-ghost min-h-11 text-lg opacity-40">
+            <span aria-disabled="true" className="btn-secondary min-h-11 text-lg opacity-40">
               Previous
             </span>
           )}
-          <p className="label-mono m-0 text-muted" aria-live="polite">
+          <p className="eyebrow m-0 text-muted" aria-live="polite">
             Page {page} of {pages} · {total} results
           </p>
           {page < pages ? (
-            <Link href={searchHref({ q, type, page: page + 1 })} rel="next" className="btn-punk min-h-11 text-lg [--shadow:var(--color-signal)]">
+            <Link href={searchHref({ q, type, page: page + 1 })} rel="next" className="btn min-h-11 text-lg">
               Next
             </Link>
           ) : (
-            <span aria-disabled="true" className="btn-punk min-h-11 text-lg opacity-40">
+            <span aria-disabled="true" className="btn min-h-11 text-lg opacity-40">
               Next
             </span>
           )}

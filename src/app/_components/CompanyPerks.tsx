@@ -9,12 +9,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { perkLabel, sortPerks } from "@/lib/perks";
 
-// Hard offset shadows in turn (yellow, red, cyan), written out in full so Tailwind finds the class names.
-const SHADOWS = [
-  "shadow-[6px_6px_0_var(--color-acid)]",
-  "shadow-[6px_6px_0_var(--color-signal)]",
-  "shadow-[6px_6px_0_var(--color-focus)]",
-] as const;
 
 export default async function CompanyPerks({ companyId, companyName }: { companyId: string; companyName: string }) {
   const supabase = await createClient();
@@ -33,10 +27,10 @@ export default async function CompanyPerks({ companyId, companyName }: { company
         {perks.map((p, i) => (
           <li
             key={p.id}
-            className={`border-4 border-bone bg-ink p-4 ${SHADOWS[i % SHADOWS.length]} ${i % 2 === 0 ? "-rotate-[0.5deg]" : "rotate-[0.4deg]"}`}
+            className={`card p-4 ${i % 2 === 0 ? "tilt-sm" : "tilt-right"}`}
           >
-            <strong className="block font-display text-2xl uppercase leading-tight">{perkLabel(p.category)}</strong>
-            {p.detail && <span className="mt-1 block text-bone/90">{p.detail}</span>}
+            <strong className="block font-heading text-xl uppercase leading-tight">{perkLabel(p.category)}</strong>
+            {p.detail && <span className="mt-1 block text-fg">{p.detail}</span>}
           </li>
         ))}
       </ul>

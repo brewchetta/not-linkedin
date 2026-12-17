@@ -12,6 +12,7 @@ import BoardComposer from "../../../_components/BoardComposer";
 import BoardStoryCard, { companiesForTicker } from "../../../_components/BoardStoryCard";
 import { discussStory } from "../../../board-actions";
 import { firstParam, getViewer } from "../../shared";
+import HappyHourColumns from "@/app/_components/HappyHourColumns";
 
 export default async function StoryDiscussionPage({ params, searchParams }: PageProps<"/happy-hour/story/[storyId]">) {
   const { storyId: rawId } = await params;
@@ -33,12 +34,13 @@ export default async function StoryDiscussionPage({ params, searchParams }: Page
   const companies = await companiesForTicker(supabase, story.ticker);
 
   return (
-    <>
+    <HappyHourColumns>
       <p className="relative z-10 m-0">
         <Link href={BOARD_HOME}>← Happy Hour</Link>
       </p>
       <h1 className="mt-4">Discuss this story</h1>
-      <div className="mb-6 max-w-3xl">
+      {/* The story card spans the same width as a post in a thread (owner, Dec 17 2026): no max-width here. */}
+      <div className="mb-6">
         <BoardStoryCard story={story} companies={companies} />
       </div>
 
@@ -61,6 +63,6 @@ export default async function StoryDiscussionPage({ params, searchParams }: Page
           </div>
         </>
       )}
-    </>
+    </HappyHourColumns>
   );
 }

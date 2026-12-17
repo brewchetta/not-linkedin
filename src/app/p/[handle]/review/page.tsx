@@ -95,13 +95,13 @@ export default async function ReviewCompanyPage({ params, searchParams }: PagePr
     <>
       {back}
       <h1>{existing ? `Edit your review of ${name}` : `Review ${name}`}</h1>
-      <p className="max-w-2xl text-muted">
+      <p className="text-muted">
         Reviews are <strong>anonymous</strong>. Readers see only whether you still work there, never your name or your
         job title. Please be honest and fair: describe your own experience.
       </p>
       {typeof error === "string" && (
         // role="alert" makes screen readers announce the problem right away.
-        <p role="alert" className="alert-punk">
+        <p role="alert" className="alert">
           {error}
         </p>
       )}
@@ -175,7 +175,7 @@ export default async function ReviewCompanyPage({ params, searchParams }: PagePr
       {existing && (
         <form action={deleteCompanyReview} className="mt-8">
           <input type="hidden" name="company_id" value={account.id} />
-          <button type="submit" className="btn-punk btn-ghost min-h-11 text-lg [--shadow:var(--color-signal)]">
+          <button type="submit" className="btn-secondary min-h-11 text-lg">
             Delete my review
           </button>
         </form>

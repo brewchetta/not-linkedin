@@ -17,7 +17,7 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
 
   return (
     <main className="mx-auto max-w-xl px-6 py-16">
-      <h1 className="font-display text-5xl uppercase">Unsubscribe</h1>
+      <h1 className="text-4xl uppercase">Unsubscribe</h1>
       {result && Object.hasOwn(RESULTS, result) ? (
         <p className="mt-6">{RESULTS[result]}</p>
       ) : parsed ? (
@@ -25,7 +25,7 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
           <p className="mt-6">Stop the daily job-match emails to this account?</p>
           {/* Plain form, so it works without JavaScript. The signed token stays in the address. */}
           <form method="post" action={`${UNSUBSCRIBE_POST_PATH}?u=${parsed.personId}&k=${parsed.topic}&t=${parsed.token}`} className="mt-6">
-            <button type="submit" className="btn-punk">Yes, unsubscribe me</button>
+            <button type="submit" className="btn">Yes, unsubscribe me</button>
           </form>
         </>
       ) : (

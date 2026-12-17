@@ -1,58 +1,67 @@
 "use client";
 
-// The brief form of the brand identity starter kit. The result is shown by KitEditor (editable, with export: Stage 3);
-// Stage 4 will draw the kit applied to a logo, card and hero.
+// The brief form of the brand identity starter kit. The result is shown by KitEditor (editable, with export and a
+// preview).
+//
+// A KIT NEEDS ONLY TEXT AND CHOICES. One sentence in the first box is enough; every other control is an optional,
+// guided way to say what the person likes (an industry, who the customers are, mood words, four personality dials,
+// colour likes and dislikes, a starting colour, a name to keep). Each starts on "no preference", so touching nothing
+// is valid. At the end, up to 3 inspiration images or PDFs can be attached as an OPTIONAL extra.
 //
 // Why a Client Component? `useActionState` gives us the Server Action's answer and a "pending" flag without
-// a page reload, so the person sees "Making your kit..." and keeps what they typed. Everything here is a
-// convenience: the Server Action re-checks every field (the browser can't be trusted).
+// a page reload, so the person sees "Making your kit..." and keeps what they typed. A few controls also keep a little
+// state (how many mood chips are ticked, which colours are liked so they can't also be avoided). Everything here is
+// a convenience: the Server Action re-checks every field (the browser can't be trusted).
 import { useActionState, useState } from "react";
 import { generateBrandKit } from "../creative-actions";
 import KitEditor from "./KitEditor";
 import { INSPIRATION_ACCEPT, INSPIRATION_FIELD, MAX_INSPIRATION_FILES, inspirationErrorMessage, precheckPicks } from "@/lib/inspiration-files";
 import {
+  BRIEF_COLOR_FAMILIES,
+  BRIEF_CUSTOMERS,
+  BRIEF_INDUSTRIES,
+  BRIEF_MOODS,
+  BRIEF_SCALES,
+  DEFAULT_SEED_COLOR,
+  MAX_AVOIDED_COLORS,
+  MAX_LIKED_COLORS,
+  MAX_MOODS,
+  SCALE_MAX,
+  SCALE_MIN,
+  scaleFieldName,
+  scaleWords,
+  type Option,
+} from "@/lib/brief-options";
+import {
   BRIEF_FIELDS,
   MAX_AUDIENCE_LENGTH,
   MAX_AVOID_LENGTH,
+  MAX_NAME_LENGTH,
   MAX_TONE_LENGTH,
   MAX_WHAT_LENGTH,
+  emptyBrief,
   generateErrorMessage,
+  type Brief,
   type GenerateState,
 } from "@/lib/creative-brief";
 
 const IDLE: GenerateState = { status: "idle" };
-const EMPTY = { what: "", audience: "", tone: "", avoid: "" };
 
 export default function BrandKitForm() {
   const [state, generate, pending] = useActionState(generateBrandKit, IDLE);
   // A quick problem message for the picked files, shown before anything is uploaded (the server checks again).
   const [pickProblem, setPickProblem] = useState<string | null>(null);
-  // After an error or a result the form is refilled with what the person typed (React resets a form after an
-  // action, so the values come back through `defaultValue`; the `key` makes them apply to the new state).
-  const values = state.status === "idle" ? EMPTY : state.values;
+  // After an error or a result the form is refilled with what the person typed and ticked (React resets a form after
+  // an action, so the values come back through `defaultValue` / initial state; the `key` makes them apply to the new state).
+  const values = state.status === "idle" ? emptyBrief() : state.values;
   const formKey = state.status === "idle" ? "idle" : JSON.stringify(values);
 
   return (
     <>
-      <form key={formKey} action={generate} className="panel mt-8 grid max-w-2xl gap-4 p-5" aria-busy={pending}>
+      <form key={formKey} action={generate} className="card mt-8 grid max-w-2xl gap-6 p-5" aria-busy={pending}>
+        <BriefFields values={values} />
         <label className="grid gap-1">
-          <span className="label-mono">What does the business do?</span>
-          <textarea name={BRIEF_FIELDS.what} rows={3} required maxLength={MAX_WHAT_LENGTH} defaultValue={values.what} />
-        </label>
-        <label className="grid gap-1">
-          <span className="label-mono">Who is it for?</span>
-          <textarea name={BRIEF_FIELDS.audience} rows={2} required maxLength={MAX_AUDIENCE_LENGTH} defaultValue={values.audience} />
-        </label>
-        <label className="grid gap-1">
-          <span className="label-mono">Tone words (optional, for example: warm, blunt, playful)</span>
-          <input name={BRIEF_FIELDS.tone} type="text" maxLength={MAX_TONE_LENGTH} defaultValue={values.tone} />
-        </label>
-        <label className="grid gap-1">
-          <span className="label-mono">Things to avoid (optional)</span>
-          <input name={BRIEF_FIELDS.avoid} type="text" maxLength={MAX_AVOID_LENGTH} defaultValue={values.avoid} />
-        </label>
-        <label className="grid gap-1">
-          <span className="label-mono">Inspiration (optional): up to {MAX_INSPIRATION_FILES} images or PDFs</span>
+          <span className="eyebrow">Inspiration files (optional): up to {MAX_INSPIRATION_FILES} images or PDFs</span>
           <input
             name={INSPIRATION_FIELD}
             type="file"
@@ -63,21 +72,21 @@ export default function BrandKitForm() {
               setPickProblem(code ? (inspirationErrorMessage(code) ?? null) : null);
             }}
           />
-          <span className="text-sm text-muted">
-            Mood boards, photos, a competitor&apos;s look, a style guide. The AI uses them for feeling, not to copy. Files are
-            sent to Anthropic with your brief and are not kept. Choose them again if you retry.
+          <span className="text-sm text-fg-soft">
+            You do not need any. Mood boards, photos, a competitor&apos;s look, a style guide: the AI uses them for feeling, not to copy.
+            Files are sent to Anthropic with your brief and are not kept. Choose them again if you retry.
           </span>
         </label>
         {pickProblem && (
-          <p role="alert" className="alert-punk m-0">
+          <p role="alert" className="alert m-0">
             {pickProblem}
           </p>
         )}
-        <button type="submit" className="btn-punk w-fit" disabled={pending || pickProblem !== null}>
+        <button type="submit" className="btn w-fit" disabled={pending || pickProblem !== null}>
           {pending ? "Making your kit…" : "Generate kit"}
         </button>
         {state.status === "error" && (
-          <p role="alert" className="alert-punk m-0">
+          <p role="alert" className="alert m-0">
             {generateErrorMessage(state.error)}
           </p>
         )}
@@ -86,5 +95,231 @@ export default function BrandKitForm() {
       {/* The key restarts the editor (and drops edits) whenever a NEW kit arrives. */}
       {state.status === "done" && <KitEditor key={JSON.stringify(state.kit)} kit={state.kit} brief={state.values} />}
     </>
+  );
+}
+
+// All the controls. A separate component INSIDE the keyed form, so its little state (the ticked chips, the colour
+// picker) restarts from `values` whenever the form is refilled.
+function BriefFields({ values }: { values: Brief }) {
+  const [moods, setMoods] = useState<string[]>(values.moods);
+  const [liked, setLiked] = useState<string[]>(values.likedColors);
+  const [avoided, setAvoided] = useState<string[]>(values.avoidedColors);
+  const [seedOn, setSeedOn] = useState(values.seedColor !== "");
+  const [seedColor, setSeedColor] = useState(values.seedColor || DEFAULT_SEED_COLOR);
+
+  return (
+    <>
+      <label className="grid gap-1">
+        <span className="eyebrow">What does the business do?</span>
+        <textarea
+          name={BRIEF_FIELDS.what}
+          rows={3}
+          required
+          maxLength={MAX_WHAT_LENGTH}
+          defaultValue={values.what}
+          placeholder="For example: a neighbourhood bakery that makes sourdough and sells it from a small shop."
+        />
+        <span className="text-sm text-fg-soft">One sentence is enough. Everything below is optional: leave it alone and we will choose for you.</span>
+      </label>
+
+      <fieldset className="grid gap-4">
+        <legend className="eyebrow">About the business</legend>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SelectField label="Industry" name={BRIEF_FIELDS.industry} options={BRIEF_INDUSTRIES} value={values.industry} />
+          <SelectField label="Who are the customers?" name={BRIEF_FIELDS.customers} options={BRIEF_CUSTOMERS} value={values.customers} />
+        </div>
+        <label className="grid gap-1">
+          <span className="eyebrow">More about who it is for</span>
+          <input name={BRIEF_FIELDS.audience} type="text" maxLength={MAX_AUDIENCE_LENGTH} defaultValue={values.audience} placeholder="For example: families in the neighbourhood, early risers" />
+        </label>
+        <label className="grid gap-1">
+          <span className="eyebrow">Already have a name?</span>
+          <input name={BRIEF_FIELDS.name} type="text" maxLength={MAX_NAME_LENGTH} defaultValue={values.name} placeholder="Leave empty and we will suggest one" />
+          <span className="text-sm text-fg-soft">If you give one, the kit keeps it exactly as written.</span>
+        </label>
+      </fieldset>
+
+      <fieldset className="grid gap-4">
+        <legend className="eyebrow">Personality</legend>
+        <ChipGroup
+          label={`Mood words (pick up to ${MAX_MOODS})`}
+          name={BRIEF_FIELDS.mood}
+          options={BRIEF_MOODS}
+          selected={moods}
+          onChange={setMoods}
+          max={MAX_MOODS}
+        />
+        <label className="grid gap-1">
+          <span className="eyebrow">Any other words for the tone?</span>
+          <input name={BRIEF_FIELDS.tone} type="text" maxLength={MAX_TONE_LENGTH} defaultValue={values.tone} placeholder="For example: blunt, a little cheeky" />
+        </label>
+        <div className="grid gap-3">
+          <p className="m-0 text-sm text-fg-soft">Move each dial toward the side that fits. Leave it in the middle if you have no preference.</p>
+          {BRIEF_SCALES.map((scale) => (
+            <fieldset key={scale.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-0 p-0">
+              <legend className="sr-only">
+                {scale.low} to {scale.high}
+              </legend>
+              <span className="w-28 text-right text-sm font-bold" aria-hidden="true">
+                {scale.low}
+              </span>
+              <span className="flex items-center gap-4">
+                {Array.from({ length: SCALE_MAX - SCALE_MIN + 1 }, (_, i) => SCALE_MIN + i).map((position) => (
+                  <input
+                    key={position}
+                    type="radio"
+                    name={scaleFieldName(scale.id)}
+                    value={position}
+                    defaultChecked={values.scales[scale.id] === position}
+                    aria-label={`${scale.low} to ${scale.high}: ${scaleWords(scale, position)}`}
+                    className="size-5"
+                  />
+                ))}
+              </span>
+              <span className="w-28 text-sm font-bold" aria-hidden="true">
+                {scale.high}
+              </span>
+            </fieldset>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset className="grid gap-4">
+        <legend className="eyebrow">Colour</legend>
+        <ChipGroup
+          label={`Colours you like (up to ${MAX_LIKED_COLORS})`}
+          name={BRIEF_FIELDS.likeColor}
+          options={BRIEF_COLOR_FAMILIES}
+          selected={liked}
+          onChange={setLiked}
+          max={MAX_LIKED_COLORS}
+          blocked={avoided}
+          blockedNote="You chose this as a colour to avoid"
+          dots
+        />
+        <ChipGroup
+          label={`Colours to avoid (up to ${MAX_AVOIDED_COLORS})`}
+          name={BRIEF_FIELDS.dislikeColor}
+          options={BRIEF_COLOR_FAMILIES}
+          selected={avoided}
+          onChange={setAvoided}
+          max={MAX_AVOIDED_COLORS}
+          blocked={liked}
+          blockedNote="You chose this as a colour you like"
+          dots
+        />
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name={BRIEF_FIELDS.seedOn} checked={seedOn} onChange={(e) => setSeedOn(e.target.checked)} className="size-5" />
+            <span className="text-sm font-bold">Start from a colour I already like</span>
+          </label>
+          {/* Picking a colour ticks the box (a colour input always has SOME value, so the box says whether to use it). */}
+          <input
+            type="color"
+            name={BRIEF_FIELDS.seedColor}
+            value={seedColor}
+            aria-label="Starting colour"
+            onChange={(e) => {
+              setSeedColor(e.target.value);
+              setSeedOn(true);
+            }}
+            className="h-9 w-14 cursor-pointer p-0"
+          />
+          {seedOn && <span className="text-sm text-fg-soft">We will build the palette around {seedColor}.</span>}
+        </div>
+      </fieldset>
+
+      <label className="grid gap-1">
+        <span className="eyebrow">Anything to avoid? (optional)</span>
+        <input name={BRIEF_FIELDS.avoid} type="text" maxLength={MAX_AVOID_LENGTH} defaultValue={values.avoid} placeholder="For example: puns, anything that looks like a bank" />
+      </label>
+    </>
+  );
+}
+
+function SelectField({ label, name, options, value }: { label: string; name: string; options: readonly Option[]; value: string }) {
+  return (
+    // `min-w-0` + `w-full`: a select is as wide as its longest option unless told otherwise, which pushed the second
+    // one out of the card in the two-column row.
+    <label className="grid min-w-0 gap-1">
+      <span className="eyebrow">{label}</span>
+      <select name={name} defaultValue={value} className="w-full min-w-0">
+        <option value="">Not sure / something else</option>
+        {options.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+// A group of tick-boxes drawn as chips. A chip is a REAL checkbox (keyboard and screen readers just work) that is
+// visually hidden, with two looks drawn next to it: an outlined chip when off and a solid chip with a tick when on, so
+// the state is never colour alone. Once `max` are ticked the others are disabled (dashed outline, soft text), and a
+// chip in `blocked` is disabled with a reason (so a colour can't be both liked and avoided). The server enforces all of
+// this again.
+function ChipGroup({
+  label,
+  name,
+  options,
+  selected,
+  onChange,
+  max,
+  blocked = [],
+  blockedNote,
+  dots = false,
+}: {
+  label: string;
+  name: string;
+  options: readonly (Option & { sample?: string })[];
+  selected: string[];
+  onChange: (next: string[]) => void;
+  max: number;
+  blocked?: string[];
+  blockedNote?: string;
+  dots?: boolean;
+}) {
+  return (
+    <fieldset className="grid gap-2 border-0 p-0">
+      <legend className="mb-1 text-sm font-bold">{label}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map((o) => {
+          const checked = selected.includes(o.id);
+          const isBlocked = blocked.includes(o.id);
+          const disabled = isBlocked || (!checked && selected.length >= max);
+          const dot = dots && o.sample ? <span aria-hidden="true" className="inline-block size-3 rounded-full border border-line" style={{ backgroundColor: o.sample }} /> : null;
+          return (
+            <label key={o.id} className={disabled ? "cursor-not-allowed text-fg-soft" : "cursor-pointer"} title={isBlocked ? blockedNote : undefined}>
+              <input
+                type="checkbox"
+                name={name}
+                value={o.id}
+                checked={checked}
+                disabled={disabled}
+                onChange={(e) => onChange(e.target.checked ? [...selected, o.id] : selected.filter((id) => id !== o.id))}
+                className="peer sr-only"
+              />
+              {/* The utilities sit on these plain wrappers, not on the .chip elements: the chip classes set their own
+                  `display`, which would beat a `hidden` utility put on the same element. */}
+              <span className="peer-checked:hidden peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-fg">
+                <span className="chip chip-off">
+                  {dot}
+                  {o.label}
+                </span>
+              </span>
+              <span className="hidden peer-checked:inline peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-fg">
+                <span className="chip chip-on">
+                  <span aria-hidden="true">✓</span>
+                  {dot}
+                  {o.label}
+                </span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }

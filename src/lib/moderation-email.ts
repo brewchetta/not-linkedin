@@ -55,8 +55,7 @@ export function excerpt(text: string, max = MAX_EXCERPT_LENGTH): string {
 // ---------- Look (same palette as the job-match email) ----------
 const INK = "#0B0B0B";
 const BONE = "#F1EBDD";
-const SIGNAL = "#FF2A1F";
-const ACID = "#FFE500";
+const SIGNAL = "#E2241F"; // the site's one red (Dec 16 2026); text on it is ink, never white
 const MUTED = "#C9C2AF";
 const DISPLAY = "Impact, Haettenschweiler, 'Arial Narrow Bold', 'Arial Narrow', sans-serif";
 const SANS = "Arial, Helvetica, sans-serif";
@@ -80,7 +79,7 @@ const para = (html: string) =>
 
 function renderHtml(l: Layout): string {
   const banner = l.rerouted
-    ? `<tr><td style="background:${ACID};color:${INK};padding:10px 24px;font-family:${MONO};font-size:13px;font-weight:bold;">TEST MODE: this email was rerouted to you. In production it would go to the owner of @${escapeHtml(l.rerouted.handle)}.</td></tr>`
+    ? `<tr><td style="background:${BONE};color:${INK};padding:10px 24px;font-family:${MONO};font-size:13px;font-weight:bold;">TEST MODE: this email was rerouted to you. In production it would go to the owner of @${escapeHtml(l.rerouted.handle)}.</td></tr>`
     : "";
   const quote = l.quote
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px 0;"><tr><td style="border-left:4px solid ${MUTED};padding:6px 0 6px 14px;font-family:${SANS};font-size:15px;line-height:1.5;color:${MUTED};">${escapeHtml(l.quote)}</td></tr></table>`
@@ -90,7 +89,7 @@ function renderHtml(l: Layout): string {
     .join("");
   const site = safeHttpsUrl(l.siteUrl);
   const footer = site
-    ? `<a href="${escapeHtml(site)}" style="color:${ACID};">${escapeHtml(site)}</a>`
+    ? `<a href="${escapeHtml(site)}" style="color:${BONE};">${escapeHtml(site)}</a>`
     : "NotLinkedIn";
   return `<!doctype html>
 <html><body style="margin:0;padding:0;background:${INK};">
@@ -102,7 +101,7 @@ ${banner}
 ${para(escapeHtml(l.greeting))}
 ${l.paragraphs.map((p) => para(escapeHtml(p))).join("\n")}
 ${quote}
-<p style="margin:0 0 8px 0;font-family:${MONO};font-size:12px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;color:${ACID};">${escapeHtml(l.whyTitle)}</p>
+<p style="margin:0 0 8px 0;font-family:${MONO};font-size:12px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;color:${BONE};">${escapeHtml(l.whyTitle)}</p>
 <ul style="margin:0 0 20px 0;padding-left:20px;">${why}</ul>
 <p style="margin:0;font-family:${MONO};font-size:12px;color:${MUTED};">${footer}</p>
 </td></tr>

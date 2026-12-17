@@ -27,6 +27,19 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
     .maybeSingle();
   if (!account) notFound();
 
+  // Is the visitor looking at their OWN profile? Only then do we draw the "Edit profile" button under the
+  // name. This only decides what to SHOW: /profile/edit and every save action check the session themselves
+  // (and row level security stops writes to someone else's rows), so the button is never the protection.
+  const { data: viewer } = await supabase.auth.getUser();
+  const isOwnProfile = viewer.user?.id === account.id;
+  // No `inline-block` here on purpose: `.btn-secondary` is `inline-flex` with `align-items: center`, which is
+  // what centres the label vertically, and a Tailwind `display` utility would override it.
+  const editButton = isOwnProfile ? (
+    <Link href="/profile/edit" className="btn-secondary mt-4">
+      Edit profile
+    </Link>
+  ) : null;
+
   if (account.account_type === "company") {
     const { data: c } = await supabase
       .from("companies")
@@ -45,32 +58,38 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
       .order("created_at", { ascending: false });
     return (
       <>
-        <IndustryBanner photo={photo}>
-          {/* Big round logo/photo on the left, name and handle beside it. */}
-          <div className="flex flex-wrap items-center gap-6">
+        {/* "Watch this company" (and the photo credit) sit in the banner's lower right corner (`actions`). It shows only
+            for a signed-in account that isn't this company. */}
+        <IndustryBanner
+          photo={photo}
+          actions={
+            <WatchButton
+              companyId={account.id}
+              companyHandle={account.handle}
+              error={typeof error === "string" ? error : undefined}
+              notice={typeof notice === "string" ? notice : undefined}
+            />
+          }
+        >
+          {/* Big round logo/photo on the left, name and handle beside it. `items-start` lines the top of the photo up with the top of the name, however many lines a long name wraps to. */}
+          <div className="flex flex-wrap items-start gap-6">
             <Avatar url={account.avatar_url} name={c?.name ?? account.display_name} size="lg" />
             <div>
-              <h1 className="m-0 text-[clamp(3rem,9vw,7rem)]">{c?.name ?? account.display_name}</h1>
-              <p className="label-mono m-0 mt-3 text-acid">Company / @{account.handle}</p>
-              {/* Watch / Stop watching (only for a signed-in account that isn't this company). */}
-              <WatchButton
-                companyId={account.id}
-                companyHandle={account.handle}
-                error={typeof error === "string" ? error : undefined}
-                notice={typeof notice === "string" ? notice : undefined}
-              />
+              <h1 className="m-0 text-[clamp(2.25rem,6vw,4.5rem)] leading-[1.02]">{c?.name ?? account.display_name}</h1>
+              <p className="eyebrow m-0 mt-3 text-emphasis">Company / @{account.handle}</p>
+              {editButton}
             </div>
           </div>
         </IndustryBanner>
         {/* Key facts as a row of labelled blocks. <dl> is the right HTML for label/value pairs; the
             `div` around each pair is allowed inside it and lets us style them as a unit. */}
         <dl className="my-8 flex flex-wrap gap-x-10 gap-y-5">
-          {c?.industry && (<div><dt className="label-mono text-muted">Industry</dt><dd className="m-0 text-xl font-bold">{c.industry}</dd></div>)}
-          {c?.size_range && (<div><dt className="label-mono text-muted">Size</dt><dd className="m-0 text-xl font-bold">{c.size_range}</dd></div>)}
-          {c?.location && (<div><dt className="label-mono text-muted">Location</dt><dd className="m-0 text-xl font-bold">{c.location}</dd></div>)}
-          {c?.website && (<div><dt className="label-mono text-muted">Website</dt><dd className="m-0 text-xl font-bold">{c.website}</dd></div>)}
+          {c?.industry && (<div><dt className="eyebrow text-muted">Industry</dt><dd className="m-0 text-xl font-bold">{c.industry}</dd></div>)}
+          {c?.size_range && (<div><dt className="eyebrow text-muted">Size</dt><dd className="m-0 text-xl font-bold">{c.size_range}</dd></div>)}
+          {c?.location && (<div><dt className="eyebrow text-muted">Location</dt><dd className="m-0 text-xl font-bold">{c.location}</dd></div>)}
+          {c?.website && (<div><dt className="eyebrow text-muted">Website</dt><dd className="m-0 text-xl font-bold">{c.website}</dd></div>)}
         </dl>
-        {c?.description && <p className="max-w-3xl text-xl leading-snug text-muted">{c.description}</p>}
+        {c?.description && <p className="max-w-3xl text-[19px] leading-[30px]">{c.description}</p>}
         {/* The combined 0-100 score (reviews + stock trend + headline sentiment) with its breakdown. */}
         <CompanyScore companyId={account.id} ticker={c?.stock_ticker ?? null} />
         {/* Share price + recent headlines from CNBC, or a "not publicly traded" note.
@@ -94,13 +113,13 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
         {listings && listings.length > 0 && (
           <section aria-labelledby="open-heading" className="my-8">
             <h2 id="open-heading" className="section-heading">Open positions</h2>
-            {/* Each job is a big clickable row; yellow on hover, like a track on a record sleeve. */}
-            <ul className="m-0 list-none border-t-4 border-bone p-0">
+            {/* Each job is a big clickable row with a marker swipe on hover, like a track on a record sleeve. */}
+            <ul className="m-0 list-none border-t-2 border-line p-0">
               {listings.map((l) => (
-                <li key={l.id} className="border-b-4 border-bone">
+                <li key={l.id} className="border-b border-line">
                   <Link
                     href={`/jobs/${l.id}`}
-                    className="block px-2 py-5 font-display text-4xl uppercase leading-none text-bone no-underline transition hover:bg-acid hover:text-ink"
+                    className="block px-2 py-5 font-heading text-2xl uppercase leading-none text-fg no-underline transition hover:bg-highlight hover:text-fg"
                   >
                     {l.title} <span aria-hidden>→</span>
                   </Link>
@@ -159,23 +178,24 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             : null
         }
       >
-        {/* Same layout as the company banner: round photo, then the text. */}
-        <div className="flex flex-wrap items-center gap-6">
+        {/* Same layout as the company banner: round photo, then the text, top-aligned. */}
+        <div className="flex flex-wrap items-start gap-6">
           <Avatar url={account.avatar_url} name={account.display_name} size="lg" />
           <div>
-            <h1 className="m-0 text-[clamp(3rem,9vw,7rem)]">{account.display_name}</h1>
-            <p className="label-mono m-0 mt-3 text-acid">
+            <h1 className="m-0 text-[clamp(2.25rem,6vw,4.5rem)] leading-[1.02]">{account.display_name}</h1>
+            <p className="eyebrow m-0 mt-3 text-emphasis">
               @{account.handle}
               {p?.headline && <> / {p.headline}</>}
               {p?.industry && <> / {p.industry}</>}
               {p?.location && <> / {p.location}</>}
             </p>
+            {editButton}
           </div>
         </div>
       </IndustryBanner>
 
-      {p?.bio && (<><h2>About</h2><p className="max-w-3xl text-xl leading-snug text-muted">{p.bio}</p></>)}
-      {p?.looking_for && (<><h2>Working toward</h2><p className="max-w-3xl text-xl leading-snug text-muted">{p.looking_for}</p></>)}
+      {p?.bio && (<><h2>About</h2><p className="max-w-3xl text-[19px] leading-[30px]">{p.bio}</p></>)}
+      {p?.looking_for && (<><h2>Working toward</h2><p className="max-w-3xl text-[19px] leading-[30px]">{p.looking_for}</p></>)}
 
       {/* Only drawn for the owner (see the query above). Visitors never learn a resume exists. */}
       {resume && (
@@ -183,7 +203,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
           <h2>Your resume</h2>
           <p className="text-muted">
             <a href="/resume" target="_blank" rel="noopener">{resume.file_name}</a>{" "}
-            <span className="label-mono">Only you can see this</span>
+            <span className="eyebrow">Only you can see this</span>
           </p>
         </>
       )}
@@ -193,9 +213,9 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
         // Each job is a panel with the title in the display font and dates in the mono label style.
         <ul className="m-0 grid list-none gap-6 p-0 md:grid-cols-2">
           {experiences.map((e) => (
-            <li key={e.id} className="panel p-5">
-              <p className="m-0 font-display text-3xl uppercase leading-none">{e.title}</p>
-              <p className="label-mono mb-0 mt-2 text-muted">
+            <li key={e.id} className="card p-5">
+              <p className="m-0 font-heading text-2xl uppercase leading-none">{e.title}</p>
+              <p className="eyebrow mb-0 mt-2 text-muted">
                 {e.company_name} / {e.start_date} – {e.end_date ?? "present"}
               </p>
               {e.description && <p className="mb-0 mt-3 text-muted">{e.description}</p>}
@@ -212,11 +232,11 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
           <h2>Education</h2>
           <ul className="m-0 grid list-none gap-6 p-0 md:grid-cols-2">
             {schools.map((e) => (
-              <li key={e.id} className="panel p-5">
-                <p className="m-0 font-display text-3xl uppercase leading-none">{e.school_name}</p>
+              <li key={e.id} className="card p-5">
+                <p className="m-0 font-heading text-2xl uppercase leading-none">{e.school_name}</p>
                 {/* Degree and field on one line, then the years, in the mono label style like experience dates. */}
                 {describeStudy(e) && <p className="mb-0 mt-2 text-muted">{describeStudy(e)}</p>}
-                {describeYears(e) && <p className="label-mono mb-0 mt-2 text-muted">{describeYears(e)}</p>}
+                {describeYears(e) && <p className="eyebrow mb-0 mt-2 text-muted">{describeYears(e)}</p>}
               </li>
             ))}
           </ul>
@@ -236,13 +256,13 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
       )}
 
       <h2>Work preferences</h2>
-      {/* Likes are solid yellow chips with a "+", dislikes dashed outlines with a "−": a symbol as well
+      {/* Likes are solid chips with a "+", dislikes dashed outlines with a "−": a symbol as well
           as a style, so the difference never depends on colour alone. */}
-      <h3 className="label-mono mb-3 mt-0 text-base text-muted">Likes</h3>
+      <h3 className="eyebrow mb-3 mt-0 text-base text-muted">Likes</h3>
       <ul className="m-0 mb-6 flex list-none flex-wrap gap-2.5 p-0">
         {likes.map((x) => <li key={x.id} className="chip chip-on">+ {x.label}</li>)}
       </ul>
-      <h3 className="label-mono mb-3 mt-0 text-base text-muted">Dislikes</h3>
+      <h3 className="eyebrow mb-3 mt-0 text-base text-muted">Dislikes</h3>
       <ul className="m-0 flex list-none flex-wrap gap-2.5 p-0">
         {dislikes.map((x) => <li key={x.id} className="chip chip-off">− {x.label}</li>)}
       </ul>

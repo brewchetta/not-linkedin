@@ -67,7 +67,7 @@ export default function ScreeningChat({
   }
 
   return (
-    <div className="panel p-4 sm:p-6">
+    <div className="card p-4 sm:p-6">
       {/* aria-live makes screen readers announce new messages as they arrive. */}
       <div role="log" aria-live="polite" className="max-h-[28rem] space-y-4 overflow-y-auto pr-1">
         {messages.map((m, i) => (
@@ -77,7 +77,7 @@ export default function ScreeningChat({
             <p
               className={
                 "m-0 max-w-[85%] whitespace-pre-wrap px-4 py-3 text-sm leading-relaxed " +
-                (m.role === "user" ? "bg-acid text-ink" : "border-2 border-bone bg-ink text-bone")
+                (m.role === "user" ? "bg-highlight text-fg" : "border-2 border-line on-inverse text-fg")
               }
             >
               <span className="sr-only">{m.role === "user" ? "You: " : "Screening assistant: "}</span>
@@ -90,7 +90,7 @@ export default function ScreeningChat({
       </div>
 
       {error && (
-        <p role="alert" className="mt-3 text-sm text-signal">
+        <p role="alert" className="mt-3 text-sm text-danger">
           {error}
         </p>
       )}

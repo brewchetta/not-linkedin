@@ -38,6 +38,16 @@ const SHARES = [1, 2, 5, 10, 25, 50, 100];
 
 const KIND_LABEL: Record<AiFeature["kind"], string> = { chat: "Chat", rag: "Document Q&A", agent: "Agent" };
 
+// Every section of the estimator sits in its own card (owner, Dec 17 2026). `font-bold` makes all the text in a card
+// heavier (owner: "make the font bolder"); inputs inherit it. `[&>h2:first-child]:mt-0` removes the worker look's
+// big space above an h2 so a heading at the top of a card doesn't float. The things INSIDE a card (one row per part
+// of the stack, one per AI feature) are plain bordered boxes on the page colour, not more cards: a card inside a
+// card would be the same colour as the one around it, and on the worker side the torn edge is a clip-path, which
+// would also cut a border. (Black cards with white text were tried and taken back out at the owner's request.)
+// Tailwind only sees complete class strings, so these are written out.
+const SECTION = "card p-6 sm:p-8 font-bold [&>h2:first-child]:mt-0";
+const ITEM = "border border-line bg-page p-5";
+
 export default function CostEstimator({ nowIso }: { nowIso: string }) {
   const [mau, setMau] = useState(DEFAULT_MAU);
   const [sel, setSel] = useState<Selection>({});
@@ -69,11 +79,11 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
   ].sort((a, b) => b.amount - a.amount);
 
   return (
-    <div className="mt-8 space-y-12">
+    <div className="mt-8 space-y-8">
       {/* ---- the headline number ---- */}
-      <section aria-labelledby="est-total">
+      <section aria-labelledby="est-total" className={SECTION}>
         <h2 id="est-total">Estimated monthly cost</h2>
-        <p className="m-0 font-display text-6xl">
+        <p className="m-0 font-heading text-5xl">
           {money(ev.total)} <span className="text-2xl">/ month</span>
         </p>
         <p className="text-muted">
@@ -85,7 +95,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
           </p>
         )}
 
-        <p className="label-mono m-0 text-muted">Monthly active users: {fullCount(mau)}</p>
+        <p className="eyebrow m-0 text-muted">Monthly active users: {fullCount(mau)}</p>
         <div className="mt-2 flex flex-wrap items-center gap-4">
           <div className="w-44">
             <NumberBox label="Type an exact number" value={mau} min={MIN_MAU} max={MAX_MAU} onChange={(n) => setMau(clampMau(n))} />
@@ -106,8 +116,8 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
               key={p.label}
               type="button"
               onClick={() => setMau(p.mau)}
-              // `.chip-off` only sets bone text; a bare <button> otherwise gets the global yellow background,
-              // which made bone text on yellow. `bg-transparent` (a utility) overrides it so it sits on ink.
+              // A bare <button> gets the global button fill; `bg-transparent` (a utility) overrides it so the
+              // outlined `.chip-off` sits on the page.
               className={`chip ${mau === p.mau ? "chip-on" : "chip-off bg-transparent"}`}
               aria-pressed={mau === p.mau}
             >
@@ -118,7 +128,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       </section>
 
       {ev.problems.length > 0 && (
-        <div role="alert" className="alert-punk">
+        <div role="alert" className="alert">
           <p className="m-0 font-bold">
             {ev.problems.length === 1 ? "One selected plan" : `${ev.problems.length} selected plans`} can&apos;t handle this
             usage and {ev.problems.length === 1 ? "is" : "are"} left out of the total.
@@ -135,11 +145,11 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       )}
 
       {/* ---- where the money goes ---- */}
-      <section aria-labelledby="est-breakdown">
+      <section aria-labelledby="est-breakdown" className={SECTION}>
         <h2 id="est-breakdown">Where it goes</h2>
         <table className="w-full text-left">
           <thead>
-            <tr className="label-mono text-muted">
+            <tr className="eyebrow text-muted">
               <th>Part</th>
               <th>Plan</th>
               <th className="text-right">Per month</th>
@@ -158,9 +168,9 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       </section>
 
       {/* ---- the stack: one panel per category ---- */}
-      <section aria-labelledby="est-stack">
+      <section aria-labelledby="est-stack" className={SECTION}>
         <h2 id="est-stack">Your stack</h2>
-        <p className="max-w-2xl text-muted">
+        <p className="text-muted">
           Pick a plan for each part, or let the estimator choose the cheapest plan that can serve your usage. Open a row to
           see its line items and change the usage assumptions.
         </p>
@@ -179,9 +189,9 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       </section>
 
       {/* ---- AI features ---- */}
-      <section aria-labelledby="est-ai">
+      <section aria-labelledby="est-ai" className={SECTION}>
         <h2 id="est-ai">AI features</h2>
-        <p className="max-w-2xl text-muted">
+        <p className="text-muted">
           Token costs depend on the model, on prompt caching and, for agents, on how many steps a run takes.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
@@ -189,7 +199,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
             <button
               key={kind}
               type="button"
-              className="btn-punk btn-ghost min-h-11"
+              className="btn-secondary min-h-11"
               disabled={ai.length >= MAX_AI_FEATURES}
               onClick={() => {
                 setAi((list) => [...list, newAiFeature(kind, `f${nextId}`)]);
@@ -206,10 +216,10 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
             const r = ev.ai.features.find((x) => x.feature.id === f.id)?.result;
             const isAgent = f.kind === "agent";
             return (
-              <li key={f.id} className="panel p-5">
+              <li key={f.id} className={ITEM}>
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <p className="label-mono m-0 text-muted">{KIND_LABEL[f.kind]}</p>
+                    <p className="eyebrow m-0 text-muted">{KIND_LABEL[f.kind]}</p>
                     <input
                       aria-label="Feature name"
                       value={f.name}
@@ -226,7 +236,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
                 </div>
                 <div className="mt-4 grid gap-4 sm:grid-cols-3">
                   <label className="block">
-                    <span className="label-mono text-muted">Model</span>
+                    <span className="eyebrow text-muted">Model</span>
                     <select value={f.model} onChange={(e) => updateAi(f.id, { model: e.target.value })} className="w-full">
                       {LLM.models.map((m) => (
                         <option key={m.id} value={m.id}>
@@ -247,7 +257,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
                   <NumberBox label="Prompt cache hit rate (%)" value={Math.round(f.cacheHit * 100)} min={0} max={100} onChange={(v) => updateAi(f.id, { cacheHit: v / 100 })} />
                   <NumberBox label="Share sent via batch API (%)" value={Math.round(f.batchShare * 100)} min={0} max={100} onChange={(v) => updateAi(f.id, { batchShare: v / 100 })} />
                 </div>
-                <button type="button" className="btn-punk btn-ghost mt-4 min-h-11" onClick={() => setAi((list) => list.filter((x) => x.id !== f.id))}>
+                <button type="button" className="btn-secondary mt-4 min-h-11" onClick={() => setAi((list) => list.filter((x) => x.id !== f.id))}>
                   Remove
                 </button>
               </li>
@@ -257,23 +267,23 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       </section>
 
       {/* ---- what to charge ---- */}
-      <section aria-labelledby="est-price">
+      <section aria-labelledby="est-price" className={SECTION}>
         <h2 id="est-price">What to charge</h2>
-        <p className="max-w-2xl text-muted">
+        <p className="text-muted">
           The monthly price per paying user that covers everything above, including payment processing fees and an optional
           profit margin.
         </p>
         {price.feasible ? (
           <>
-            <p className="m-0 font-display text-5xl">{moneyPrecise(price.pricePerPayer)}</p>
-            <p className="max-w-2xl">
+            <p className="m-0 font-heading text-4xl">{moneyPrecise(price.pricePerPayer)}</p>
+            <p>
               per paying user, per month.{" "}
               {point && <>Charge {moneyPrecise(point)} to land on a friendly price point. </>}
               {count(Math.round(price.payers))} paying users out of {count(mau)} cover {pricing.margin > 0 ? "costs and your margin" : "your costs"}.
             </p>
           </>
         ) : (
-          <p role="alert" className="alert-punk">
+          <p role="alert" className="alert">
             {price.payers <= 0
               ? "Nobody pays at these settings."
               : "Fees and margin add up to 100% of revenue, so no price can cover costs. Lower the margin or the fee rate."}
@@ -325,15 +335,15 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       </section>
 
       {/* ---- how cost scales ---- */}
-      <section aria-labelledby="est-scaling">
+      <section aria-labelledby="est-scaling" className={SECTION}>
         <h2 id="est-scaling">How cost scales</h2>
-        <p className="max-w-2xl text-muted">
+        <p className="text-muted">
           The same stack priced from 10 to 10 million users. Parts set to Cheapest available switch plans as usage grows.
         </p>
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead>
-              <tr className="label-mono text-muted">
+              <tr className="eyebrow text-muted">
                 <th>Users</th>
                 <th className="text-right">Per month</th>
                 <th className="text-right">Per user</th>
@@ -365,9 +375,9 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       </section>
 
       {/* ---- where the prices come from ---- */}
-      <section aria-labelledby="est-sources">
+      <section aria-labelledby="est-sources" className={SECTION}>
         <h2 id="est-sources">Sources</h2>
-        <p className="max-w-2xl text-muted">
+        <p className="text-muted">
           Prices are USD, researched by hand from each vendor&apos;s public pricing page. Treat them as planning estimates.
           Prices not re-checked for 45 days are marked as possibly out of date.
         </p>
@@ -407,7 +417,7 @@ function NumberBox({
   const shown = parseAmount(text, min, max) === value ? text : String(value);
   return (
     <label className="block">
-      <span className="label-mono text-muted">{label}</span>
+      <span className="eyebrow text-muted">{label}</span>
       <input
         type="number"
         min={min}
@@ -439,7 +449,7 @@ function CategoryRow({
   const meters = METERS.filter((m) => m.category === c.id);
   const value = c.mode === "manual" ? (c.chosen?.id ?? "auto") : c.mode;
   return (
-    <li className="panel p-5">
+    <li className={ITEM}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h3 className="m-0">{meta.label}</h3>
@@ -452,7 +462,7 @@ function CategoryRow({
         </div>
       </div>
       <label className="mt-4 block">
-        <span className="label-mono text-muted">Plan</span>
+        <span className="eyebrow text-muted">Plan</span>
         <select value={value} onChange={(e) => onSelect(e.target.value)} className="w-full">
           <option value="auto">Cheapest available</option>
           <option value="off">Not used</option>
@@ -488,7 +498,7 @@ function CategoryRow({
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             {meters.map((m) => (
               <label key={m.id} className="block">
-                <span className="label-mono text-muted">{m.label} ({m.unit})</span>
+                <span className="eyebrow text-muted">{m.label} ({m.unit})</span>
                 <input
                   type="number"
                   min={0}

@@ -5,8 +5,12 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {
+  ARCHIVED_TAG,
+  ARCHIVED_VIEW,
   BOARD_HOME,
   THREADS_PER_PAGE,
+  TRENDING_WINDOW_DAYS,
+  archivedCountLabel,
   authorLabel,
   boardErrorMessage,
   boardNoticeMessage,
@@ -14,12 +18,15 @@ import {
   newThreadHref,
   parseCategorySlug,
   replyCountLabel,
+  splitTrending,
   threadHref,
   type CategoryRow,
   type ThreadRow,
 } from "@/lib/board";
 import { CHAT_HISTORY_LIMIT, isChatRoom, parseChatMessage, type ChatMessage } from "@/lib/board-chat";
 import BoardChat from "../../_components/BoardChat";
+import BoardSearchForm from "../../_components/BoardSearchForm";
+import HappyHourColumns from "../../_components/HappyHourColumns";
 import { clampPage, pageRange, parsePage, totalPages } from "@/lib/pagination";
 import { boardTime, firstParam, getViewer } from "../shared";
 
@@ -34,21 +41,27 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
   const category = ((categoryData ?? []) as CategoryRow[]).find((c) => c.slug === slug);
   if (!category) notFound();
 
+  // `?view=archived` lists the category's Archived (inactive for 90 days) threads instead of the
+  // live ones (migration 0043). Anything else in `view` means the normal list.
+  const archived = firstParam(query.view) === ARCHIVED_VIEW;
+  const archivedCount = Number(category.archived_count ?? 0);
+
   const page = parsePage(query.page);
   const { from } = pageRange(page, THREADS_PER_PAGE);
   const { data: threadData } = await supabase.rpc("get_board_threads", {
     p_category_slug: slug,
     p_limit: THREADS_PER_PAGE,
     p_offset: from,
+    p_archived: archived,
   });
   const threads = (threadData ?? []) as ThreadRow[];
 
   // The total is on every row. A page past the end (an old bookmark) has no rows, so we ask for
   // the first row to learn the total and send the visitor to the real last page.
   if (threads.length === 0 && page > 1) {
-    const { data: first } = await supabase.rpc("get_board_threads", { p_category_slug: slug, p_limit: 1, p_offset: 0 });
+    const { data: first } = await supabase.rpc("get_board_threads", { p_category_slug: slug, p_limit: 1, p_offset: 0, p_archived: archived });
     const total = Number(first?.[0]?.total_count ?? 0);
-    redirect(categoryHref(slug, { page: clampPage(page, totalPages(total, THREADS_PER_PAGE)) }));
+    redirect(categoryHref(slug, { archived, page: clampPage(page, totalPages(total, THREADS_PER_PAGE)) }));
   }
   const total = Number(threads[0]?.total_count ?? 0);
   const pages = totalPages(total, THREADS_PER_PAGE);
@@ -61,38 +74,73 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
     chat = ((rows ?? []) as unknown[]).map((row) => parseChatMessage(row)).filter((m): m is ChatMessage => m !== null);
   }
 
+  // Live-chat categories (Venting, Coworking, Collabs) show the chat on the LEFT and the top trending threads on
+  // the RIGHT, with the rest of the threads below (owner, Dec 17 2026). Only on the first page of the LIVE list:
+  // later pages and the Archived list are plain lists. `chat` is only loaded for chat rooms.
+  const showTrending = chat !== null && !archived && page === 1;
+  const { trending, rest } = showTrending ? splitTrending(threads, new Date()) : { trending: [], rest: threads };
+  const listed = showTrending ? rest : threads;
+
   const error = boardErrorMessage(firstParam(query.error));
   const notice = boardNoticeMessage(firstParam(query.notice));
 
-  return (
-    <>
+  // The back link, heading, intro and search/start box span the whole width; the two columns (the live chat and
+  // thread list | the side panels) start BELOW them, so "Your upcoming events" lines up with the first section.
+  const header = (
+    <div className="mb-6">
       <p className="relative z-10 m-0">
         <Link href={BOARD_HOME}>← Happy Hour</Link>
       </p>
       <h1 className="mt-4">{category.name}</h1>
-      <p className="max-w-2xl">{category.description}</p>
+      <p>{category.description}</p>
 
-      {error && <p role="alert" className="alert-punk">{error}</p>}
+      {error && <p role="alert" className="alert">{error}</p>}
       {notice && <p role="status" className="tag">{notice}</p>}
 
-      <div className="my-6">
+      <div className="mt-6 space-y-4">
+        <BoardSearchForm category={slug} categoryName={category.name} />
         {category.can_start ? (
-          <Link href={newThreadHref(slug)} className="btn-punk [--shadow:var(--color-signal)]">
+          <Link href={newThreadHref(slug)} className="btn">
             Start a thread
           </Link>
         ) : (
           <p className="m-0 text-sm text-muted">Only staff can start threads here. Everyone can reply.</p>
         )}
       </div>
+    </div>
+  );
 
-      {chat && isChatRoom(slug) && <BoardChat room={slug} initial={chat} viewerIsCompany={isCompany} viewerName={name} />}
+  return (
+    <HappyHourColumns header={header}>
+      {chat && isChatRoom(slug) && (
+        // Side by side from the `xl` breakpoint (the content column is too narrow for two panels any earlier, next to
+        // the side panels); stacked below that. With no trending list (page 2, Archived) the chat takes the full width.
+        <div className={`mb-8 grid gap-6 ${showTrending ? "xl:grid-cols-2 xl:items-start" : ""}`}>
+          <BoardChat room={slug} initial={chat} viewerIsCompany={isCompany} viewerName={name} />
+          {showTrending && <TrendingThreads threads={trending} />}
+        </div>
+      )}
 
-      <h2 className="text-3xl">Threads</h2>
+      <h2 className="mt-0 text-3xl">{archived ? "Archived threads" : showTrending ? "More threads" : "Threads"}</h2>
+      {/* Threads nobody has posted in for 90 days move to their own list: still readable and
+          searchable, and a new reply brings them back. */}
+      <p className="mt-0 text-sm">
+        {archived ? (
+          <>
+            Nobody has posted in these for 90 days. You can still read them, and a reply brings a thread back to the live list.{" "}
+            <Link href={categoryHref(slug)}>← Back to live threads</Link>
+          </>
+        ) : archivedCount > 0 ? (
+          <Link href={categoryHref(slug, { archived: true })}>{archivedCountLabel(archivedCount)}</Link>
+        ) : null}
+      </p>
       {threads.length === 0 ? (
-        <p>No threads yet. {category.can_start && "Be the first to start one."}</p>
+        <p>{archived ? "No archived threads." : <>No threads yet. {category.can_start && "Be the first to start one."}</>}</p>
+      ) : listed.length === 0 ? (
+        <p>Every live thread is in the trending list above.</p>
       ) : (
         <ul className="m-0 list-none space-y-4 p-0">
-          {threads.map((t) => {
+          {listed.map((t) => {
             const opener = authorLabel({
               isAnonymous: t.opener_is_anonymous,
               alias: t.opener_alias,
@@ -100,11 +148,12 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
               handle: t.opener_handle,
             });
             return (
-              <li key={t.thread_id} className="panel p-5">
+              <li key={t.thread_id} className="card p-5">
                 <h2 className="m-0 text-2xl">
                   <Link href={threadHref(t.thread_id)}>{t.title}</Link>
                 </h2>
-                <p className="label-mono mb-0 mt-2 text-muted">
+                <p className="eyebrow mb-0 mt-2 text-muted">
+                  {archived && <span className="tag mr-2">{ARCHIVED_TAG}</span>}
                   {t.story_id ? (
                     <>
                       <span className="tag mr-2">News story</span>
@@ -131,13 +180,42 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
 
       {pages > 1 && (
         <nav aria-label="Pages" className="mt-8 flex items-center gap-4">
-          {page > 1 ? <Link href={categoryHref(slug, { page: page - 1 })}>← Previous</Link> : <span className="text-muted">← Previous</span>}
-          <span className="label-mono text-muted">
+          {page > 1 ? <Link href={categoryHref(slug, { archived, page: page - 1 })}>← Previous</Link> : <span className="text-muted">← Previous</span>}
+          <span className="eyebrow text-muted">
             Page {page} of {pages}
           </span>
-          {page < pages ? <Link href={categoryHref(slug, { page: page + 1 })}>Next →</Link> : <span className="text-muted">Next →</span>}
+          {page < pages ? <Link href={categoryHref(slug, { archived, page: page + 1 })}>Next →</Link> : <span className="text-muted">Next →</span>}
         </nav>
       )}
-    </>
+    </HappyHourColumns>
+  );
+}
+
+/**
+ * The "Trending threads" card next to the live chat: the most replied-to threads with a post in the last
+ * TRENDING_WINDOW_DAYS days (the rule is `splitTrending` in src/lib/board.ts). Plain links, works without JavaScript.
+ */
+function TrendingThreads({ threads }: { threads: ThreadRow[] }) {
+  return (
+    <section aria-labelledby="trending-heading" className="card p-4 sm:p-5">
+      <h2 id="trending-heading" className="m-0 text-2xl">Trending threads</h2>
+      <p className="m-0 mt-2 text-sm text-muted">The most replied-to threads with a post in the last {TRENDING_WINDOW_DAYS} days.</p>
+      {threads.length === 0 ? (
+        <p className="mb-0 mt-4">Nothing is trending yet. Start a thread, or reply to one.</p>
+      ) : (
+        <ol className="m-0 mt-4 list-none space-y-3 p-0">
+          {threads.map((t) => (
+            <li key={t.thread_id} className="m-0 border-t-2 border-line/30 pt-3 first:border-t-0 first:pt-0">
+              <Link href={threadHref(t.thread_id)} className="font-bold">{t.title}</Link>
+              <p className="eyebrow m-0 mt-1 text-muted">
+                {replyCountLabel(Number(t.reply_count))}
+                {" · latest "}
+                {boardTime(t.last_post_at)}
+              </p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }

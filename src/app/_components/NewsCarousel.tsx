@@ -85,7 +85,7 @@ export default function NewsCarousel({ label, children }: { label: string; child
         ref={rowRef}
         tabIndex={0}
         aria-label={`${label}, scrolls sideways`}
-        className="m-0 flex list-none snap-x snap-mandatory gap-4 overflow-x-auto p-0 pb-3 [scrollbar-width:thin] focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-focus"
+        className="m-0 flex list-none snap-x snap-mandatory gap-4 overflow-x-auto p-0 pb-3 [scrollbar-width:thin] focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-fg"
       >
         {children}
       </ul>
@@ -99,7 +99,7 @@ export default function NewsCarousel({ label, children }: { label: string; child
             ←
           </button>
           {/* aria-live="polite": a screen reader announces the new position after each press. */}
-          <p className="label-mono m-0 flex-1 text-center text-muted" aria-live="polite">
+          <p className="eyebrow m-0 flex-1 text-center text-muted" aria-live="polite">
             {carouselLabel(state, count)}
           </p>
           {/* The "next" arrow comes after the label, so the line reads: previous, position, next. */}

@@ -71,7 +71,7 @@ export default async function InterviewPage({ params, searchParams }: PageProps<
         <p>
           {listing.title} at {companyName}
         </p>
-        <section className="panel p-6">
+        <section className="card p-6">
           <h2 className="mt-0">Before you start</h2>
           <ul className="list-disc space-y-2 pl-5 text-muted">
             <li>
@@ -91,7 +91,7 @@ export default async function InterviewPage({ params, searchParams }: PageProps<
             <li>You can withdraw at any time, which deletes the conversation and the assessment.</li>
           </ul>
           {message && (
-            <p role="alert" className="text-signal">
+            <p role="alert" className="text-danger">
               {message}
             </p>
           )}
@@ -154,7 +154,7 @@ export default async function InterviewPage({ params, searchParams }: PageProps<
         <input type="hidden" name="session_id" value={session.id} />
         <button
           type="submit"
-          className="btn-punk btn-ghost min-h-11 text-base"
+          className="btn-secondary min-h-11 text-base"
         >
           Withdraw and delete this interview
         </button>

@@ -41,7 +41,7 @@ const commentTime = new Intl.DateTimeFormat("en-US", {
 // A small button that looks like a link-with-a-border, so a row of them reads as actions and
 // not as poster-sized yellow buttons. (`li button` in globals.css adds a left margin; ml-0 resets it.)
 const SMALL_BUTTON =
-  "ml-0 cursor-pointer border-2 border-bone bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-bone hover:bg-bone hover:text-ink";
+  "ml-0 cursor-pointer border-2 border-line bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-fg hover:bg-raised hover:text-fg";
 
 export type NewsCommentsProps = {
   storyId: string;
@@ -75,7 +75,7 @@ export default function NewsComments({ storyId, companyId, data, viewerIsCompany
 
       <div className="ml-4 mt-3 space-y-2.5">
         {/* role="alert" / "status" make screen readers announce the message when the page reloads. */}
-        {error && <p role="alert" className="alert-punk m-0">{error}</p>}
+        {error && <p role="alert" className="alert m-0">{error}</p>}
         {notice && <p role="status" className="tag m-0">{notice}</p>}
 
         {comments.length > 0 && (
@@ -94,12 +94,12 @@ export default function NewsComments({ storyId, companyId, data, viewerIsCompany
         {/* The form stays folded away behind a button, so a story with many comments isn't
             followed by a big empty box. A nested <details>, so it needs no JavaScript. */}
         <details>
-          <summary className="inline-block cursor-pointer bg-acid px-4 py-2 font-mono text-base font-bold text-ink">
+          <summary className="inline-block cursor-pointer bg-highlight px-4 py-2 font-mono text-base font-bold text-fg">
             Add a comment
           </summary>
           <form action={postNewsComment} className="mt-3 space-y-2">
             <Hidden storyId={storyId} companyId={companyId} />
-            <label htmlFor={`comment-${storyId}`} className="label-mono block text-muted">
+            <label htmlFor={`comment-${storyId}`} className="eyebrow block text-muted">
               Your comment
             </label>
             <textarea
@@ -143,12 +143,12 @@ function CommentItem({ comment: c, storyId, companyId }: { comment: CommentRow; 
   return (
     // A lighter block (bone at 10% over the story card) with no border: it is set apart from the
     // story card by its fill alone.
-    <li className="bg-bone/10 px-4 py-3.5">
-      <p className="label-mono m-0 text-muted">
+    <li className="bg-fg/5 px-4 py-3.5">
+      <p className="eyebrow m-0 text-muted">
         {author.handle ? (
           <Link href={`/p/${author.handle}`}>{author.name}</Link>
         ) : (
-          <span className="text-bone">{author.name}</span>
+          <span className="text-fg">{author.name}</span>
         )}
         {/* Say it in words, not only by style: an alias is not a verified name. */}
         {c.is_anonymous && <span className="tag-quiet ml-2 px-1">alias</span>}
@@ -185,13 +185,13 @@ function CommentItem({ comment: c, storyId, companyId }: { comment: CommentRow; 
 function ReportForm({ commentId, storyId, companyId }: { commentId: string; storyId: string; companyId: string }) {
   return (
     <details>
-      <summary className="inline-block cursor-pointer border-2 border-bone px-2 py-0.5 font-mono text-xs font-bold text-bone">
+      <summary className="inline-block cursor-pointer border-2 border-line px-2 py-0.5 font-mono text-xs font-bold text-fg">
         Report
       </summary>
-      <form action={reportNewsComment} className="mt-2 space-y-2 border-2 border-bone p-3">
+      <form action={reportNewsComment} className="mt-2 space-y-2 border-2 border-line p-3">
         <Hidden storyId={storyId} companyId={companyId} />
         <input type="hidden" name="comment_id" value={commentId} />
-        <label htmlFor={`reason-${commentId}`} className="label-mono block text-muted">
+        <label htmlFor={`reason-${commentId}`} className="eyebrow block text-muted">
           Why are you reporting this?
         </label>
         <select id={`reason-${commentId}`} name="reason" required defaultValue="">
@@ -204,7 +204,7 @@ function ReportForm({ commentId, storyId, companyId }: { commentId: string; stor
             </option>
           ))}
         </select>
-        <label htmlFor={`details-${commentId}`} className="label-mono block text-muted">
+        <label htmlFor={`details-${commentId}`} className="eyebrow block text-muted">
           Anything else we should know? (optional)
         </label>
         <input id={`details-${commentId}`} name="details" maxLength={MAX_REPORT_DETAILS_LENGTH} className="w-full" />

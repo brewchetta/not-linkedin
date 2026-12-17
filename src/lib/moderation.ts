@@ -150,7 +150,9 @@ export function adminNoticeMessage(code: unknown): string | null {
 }
 
 // ---------- Addresses ----------
-export const ADMIN_HOME = "/admin";
+export const ADMIN_HOME = "/admin"; // the Overview dashboard
+// The reports queue (open reports, language flags, resolved, disabled accounts) moved here when the dashboard became the panel's front page.
+export const ADMIN_REPORTS = "/admin/reports";
 
 // The three lists on the main panel page.
 export const ADMIN_TABS = {
@@ -177,7 +179,7 @@ export function adminHref(opts: { tab?: AdminTab; page?: number; error?: AdminEr
   if (opts.page && opts.page > 1) params.set("page", String(opts.page));
   if (opts.error) params.set("error", opts.error);
   if (opts.notice) params.set("notice", opts.notice);
-  return withQuery(ADMIN_HOME, params);
+  return withQuery(ADMIN_REPORTS, params);
 }
 
 // The account look-up page (a search box, results below).

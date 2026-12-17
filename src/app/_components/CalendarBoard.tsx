@@ -39,7 +39,7 @@ import {
   type YearMonth,
 } from "@/lib/calendar";
 import { dayHref } from "@/lib/calendar-day";
-import { GOING_TAG, goingFirst } from "@/lib/going";
+import { GOING_TAG, goingFirst, soonestFirst } from "@/lib/going";
 import { loadCalendarMonth } from "../calendar-actions";
 
 // How many events one day box lists before saying "+N more" (the full list is under the grid).
@@ -117,18 +117,19 @@ export default function CalendarBoard({
 
   const byDay = groupByDay(events);
   const weeks = buildMonthGrid(month);
-  // The list under the grid: events I signed up for first (soonest first), then the rest (soonest first).
-  const monthEvents = goingFirst(eventsInMonth(byDay, month));
+  // The list under the grid is a plain agenda, soonest first by DATE AND TIME (owner, Dec 17 2026): events I signed
+  // up for are marked "You're going" but are not moved to the top. (The grid boxes and the day view still put them first.)
+  const monthEvents = soonestFirst(eventsInMonth(byDay, month));
   const hasFilters = filters.types.length > 0 || filters.industry !== "" || filters.skill !== "";
   const today = currentMonth(new Date());
 
   return (
     <>
       {/* Filters: a plain GET form, so it works without JavaScript. It sends the month being viewed. */}
-      <form method="get" action="/happy-hour/calendar" className="panel mt-8 space-y-4 p-5" aria-label="Filter events">
+      <form method="get" action="/happy-hour/calendar" className="card mt-8 space-y-4 p-5" aria-label="Filter events">
         <input type="hidden" name="month" value={monthKey(month)} />
         <fieldset className="m-0 border-0 p-0">
-          <legend className="label-mono mb-2 text-muted">Type of event</legend>
+          <legend className="eyebrow mb-2 text-muted">Type of event</legend>
           <div className="flex flex-wrap gap-x-5 gap-y-2">
             {EVENT_TYPE_KEYS.map((key) => (
               <label key={key} className="flex items-center gap-2">
@@ -139,16 +140,16 @@ export default function CalendarBoard({
         </fieldset>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="cal-industry" className="label-mono block text-muted">Industry</label>
-            <input id="cal-industry" name="industry" type="search" maxLength={MAX_FILTER_LENGTH} defaultValue={filters.industry} placeholder="e.g. Healthcare" className="w-full" />
+            <label htmlFor="cal-industry" className="eyebrow block text-muted">Industry</label>
+            <input id="cal-industry" name="industry" type="search" maxLength={MAX_FILTER_LENGTH} defaultValue={filters.industry} placeholder="e.g. Healthcare" className="search-field w-full" />
           </div>
           <div>
-            <label htmlFor="cal-skill" className="label-mono block text-muted">Skill</label>
-            <input id="cal-skill" name="skill" type="search" maxLength={MAX_FILTER_LENGTH} defaultValue={filters.skill} placeholder="e.g. SQL" className="w-full" />
+            <label htmlFor="cal-skill" className="eyebrow block text-muted">Skill</label>
+            <input id="cal-skill" name="skill" type="search" maxLength={MAX_FILTER_LENGTH} defaultValue={filters.skill} placeholder="e.g. SQL" className="search-field w-full" />
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-4">
-          <button type="submit" className="btn-punk">Filter</button>
+          <button type="submit" className="btn">Filter</button>
           {hasFilters && <Link href={calendarHref(month)}>Clear filters</Link>}
         </div>
       </form>
@@ -160,7 +161,7 @@ export default function CalendarBoard({
         <Link href={calendarHref(shiftMonth(month, 1), filters)} onClick={onNavClick(shiftMonth(month, 1))} aria-label="Next month">Next →</Link>
         <Link href={calendarHref(today, filters)} onClick={onNavClick(today)} className="ml-auto">Today</Link>
       </nav>
-      {failed && <p role="alert" className="alert-punk mt-4">Couldn&apos;t load that month. Please try again.</p>}
+      {failed && <p role="alert" className="alert mt-4">Couldn&apos;t load that month. Please try again.</p>}
 
       {/* Dimmed while the next month loads. */}
       <div className={pending ? "opacity-60 transition-opacity" : "transition-opacity"} aria-busy={pending}>
@@ -168,7 +169,7 @@ export default function CalendarBoard({
         <div className="mt-4 hidden overflow-x-auto sm:block" role="table" aria-label={`${monthTitle(month)} calendar`}>
           <div role="row" className="grid grid-cols-7">
             {WEEKDAY_NAMES.map((name) => (
-              <div key={name} role="columnheader" className="label-mono border border-bone/30 p-2 text-muted">
+              <div key={name} role="columnheader" className="eyebrow border border-line/30 p-2 text-muted">
                 {name.slice(0, 3)}
               </div>
             ))}
@@ -179,26 +180,26 @@ export default function CalendarBoard({
                 // Inside a day box my own events come first, so the "+N more" cut never hides them.
                 const dayEvents = goingFirst(byDay[cell.key] ?? []);
                 return (
-                  <div key={cell.key} role="cell" className={`min-h-28 border border-bone/30 p-1.5 ${cell.inMonth ? "" : "opacity-50"}`}>
+                  <div key={cell.key} role="cell" className={`min-h-28 border border-line/30 p-1.5 ${cell.inMonth ? "" : "opacity-50"}`}>
                     {/* The date opens that day's full list (the day view). aria-label says which day. */}
-                    <p className="label-mono m-0">
+                    <p className="eyebrow m-0">
                       <Link href={dayHref(cell.key, filters)} aria-label={`Open ${cell.key}`} className="text-muted">
                         {cell.day}
                       </Link>
                     </p>
                     <ul className="m-0 mt-1 list-none space-y-1 p-0">
                       {dayEvents.slice(0, EVENTS_PER_DAY_BOX).map((e) => (
-                        // An event I signed up for: a yellow block with ink text (the site's rule for yellow), the words
+                        // An event I signed up for: a marker-highlighted block with main-colour text, the words
                         // "You're going" and a thick left edge, so it is obvious without relying on colour.
                         <li
                           key={e.event_id}
-                          className={`m-0 text-xs leading-tight ${e.i_am_going ? "on-light border-l-4 border-ink bg-acid p-1 text-ink" : ""}`}
+                          className={`m-0 text-xs leading-tight ${e.i_am_going ? "border-l-4 border-line bg-highlight p-1 text-fg" : ""}`}
                         >
                           {e.i_am_going && <span className="block font-mono font-bold uppercase">{GOING_TAG}</span>}
-                          <Link href={threadHref(e.thread_id)} className={`break-words ${e.i_am_going ? "text-ink hover:text-ink" : ""}`}>
+                          <Link href={threadHref(e.thread_id)} className={`break-words ${e.i_am_going ? "text-fg hover:text-fg" : ""}`}>
                             <span className="font-mono">{formatTime(e.starts_at)}</span> {e.title}
                           </Link>
-                          <span className={`block ${e.i_am_going ? "text-ink" : "text-muted"}`}>{typeLabel(e.event_type)}</span>
+                          <span className={`block ${e.i_am_going ? "text-fg" : "text-muted"}`}>{typeLabel(e.event_type)}</span>
                         </li>
                       ))}
                       {dayEvents.length > EVENTS_PER_DAY_BOX && (
@@ -220,8 +221,8 @@ export default function CalendarBoard({
         ) : (
           <ul className="m-0 list-none space-y-4 p-0">
             {monthEvents.map((e) => (
-              <li key={e.event_id} className={`panel p-4 ${e.i_am_going ? "[--shadow:var(--color-signal)]" : ""}`}>
-                <p className="label-mono m-0 text-muted">
+              <li key={e.event_id} className={`card p-4 ${e.i_am_going ? "" : ""}`}>
+                <p className="eyebrow m-0 text-muted">
                   {e.i_am_going && <span className="tag mr-2">{GOING_TAG}</span>}
                   <span className={e.i_am_going ? "tag-quiet mr-2 px-1" : "tag mr-2"}>{typeLabel(e.event_type)}</span>
                   {formatEventWhen(e.starts_at, e.ends_at)}

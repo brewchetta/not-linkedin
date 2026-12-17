@@ -8,7 +8,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { logSecurityEvent } from "@/lib/security-events";
-import { ADMIN_HOME, adminUsersHref } from "@/lib/moderation";
+import { ADMIN_HOME, ADMIN_REPORTS, adminUsersHref } from "@/lib/moderation";
 import { WORDS_HOME } from "@/lib/blocked-words";
 import { ADMIN_CHAT_HREF } from "@/lib/board-chat";
 
@@ -30,10 +30,11 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
 
   return (
     <>
-      <p className="label-mono m-0 text-muted">Staff only</p>
-      <h1 className="mt-4 text-4xl sm:text-6xl">Admin panel</h1>
+      <p className="eyebrow m-0 text-muted">Staff only</p>
+      <h1 className="mt-4 text-3xl sm:text-5xl">Admin panel</h1>
       <nav aria-label="Admin" className="mb-8 flex flex-wrap gap-x-6 gap-y-2">
-        <Link href={ADMIN_HOME}>Reports</Link>
+        <Link href={ADMIN_HOME}>Overview</Link>
+        <Link href={ADMIN_REPORTS}>Reports</Link>
         <Link href={adminUsersHref()}>Find an account</Link>
         <Link href={ADMIN_CHAT_HREF}>Chat reports</Link>
         <Link href={WORDS_HOME}>Blocked words</Link>

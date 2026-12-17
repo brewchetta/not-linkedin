@@ -11,7 +11,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { analyzeJob, rankCandidates, TOP_MATCH_COUNT } from "@/lib/match";
+import { toMatchingText } from "@/lib/rich-text";
 import Avatar from "../../_components/Avatar";
+import RichText from "../../_components/RichText";
 
 // What get_match_candidates() returns for each person.
 type Candidate = {
@@ -70,7 +72,8 @@ export default async function JobListingPage({ params }: PageProps<"/jobs/[id]">
       const jobSkills = analyzeJob({
         vocabulary: [...(vocabRows ?? []).map((r) => r.name as string), ...people.flatMap((p) => p.skills)],
         jobTitle: listing.title,
-        description: listing.description,
+        // Links are reduced to their visible text so an ADDRESS can't count as a skill mention.
+        description: toMatchingText(listing.description),
       });
       jobSkillCount = jobSkills.length;
       top = rankCandidates(jobSkills, people, TOP_MATCH_COUNT);
@@ -84,8 +87,10 @@ export default async function JobListingPage({ params }: PageProps<"/jobs/[id]">
         {company && <Avatar url={company.avatar_url} name={company.display_name} size="sm" />}
         {company && <Link href={`/p/${company.handle}`}>{company.display_name}</Link>}
       </p>
-      {/* whitespace-pre-line keeps the line breaks the company typed in the description. */}
-      <p className="whitespace-pre-line">{listing.description}</p>
+      {/* The description is a small markdown subset (headings, lists, bold, links...). RichText draws it
+          from a parsed tree, never as HTML, so nothing the company typed can inject markup. Old plain-text
+          postings render as before (line breaks are kept). */}
+      <RichText markdown={listing.description} className="max-w-3xl" />
 
       {/* People can take the screening interview; the owning company can review the results.
           Both links only decide what to SHOW: the pages and the database enforce who may do what. */}
@@ -93,7 +98,7 @@ export default async function JobListingPage({ params }: PageProps<"/jobs/[id]">
         <p>
           <Link
             href={`/jobs/${listing.id}/interview`}
-            className="btn-punk [--shadow:var(--color-signal)]"
+            className="btn"
           >
             Chat with the screening assistant
           </Link>
@@ -127,7 +132,7 @@ export default async function JobListingPage({ params }: PageProps<"/jobs/[id]">
 
           <ol className="mt-4 space-y-4">
             {top.map(({ candidate, score, match }) => (
-              <li key={candidate.id} className="list-none panel p-5">
+              <li key={candidate.id} className="list-none card p-5">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <Avatar url={candidate.avatar_url} name={candidate.display_name} size="sm" />

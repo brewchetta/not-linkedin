@@ -15,21 +15,21 @@ import { scoreBand } from "@/lib/company-score-inputs";
 import { MIN_SCOREBOARD_REVIEWS, SCOREBOARD_SIZE, type ScoreboardEntry } from "@/lib/scoreboard";
 import Avatar from "./Avatar";
 
-export default async function Scoreboard() {
+export default async function Scoreboard({ className = "my-14 sm:mx-6" }: { className?: string } = {}) {
   const board = await getScoreboard();
   // Nothing to show (it couldn't be built, or no company has enough reviews yet): draw nothing
   // rather than an empty chart on the front page.
   if (!board || board.length === 0) return null;
 
   return (
-    <section aria-labelledby="scoreboard-heading" className="my-14 sm:mx-6">
-      <p className="label-mono mb-3 text-acid">The charts / refreshed daily</p>
+    <section aria-labelledby="scoreboard-heading" className={className}>
+      <p className="eyebrow mb-3 text-emphasis">The charts / refreshed daily</p>
       <h2 id="scoreboard-heading" className="section-heading m-0 mb-8 leading-[0.9]">
         Top {Math.min(SCOREBOARD_SIZE, board.length)} companies to work for
       </h2>
 
-      {/* The chart: a black panel with a bone border and a hard yellow shadow (`.panel`), tilted a hair. */}
-      <div className="panel -rotate-[0.6deg] p-3 sm:p-6">
+      {/* The chart sits on a card (torn paper on the worker side, glass on the corporate side). */}
+      <div className="card p-3 sm:p-6">
         {/* An ordered list, best first: screen readers announce "list, 10 items" and the position of each, even though no numbers are drawn. */}
         <ol className="m-0 list-none space-y-3 p-0">
           {board.map((entry) => (
@@ -40,7 +40,7 @@ export default async function Scoreboard() {
         <p className="mb-0 mt-6 text-xs text-muted">
           Scores combine anonymous employee reviews, the share-price trend and the tone of recent headlines. A company
           only appears once it has {MIN_SCOREBOARD_REVIEWS} or more reviews. An experimental summary, not advice.{" "}
-          <a href="/signup" className="text-acid">
+          <a href="/signup">
             Join the crew
           </a>{" "}
           to see how each score is made.
@@ -51,40 +51,45 @@ export default async function Scoreboard() {
 }
 
 // One line of the chart: photo, name + facts, score. No rank numbers are drawn; the order says it. The
-// company(ies) in first place get a yellow outline.
+// company(ies) in first place get a black starburst behind their photo (no other special styling).
 function Row({ entry }: { entry: ScoreboardEntry }) {
   const first = entry.rank === 1;
   return (
-    <li
-      className={`flex items-center gap-2 border-2 p-2 sm:gap-5 sm:p-4 ${
-        first ? "border-acid bg-ink-soft" : "border-bone/30"
-      }`}
-    >
+    <li className="flex items-center gap-2 border-b border-line/30 p-2 sm:gap-3 sm:p-3 xl:gap-5 xl:p-4">
       {/* The photo is dropped on phones: the name needs the room more than the picture does. */}
-      <div className="hidden sm:block">
-        <Avatar url={entry.avatarUrl} name={entry.name} size="md" />
+      <div className="relative mx-2 hidden sm:block xl:mx-3">
+        {/* The company (or companies, if tied) in first place sit on a black `.starburst` (a circle on the
+            corporate side), tilted a little (`tilt-right`). It is decoration that sticks out past the
+            photo (`-inset-3`) without changing the row's size, and it touches the photo with no gap;
+            the "Top ranked" words below tell screen readers who is first. (An initial-only avatar is a
+            dark circle, so on the burst you see just its pale letter on black.) */}
+        {first && <div aria-hidden className="tilt-right starburst absolute -inset-3 bg-ink" />}
+        <span className="relative block">
+          <Avatar url={entry.avatarUrl} name={entry.name} size="md" />
+        </span>
       </div>
 
       {/* `min-w-0` lets a long company name shrink and wrap instead of pushing the score off-screen. */}
       <div className="min-w-0 flex-1">
-        <p className="m-0 break-words font-display text-lg uppercase leading-tight sm:text-3xl">{entry.name}</p>
-        <p className="label-mono m-0 mt-1 text-muted">
+        <p className="m-0 break-words font-heading text-lg uppercase leading-tight sm:text-xl xl:text-2xl">
+          {first && <span className="sr-only">Top ranked: </span>}
+          {entry.name}
+        </p>
+        <p className="eyebrow m-0 mt-1 text-fg-soft">
           {entry.industry ? `${entry.industry} / ` : ""}
           {entry.reviewCount} {entry.reviewCount === 1 ? "review" : "reviews"}
         </p>
       </div>
 
-      {/* The score: a square coloured by band (yellow good, bone middling, red poor) with ink text.
+      {/* The score: a block coloured by band (`band-*`: on the worker side always red with black text and a grey shadow; corporate keeps its palette).
           The number is always printed, so the colour is never the only signal. The "/100" is read
           aloud by the sr-only text. */}
       <div
-        className={`${scoreBand(entry.score).burst} shrink-0 px-2 py-1.5 text-center text-ink sm:px-3 sm:py-2 shadow-[4px_4px_0_var(--color-signal)] ${
-          first ? "-rotate-3" : ""
-        }`}
+        className={`${scoreBand(entry.score).burst} shrink-0 px-2 py-1.5 text-center sm:px-3 sm:py-2`}
       >
-        <span className="block font-display text-3xl leading-none sm:text-5xl">{entry.score}</span>
+        <span className="block font-display text-3xl leading-none tracking-[0.08em] sm:text-4xl xl:text-5xl">{entry.score}</span>
         {/* Sighted readers see "/ 100"; screen readers hear "out of 100" instead of "slash". */}
-        <span className="label-mono block text-[0.65rem]">
+        <span className="eyebrow block text-[0.8rem]">
           <span aria-hidden>/ 100</span>
           <span className="sr-only">out of 100</span>
         </span>

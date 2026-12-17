@@ -46,7 +46,7 @@ export default function ResumeImport({ resumeName }: { resumeName: string }) {
 
   const error = state.status === "error" ? importErrorMessage(state.error) : undefined;
   return (
-    <section className="panel p-6">
+    <section className="card p-6">
       <h2 className="mt-0">Before we read your resume</h2>
       <ul className="list-disc space-y-2 pl-5 text-muted">
         <li>
@@ -62,7 +62,7 @@ export default function ResumeImport({ resumeName }: { resumeName: string }) {
       </ul>
 
       {error && (
-        <p role="alert" className="text-signal">
+        <p role="alert" className="text-danger">
           {error}
         </p>
       )}
@@ -193,7 +193,7 @@ function Review({ preview, categories }: { preview: ImportPreview; categories: R
           {jobs.length === 0 && !failed("experience") && <p className="text-muted">No work experience was found.</p>}
           <ul className="m-0 list-none space-y-4 p-0">
             {jobs.map((row) => (
-              <li key={row.key} className="panel space-y-2 p-4">
+              <li key={row.key} className="card space-y-2 p-4">
                 <label className="flex items-center gap-3">
                   <input type="checkbox" checked={row.selected} onChange={(e) => setJobs(update(jobs, row.key, { selected: e.target.checked }))} />
                   <span>
@@ -240,7 +240,7 @@ function Review({ preview, categories }: { preview: ImportPreview; categories: R
           {schools.length === 0 && !failed("education") && <p className="text-muted">No education was found.</p>}
           <ul className="m-0 list-none space-y-4 p-0">
             {schools.map((row) => (
-              <li key={row.key} className="panel space-y-2 p-4">
+              <li key={row.key} className="card space-y-2 p-4">
                 <label className="flex items-center gap-3">
                   <input type="checkbox" checked={row.selected} onChange={(e) => setSchools(update(schools, row.key, { selected: e.target.checked }))} />
                   <span>
@@ -255,7 +255,7 @@ function Review({ preview, categories }: { preview: ImportPreview; categories: R
       )}
 
       {error && (
-        <p role="alert" className="text-signal">
+        <p role="alert" className="text-danger">
           {error}
         </p>
       )}

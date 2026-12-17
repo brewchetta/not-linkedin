@@ -36,6 +36,16 @@
       ],
       "port": 3003,
       "autoPort": false
+    },
+    {
+      "name": "dev-local-3004",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "eval \"$(npx supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')\" && NEXT_PUBLIC_SUPABASE_URL=$API_URL NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY exec npm run dev -- -p 3004"
+      ],
+      "port": 3004,
+      "autoPort": false
     }
   ]
 }

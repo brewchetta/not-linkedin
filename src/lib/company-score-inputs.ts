@@ -70,11 +70,15 @@ export function buildScoreInputs(args: {
   };
 }
 
-// The colour band of a 0-100 number: yellow = good (65+), bone = middling (45+), red = poor.
-// Class names are written out in full so Tailwind can find them. Used for the big score sticker,
-// the part bars and the scoreboard. (The number is always printed too: colour is never the only signal.)
+// The band of a 0-100 number: good (65+), middling (45+), poor (below 45).
+//   burst: a class for a block that CARRIES the printed number (the score sticker, the scoreboard
+//          square). The `band-*` classes in globals.css set both the fill and a readable text colour
+//          for each side; since Dec 16 2026 on the worker side all three bands draw the same red block with black text and a dark grey shadow (corporate keeps ink / sky / white with a slate ring; the BAR differs by band on both).
+//   bar:   the fill of a progress bar (a mark, not text): darker = better; poor is red on the worker side and a lighter slate on the corporate side (`bg-bar-low`, never red there).
+// Class names are written out in full so Tailwind can find them. The number is always printed too,
+// so colour is never the only signal.
 export function scoreBand(n: number): { burst: string; bar: string } {
-  if (n >= 65) return { burst: "bg-acid", bar: "bg-acid" };
-  if (n >= 45) return { burst: "bg-bone", bar: "bg-bone" };
-  return { burst: "bg-signal", bar: "bg-signal" };
+  if (n >= 65) return { burst: "band-high", bar: "bg-fg" };
+  if (n >= 45) return { burst: "band-mid", bar: "bg-fg-soft" };
+  return { burst: "band-low", bar: "bg-bar-low" };
 }

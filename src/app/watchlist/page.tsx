@@ -53,7 +53,7 @@ export default async function WatchlistPage({ searchParams }: PageProps<"/watchl
   const renderEntry = (w: WatchRow) => {
     const jobs = jobsByCompany.get(w.company_id) ?? [];
     return (
-    <li key={w.entry_id} className="list-none panel p-5">
+    <li key={w.entry_id} className="list-none card p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-3">
           <Avatar url={w.avatar_url} name={w.company_name} size="sm" />
@@ -70,7 +70,7 @@ export default async function WatchlistPage({ searchParams }: PageProps<"/watchl
         <form action={unwatchCompany}>
           <input type="hidden" name="company_id" value={w.company_id} />
           <input type="hidden" name="back" value={WATCHLIST_PATH} />
-          <button type="submit" className="btn-punk btn-ghost min-h-11 text-lg">
+          <button type="submit" className="btn-secondary min-h-11 text-lg">
             Stop watching
           </button>
         </form>
@@ -84,14 +84,14 @@ export default async function WatchlistPage({ searchParams }: PageProps<"/watchl
                 {j.title}
               </Link>
               {/* ml-3 = a clear gap; a plain text space was too narrow next to the mono label. */}
-              <span className="label-mono ml-3 text-muted">
+              <span className="eyebrow ml-3 text-muted">
                 {new Date(j.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}
               </span>
             </li>
           ))}
           {/* The list is cut at MAX_JOBS_SHOWN; say how many are left and where to find them. */}
           {w.open_jobs > jobs.length && (
-            <li className="list-none label-mono text-muted">
+            <li className="list-none eyebrow text-muted">
               <Link href={`/p/${w.handle}#open-heading`}>+ {w.open_jobs - jobs.length} more on their profile</Link>
             </li>
           )}
@@ -101,7 +101,7 @@ export default async function WatchlistPage({ searchParams }: PageProps<"/watchl
       <form action={saveWatchNote} className="mt-4">
         <input type="hidden" name="company_id" value={w.company_id} />
         <input type="hidden" name="back" value={WATCHLIST_PATH} />
-        <label className="label-mono text-muted" htmlFor={`note-${w.entry_id}`}>
+        <label className="eyebrow text-muted" htmlFor={`note-${w.entry_id}`}>
           Your private note
         </label>
         <textarea
@@ -113,7 +113,7 @@ export default async function WatchlistPage({ searchParams }: PageProps<"/watchl
           placeholder="Why you're watching, who to ask for, what to check…"
           className="mt-1 w-full"
         />
-        <button type="submit" className="btn-punk mt-2 min-h-11 text-lg">
+        <button type="submit" className="btn mt-2 min-h-11 text-lg">
           Save note
         </button>
       </form>
@@ -128,8 +128,8 @@ export default async function WatchlistPage({ searchParams }: PageProps<"/watchl
         Companies you are watching, with the most recently posted job first. Only you can see this list and your
         notes: companies are never told who is watching them. ({rows.length} of {MAX_WATCHED}.)
       </p>
-      {errorMessage && <p role="alert" className="alert-punk">{errorMessage}</p>}
-      {noticeMessage && <p role="status" className="label-mono text-acid">{noticeMessage}</p>}
+      {errorMessage && <p role="alert" className="alert">{errorMessage}</p>}
+      {noticeMessage && <p role="status" className="eyebrow text-emphasis">{noticeMessage}</p>}
       {rows.length === 0 && (
         <p>
           You aren&apos;t watching any companies yet. Find one with <Link href="/search">search</Link> and press

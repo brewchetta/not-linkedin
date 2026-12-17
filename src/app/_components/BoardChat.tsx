@@ -46,7 +46,7 @@ type Props = {
 type Connection = "connecting" | "live" | "offline";
 
 const SMALL_BUTTON =
-  "ml-0 cursor-pointer border-2 border-bone bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-bone hover:bg-bone hover:text-ink";
+  "ml-0 cursor-pointer border-2 border-line bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-fg hover:bg-raised hover:text-fg";
 
 const CONNECTION_WORDS: Record<Connection, string> = {
   connecting: "Connecting…",
@@ -159,11 +159,11 @@ export default function BoardChat({ room, initial, viewerIsCompany, viewerName }
   }
 
   return (
-    <section aria-labelledby="chat-heading" className="panel my-8 p-4 sm:p-5">
+    <section aria-labelledby="chat-heading" className="card p-4 sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="chat-heading" className="m-0 text-2xl">Live chat</h2>
         {/* The status is words, not only a colour. */}
-        <p role="status" className="label-mono m-0 text-muted">
+        <p role="status" className="eyebrow m-0 text-muted">
           {CONNECTION_WORDS[connection]}
         </p>
       </div>
@@ -178,7 +178,7 @@ export default function BoardChat({ room, initial, viewerIsCompany, viewerName }
         aria-label="Chat messages"
         aria-live="polite"
         tabIndex={0}
-        className="my-4 h-80 overflow-y-auto border-2 border-bone/30 p-3"
+        className="my-4 h-80 overflow-y-auto border-2 border-line/30 p-3"
       >
         {messages.length === 0 ? (
           <p className="m-0 text-muted">No messages yet. Say hello.</p>
@@ -191,7 +191,7 @@ export default function BoardChat({ room, initial, viewerIsCompany, viewerName }
                   <span className="font-bold">{chatAuthorLabel(m)}</span>
                   {m.is_anonymous && <span className="tag-quiet px-1 text-xs">alias</span>}
                   {m.is_mine && <span className="tag px-1 text-xs">you</span>}
-                  <span className="label-mono text-muted">{timeFormat.format(new Date(m.created_at))}</span>
+                  <span className="eyebrow text-muted">{timeFormat.format(new Date(m.created_at))}</span>
                   {!m.is_mine && (
                     <button type="button" className={`${SMALL_BUTTON} ml-auto`} onClick={() => setReporting(reporting === m.id ? null : m.id)} aria-expanded={reporting === m.id}>
                       Report
@@ -200,15 +200,15 @@ export default function BoardChat({ room, initial, viewerIsCompany, viewerName }
                 </div>
                 <p className="m-0 mt-1 whitespace-pre-wrap break-words">{m.body}</p>
                 {reporting === m.id && (
-                  <form action={(fd) => report(fd, m.id)} className="mt-2 space-y-2 border-l-4 border-bone/40 pl-3">
-                    <label htmlFor={`report-reason-${m.id}`} className="label-mono block text-muted">Why are you reporting this?</label>
+                  <form action={(fd) => report(fd, m.id)} className="mt-2 space-y-2 border-l-4 border-line/40 pl-3">
+                    <label htmlFor={`report-reason-${m.id}`} className="eyebrow block text-muted">Why are you reporting this?</label>
                     <select id={`report-reason-${m.id}`} name="reason" required defaultValue="">
                       <option value="" disabled>Pick a reason</option>
                       {(Object.keys(REPORT_REASONS) as (keyof typeof REPORT_REASONS)[]).map((r) => (
                         <option key={r} value={r}>{REPORT_REASONS[r]}</option>
                       ))}
                     </select>
-                    <label htmlFor={`report-details-${m.id}`} className="label-mono block text-muted">Details (optional)</label>
+                    <label htmlFor={`report-details-${m.id}`} className="eyebrow block text-muted">Details (optional)</label>
                     <input id={`report-details-${m.id}`} name="details" maxLength={MAX_REPORT_DETAILS_LENGTH} className="w-full" />
                     <button type="submit" className={SMALL_BUTTON}>Send report</button>
                   </form>
@@ -220,7 +220,7 @@ export default function BoardChat({ room, initial, viewerIsCompany, viewerName }
       </div>
 
       {reportNote && <p role="status" className="tag">{reportNote}</p>}
-      {error && <p role="alert" className="alert-punk">{error}</p>}
+      {error && <p role="alert" className="alert">{error}</p>}
 
       <form
         onSubmit={(e) => {
@@ -229,7 +229,7 @@ export default function BoardChat({ room, initial, viewerIsCompany, viewerName }
         }}
         className="space-y-2"
       >
-        <label htmlFor="chat-input" className="label-mono block text-muted">Message (Enter sends, Shift+Enter adds a line)</label>
+        <label htmlFor="chat-input" className="eyebrow block text-muted">Message (Enter sends, Shift+Enter adds a line)</label>
         <textarea
           id="chat-input"
           value={text}
@@ -253,10 +253,10 @@ export default function BoardChat({ room, initial, viewerIsCompany, viewerName }
           </label>
         )}
         <div className="flex items-center gap-4">
-          <button type="submit" disabled={sending || text.trim() === ""} className="btn-punk [--shadow:var(--color-signal)]">
+          <button type="submit" disabled={sending || text.trim() === ""} className="btn">
             {sending ? "Sending…" : "Send"}
           </button>
-          <span className="label-mono text-muted">{text.length}/{MAX_CHAT_LENGTH}</span>
+          <span className="eyebrow text-muted">{text.length}/{MAX_CHAT_LENGTH}</span>
         </div>
       </form>
     </section>
