@@ -38,6 +38,14 @@ const SHARES = [1, 2, 5, 10, 25, 50, 100];
 
 const KIND_LABEL: Record<AiFeature["kind"], string> = { chat: "Chat", rag: "Document Q&A", agent: "Agent" };
 
+// Every section of the estimator sits in its own card (owner, Dec 17 2026). `[&>h2:first-child]:mt-0` removes the
+// worker look's big space above an h2 so a heading at the top of a card doesn't float. The things INSIDE a card
+// (one row per part of the stack, one per AI feature) are plain bordered boxes on the page colour, not more cards:
+// a card inside a card would be the same colour as the card around it, and on the worker side the torn edge is a
+// clip-path, which would also cut a border. Tailwind only sees complete class strings, so these are written out.
+const SECTION = "card p-6 sm:p-8 [&>h2:first-child]:mt-0";
+const ITEM = "border border-line bg-page p-5";
+
 export default function CostEstimator({ nowIso }: { nowIso: string }) {
   const [mau, setMau] = useState(DEFAULT_MAU);
   const [sel, setSel] = useState<Selection>({});
@@ -69,9 +77,9 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
   ].sort((a, b) => b.amount - a.amount);
 
   return (
-    <div className="mt-8 space-y-12">
+    <div className="mt-8 space-y-8">
       {/* ---- the headline number ---- */}
-      <section aria-labelledby="est-total">
+      <section aria-labelledby="est-total" className={SECTION}>
         <h2 id="est-total">Estimated monthly cost</h2>
         <p className="m-0 font-heading text-5xl">
           {money(ev.total)} <span className="text-2xl">/ month</span>
@@ -135,7 +143,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       )}
 
       {/* ---- where the money goes ---- */}
-      <section aria-labelledby="est-breakdown">
+      <section aria-labelledby="est-breakdown" className={SECTION}>
         <h2 id="est-breakdown">Where it goes</h2>
         <table className="w-full text-left">
           <thead>
@@ -158,7 +166,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       </section>
 
       {/* ---- the stack: one panel per category ---- */}
-      <section aria-labelledby="est-stack">
+      <section aria-labelledby="est-stack" className={SECTION}>
         <h2 id="est-stack">Your stack</h2>
         <p className="max-w-2xl text-muted">
           Pick a plan for each part, or let the estimator choose the cheapest plan that can serve your usage. Open a row to
@@ -179,7 +187,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       </section>
 
       {/* ---- AI features ---- */}
-      <section aria-labelledby="est-ai">
+      <section aria-labelledby="est-ai" className={SECTION}>
         <h2 id="est-ai">AI features</h2>
         <p className="max-w-2xl text-muted">
           Token costs depend on the model, on prompt caching and, for agents, on how many steps a run takes.
@@ -206,7 +214,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
             const r = ev.ai.features.find((x) => x.feature.id === f.id)?.result;
             const isAgent = f.kind === "agent";
             return (
-              <li key={f.id} className="card p-5">
+              <li key={f.id} className={ITEM}>
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <p className="eyebrow m-0 text-muted">{KIND_LABEL[f.kind]}</p>
@@ -257,7 +265,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       </section>
 
       {/* ---- what to charge ---- */}
-      <section aria-labelledby="est-price">
+      <section aria-labelledby="est-price" className={SECTION}>
         <h2 id="est-price">What to charge</h2>
         <p className="max-w-2xl text-muted">
           The monthly price per paying user that covers everything above, including payment processing fees and an optional
@@ -325,7 +333,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       </section>
 
       {/* ---- how cost scales ---- */}
-      <section aria-labelledby="est-scaling">
+      <section aria-labelledby="est-scaling" className={SECTION}>
         <h2 id="est-scaling">How cost scales</h2>
         <p className="max-w-2xl text-muted">
           The same stack priced from 10 to 10 million users. Parts set to Cheapest available switch plans as usage grows.
@@ -365,7 +373,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       </section>
 
       {/* ---- where the prices come from ---- */}
-      <section aria-labelledby="est-sources">
+      <section aria-labelledby="est-sources" className={SECTION}>
         <h2 id="est-sources">Sources</h2>
         <p className="max-w-2xl text-muted">
           Prices are USD, researched by hand from each vendor&apos;s public pricing page. Treat them as planning estimates.
@@ -439,7 +447,7 @@ function CategoryRow({
   const meters = METERS.filter((m) => m.category === c.id);
   const value = c.mode === "manual" ? (c.chosen?.id ?? "auto") : c.mode;
   return (
-    <li className="card p-5">
+    <li className={ITEM}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h3 className="m-0">{meta.label}</h3>
