@@ -57,6 +57,7 @@ import {
   storyDiscussHref,
   threadHref,
 } from "./board.ts";
+import { isChatRoom } from "./board-chat.ts";
 
 // Builds a `get` function from a plain object, like a FormData would provide.
 const form = (values: Record<string, unknown>) => (name: string) => values[name] as FormDataEntryValue | null;
@@ -391,7 +392,32 @@ describe("matches the database (migration 0027)", () => {
     assert.doesNotMatch(next, /create (table|function)|grant /i);
   });
 
-  it("categoryHint: only venting has a hint, and it encourages the alias without hiding the limit", () => {
+  it("migration 0047 adds barter-swap as the tenth category, open to every member", () => {
+    const next = readFileSync(new URL("../../supabase/migrations/0047_board_barter_swap.sql", import.meta.url), "utf8");
+    const added = [...next.matchAll(/^\s*\('([a-z-]+)', '[^']*',\s*'[^']*', (\d+), '(members|staff)'\)/gm)].map((m) => [m[1], Number(m[2]), m[3]]);
+    assert.deepEqual(added, [["barter-swap", 10, "members"]]);
+    // Data only: no new table, function or grant (so RLS and the closed grants stay as in 0027).
+    assert.doesNotMatch(next, /create (table|function)|grant /i);
+  });
+
+  it("barter-swap is threads only: not a live chat room and not a calendar event category", () => {
+    // Threads only (owner, Dec 2026): the chat rooms are a fixed list, and the calendar's event types too.
+    assert.equal(isChatRoom("barter-swap"), false);
+    const calendar = readFileSync(new URL("./calendar.ts", import.meta.url), "utf8");
+    assert.doesNotMatch(calendar, /barter/i);
+    // And no later migration quietly adds it to the database's own event-type mapping.
+    const events = readFileSync(new URL("../../supabase/migrations/0032_community_calendar.sql", import.meta.url), "utf8");
+    assert.doesNotMatch(events, /barter/i);
+  });
+
+  it("categoryHint: barter-swap warns that swaps are not checked or guaranteed", () => {
+    const hint = categoryHint("barter-swap") ?? "";
+    assert.match(hint, /instead of paying/i);
+    assert.match(hint, /doesn't check or guarantee/i);
+    assert.match(hint, /public place/i);
+  });
+
+  it("categoryHint: venting has a hint that encourages the alias without hiding the limit", () => {
     assert.match(categoryHint("venting") ?? "", /alias/i);
     assert.match(categoryHint("venting") ?? "", /admins/i);
     assert.equal(categoryHint("coworking"), null);

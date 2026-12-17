@@ -231,14 +231,17 @@ export const BOARD_HOME = "/happy-hour";
 export const ARCHIVED_VIEW = "archived";
 export const SEARCH_PATH = `${BOARD_HOME}/search`;
 
-// A short extra note shown above the "start a thread" form of some categories (migration 0038).
-// Only Venting has one: it points people at the existing alias checkbox, and is honest that an
-// alias hides you from other MEMBERS, not from admins looking at a reported post (the same
-// promise the form itself makes). Looked up with Object.hasOwn so a made-up slug such as
-// "constructor" can never find an inherited property.
+// A short extra note shown above the "start a thread" form of some categories (migrations 0038, 0047).
+// Venting's points people at the existing alias checkbox, and is honest that an alias hides you from
+// other MEMBERS, not from admins looking at a reported post (the same promise the form itself makes).
+// Barter / Swap's tells people how to word an offer and warns them that a swap is an agreement between
+// the two of them, not something NotLinkedIn checks or guarantees. Looked up with Object.hasOwn so a
+// made-up slug such as "constructor" can never find an inherited property.
 const CATEGORY_HINTS: Record<string, string> = {
   venting:
     "Venting is for letting off steam about work. Tick the alias box if you'd rather not use your name: other members won't see who you are, but site admins can if a post is reported. Honest frustration is welcome; slurs, threats and abuse are blocked.",
+  "barter-swap":
+    "Barter / Swap is for trading instead of paying. Say what you offer and what you would like in return, then agree the details in the replies. NotLinkedIn doesn't check or guarantee any swap, so use your own judgment, and meet in a public place or work over video before you hand over anything valuable.",
 };
 export function categoryHint(slug: string): string | null {
   return Object.hasOwn(CATEGORY_HINTS, slug) ? CATEGORY_HINTS[slug] : null;
