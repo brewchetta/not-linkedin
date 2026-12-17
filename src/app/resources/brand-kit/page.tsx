@@ -1,14 +1,18 @@
 // Brand identity starter kit (a Resource): a short brief plus a few guided choices (and, optionally, inspiration files) makes a draft that you can
-// edit, preview and export.
+// edit, preview, export and, if you like, SAVE (up to 3 kits per account, private to you, usable in the Ad generator).
 //
 // The page is a thin Server Component: the interactive form and the result live in the BrandKitForm client
-// component, the rules in `src/lib/creative-brief.ts`, and the Claude call in the Server Action
-// (`src/app/creative-actions.ts`).
+// component, the rules in `src/lib/creative-brief.ts`, the Claude call in the Server Action
+// (`src/app/creative-actions.ts`), and saving in `src/app/brand-kit-actions.ts` (migration 0048). The page reads the
+// account's saved kits on the server (`loadSavedKits`, limited to the owner by row level security).
 //
 // Signed-out visitors never get here: `src/proxy.ts` redirects every page except login to /login.
 import Link from "next/link";
 import BrandKitForm from "../../_components/BrandKitForm";
+import SavedKitList from "../../_components/SavedKitList";
 import { perAccountBudget } from "@/lib/api-limits";
+import { MAX_SAVED_KITS } from "@/lib/brand-kit-store";
+import { loadSavedKits } from "@/lib/saved-kits";
 
 export const metadata = { title: "Brand identity starter kit | NotLinkedIn" };
 
@@ -16,7 +20,8 @@ export const metadata = { title: "Brand identity starter kit | NotLinkedIn" };
 // so this note can never say a different number than the limit.
 const HOURLY_LIMIT = perAccountBudget.creativeGenerate("-").limit;
 
-export default function BrandKitPage() {
+export default async function BrandKitPage() {
+  const saved = await loadSavedKits();
   return (
     <>
       <p className="eyebrow m-0 text-muted">
@@ -35,7 +40,11 @@ export default function BrandKitPage() {
           What you type, the choices you click, and any images or PDFs you attach for inspiration are sent to Anthropic
           (the company behind Claude) to write the draft. Don&apos;t include anything private.
         </li>
-        <li>We don&apos;t save your brief, your choices, your files or the kit. If you leave this page, they are gone, so export what you want to keep.</li>
+        <li>
+          We don&apos;t save your brief, your choices or your files. The kit is only kept if you choose &ldquo;Save this
+          kit&rdquo;: up to {MAX_SAVED_KITS} saved kits per account, stored privately (only you can see them) until you delete
+          them. If you leave this page without saving, the kit is gone, so save or export what you want to keep.
+        </li>
         <li>
           You can make up to {HOURLY_LIMIT} requests an hour. A new kit and each &ldquo;Another palette&rdquo; click count
           as one request each.
@@ -45,7 +54,8 @@ export default function BrandKitPage() {
           before you use it.
         </li>
       </ul>
-      <BrandKitForm />
+      <SavedKitList kits={saved} />
+      <BrandKitForm savedCount={saved.length} />
     </>
   );
 }

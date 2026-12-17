@@ -108,6 +108,12 @@ Check in this app:
   the import runs on the user's own session (no admin client), re-checks consent and every row server-side, and
   must never log resume text or rows; check the `education` RLS (anyone signed in reads, only the owner writes,
   `anon` nothing) and that skills added from a resume can't carry `ilike` wildcards or control characters.
+- Saved brand kits (`0048_saved_brand_kits.sql`, `save_brand_kit()`, `src/app/brand-kit-actions.ts`, `src/lib/saved-kits.ts`):
+  the table is PRIVATE (owner-only select and delete policies, no insert or update grant, `anon` nothing); the ONLY
+  writer is the `security definer` function, which takes no owner argument and checks `auth.uid()` inside Postgres;
+  the cap of 3 is a trigger with a per-account advisory lock (parallel saves can't exceed it); the CHECKs match
+  `parseBrandKit` (a drift test reads the SQL); the actions use the user's session (no admin client); logs hold the
+  actor only, never kit text. The Social ad generator (`src/app/ad-actions.ts`) stores nothing: confirm no write.
 - Company watchlist (`0031_company_watchlist.sql`, `src/app/watchlist-actions.ts`, `get_my_watchlist()`): the table
   must stay PRIVATE (one `account_id = auth.uid()` policy, no anon grant, no "read all" policy, no admin client in
   the actions); a company must never learn who watches it; `back` form fields must only redirect to own paths
@@ -194,6 +200,10 @@ Check in this app:
   company website/links (`javascript:`/`data:` schemes), news headlines and links from CNBC,
   FEC/TRACER names, `dangerouslySetInnerHTML`, `innerHTML`, markdown rendering, SVG uploads,
   `target="_blank"` without `rel`, URLs built from stored data (`next/image` `src`, `href`).
+- **Prompt injection** into the ad generator (`src/lib/ad-copy.ts`, `src/app/ad-actions.ts`): every brief field must
+  be one cleaned line inside the DATA block (`escapeData`, never in the system prompt); the reply is validated
+  strictly (exactly 3 variants, length limits, distinct headlines, extra fields ignored), then `screenAll`; the model
+  never chooses a colour, font or layout, and its words only reach a canvas, never HTML.
 - **Command/code injection**: `child_process`, `eval`, `new Function`, dynamic `import()` of user
   input, shell scripts in `scripts/`, `.claude/hooks/*.mjs` (they read tool input), CSV/file
   parsing in `tracer.ts` (CSV/formula injection if exported, path traversal in file arguments).
@@ -232,6 +242,9 @@ Check in this app (think like an attacker abusing *intended* features):
 - Missing rate/frequency limits (CWE-799) on sign-up, reviews, uploads, search, anything that
   triggers outbound calls or paid API usage (CNBC scrape claims, FEC fetches, Anthropic calls):
   cost amplification, resource exhaustion, enumeration of users/companies/candidates.
+- Social ad generator: `perAccountBudget.adGenerate` and `SHARED_BUDGETS.adGenerateCalls` before the Claude call
+  (taken after the key check and the brief check, so a bad form costs nothing); saved kits: `brandKitWrite` per
+  account on every save and delete.
 - Site chatbot: `perAccountBudget.chat` once per message and `SHARED_BUDGETS.chatCalls` before EVERY Claude call
   (a message can make up to 5), tool rounds capped (`MAX_TOOL_ROUNDS`), tool results capped in size.
 - Screening assistant: budgets taken BEFORE each Claude call (`perAccountBudget.screening`,

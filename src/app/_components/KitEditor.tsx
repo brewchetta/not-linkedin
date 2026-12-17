@@ -3,8 +3,9 @@
 // The EDITABLE brand kit and its export buttons (Stage 3 of the brand identity starter kit).
 //
 // WHY a Client Component: the person types into the fields and sees the contrast badges and the CSS / JSON update
-// as they type, with no round trip to the server. NOTHING here is saved or sent anywhere: the kit lives only in
-// this component's state, so leaving the page throws it away (the page says so).
+// as they type, with no round trip to the server. Edits live only in this component's state, so leaving the page
+// throws them away (the page says so) UNLESS the person presses "Save this kit" (migration 0048: up to 3 kits per
+// account, private to the owner, usable in the Ad generator).
 //
 // WHERE THE RULES ARE: every check lives in `src/lib/kit-export.ts` / `creative-brief.ts` (pure, tested). This file
 // only holds the draft text, asks `kitFromDraft` whether it is a valid kit, and shows the answer. If it is not
@@ -21,12 +22,17 @@ import {
 } from "@/lib/creative-brief";
 import BrandPreview from "./BrandPreview";
 import { regeneratePalette } from "../creative-actions";
-import { MAX_SAVED_PALETTES, draftFromKit, editErrorMessage, googleFontsUrl, kitFromDraft, restorePalette, savePalette, specimenUrl, toCssVariables, toJson, type KitDraft } from "@/lib/kit-export";
+import { saveBrandKit } from "../brand-kit-actions";
+import { addFontLink } from "./useKitFonts";
+import { MAX_SAVED_KITS, kitSaveErrorMessage } from "@/lib/brand-kit-store";
+import { MAX_SAVED_PALETTES, draftFromKit, editErrorMessage, kitFromDraft, restorePalette, savePalette, specimenUrl, toCssVariables, toJson, type KitDraft } from "@/lib/kit-export";
 
 // `<input type="color">` only accepts a full #rrggbb value, so a half-typed hex falls back to black for the picker.
 const FULL_HEX = /^#[0-9a-fA-F]{6}$/;
 
-export default function KitEditor({ kit, brief }: { kit: BrandKit; brief: Brief }) {
+// `savedCount`: how many kits the account has already saved (from the server), so the save button can say when the
+// list is full. The database enforces the cap either way.
+export default function KitEditor({ kit, brief, savedCount }: { kit: BrandKit; brief: Brief; savedCount: number }) {
   const [draft, setDraft] = useState<KitDraft>(() => draftFromKit(kit));
   const checked = kitFromDraft(draft);
   const failedFonts = useGoogleFonts();
@@ -75,7 +81,10 @@ export default function KitEditor({ kit, brief }: { kit: BrandKit; brief: Brief 
         <h2 id="kit-heading" className="mb-0 mt-3">
           Your kit
         </h2>
-        <p className="mt-1">Everything below is editable. Changes are checked as you type, and nothing is saved.</p>
+        <p className="mt-1">
+          Everything below is editable. Changes are checked as you type. Nothing is saved unless you choose &ldquo;Save this kit&rdquo;
+          at the bottom.
+        </p>
       </div>
 
       <div className="card grid gap-4 p-5">
@@ -240,7 +249,10 @@ export default function KitEditor({ kit, brief }: { kit: BrandKit; brief: Brief 
       )}
 
       {checked.ok ? (
-        <Exports kit={checked.kit} />
+        <>
+          <SaveKit kit={checked.kit} savedCount={savedCount} />
+          <Exports kit={checked.kit} />
+        </>
       ) : (
         <p role="alert" className="alert m-0">
           {editErrorMessage(checked.error)} The export is hidden until this is fixed.
@@ -258,27 +270,24 @@ function useGoogleFonts(): Set<string> {
   const [failed, setFailed] = useState<Set<string>>(new Set());
   useEffect(() => {
     let cancelled = false;
-    for (const p of FONT_PAIRINGS) {
-      const id = `kit-font-${p.id}`;
-      if (document.getElementById(id)) continue;
-      const link = document.createElement("link");
-      link.id = id;
-      link.rel = "stylesheet";
-      link.href = googleFontsUrl(p);
-      document.head.appendChild(link);
-    }
     const names: string[] = FONT_PAIRINGS.flatMap((p) => [p.heading, p.body]);
-    Promise.all(
-      names.map((name) =>
-        // `load` resolves with the faces it found: an empty list means no such font was available.
-        document.fonts
-          .load(`16px "${name}"`)
-          .then((faces): string | null => (faces.length > 0 ? null : name))
-          .catch(() => name),
-      ),
-    ).then((results) => {
-      if (!cancelled) setFailed(new Set(results.filter((n): n is string => n !== null)));
-    });
+    // One stylesheet per pairing (shared with the ad canvases: useKitFonts.ts). We wait for them to arrive before asking
+    // whether the fonts loaded: `fonts.load()` can't find a font whose @font-face rules are not on the page yet.
+    Promise.all(FONT_PAIRINGS.map(addFontLink))
+      .then(() =>
+        Promise.all(
+          names.map((name) =>
+            // `load` resolves with the faces it found: an empty list means no such font was available.
+            document.fonts
+              .load(`16px "${name}"`)
+              .then((faces): string | null => (faces.length > 0 ? null : name))
+              .catch(() => name),
+          ),
+        ),
+      )
+      .then((results) => {
+        if (!cancelled) setFailed(new Set(results.filter((n): n is string => n !== null)));
+      });
     return () => {
       cancelled = true;
     };
@@ -301,6 +310,56 @@ function PaletteStrip({ palette }: { palette: PaletteColor[] }) {
       <p className="eyebrow m-0 text-muted">
         Text on background {contrast.ratio.toFixed(1)}:1 · {contrast.passes ? "Pass" : "Low contrast"}
       </p>
+    </div>
+  );
+}
+
+// "Save this kit": stores the kit as it is NOW (edits included) in the account's private list, so it can be used in the
+// Ad generator. The server action re-checks the kit and the database enforces the cap of 3; this component only shows
+// the answer in words. A kit that fails validation never gets here (the editor hides this section until it is valid).
+function SaveKit({ kit, savedCount }: { kit: BrandKit; savedCount: number }) {
+  const [pending, start] = useTransition();
+  // `saved` is the kit's JSON at the time it was saved, so editing afterwards turns the button back on (a changed
+  // kit can be saved again as a new one, if there is room). `count` is the list size right after saving: if the list
+  // later SHRINKS (the kit was deleted from the list), "Saved" is no longer true and the button turns back on.
+  const [saved, setSaved] = useState<{ json: string; count: number } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const now = toJson(kit);
+  const full = savedCount >= MAX_SAVED_KITS;
+  const unchanged = saved !== null && saved.json === now && savedCount >= saved.count;
+
+  function save() {
+    setProblem(null);
+    // The list will hold one more once this succeeds.
+    const countAfter = savedCount + 1;
+    start(async () => {
+      const result = await saveBrandKit(kit);
+      if (result.status === "done") setSaved({ json: now, count: countAfter });
+      else setProblem(kitSaveErrorMessage(result.error) ?? "Sorry, that didn't work. Please try again.");
+    });
+  }
+
+  return (
+    <div className="grid gap-2">
+      <h3 className="m-0">Save</h3>
+      <p className="eyebrow m-0 text-muted">
+        Keep this kit in your private list ({savedCount} of {MAX_SAVED_KITS} used) to use it in the Ad generator. Only you can see
+        saved kits, and you can delete them any time.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" className="btn" onClick={save} disabled={pending || full || unchanged}>
+          {pending ? "Saving…" : unchanged ? "Saved" : "Save this kit"}
+        </button>
+        {full && !unchanged && <span className="eyebrow">Your list is full. Delete a saved kit above to make room.</span>}
+        <span role="status" className="eyebrow">
+          {unchanged ? "Saved to your list." : ""}
+        </span>
+      </div>
+      {problem && (
+        <p role="alert" className="alert m-0">
+          {problem}
+        </p>
+      )}
     </div>
   );
 }

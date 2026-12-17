@@ -47,7 +47,8 @@ import {
 
 const IDLE: GenerateState = { status: "idle" };
 
-export default function BrandKitForm() {
+// `savedCount`: how many kits the account has saved (read on the server by the page), passed on to the kit editor.
+export default function BrandKitForm({ savedCount }: { savedCount: number }) {
   const [state, generate, pending] = useActionState(generateBrandKit, IDLE);
   // A quick problem message for the picked files, shown before anything is uploaded (the server checks again).
   const [pickProblem, setPickProblem] = useState<string | null>(null);
@@ -93,7 +94,7 @@ export default function BrandKitForm() {
       </form>
 
       {/* The key restarts the editor (and drops edits) whenever a NEW kit arrives. */}
-      {state.status === "done" && <KitEditor key={JSON.stringify(state.kit)} kit={state.kit} brief={state.values} />}
+      {state.status === "done" && <KitEditor key={JSON.stringify(state.kit)} kit={state.kit} brief={state.values} savedCount={savedCount} />}
     </>
   );
 }

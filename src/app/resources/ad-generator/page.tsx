@@ -1,0 +1,56 @@
+// Social ad generator (a Resource): pick a brand kit, write a short brief and an ad size, get three ad variants to edit,
+// and download them as a PDF. Ads are NEVER saved (the page says so); only brand kits can be saved (Resources > Brand kit).
+//
+// The page is a thin Server Component: the interactive form and the result live in the AdGenerator client component,
+// the rules in `src/lib/ad-copy.ts` / `ad-layout.ts` / `pdf-image.ts`, and the Claude call in the Server Action
+// (`src/app/ad-actions.ts`). The page reads the account's saved kits on the server (`loadSavedKits`, limited to the
+// owner by row level security).
+//
+// Signed-out visitors never get here: `src/proxy.ts` redirects every page except login to /login.
+import Link from "next/link";
+import AdGenerator from "../../_components/AdGenerator";
+import { perAccountBudget } from "@/lib/api-limits";
+import { AD_TEMPORARY_NOTE } from "@/lib/ad-formats";
+import { loadSavedKits } from "@/lib/saved-kits";
+
+export const metadata = { title: "Social ad generator | NotLinkedIn" };
+
+// The hourly limit, read from the same place the server enforces it (the id is irrelevant: only the number is used),
+// so this note can never say a different number than the limit.
+const HOURLY_LIMIT = perAccountBudget.adGenerate("-").limit;
+
+export default async function AdGeneratorPage() {
+  const savedKits = await loadSavedKits();
+  return (
+    <>
+      <p className="eyebrow m-0 text-muted">
+        <Link href="/resources">Resources</Link> / Ad generator
+      </p>
+      <h1>Social ad generator</h1>
+      <p>
+        Tell us what you want to advertise, pick a size, and get three different ads (a headline and a button each), drawn in
+        your brand kit&apos;s colours and fonts. Edit the words, then download the ads as a PDF.
+      </p>
+      {/* Privacy + honesty notes, up front: what we send, what we keep, and that AI can be wrong. */}
+      <ul className="max-w-2xl">
+        <li>
+          <strong>{AD_TEMPORARY_NOTE}</strong>
+        </li>
+        <li>
+          What you type in the brief is sent to Anthropic (the company behind Claude) to write the ads. Your brand kit&apos;s
+          colours and fonts stay in your browser. Don&apos;t include anything private.
+        </li>
+        <li>
+          The words are written by AI and can be wrong. Check every ad before you use it, and make sure it only says things
+          that are true about your business.
+        </li>
+        <li>You can write ads up to {HOURLY_LIMIT} times an hour.</li>
+        <li>
+          The ads are pictures: the PDF is not editable text. To keep your colours and fonts for next time, save a kit on
+          the <Link href="/resources/brand-kit">Brand kit page</Link> (up to 3, private to you).
+        </li>
+      </ul>
+      <AdGenerator savedKits={savedKits} />
+    </>
+  );
+}

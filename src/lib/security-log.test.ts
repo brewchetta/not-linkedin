@@ -215,6 +215,19 @@ describe("buildEventRecord", () => {
     assert.deepEqual(rec.details, {});
   });
 
+  it("ad generator and saved-kit events are info and keep only the actor and a count or category (never a brief, copy or kit text)", () => {
+    for (const type of ["ad.generated", "ad.blocked", "brand_kit.saved", "brand_kit.deleted"] as const) {
+      assert.equal(SECURITY_EVENT_TYPES[type], "info", type);
+    }
+    const saved = buildEventRecord({ type: "brand_kit.saved", actorId: USER }, production);
+    assert.equal(saved.actor_id, USER);
+    assert.deepEqual(saved.details, {});
+    const made = buildEventRecord({ type: "ad.generated", actorId: USER, details: { variants: 3 } }, production);
+    assert.deepEqual(made.details, { variants: 3 });
+    const blocked = buildEventRecord({ type: "ad.blocked", actorId: USER, details: { category: "profanity" } }, production);
+    assert.deepEqual(blocked.details, { category: "profanity" });
+  });
+
   it("board events are info, keep the actor and only the details given (never a title, text or alias)", () => {
     for (const type of ["board.thread_created", "board.post_created", "board.post_archived"] as const) {
       assert.equal(SECURITY_EVENT_TYPES[type], "info", type);
@@ -283,7 +296,7 @@ describe("buildEventRecord", () => {
   });
 
   it("board budgets belong to an account, so a refusal is logged with the actor", () => {
-    for (const family of ["board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "bug-report"]) {
+    for (const family of ["board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "ad-generate", "brand-kit-write", "bug-report"]) {
       assert.equal(describeBudgetKey(`${family}:${USER}`).accountId, USER, family);
     }
   });
