@@ -203,6 +203,7 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
     assert.deepEqual(own(perAccountBudget.watchChange), [60, 3600]); // watch / stop watching per hour
     assert.deepEqual(own(perAccountBudget.watchNote), [60, 3600]); // watchlist notes saved per hour
     assert.deepEqual(own(perAccountBudget.perkChange), [30, 3600]); // company perks added or removed per hour
+    assert.deepEqual(own(perAccountBudget.bugReport), [5, 3600]); // bug reports filed per hour (the database also enforces 5/hour and 15/day)
     assert.deepEqual(own(perAccountBudget.signupChange), [60, 3600]); // event signups and cancellations per hour
     assert.deepEqual(own(perAccountBudget.signupOrganizer), [30, 3600]); // organizer open/close signups per hour
     assert.deepEqual(own(perAccountBudget.resumeImport), [5, 3600]); // resume imports (a Claude call each) per hour

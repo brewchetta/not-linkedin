@@ -251,6 +251,16 @@ describe("buildEventRecord", () => {
     assert.deepEqual(rec.details, { action: "hide_post" });
   });
 
+  it("bug report events: security_flagged and rate_limited warn, details keep only the words given", () => {
+    assert.equal(SECURITY_EVENT_TYPES["bug_report.created"], "info");
+    assert.equal(SECURITY_EVENT_TYPES["bug_report.security_flagged"], "warn");
+    assert.equal(SECURITY_EVENT_TYPES["bug_report.rate_limited"], "warn");
+    assert.equal(SECURITY_EVENT_TYPES["admin.bug_report_updated"], "info");
+    const rec = buildEventRecord({ type: "bug_report.created", actorId: USER, details: { severity: "blocked", security: false } }, production);
+    assert.equal(rec.actor_id, USER);
+    assert.deepEqual(rec.details, { severity: "blocked", security: false });
+  });
+
   it("chat events: the rate-limit one is a warning, details keep only the room word and the anonymous flag", () => {
     assert.equal(SECURITY_EVENT_TYPES["board.chat_rate_limited"], "warn");
     const rec = buildEventRecord({ type: "board.chat_sent", actorId: USER, details: { anonymous: true, category: "venting" } }, production);
@@ -258,7 +268,7 @@ describe("buildEventRecord", () => {
   });
 
   it("board budgets belong to an account, so a refusal is logged with the actor", () => {
-    for (const family of ["board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change"]) {
+    for (const family of ["board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "bug-report"]) {
       assert.equal(describeBudgetKey(`${family}:${USER}`).accountId, USER, family);
     }
   });
@@ -317,6 +327,8 @@ describe("the event types", () => {
       "auth.signup_rate_limited",
       "board.chat_rate_limited",
       "budget.shared_exhausted",
+      "bug_report.rate_limited",
+      "bug_report.security_flagged",
       "external.failed",
       "upload.rejected",
     ]);
@@ -324,8 +336,8 @@ describe("the event types", () => {
     // The site chatbot's events are for reconstruction only (info): they carry counts and tool names.
     assert.equal(SECURITY_EVENT_TYPES["chat.message"], "info");
     assert.equal(SECURITY_EVENT_TYPES["chat.cleared"], "info");
-    // 10 warn types (the list above) + 1 error type are not info.
-    assert.equal(bySeverity("info").length, Object.keys(SECURITY_EVENT_TYPES).length - 11);
+    // 12 warn types (the list above) + 1 error type are not info.
+    assert.equal(bySeverity("info").length, Object.keys(SECURITY_EVENT_TYPES).length - 13);
   });
 });
 

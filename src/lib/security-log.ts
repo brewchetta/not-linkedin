@@ -141,6 +141,14 @@ export const SECURITY_EVENT_TYPES = {
   // list is secret from members.
   "admin.blocked_term_added": "info",
   "admin.blocked_term_switched": "info",
+  // "Report a bug" (migration 0045, see "Bug reports" in CLAUDE.md). The actor is logged; details are only the
+  // severity word and `security` true/false, NEVER the title, text, page or report number's contents.
+  // `security_flagged` is a warning on purpose: a member says it may be a security or privacy problem.
+  "bug_report.created": "info",
+  "bug_report.security_flagged": "warn",
+  "bug_report.rate_limited": "warn",
+  // Staff changed a report (details: the new status word only).
+  "admin.bug_report_updated": "info",
   // A moderation email (post removed / account disabled) was handed to Resend. Details: `kind` and
   // `rerouted` only, never the address, the text or who it was about.
   "moderation.email_sent": "info",
@@ -300,7 +308,7 @@ export function formatLogLine(record: SecurityEventRecord): string {
 // private parts. Keys look like "fec-requests" (shared), "unsplash:<user id>" (per account) or
 // "signin:ip:<ip address>" (sign-in limits). We keep only the first part ("family"), so the
 // log never copies an IP address or email fingerprint out of a key.
-const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "resume-import", "board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate"]);
+const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "resume-import", "board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "bug-report"]);
 
 // Budget families whose refusals src/app/actions.ts logs ITSELF (as `auth.*_rate_limited`
 // events, with proper fingerprints), so the generic logging in src/lib/api-budget.ts skips

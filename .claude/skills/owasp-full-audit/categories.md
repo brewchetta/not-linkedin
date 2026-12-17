@@ -32,6 +32,11 @@ Check in this app:
   authenticated), return aggregates only for companies with 3+ reviews and nothing that points at a reviewer; the loader
   must never call `getCompanyStockSnapshot` (it scrapes) and must fail closed (no board) rather than fall back to a
   user client.
+- Bug reports (migration 0045, `src/app/bug-actions.ts`, `src/app/admin-bug-actions.ts`, `src/lib/bug-report.ts`): table closed to every
+  role, all access through security-definer functions with a pinned search_path; the reporter's functions return only the caller's
+  own rows and only reporter-safe columns; `admin_*` functions call `is_site_admin()` / `assert_site_admin()` inside Postgres; the
+  rate limits and length limits live in the database; no email, IP or raw user agent is stored (only a normalised route, a short
+  commit id, the environment and a coarse browser class); report text is user-written and must stay escaped everywhere.
 - Company perks (migration 0041, `src/app/perk-actions.ts`, `src/lib/perks.ts`): RLS only (no admin client): read for every
   signed-in user, insert/delete only by the owning company, no UPDATE grant, no anon privilege, column-limited insert, fixed
   category CHECK, 30-per-company trigger; the action re-checks the session, validates, rate-limits and logs only the actor.
