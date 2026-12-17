@@ -30,6 +30,14 @@ import { importNoticeText, parseNoticeCount } from "@/lib/resume-import";
 import { addCompanyPerk, deleteCompanyPerk } from "../../perk-actions";
 import { availableCategories, perkErrorMessage, perkLabel, sortPerks } from "@/lib/perks";
 
+// Skills and work preferences are drawn as a responsive grid of rows (owner, Dec 17 2026): each row is about
+// 500px across (`500px` columns, as many as fit; a row shrinks to the screen width on a phone, `min(100%, ...)`),
+// with only a 4px gap between rows (`gap-1`) and plenty of room above and below the whole grid (`my-6`).
+// Tailwind only sees complete class strings, so these are written out in full.
+const ROW_GRID =
+  "my-6 grid list-none gap-1 p-0 [grid-template-columns:repeat(auto-fill,minmax(min(100%,500px),500px))]";
+const ROW = "m-0 flex items-center justify-between gap-4 border border-line bg-raised px-4 py-2";
+
 export default async function EditProfilePage({ searchParams }: PageProps<"/profile/edit">) {
   // `error` is set by the avatar Server Actions when an upload is rejected.
   // (A refused job posting is reported inside the form itself, see JobPostingForm.tsx.)
@@ -431,14 +439,14 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
       </form>
 
       <h2>Skills</h2>
-      <ul>
+      <ul className={ROW_GRID}>
         {skills?.map((s) => {
           const sk = s.skills as unknown as { id: string; name: string } | null;
           return (
             sk && (
-              <li key={sk.id}>
-                {sk.name}
-                <form action={removeSkill} style={{ display: "inline" }}>
+              <li key={sk.id} className={ROW}>
+                <span>{sk.name}</span>
+                <form action={removeSkill} className="m-0">
                   <input type="hidden" name="skill_id" value={sk.id} /> <button type="submit">Remove</button>
                 </form>
               </li>
@@ -446,22 +454,22 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
           );
         })}
       </ul>
-      <form action={addSkill}>
+      <form action={addSkill} className="mb-10">
         <input name="name" placeholder="Add a skill" required /> <button type="submit">Add</button>
       </form>
 
       <h2>Work preferences</h2>
-      <ul>
+      <ul className={ROW_GRID}>
         {prefs?.map((x) => (
-          <li key={x.id}>
-            {x.kind === "like" ? "Likes" : "Dislikes"}: {x.label}
-            <form action={deletePreference} style={{ display: "inline" }}>
+          <li key={x.id} className={ROW}>
+            <span>{x.kind === "like" ? "Likes" : "Dislikes"}: {x.label}</span>
+            <form action={deletePreference} className="m-0">
               <input type="hidden" name="id" value={x.id} /> <button type="submit">Remove</button>
             </form>
           </li>
         ))}
       </ul>
-      <form action={addPreference}>
+      <form action={addPreference} className="mb-10">
         <select name="kind" defaultValue="like">
           <option value="like">I like</option>
           <option value="dislike">I dislike</option>
