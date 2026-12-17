@@ -10,6 +10,7 @@ import { Archivo, Archivo_Black, Courier_Prime, Permanent_Marker, Rubik_Dirt } f
 import { createClient } from "@/lib/supabase/server";
 import { sideFor, SIGNED_OUT_SIDE } from "@/lib/side";
 import ChatWidget from "./_components/ChatWidget";
+import SiteFooter from "./_components/SiteFooter";
 import SiteNav from "./_components/SiteNav";
 // Importing the global stylesheet here (in the root layout) applies it to every
 // page. It contains the Tailwind import, both looks' tokens and the shared classes.
@@ -87,6 +88,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             on a phone, tilted pieces poke past the screen edge, and body's clip alone doesn't stop
             the browser from adding a sideways scrollbar. */}
         <main className="w-full overflow-x-clip px-4 pb-16 pt-8 sm:px-12">{children}</main>
+        {/* "Report a bug" and "My bug reports": signed-in only (the report form needs an account). */}
+        {data.user && <SiteFooter />}
         {/* The pirate chat bubble: only for signed-in users. The Server Actions behind it check
             the login again, so hiding it here is a convenience, not the protection. */}
         {data.user && <ChatWidget />}

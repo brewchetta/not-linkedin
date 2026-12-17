@@ -1,7 +1,7 @@
 // Tests for src/lib/clean-text.ts. Run with `npm test`.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { cleanLine, truncateText } from "./clean-text.ts";
+import { cleanLine, cleanParagraphs, truncateText } from "./clean-text.ts";
 
 describe("cleanLine", () => {
   it("keeps ordinary text and trims the ends", () => {
@@ -69,5 +69,40 @@ describe("truncateText", () => {
   it("copes with a max of 1 or 0", () => {
     assert.equal(truncateText("abc", 1), "…");
     assert.equal(truncateText("abc", 0), "…"); // nothing fits; the ellipsis alone is the least bad answer
+  });
+});
+
+describe("cleanParagraphs", () => {
+  it("keeps line breaks and blank lines between paragraphs", () => {
+    assert.equal(cleanParagraphs("one\ntwo"), "one\ntwo");
+    assert.equal(cleanParagraphs("para one\n\npara two"), "para one\n\npara two");
+  });
+
+  it("treats Windows (\\r\\n) and old-Mac (\\r) line breaks as ONE line break each", () => {
+    assert.equal(cleanParagraphs("a\r\nb"), "a\nb");
+    assert.equal(cleanParagraphs("a\rb"), "a\nb");
+    assert.equal(cleanParagraphs("a\r\n\r\nb"), "a\n\nb");
+  });
+
+  it("shrinks three or more line breaks to one blank line (exactly two is kept)", () => {
+    assert.equal(cleanParagraphs("a\n\nb"), "a\n\nb"); // two line breaks: unchanged
+    assert.equal(cleanParagraphs("a\n\n\nb"), "a\n\nb"); // three: shrunk
+    assert.equal(cleanParagraphs("a\n\n\n\n\n\nb"), "a\n\nb");
+  });
+
+  it("cleans every line like cleanLine: spaces collapsed, tabs to spaces, controls and overrides removed", () => {
+    assert.equal(cleanParagraphs("  a    b  \n\tc\u0000d  "), "a b\ncd");
+    assert.equal(cleanParagraphs("x\u202ey\nz\u2066w"), "xy\nzw");
+  });
+
+  it("trims the ends of the whole text, including leading and trailing blank lines", () => {
+    assert.equal(cleanParagraphs("\n\n  hello  \n\n"), "hello");
+    assert.equal(cleanParagraphs("   \n  \n "), "");
+  });
+
+  it("returns '' for anything that is not a string", () => {
+    for (const bad of [null, undefined, 5, {}, ["a"], true]) {
+      assert.equal(cleanParagraphs(bad), "", `input ${JSON.stringify(bad)}`);
+    }
   });
 });

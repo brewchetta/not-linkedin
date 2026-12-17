@@ -81,6 +81,12 @@ export const SHARED_BUDGETS = {
   // anyone signed in can press the button. Its own counter, separate from chat, screening and imports, so a
   // burst here can't switch those off. 60 an hour is far above real use (people try a few briefs).
   creativeCalls: { key: "creative-calls", limit: 60, windowSeconds: HOUR },
+  // Messages from the "Contact us" form on the login page (migration 0046). The whole-app cap on top of the
+  // per-IP and per-email limits in src/lib/login-limits.ts (contactBudgets): the visitor is signed OUT, so
+  // those two can be dodged with many addresses, and this is what stops the admins' inbox being flooded.
+  // 60 an hour is far above real use (a handful of messages a day); the trade-off is that a flood can use it
+  // up and block real visitors for a while, which is why every refusal is logged (`contact.rate_limited`).
+  contactMessages: { key: "contact-messages", limit: 60, windowSeconds: HOUR },
 } satisfies Record<string, BudgetSpec>;
 
 // Wikimedia's limit is PER MINUTE and depends on how well we identify ourselves: with a
@@ -148,6 +154,10 @@ export const perAccountBudget = {
   // Company perks (see "Company perks" in CLAUDE.md). Nothing outside is called; this only slows a script that
   // adds and removes perks in a loop. A company sets up its list once and edits it now and then.
   perkChange: (id: string): BudgetSpec => ({ key: `perk-change:${id}`, limit: 30, windowSeconds: HOUR }),
+  // Bug reports (migration 0045, see "Bug reports" in CLAUDE.md). Nothing outside is called. The database
+  // enforces the same 5 an hour (and 15 a day) itself, because anyone with the API key can call it; this one
+  // answers first so a script costs one cheap counter, not a database transaction. Staff updates use `adminAction`.
+  bugReport: (id: string): BudgetSpec => ({ key: `bug-report:${id}`, limit: 5, windowSeconds: HOUR }),
   // How many times a COMPANY may change the settings that trigger outside requests (stock
   // ticker, industry) per day. Saving the profile WITHOUT changing them is free.
   companySettings: (id: string): BudgetSpec => ({ key: `company-settings:${id}`, limit: 5, windowSeconds: DAY }),

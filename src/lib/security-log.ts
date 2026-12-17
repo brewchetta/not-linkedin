@@ -125,6 +125,14 @@ export const SECURITY_EVENT_TYPES = {
   "board.chat_rate_limited": "warn",
   // An admin closed the reports on a chat message (details: the action word only).
   "admin.chat_reports_resolved": "info",
+  // The "Contact us" form on the login page (migration 0046, see "Contact messages" in CLAUDE.md). The visitor
+  // is signed out, so there is no actor; the details are EMPTY or a fixed word. NEVER the name, email address
+  // (only the fingerprint column), topic or message text. `contact.rate_limited` is a warning: a visitor hit
+  // the per-email, per-IP or whole-app limit.
+  "contact.received": "info",
+  "contact.rate_limited": "warn",
+  // Staff moved a contact message to another state (details: the new state word only, never the message).
+  "admin.contact_updated": "info",
   // Community calendar (migration 0032): actor only, never the title, text or who subscribed.
   "calendar.event_created": "info",
   "calendar.event_archived": "info",
@@ -141,6 +149,14 @@ export const SECURITY_EVENT_TYPES = {
   // list is secret from members.
   "admin.blocked_term_added": "info",
   "admin.blocked_term_switched": "info",
+  // "Report a bug" (migration 0045, see "Bug reports" in CLAUDE.md). The actor is logged; details are only the
+  // severity word and `security` true/false, NEVER the title, text, page or report number's contents.
+  // `security_flagged` is a warning on purpose: a member says it may be a security or privacy problem.
+  "bug_report.created": "info",
+  "bug_report.security_flagged": "warn",
+  "bug_report.rate_limited": "warn",
+  // Staff changed a report (details: the new status word only).
+  "admin.bug_report_updated": "info",
   // A moderation email (post removed / account disabled) was handed to Resend. Details: `kind` and
   // `rerouted` only, never the address, the text or who it was about.
   "moderation.email_sent": "info",
@@ -300,12 +316,12 @@ export function formatLogLine(record: SecurityEventRecord): string {
 // private parts. Keys look like "fec-requests" (shared), "unsplash:<user id>" (per account) or
 // "signin:ip:<ip address>" (sign-in limits). We keep only the first part ("family"), so the
 // log never copies an IP address or email fingerprint out of a key.
-const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "resume-import", "board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate"]);
+const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "resume-import", "board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "bug-report"]);
 
 // Budget families whose refusals src/app/actions.ts logs ITSELF (as `auth.*_rate_limited`
 // events, with proper fingerprints), so the generic logging in src/lib/api-budget.ts skips
 // them. Their keys contain an email fingerprint or an IP address.
-export const AUTH_BUDGET_FAMILIES = new Set(["signin", "signup", "otp-send", "otp-verify"]);
+export const AUTH_BUDGET_FAMILIES = new Set(["signin", "signup", "otp-send", "otp-verify", "contact-send"]);
 export function describeBudgetKey(key: string): { family: string; shared: boolean; accountId: string | null } {
   const [family, ...rest] = key.split(":");
   const remainder = rest.join(":");

@@ -83,6 +83,15 @@ one breaks a promise made to users:
 - Company perks (`company_perks`, migration 0041): every signed-in user may READ all rows, only the owning company may insert
   or delete its own (try a person, another company and anon: insert, delete and update must all fail; there must be no UPDATE
   grant), the category list is fixed, the cap is 30 per company, and a company's perk text must never render as HTML.
+- Bug reports (`bug_reports`, migration 0045, `/bugs*`, `/admin/bugs*`): the table has NO grant for users or anon (select, insert,
+  update, delete must all fail); a reporter reads ONLY their own reports through `get_my_bug_reports` / `get_my_bug_report` (try
+  another person's report number: nothing comes back) and NEVER sees the staff note, staff severity, GitHub link, language flag or
+  the root report's number; `create_bug_report` is the only writer and enforces the limits (title 120, what happened 2000, expected
+  500, steps 1500), 5 an hour, 15 a day and 20 open reports in the DATABASE (call it directly with the API key and a script: NL020 /
+  NL021 must stop it); banned and disabled accounts are refused (NL001); every `admin_*` bug function and `admin_update_bug_report`
+  must return nothing / 42501 for a normal account; a duplicate link must resolve to the root (no chains) and refuse itself and
+  spam; report text (title, steps, staff message, note) and the page route must never render as HTML or become a link or an open
+  redirect (`?from=//evil.example`, `javascript:`); the reporter's email must appear nowhere in the staff pages.
 - AI review summary (migration 0040, `company_review_syntheses`, `get_review_synthesis_state/_inputs`, `claim_review_synthesis`):
   everything is SERVICE ROLE ONLY (try the table and each function as anon, person and company: all must be refused),
   `get_review_synthesis_inputs` must return nothing below 10 reviews and never a reviewer id, job, date or employment
