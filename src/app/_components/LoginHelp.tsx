@@ -2,11 +2,12 @@
   The "Questions?" block at the bottom of the login page (the front page): a short FAQ and a
   contact-us form.
 
-  THE CONTACT FORM IS A STAND-IN. It is drawn so the page can be designed around it, but it does not
-  send anything yet: the button is not a submit button (it does nothing) and a visible note says so, so
-  nobody types a message into a form that goes nowhere. When the real feature is built (the "Report a bug"
-  / contact flow has its own plan), replace the <ContactStandIn> pieces with a real <form action={...}> that
-  calls a Server Action (rate limit, length limits, language screen, security event: see CLAUDE.md).
+  THE CONTACT FORM IS REAL. It is a plain <form> bound to the `sendContactMessage` Server Action
+  (src/app/contact-actions.ts), so it works without JavaScript. The visitor is signed out: the action checks a
+  hidden honeypot field and the rate limits, cleans and length-checks the fields (src/lib/contact.ts) and
+  stores the message where only staff can read it (admin panel, /admin/contact). Nothing is emailed. The
+  action always redirects back here with a fixed code, and the page turns it into the sentence passed in
+  as `error` / `notice` (looked up from a fixed list, never free text from the address).
 
   The FAQ answers are written from what the site really does (see CLAUDE.md): keep them exactly true, and
   update them when matching, privacy or the company score change.
@@ -14,6 +15,9 @@
   It is a Server Component (no "use client"): the questions are native <details> elements, which open and
   close with no JavaScript and work with the keyboard.
 */
+
+import { CONTACT_TOPICS, CONTACT_ANCHOR, HONEYPOT_FIELD, MAX_EMAIL_LENGTH, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH } from "@/lib/contact";
+import { sendContactMessage } from "../contact-actions";
 
 // The questions. Plain text only, so React escapes everything. Keep each answer short.
 const FAQ: { q: string; a: string }[] = [
@@ -43,7 +47,9 @@ const FAQ: { q: string; a: string }[] = [
   },
 ];
 
-export default function LoginHelp() {
+// `error` / `notice` are the ready-made sentences for the result of the last send (or null). The page looks
+// them up from the fixed lists in src/lib/contact.ts.
+export default function LoginHelp({ error = null, notice = null }: { error?: string | null; notice?: string | null }) {
   return (
     <section aria-labelledby="help-heading" className="my-14 sm:mx-6">
       <p className="eyebrow mb-3 text-emphasis">Questions?</p>
@@ -75,33 +81,57 @@ export default function LoginHelp() {
           </div>
         </div>
 
-        {/* ---------- Contact us (stand-in) ---------- */}
-        <div className="card p-6 sm:p-8">
+        {/* ---------- Contact us ---------- */}
+        {/* `id` is the anchor the Server Action's redirect ends with (#contact), so after sending the
+            visitor lands on the "Thanks!" or the error instead of at the top of the page. `scroll-mt-6`
+            keeps the box from touching the top of the window. */}
+        <div id={CONTACT_ANCHOR} className="card scroll-mt-6 p-6 sm:p-8">
           <h3 className="m-0 mb-2 text-xl">Contact us</h3>
-          {/* The honest note: this form does not send anything yet. role="note" so it is read with the form. */}
-          <p role="note" className="tag-quiet mb-5 mt-0 inline-block px-3 py-2 text-sm">
-            Stand-in only: messages are not sent yet.
+          <p className="mb-5 mt-0 max-w-[60ch] text-base">
+            Send us a question or some feedback. We read every message and answer by email. Your email address is only used to reply.
           </p>
-          {/* Not a real <form>: nothing can be submitted. The fields are normal inputs so the layout is
-              real, and the button is `type="button"` with aria-disabled so it never does anything. The button is
-              level (`transform-none` cancels the worker button's slant) and only as wide as its label. */}
-          <div className="space-y-5">
+
+          {/* The result of the last send. Both are fixed sentences (see the header comment). */}
+          {error && <p role="alert" className="alert mb-5">{error}</p>}
+          {notice && <p role="status" className="alert-notice mb-5">{notice}</p>}
+
+          {/* A real form: plain HTML posting to the Server Action, no JavaScript needed. The `maxLength`s are a
+              convenience only; the server checks every limit again (and REFUSES, not cuts, a text that is too long). */}
+          <form action={sendContactMessage} className="space-y-5">
             <label className="eyebrow block" htmlFor="contact-name">
-              Your name
-              <input id="contact-name" type="text" autoComplete="name" className="mt-2 w-full text-base normal-case tracking-normal" />
+              Your name (optional)
+              <input id="contact-name" name="name" type="text" autoComplete="name" maxLength={MAX_NAME_LENGTH} className="mt-2 w-full text-base normal-case tracking-normal" />
             </label>
             <label className="eyebrow block" htmlFor="contact-email">
-              Email
-              <input id="contact-email" type="email" autoComplete="email" className="mt-2 w-full text-base normal-case tracking-normal" />
+              Email (so we can reply)
+              <input id="contact-email" name="email" type="email" required autoComplete="email" maxLength={MAX_EMAIL_LENGTH} className="mt-2 w-full text-base normal-case tracking-normal" />
+            </label>
+            <label className="eyebrow block" htmlFor="contact-topic">
+              What is it about?
+              <select id="contact-topic" name="topic" required defaultValue="question" className="mt-2 w-full text-base normal-case tracking-normal">
+                {(Object.keys(CONTACT_TOPICS) as (keyof typeof CONTACT_TOPICS)[]).map((topic) => (
+                  <option key={topic} value={topic}>{CONTACT_TOPICS[topic]}</option>
+                ))}
+              </select>
             </label>
             <label className="eyebrow block" htmlFor="contact-message">
               Message
-              <textarea id="contact-message" rows={5} className="mt-2 w-full text-base normal-case tracking-normal" />
+              <textarea id="contact-message" name="message" rows={6} required maxLength={MAX_MESSAGE_LENGTH} className="mt-2 w-full text-base normal-case tracking-normal" />
             </label>
-            <button type="button" aria-disabled="true" className="btn transform-none" title="The contact form is not connected yet">
-              Send message
-            </button>
-          </div>
+
+            {/* The honeypot: a field no person sees or fills. It is moved far off-screen (not `display: none`,
+                which some robots skip), hidden from screen readers and out of the tab order. A robot that fills in
+                every field gives itself away, and the server then stores nothing. */}
+            <div aria-hidden="true" className="absolute -left-[9999px] top-auto h-px w-px overflow-hidden">
+              <label htmlFor="contact-website">
+                Leave this field empty
+                <input id="contact-website" name={HONEYPOT_FIELD} type="text" tabIndex={-1} autoComplete="off" />
+              </label>
+            </div>
+
+            {/* `transform-none` cancels the worker button's slant; the button is only as wide as its label. */}
+            <button type="submit" className="btn transform-none">Send message</button>
+          </form>
         </div>
       </div>
     </section>

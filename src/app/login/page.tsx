@@ -3,6 +3,8 @@ import { sendLoginCode } from "../otp-actions";
 import AlbumCover from "../_components/AlbumCover";
 import LoginHelp from "../_components/LoginHelp";
 import Scoreboard from "../_components/Scoreboard";
+import { contactErrorMessage, contactNoticeMessage } from "@/lib/contact";
+import { firstParam } from "../happy-hour/shared";
 
 // Login page. This is also the de facto front page: the proxy
 // (src/lib/supabase/proxy.ts) redirects every signed-out visitor here, so it
@@ -17,12 +19,17 @@ const SHOW_ALBUM_COVER = false;
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   // In Next 16, `searchParams` is a Promise, so we `await` it. We use it to
   // read the `?error=...` message that signIn adds when a login fails.
-  const { error } = await searchParams;
+  const { error, contact_error, contact_notice } = await searchParams;
+  // The "Contact us" form (LoginHelp) redirects back here with a fixed code. Turn it into one of the fixed
+  // sentences (null for anything unknown), so a crafted link can never make the page show its own text.
+  const contactError = contactErrorMessage(firstParam(contact_error));
+  const contactNotice = contactNoticeMessage(firstParam(contact_notice));
   return (
     // The pirate-ship intro (src/app/_components/ShipIntro.tsx) is switched OFF for now: the login
     // page shows straight away. The component and its tests are kept; to turn the intro back on,
-    // import it and wrap everything below in <ShipIntro skipFirstPlay={Boolean(error)}>...</ShipIntro>
-    // (it plays once per tab session, never for reduced motion, never after a failed password).
+    // import it and wrap everything below in <ShipIntro skipFirstPlay={Boolean(error || contact_error || contact_notice)}>...</ShipIntro>
+    // (it plays once per tab session, never for reduced motion, never after a failed password or after the
+    // contact form redirects back here).
     <>
       {/* Two columns on large screens (text + form on the left, the album cover on the right);
           a single column on phones. `items-start` keeps the left column at the top while the
@@ -162,9 +169,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         </div>
       </div>
 
-      {/* Help at the very bottom: a short FAQ and a contact-us form (the form is a stand-in for now,
-          see LoginHelp.tsx). */}
-      <LoginHelp />
+      {/* Help at the very bottom: a short FAQ and a working contact-us form (messages go to the admin
+          panel, see LoginHelp.tsx and src/app/contact-actions.ts). */}
+      <LoginHelp error={contactError} notice={contactNotice} />
     </>
   );
 }

@@ -125,6 +125,14 @@ export const SECURITY_EVENT_TYPES = {
   "board.chat_rate_limited": "warn",
   // An admin closed the reports on a chat message (details: the action word only).
   "admin.chat_reports_resolved": "info",
+  // The "Contact us" form on the login page (migration 0046, see "Contact messages" in CLAUDE.md). The visitor
+  // is signed out, so there is no actor; the details are EMPTY or a fixed word. NEVER the name, email address
+  // (only the fingerprint column), topic or message text. `contact.rate_limited` is a warning: a visitor hit
+  // the per-email, per-IP or whole-app limit.
+  "contact.received": "info",
+  "contact.rate_limited": "warn",
+  // Staff moved a contact message to another state (details: the new state word only, never the message).
+  "admin.contact_updated": "info",
   // Community calendar (migration 0032): actor only, never the title, text or who subscribed.
   "calendar.event_created": "info",
   "calendar.event_archived": "info",
@@ -305,7 +313,7 @@ const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-sett
 // Budget families whose refusals src/app/actions.ts logs ITSELF (as `auth.*_rate_limited`
 // events, with proper fingerprints), so the generic logging in src/lib/api-budget.ts skips
 // them. Their keys contain an email fingerprint or an IP address.
-export const AUTH_BUDGET_FAMILIES = new Set(["signin", "signup", "otp-send", "otp-verify"]);
+export const AUTH_BUDGET_FAMILIES = new Set(["signin", "signup", "otp-send", "otp-verify", "contact-send"]);
 export function describeBudgetKey(key: string): { family: string; shared: boolean; accountId: string | null } {
   const [family, ...rest] = key.split(":");
   const remainder = rest.join(":");

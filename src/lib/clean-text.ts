@@ -25,6 +25,25 @@ export function cleanLine(value: unknown): string {
   );
 }
 
+// Like cleanLine, but for a MULTI-LINE text such as a contact message: line breaks are kept so the person's
+// paragraphs survive. Each line is cleaned exactly like cleanLine (tabs become spaces, control and
+// direction-override characters removed, runs of spaces collapsed, ends trimmed), a Windows line break
+// (\r\n) or an old-Mac one (\r) counts as ONE line break, three or more line breaks in a row shrink to
+// one blank line (so a message can't be padded with hundreds of empty lines), and the whole text is
+// trimmed. Anything that isn't a string becomes "" (never "[object Object]").
+//
+// It is built on cleanLine on purpose: one definition of "unsafe character" for every text field.
+export function cleanParagraphs(value: unknown): string {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => cleanLine(line))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 // Cuts text to at most `max` whole characters (code points, so an emoji is never cut in half),
 // adding "…" when something was removed. The result is never longer than `max` characters.
 export function truncateText(text: string, max: number): string {

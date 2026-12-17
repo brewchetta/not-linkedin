@@ -21,7 +21,7 @@ import {
   type SecurityEventType,
 } from "./security-log.ts";
 import { SHARED_BUDGETS, perAccountBudget } from "./api-limits.ts";
-import { emailKey, otpSendBudgets, otpVerifyBudgets, signInBudgets, signUpBudgets } from "./login-limits.ts";
+import { contactBudgets, emailKey, otpSendBudgets, otpVerifyBudgets, signInBudgets, signUpBudgets } from "./login-limits.ts";
 
 const SECRET = "test-secret";
 const USER = "5eed0000-0000-4000-9000-000000000001";
@@ -243,12 +243,27 @@ describe("buildEventRecord", () => {
   });
 
   it("report and admin events are info and keep only the details given (never text, notes or ids)", () => {
-    for (const type of ["board.post_reported", "admin.reports_resolved", "admin.account_disabled", "admin.account_enabled", "moderation.email_sent", "board.post_blocked", "admin.language_flag_resolved", "board.chat_sent", "board.chat_reported", "admin.chat_reports_resolved", "admin.blocked_term_added", "admin.blocked_term_switched"] as const) {
+    for (const type of ["board.post_reported", "admin.reports_resolved", "admin.account_disabled", "admin.account_enabled", "moderation.email_sent", "board.post_blocked", "admin.language_flag_resolved", "board.chat_sent", "board.chat_reported", "admin.chat_reports_resolved", "admin.blocked_term_added", "admin.blocked_term_switched", "contact.received", "admin.contact_updated"] as const) {
       assert.equal(SECURITY_EVENT_TYPES[type], "info", type);
     }
     const rec = buildEventRecord({ type: "admin.reports_resolved", actorId: USER, details: { action: "hide_post" } }, production);
     assert.equal(rec.actor_id, USER);
     assert.deepEqual(rec.details, { action: "hide_post" });
+  });
+
+  it("contact-form events: received is info, rate-limited is a warning, and the fingerprints replace the raw email and IP", () => {
+    assert.equal(SECURITY_EVENT_TYPES["contact.received"], "info");
+    assert.equal(SECURITY_EVENT_TYPES["contact.rate_limited"], "warn");
+    assert.equal(SECURITY_EVENT_TYPES["admin.contact_updated"], "info");
+    // A signed-out visitor: no actor. The email and IP are fingerprinted, never stored raw.
+    const rec = buildEventRecord({ type: "contact.received", email: "Ada@Example.com", ip: "203.0.113.9", details: { topic: "feedback" } }, production);
+    assert.equal(rec.actor_id, null);
+    assert.deepEqual(rec.details, { topic: "feedback" });
+    const text = JSON.stringify(rec);
+    assert.ok(!text.includes("ada@example.com") && !text.includes("203.0.113.9"), "the raw email or IP leaked");
+    // Even if a caller passes the message by mistake, a key that looks private is dropped (email, name-like keys are not special, message text must never be passed: see contact-actions.ts).
+    const bad = buildEventRecord({ type: "contact.received", details: { topic: "question", email: "x@y.com" } }, production);
+    assert.deepEqual(bad.details, { topic: "question" });
   });
 
   it("chat events: the rate-limit one is a warning, details keep only the room word and the anonymous flag", () => {
@@ -317,6 +332,7 @@ describe("the event types", () => {
       "auth.signup_rate_limited",
       "board.chat_rate_limited",
       "budget.shared_exhausted",
+      "contact.rate_limited",
       "external.failed",
       "upload.rejected",
     ]);
@@ -324,8 +340,8 @@ describe("the event types", () => {
     // The site chatbot's events are for reconstruction only (info): they carry counts and tool names.
     assert.equal(SECURITY_EVENT_TYPES["chat.message"], "info");
     assert.equal(SECURITY_EVENT_TYPES["chat.cleared"], "info");
-    // 10 warn types (the list above) + 1 error type are not info.
-    assert.equal(bySeverity("info").length, Object.keys(SECURITY_EVENT_TYPES).length - 11);
+    // 11 warn types (the list above) + 1 error type are not info.
+    assert.equal(bySeverity("info").length, Object.keys(SECURITY_EVENT_TYPES).length - 12);
   });
 });
 
@@ -389,6 +405,26 @@ describe("describeBudgetKey", () => {
   });
 });
 
+describe("describeBudgetKey: contact form budgets", () => {
+  it("contact-send keys hold an email fingerprint and an IP: only the family survives, and it is an 'auth' family the action logs itself", () => {
+    const ip = "203.0.113.9";
+    const specs = contactBudgets("ana@example.com", ip);
+    assert.equal(specs.length, 2); // per email + per IP
+    for (const spec of specs) {
+      const described = JSON.stringify(describeBudgetKey(spec.key));
+      assert.ok(!described.includes(ip), `${spec.key}: the IP leaked`);
+      assert.ok(!described.includes(emailKey("ana@example.com")), `${spec.key}: the email fingerprint leaked`);
+      assert.equal(describeBudgetKey(spec.key).family, "contact-send");
+    }
+  });
+
+  it("the whole-app contact budget is NOT an auth family: its refusal is logged centrally as budget.shared_exhausted", () => {
+    const described = describeBudgetKey(SHARED_BUDGETS.contactMessages.key);
+    assert.equal(described.shared, true);
+    assert.equal(AUTH_BUDGET_FAMILIES.has(described.family), false);
+  });
+});
+
 describe("describeBudgetKey: sign-in code budgets", () => {
   it("otp keys contain an email fingerprint and an IP: only the family survives, and they are 'auth' families the actions log themselves", () => {
     const ip = "203.0.113.9";
@@ -403,7 +439,7 @@ describe("describeBudgetKey: sign-in code budgets", () => {
   });
 
   it("AUTH_BUDGET_FAMILIES lists exactly the families whose refusals actions.ts logs itself", () => {
-    assert.deepEqual([...AUTH_BUDGET_FAMILIES].sort(), ["otp-send", "otp-verify", "signin", "signup"]);
+    assert.deepEqual([...AUTH_BUDGET_FAMILIES].sort(), ["contact-send", "otp-send", "otp-verify", "signin", "signup"]);
     // The budgets nobody else logs must NOT be skipped, or their refusals would vanish from the log.
     for (const spec of Object.values(SHARED_BUDGETS)) assert.ok(!AUTH_BUDGET_FAMILIES.has(spec.key), spec.key);
     for (const make of Object.values(perAccountBudget)) assert.ok(!AUTH_BUDGET_FAMILIES.has(describeBudgetKey(make(USER).key).family));

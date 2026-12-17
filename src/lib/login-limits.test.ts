@@ -6,7 +6,7 @@
 // database counter to it), not a copy written for the test, so they can't drift apart.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { clientIp, emailKey, otpSendBudgets, otpVerifyBudgets, signInBudgets, signUpBudgets } from "./login-limits.ts";
+import { clientIp, contactBudgets, emailKey, otpSendBudgets, otpVerifyBudgets, signInBudgets, signUpBudgets } from "./login-limits.ts";
 import { normalizeOtpEmail } from "./otp.ts";
 import { MemoryBudget, takeAll, type BudgetSpec } from "./api-limits.ts";
 
@@ -285,5 +285,56 @@ describe("guessing attacks against the real counter", () => {
     let sameIp = 0;
     for (let i = 0; i < 30; i++) if (await attempt(b2, signUpBudgets(`u${i}@example.com`, "203.0.113.7"), i * 1000)) sameIp++;
     assert.equal(sameIp, 10);
+  });
+});
+
+describe("contactBudgets", () => {
+  it("has two limits: per email (3 per hour) and per IP (5 per hour)", () => {
+    const who = emailKey("ada@example.com");
+    assert.deepEqual(contactBudgets("ada@example.com", "203.0.113.7"), [
+      { key: `contact-send:email:${who}`, limit: 3, windowSeconds: 3600 },
+      { key: "contact-send:ip:203.0.113.7", limit: 5, windowSeconds: 3600 },
+    ]);
+  });
+
+  it("without a known IP the per-email limit still applies (it must not depend on a header anyone can fake)", () => {
+    assert.deepEqual(contactBudgets("ada@example.com", null).map((s) => s.key.split(":")[1]), ["email"]);
+  });
+
+  it("never puts the email in a key, only its fingerprint, and capitals don't make a new budget", () => {
+    for (const spec of contactBudgets("ada@example.com", "203.0.113.7")) assert.ok(!spec.key.includes("ada"), spec.key);
+    assert.equal(contactBudgets("ADA@Example.com ", null)[0].key, contactBudgets("ada@example.com", null)[0].key);
+  });
+
+  it("has its own counters: sending a message can't use up (or refill) sign-in code sends", () => {
+    const contact = contactBudgets("ada@example.com", "1.2.3.4").map((s) => s.key);
+    const others = [...otpSendBudgets("ada@example.com", "1.2.3.4"), ...signUpBudgets("ada@example.com", "1.2.3.4")].map((s) => s.key);
+    for (const key of contact) assert.ok(!others.includes(key), key);
+  });
+});
+
+describe("contact form attacks against the real counter", () => {
+  const attempt = (budget: MemoryBudget, specs: BudgetSpec[], now: number) => takeAll(specs, (spec) => budget.take(spec, 1, now));
+
+  it("one email may send 3 messages an hour, even from a new IP each time, and the 4th is refused", async () => {
+    const b = new MemoryBudget();
+    const results: boolean[] = [];
+    for (let i = 0; i < 5; i++) results.push(await attempt(b, contactBudgets("ada@example.com", `203.0.113.${i}`), i * 1000));
+    // 3 allowed, then refused.
+    assert.deepEqual(results, [true, true, true, false, false]);
+  });
+
+  it("one IP may send 5 messages an hour with different emails, and the 6th is refused", async () => {
+    const b = new MemoryBudget();
+    const results: boolean[] = [];
+    for (let i = 0; i < 7; i++) results.push(await attempt(b, contactBudgets(`person${i}@example.com`, "203.0.113.7"), i * 1000));
+    assert.deepEqual(results, [true, true, true, true, true, false, false]);
+  });
+
+  it("the allowance comes back after the one-hour window", async () => {
+    const b = new MemoryBudget();
+    for (let i = 0; i < 3; i++) await attempt(b, contactBudgets("ada@example.com", null), 0);
+    assert.equal(await attempt(b, contactBudgets("ada@example.com", null), 3_599_000), false); // 59 min 59 s: still full
+    assert.equal(await attempt(b, contactBudgets("ada@example.com", null), 3_601_000), true); // an hour and a second later: fresh window
   });
 });

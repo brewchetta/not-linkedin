@@ -46,6 +46,13 @@ import {
   type AdminNotice,
 } from "@/lib/moderation";
 import {
+  ADMIN_CONTACT_HREF,
+  contactAdminErrorFromDb,
+  parseContactUpdateForm,
+  type ContactAdminErrorCode,
+} from "@/lib/contact";
+import { inboxHref, parseInboxStatus } from "@/lib/admin-inbox";
+import {
   parseAddTermForm,
   parseSwitchForm,
   parseWordSearch,
@@ -307,4 +314,36 @@ export async function setBlockedTermEnabled(formData: FormData) {
   await logSecurityEvent({ type: "admin.blocked_term_switched", actorId: user.id, details: { enabled: parsed.value.enabled } });
   refreshAdmin();
   redirect(wordsHref({ q, page, notice: parsed.value.enabled ? "switched_on" : "switched_off" }));
+}
+
+// ---------- Contact messages (migration 0046): mark read / mark new / archive ----------
+// The messages come from the public "Contact us" form on the login page (src/app/contact-actions.ts). Staff
+// read them at /admin/contact and move each one between three states; nothing is ever deleted. Like every
+// action here it goes through `adminOnly()` and a per-admin budget, then the `admin_set_contact_status`
+// database function, which checks the staff list a third time inside Postgres.
+// The ADMIN is the actor in the log and the details are only the new state word: NEVER the message, the
+// sender's name or email, or the message id (the sender is a stranger who never agreed to be in a log).
+
+// "Go back to the inbox tab the admin was on, showing this error." Explicit `never` return type, same trick
+// as `Back` above.
+type ContactBack = (error: ContactAdminErrorCode) => never;
+
+export async function updateContactMessage(formData: FormData) {
+  const { supabase, user } = await adminOnly();
+
+  // Where to return to: the tab and page the admin was on (both shape-checked by the shared inbox helper).
+  const tab = parseInboxStatus(str(formData, "tab"));
+  const page = parsePage(str(formData, "page"));
+  const fail: ContactBack = (error) => redirect(inboxHref(ADMIN_CONTACT_HREF, { status: tab, page, error }));
+
+  const parsed = parseContactUpdateForm((name) => formData.get(name));
+  if (!parsed.ok) fail(parsed.error);
+  if (!(await takeBudget(perAccountBudget.adminAction(user.id)))) fail("rate_limited");
+
+  const { error } = await supabase.rpc("admin_set_contact_status", { p_id: parsed.value.id, p_status: parsed.value.status });
+  if (error) fail(contactAdminErrorFromDb(error.code));
+
+  await logSecurityEvent({ type: "admin.contact_updated", actorId: user.id, details: { status: parsed.value.status } });
+  refreshAdmin();
+  redirect(inboxHref(ADMIN_CONTACT_HREF, { status: tab, page, notice: parsed.value.status }));
 }
