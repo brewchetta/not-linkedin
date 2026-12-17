@@ -5,9 +5,10 @@
   nothing here runs in the browser except the small <NavLink> pieces (they highlight the current page).
 
   Same links, two looks:
-    - worker:    a masthead strip ("printed by the people who do the work" + a barcode), then the
-                 Rubik Dirt logo and Courier Prime capitals; the current page gets a hand-drawn red
-                 underline.
+    - worker:    a masthead strip ("printed by the people who do the work"; when signed in, also "My
+                 profile" and the LOG OUT barcode: a real Code 39 barcode that reads CHECK OUT, with the
+                 words "Log out" under it), then the Rubik Dirt logo and Courier Prime capitals; the
+                 current page gets a hand-drawn red underline.
     - corporate: one floating glass pill with the wide logo; the current page sits in a white pill.
   The styles are the `.site-*` classes in globals.css.
 
@@ -17,6 +18,7 @@
 import Link from "next/link";
 import { signOut } from "../actions";
 import type { Side } from "@/lib/side";
+import { code39 } from "@/lib/code39";
 import Avatar from "./Avatar";
 import NavLink from "./NavLink";
 
@@ -57,13 +59,28 @@ function mainLinks(user: NonNullable<Props["user"]>) {
 export default function SiteNav({ side, user, issueMonth }: Props) {
   return (
     <header className="site-header">
-      {/* The worker masthead strip. Pure decoration plus a tagline, so the barcode is hidden from
-          screen readers. The corporate side doesn't have one. */}
+      {/* The worker masthead strip. The tagline is decoration. When someone is signed in the right end holds
+          "My profile" and the log out barcode button (the corporate side has no masthead: its bar keeps
+          "My profile" and a "Log out" button, see below). */}
       {side === "worker" && (
         <div className="site-masthead">
           <span>Vol. 3 / {issueMonth}</span>
-          <span className="hidden sm:inline">Printed by the people who do the work</span>
-          <Barcode />
+          {/* When signed in the right end needs the room, so the tagline waits for a wide screen (xl). */}
+          <span className={user ? "hidden xl:inline" : "hidden sm:inline"}>Printed by the people who do the work</span>
+          {user && (
+            <div className="site-masthead-end">
+              {user.handle && <ProfileLink handle={user.handle} user={user} className="site-nav-user site-masthead-profile" />}
+              {/* Log out is a <form> (not a link) so it can call the signOut Server Action. The whole barcode
+                  is the button: the picture is hidden from screen readers and the visible words
+                  "Log out" are its name. */}
+              <form action={signOut}>
+                <button type="submit" className="site-checkout">
+                  <CheckoutBarcode />
+                  <span>Log out</span>
+                </button>
+              </form>
+            </div>
+          )}
         </div>
       )}
       <nav aria-label="Main" className="site-nav">
@@ -80,21 +97,17 @@ export default function SiteNav({ side, user, issueMonth }: Props) {
                 </NavLink>
               ))}
             </div>
-            <div className="site-nav-end">
-              {user.handle && (
-                // The avatar sits inside the link, so clicking the picture also opens your profile.
-                <NavLink href={`/p/${user.handle}`} className="site-nav-user">
-                  <Avatar url={user.avatarUrl} name={user.displayName} size="sm" />
-                  My profile
-                </NavLink>
-              )}
-              {/* Log out is a <form> (not a link) so it can call the signOut Server Action. */}
-              <form action={signOut}>
-                <button type="submit" className="btn-secondary site-nav-button">
-                  Log out
-                </button>
-              </form>
-            </div>
+            {/* On the worker side "My profile" and Log out live in the masthead strip above. */}
+            {side === "corporate" && (
+              <div className="site-nav-end">
+                {user.handle && <ProfileLink handle={user.handle} user={user} className="site-nav-user" />}
+                <form action={signOut}>
+                  <button type="submit" className="btn-secondary site-nav-button">
+                    Log out
+                  </button>
+                </form>
+              </div>
+            )}
           </>
         ) : (
           <div className="site-nav-end">
@@ -112,18 +125,50 @@ export default function SiteNav({ side, user, issueMonth }: Props) {
   );
 }
 
-/** A small decorative barcode for the masthead (bars of different widths, like a zine's cover). */
-function Barcode() {
-  // [x, width] of each bar inside a 120 x 22 box.
-  const bars: [number, number][] = [
-    [0, 3], [5, 1], [8, 2], [12, 4], [18, 1], [21, 3], [26, 1], [29, 2], [33, 5], [40, 1], [43, 2],
-    [47, 3], [52, 1], [55, 4], [61, 2], [65, 1], [68, 3], [73, 2], [77, 1], [80, 4], [86, 1], [89, 3],
-    [94, 2], [98, 1], [101, 4], [107, 2], [111, 1], [114, 3], [119, 1],
-  ];
+/** "My profile": the avatar sits inside the link, so clicking the picture also opens your profile. */
+function ProfileLink({
+  handle,
+  user,
+  className,
+}: {
+  handle: string;
+  user: NonNullable<Props["user"]>;
+  className: string;
+}) {
   return (
-    <svg aria-hidden="true" width="120" height="22" viewBox="0 0 120 22" className="site-barcode">
-      {bars.map(([x, w]) => (
-        <rect key={x} x={x} width={w} height={22} />
+    <NavLink href={`/p/${handle}`} className={className}>
+      <Avatar url={user.avatarUrl} name={user.displayName} size="sm" />
+      My profile
+    </NavLink>
+  );
+}
+
+/** The words the barcode reads when scanned. */
+const CHECKOUT_TEXT = "CHECK OUT";
+/** Drawn height in px (the width follows from the bars, at 1.1px per unit so it is about 190px wide). */
+const BARCODE_HEIGHT = 26;
+const PX_PER_UNIT = 1.1;
+
+/**
+ * The log out barcode: a real Code 39 barcode (see src/lib/code39.ts) that a scanner reads as
+ * CHECK OUT. Drawn as SVG rectangles; hidden from screen readers because the button's visible
+ * "Log out" label is its name.
+ */
+function CheckoutBarcode() {
+  // code39() only returns null for text it can't draw; CHECKOUT_TEXT is a constant that can be.
+  const code = code39(CHECKOUT_TEXT);
+  if (!code) return null;
+  return (
+    <svg
+      aria-hidden="true"
+      width={Math.round(code.width * PX_PER_UNIT)}
+      height={BARCODE_HEIGHT}
+      viewBox={`0 0 ${code.width} ${BARCODE_HEIGHT}`}
+      preserveAspectRatio="none"
+      className="site-barcode"
+    >
+      {code.bars.map(([x, w]) => (
+        <rect key={x} x={x} width={w} height={BARCODE_HEIGHT} />
       ))}
     </svg>
   );

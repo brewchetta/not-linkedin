@@ -1284,6 +1284,7 @@ body {
 
   [data-side="worker"] .site-masthead {
     display: flex;
+    flex-wrap: wrap; /* on a narrow screen the profile link and barcode drop under the issue line */
     justify-content: space-between;
     align-items: center;
     gap: 12px;
@@ -1296,6 +1297,61 @@ body {
   }
   [data-side="worker"] .site-barcode rect {
     fill: var(--color-ink);
+  }
+  /*
+    The right end of the masthead when signed in: "My profile" to the LEFT of the log out barcode.
+    The barcode is a real Code 39 barcode that reads CHECK OUT (src/lib/code39.ts) and is itself the
+    log out button, with the words "Log out" centred beneath it. Selectors start with the side so they
+    beat the worker's general `button` look (ink block, uppercase heading font).
+  */
+  [data-side="worker"] .site-masthead-end {
+    display: flex;
+    margin-left: auto; /* stay at the right edge even when the strip wraps to a second row */
+    align-items: center;
+    gap: 12px 28px;
+  }
+  [data-side="worker"] .site-masthead-end .site-masthead-profile {
+    padding: 4px 0;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 0.9375rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  [data-side="worker"] .site-masthead-end .site-masthead-profile:hover {
+    color: var(--color-red-ink);
+  }
+  [data-side="worker"] .site-checkout {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 4px;
+    background: none;
+    color: var(--color-ink);
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 0.875rem; /* 14px: the smallest text allowed */
+    line-height: 1.1;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    border-radius: 0;
+  }
+  [data-side="worker"] .site-checkout:hover {
+    background: none; /* the worker `button:hover` turns buttons red: this one only underlines its words */
+    color: var(--color-red-ink);
+  }
+  [data-side="worker"] .site-checkout:hover span {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+  [data-side="worker"] .site-checkout:hover .site-barcode rect {
+    fill: var(--color-red-ink);
+  }
+  [data-side="worker"] .site-checkout .site-barcode {
+    display: block;
+    max-width: 100%;
   }
   [data-side="worker"] .site-nav {
     padding: 20px 48px;
