@@ -32,8 +32,10 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   // (and row level security stops writes to someone else's rows), so the button is never the protection.
   const { data: viewer } = await supabase.auth.getUser();
   const isOwnProfile = viewer.user?.id === account.id;
+  // No `inline-block` here on purpose: `.btn-secondary` is `inline-flex` with `align-items: center`, which is
+  // what centres the label vertically, and a Tailwind `display` utility would override it.
   const editButton = isOwnProfile ? (
-    <Link href="/profile/edit" className="btn-secondary mt-4 inline-block">
+    <Link href="/profile/edit" className="btn-secondary mt-4">
       Edit profile
     </Link>
   ) : null;
