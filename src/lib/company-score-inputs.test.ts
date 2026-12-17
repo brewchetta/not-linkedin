@@ -153,9 +153,9 @@ describe("scoreBand", () => {
     assert.equal(scoreBand(64).burst, "band-mid");
     assert.equal(scoreBand(45).bar, "bg-fg-soft");
   });
-  it("is red below 45", () => {
+  it("is the low band below 45", () => {
     assert.equal(scoreBand(44).burst, "band-low");
-    assert.equal(scoreBand(0).bar, "bg-danger");
+    assert.equal(scoreBand(0).bar, "bg-bar-low");
   });
 });
 

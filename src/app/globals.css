@@ -67,6 +67,7 @@
   --color-link: #111111; /* links in text (always underlined too). Worker: ink. Corporate: blue. */
   --color-link-hover: #c21d17;
   --color-danger: #c21d17; /* errors and destructive actions. */
+  --color-bar-low: #c21d17; /* the fill of a LOW-score progress bar (a mark, not text). Worker: red-ink. Corporate: a lighter slate, never red. */
   --color-danger-tint: #e2241f; /* the error box. Worker: a solid red block (black text). Corporate: a pale red tint (ink text). */
   --color-on-danger-tint: #000000;
   --color-emphasis: #c21d17; /* small coloured text that should stand out (eyebrows, counts, "new"). Worker: red-ink (5.1:1). Corporate: steel. */
@@ -138,6 +139,7 @@
   --color-link: #2f5d8a; /* 5.8:1 on mist, 6.9:1 on white */
   --color-link-hover: #15171a;
   --color-danger: #b42318;
+  --color-bar-low: #636b78; /* slate (5.4:1 on white), a step lighter than the mid-band slate #4a5360, so low and mid stay apart */
   --color-danger-tint: #f6e5e3;
   --color-on-danger-tint: #15171a;
   --color-emphasis: #47698f; /* steel: 4.8:1 on mist, 5.4:1 on white */
