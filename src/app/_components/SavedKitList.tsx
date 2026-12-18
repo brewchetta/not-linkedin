@@ -31,7 +31,7 @@ export default function SavedKitList({ kits }: { kits: SavedKit[] }) {
   }
 
   return (
-    <section aria-labelledby="saved-kits-heading" className="mt-8 max-w-3xl">
+    <section aria-labelledby="saved-kits-heading" className="mt-8 max-w-6xl">
       <h2 id="saved-kits-heading" className="mb-0">
         Your saved kits ({kits.length} of {MAX_SAVED_KITS})
       </h2>
@@ -47,7 +47,8 @@ export default function SavedKitList({ kits }: { kits: SavedKit[] }) {
       {kits.length === 0 ? (
         <p className="mt-3">You haven&apos;t saved a kit yet. Make one below, then choose &ldquo;Save this kit&rdquo;.</p>
       ) : (
-        <ul className="m-0 mt-3 grid list-none gap-3 p-0">
+        // At most 3 kits, so from `lg` they sit side by side (2 across from `sm`): the cards wrap their own contents.
+        <ul className="m-0 mt-3 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
           {kits.map(({ id, kit }) => (
             <li key={id} className="card flex flex-wrap items-center gap-3 p-3">
               <span className="flex" aria-hidden="true">

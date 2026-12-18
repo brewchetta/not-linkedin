@@ -75,18 +75,22 @@ export default function KitEditor({ kit, brief, savedCount }: { kit: BrandKit; b
   }
 
   return (
-    <section aria-labelledby="kit-heading" className="mt-10 grid max-w-3xl gap-8">
-      <div>
+    // WIDE LAYOUT: from `lg` up the editor is two columns: what you EDIT on the left (name, palette, fonts) and what
+    // you get on the right (preview, save, exports). Below `lg` it is one column in the same order (left column first),
+    // so a phone is unchanged. `min-w-0` lets a column shrink instead of pushing the page wider.
+    <section aria-labelledby="kit-heading" className="mt-10 grid max-w-6xl gap-8 lg:grid-cols-2 lg:gap-x-10">
+      <div className="lg:col-span-2">
         <p className="tag m-0 w-fit">AI generated: check it before you use it</p>
         <h2 id="kit-heading" className="mb-0 mt-3">
           Your kit
         </h2>
-        <p className="mt-1">
-          Everything below is editable. Changes are checked as you type. Nothing is saved unless you choose &ldquo;Save this kit&rdquo;
-          at the bottom.
+        <p className="mt-1 max-w-3xl">
+          Everything here is editable. Changes are checked as you type. Nothing is saved unless you choose &ldquo;Save this kit&rdquo;.
         </p>
       </div>
 
+      {/* LEFT COLUMN: the parts you edit. */}
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-8">
       <div className="card grid gap-4 p-5">
         <label className="grid gap-1">
           <span className="eyebrow">Name</span>
@@ -123,7 +127,7 @@ export default function KitEditor({ kit, brief, savedCount }: { kit: BrandKit; b
             // Contrast is only shown when the colour is a real #rrggbb; otherwise the validator message covers it.
             const swatch = FULL_HEX.test(color.hex) ? checkSwatches([color])[0] : null;
             return (
-              <li key={color.role} className="card grid items-center gap-3 p-3 sm:grid-cols-[5rem_1fr_9rem_1fr]">
+              <li key={color.role} className="card grid items-center gap-3 p-3 sm:grid-cols-[5rem_minmax(0,1fr)_9rem]">
                 <span className="eyebrow">{color.role}</span>
                 <input
                   type="text"
@@ -148,7 +152,7 @@ export default function KitEditor({ kit, brief, savedCount }: { kit: BrandKit; b
                   />
                 </span>
                 {/* Contrast in WORDS, never by colour alone. */}
-                <span className="eyebrow">
+                <span className="eyebrow sm:col-span-3">
                   {swatch ? `${swatch.bestText} text ${swatch.ratio.toFixed(1)}:1 · ${swatch.passes ? "Pass" : "Low contrast"}` : "Enter a value like #1a2b3c"}
                 </span>
               </li>
@@ -172,7 +176,7 @@ export default function KitEditor({ kit, brief, savedCount }: { kit: BrandKit; b
             Every time you ask for another palette, the one you leave is kept here (the last {MAX_SAVED_PALETTES}). Not saved
             anywhere: they are gone when you leave the page.
           </p>
-          <ul className="m-0 mt-3 grid list-none gap-3 p-0 sm:grid-cols-2">
+          <ul className="m-0 mt-3 grid list-none gap-3 p-0 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
             <li className="card grid gap-2 p-3">
               <span className="eyebrow">Current</span>
               <PaletteStrip palette={draft.palette} />
@@ -195,7 +199,7 @@ export default function KitEditor({ kit, brief, savedCount }: { kit: BrandKit; b
           <h3 className="m-0">Fonts</h3>
         </div>
         <p className="eyebrow mt-2 text-muted">Pick a pairing. If a sample doesn&apos;t load, use the font links under it.</p>
-        <ul className="m-0 mt-3 grid list-none gap-3 p-0 sm:grid-cols-2">
+        <ul className="m-0 mt-3 grid list-none gap-3 p-0 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
           {FONT_PAIRINGS.map((p) => {
             const selected = draft.fontId === p.id;
             return (
@@ -204,7 +208,7 @@ export default function KitEditor({ kit, brief, savedCount }: { kit: BrandKit; b
                   type="button"
                   aria-pressed={selected}
                   onClick={() => setDraft({ ...draft, fontId: p.id })}
-                  className="m-0 ml-0 grid w-full gap-1 border-0 bg-transparent p-0 text-left text-base normal-case tracking-normal text-fg"
+                  className="m-0 ml-0 grid w-full min-w-0 gap-1 [overflow-wrap:anywhere] border-0 bg-transparent p-0 text-left text-base normal-case tracking-normal text-fg"
                 >
                   {/* The sample uses the kit's own name and tagline (what you typed), in this pairing's fonts. */}
                   {/* `keep-font`: these two lines exist to SHOW the pairing's own fonts, so the page's plain 16px sans
@@ -238,7 +242,10 @@ export default function KitEditor({ kit, brief, savedCount }: { kit: BrandKit; b
           })}
         </ul>
       </div>
+      </div>
 
+      {/* RIGHT COLUMN: what you get (preview, save, exports). */}
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-8">
       {checked.ok && (
         <div>
           <h3 className="m-0">Preview</h3>
@@ -262,6 +269,7 @@ export default function KitEditor({ kit, brief, savedCount }: { kit: BrandKit; b
           {editErrorMessage(checked.error)} The export is hidden until this is fixed.
         </p>
       )}
+      </div>
     </section>
   );
 }

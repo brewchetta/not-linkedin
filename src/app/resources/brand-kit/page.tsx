@@ -30,14 +30,14 @@ export default async function BrandKitPage() {
         <Link href="/resources">Resources</Link> / Brand kit
       </p>
       <h1>Brand identity starter kit</h1>
-      <p>
+      <p className="max-w-3xl">
         Describe a business in a sentence, then (if you like) click a few choices for its mood, personality and colours,
         and get a starting point for its brand: a name, a tagline, voice notes, a five-colour palette and a font
         pairing. No files needed, though you can add a few images or PDFs for inspiration. It is a draft to edit, not
         a finished identity.
       </p>
       {/* Privacy + honesty notes, up front: what we send, what we keep, and that AI can be wrong. */}
-      <ul className="max-w-2xl">
+      <ul className="max-w-3xl">
         <li>
           What you type, the choices you click, and any images or PDFs you attach for inspiration are sent to Anthropic
           (the company behind Claude) to write the draft. Don&apos;t include anything private.
