@@ -25,6 +25,19 @@
       "autoPort": false
     },
     {
+      "name": "dev-3002",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3002"
+      ],
+      "port": 3002,
+      "autoPort": false
+    },
+    {
       "name": "dev-3003",
       "runtimeExecutable": "npm",
       "runtimeArgs": [

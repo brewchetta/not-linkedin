@@ -47,7 +47,8 @@ import {
 
 const IDLE: GenerateState = { status: "idle" };
 
-export default function BrandKitForm() {
+// `savedCount`: how many kits the account has saved (read on the server by the page), passed on to the kit editor.
+export default function BrandKitForm({ savedCount }: { savedCount: number }) {
   const [state, generate, pending] = useActionState(generateBrandKit, IDLE);
   // A quick problem message for the picked files, shown before anything is uploaded (the server checks again).
   const [pickProblem, setPickProblem] = useState<string | null>(null);
@@ -58,9 +59,12 @@ export default function BrandKitForm() {
 
   return (
     <>
-      <form key={formKey} action={generate} className="card mt-8 grid max-w-2xl gap-6 p-5" aria-busy={pending}>
+      {/* WIDE LAYOUT: from `lg` up the form is two columns (see BriefFields for which block goes where). Below `lg` it is
+          one column in the same order as before, so a phone is unchanged. Each direct child of this grid is placed
+          explicitly, so the DOM order (and so the tab and screen-reader order) never changes. */}
+      <form key={formKey} action={generate} className="card mt-8 grid max-w-6xl gap-6 p-5 lg:grid-cols-2 lg:gap-x-10" aria-busy={pending}>
         <BriefFields values={values} />
-        <label className="grid gap-1">
+        <label className="grid gap-1 lg:col-span-2">
           <span className="eyebrow">Inspiration files (optional): up to {MAX_INSPIRATION_FILES} images or PDFs</span>
           <input
             name={INSPIRATION_FIELD}
@@ -78,22 +82,22 @@ export default function BrandKitForm() {
           </span>
         </label>
         {pickProblem && (
-          <p role="alert" className="alert m-0">
+          <p role="alert" className="alert m-0 lg:col-span-2">
             {pickProblem}
           </p>
         )}
-        <button type="submit" className="btn w-fit" disabled={pending || pickProblem !== null}>
+        <button type="submit" className="btn w-fit lg:col-span-2" disabled={pending || pickProblem !== null}>
           {pending ? "Making your kit…" : "Generate kit"}
         </button>
         {state.status === "error" && (
-          <p role="alert" className="alert m-0">
+          <p role="alert" className="alert m-0 lg:col-span-2">
             {generateErrorMessage(state.error)}
           </p>
         )}
       </form>
 
       {/* The key restarts the editor (and drops edits) whenever a NEW kit arrives. */}
-      {state.status === "done" && <KitEditor key={JSON.stringify(state.kit)} kit={state.kit} brief={state.values} />}
+      {state.status === "done" && <KitEditor key={JSON.stringify(state.kit)} kit={state.kit} brief={state.values} savedCount={savedCount} />}
     </>
   );
 }
@@ -107,9 +111,12 @@ function BriefFields({ values }: { values: Brief }) {
   const [seedOn, setSeedOn] = useState(values.seedColor !== "");
   const [seedColor, setSeedColor] = useState(values.seedColor || DEFAULT_SEED_COLOR);
 
+  // These blocks are direct children of the form's two-column grid (from `lg`): "what" spans both columns; the left
+  // column holds About, Colour and Avoid; the right column holds Personality, which is as tall as the three on the left
+  // (`lg:row-span-3`). Placement is by class, not by moving the markup, so the order in the DOM is unchanged.
   return (
     <>
-      <label className="grid gap-1">
+      <label className="grid gap-1 lg:col-span-2">
         <span className="eyebrow">What does the business do?</span>
         <textarea
           name={BRIEF_FIELDS.what}
@@ -122,7 +129,7 @@ function BriefFields({ values }: { values: Brief }) {
         <span className="text-sm text-fg-soft">One sentence is enough. Everything below is optional: leave it alone and we will choose for you.</span>
       </label>
 
-      <fieldset className="grid gap-4">
+      <fieldset className="grid min-w-0 content-start gap-4 lg:col-start-1">
         <legend className="eyebrow">About the business</legend>
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectField label="Industry" name={BRIEF_FIELDS.industry} options={BRIEF_INDUSTRIES} value={values.industry} />
@@ -139,7 +146,7 @@ function BriefFields({ values }: { values: Brief }) {
         </label>
       </fieldset>
 
-      <fieldset className="grid gap-4">
+      <fieldset className="grid min-w-0 content-start gap-4 lg:col-start-2 lg:row-span-3 lg:row-start-2">
         <legend className="eyebrow">Personality</legend>
         <ChipGroup
           label={`Mood words (pick up to ${MAX_MOODS})`}
@@ -184,7 +191,7 @@ function BriefFields({ values }: { values: Brief }) {
         </div>
       </fieldset>
 
-      <fieldset className="grid gap-4">
+      <fieldset className="grid min-w-0 content-start gap-4 lg:col-start-1">
         <legend className="eyebrow">Colour</legend>
         <ChipGroup
           label={`Colours you like (up to ${MAX_LIKED_COLORS})`}
@@ -229,7 +236,7 @@ function BriefFields({ values }: { values: Brief }) {
         </div>
       </fieldset>
 
-      <label className="grid gap-1">
+      <label className="grid gap-1 lg:col-start-1">
         <span className="eyebrow">Anything to avoid? (optional)</span>
         <input name={BRIEF_FIELDS.avoid} type="text" maxLength={MAX_AVOID_LENGTH} defaultValue={values.avoid} placeholder="For example: puns, anything that looks like a bank" />
       </label>

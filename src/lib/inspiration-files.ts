@@ -68,10 +68,14 @@ export type InspirationErrorCode = "too_many_files" | "file_type" | "file_too_bi
 
 export type InspirationResult = { ok: true; files: InspirationFile[] } | { ok: false; error: InspirationErrorCode };
 
-// Did the browser send a real file? A file input left empty still arrives as ONE entry with no name and no bytes.
+// Did the browser send a real file? A file input left empty still arrives as ONE entry with no bytes and no name.
 // The action drops those before counting, so "no files" is a normal, valid brief.
+// WHICH name "no name" is depends on the layer that decoded the form: the browser sends an empty file name, but Next's
+// Server Action decoding hands it to us as the TEXT "undefined" (found by testing in the browser: without this, every
+// brief with no files was refused with "file_type"). Both mean "nothing was chosen". A file that really has bytes, or a
+// real name such as "a.png", is never an empty pick, even when it is empty.
 export function isEmptyPick(file: { name: string; size: number }): boolean {
-  return file.size === 0 && file.name === "";
+  return file.size === 0 && (file.name === "" || file.name === "undefined");
 }
 
 // Checks the files in the order given and reports the FIRST problem:

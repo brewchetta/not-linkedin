@@ -1534,6 +1534,25 @@ body {
 }
 
 /*
+  The Social ad generator page (/resources/ad-generator) and the Brand kit page (/resources/brand-kit) ONLY (owner,
+  Dec 17 2026): the same plain sans-serif text at 16px as the design tools page, so the resource tools read alike. It
+  applies only inside the `.ad-generator` / `.brand-kit` wrapper that each page.tsx puts around the page, so no other
+  page is affected. It sits OUTSIDE every `@layer` on purpose: unlayered rules beat layered ones whatever the
+  specificity, so it also wins over Tailwind utilities such as `text-sm` and `font-mono` on the elements inside.
+  Headings (h1-h3) keep their own look.
+  `.keep-font` is the way out for anything whose JOB is to show a brand kit's own fonts: the SVG logo / card / web page
+  preview (a stylesheet rule would override the font attributes on its <text> elements) and the font sample cards.
+  Their inline `font-family` already wins over this rule; `.keep-font` also keeps their sizes. The ads themselves are drawn
+  on a canvas in the person's BRAND KIT fonts, which this rule can't reach (that is the point of the tool).
+  (The design tools page has the same declarations under `.design-tools`, just below; the two rules could share one
+  selector list. They are kept separate so the design tools page is untouched.)
+*/
+:is(.ad-generator, .brand-kit) *:not(h1, h2, h3):not(.keep-font, .keep-font *) {
+  font-family: var(--font-archivo), Arial, system-ui, sans-serif;
+  font-size: 16px;
+}
+
+/*
   Page width. There is deliberately NO max-width on `<main>` or the nav bar (see layout.tsx): every
   page uses the whole width of the screen, with side gutters. Readable text and forms keep their own
   limit (`max-w-3xl`, `max-w-prose`...), so lines never get uncomfortably long.

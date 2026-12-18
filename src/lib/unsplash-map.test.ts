@@ -84,6 +84,17 @@ describe("what we are willing to ask", () => {
     assert.equal(url.searchParams.get("content_filter"), "high");
   });
 
+  it("searchPath: can ask for portrait or squarish photos (the ad generator), and anything else falls back to landscape", () => {
+    assert.equal(new URL(searchPath("bread", 6, "portrait"), UNSPLASH_API).searchParams.get("orientation"), "portrait");
+    assert.equal(new URL(searchPath("bread", 6, "squarish"), UNSPLASH_API).searchParams.get("orientation"), "squarish");
+    assert.equal(new URL(searchPath("bread", 6, "landscape"), UNSPLASH_API).searchParams.get("orientation"), "landscape");
+    // A made-up value can't add a parameter of its own.
+    const evil = new URL(searchPath("bread", 6, "landscape&content_filter=low" as never), UNSPLASH_API);
+    assert.equal(evil.searchParams.get("orientation"), "landscape");
+    assert.equal(evil.searchParams.get("content_filter"), "high");
+    assert.deepEqual([...evil.searchParams.keys()].sort(), ["content_filter", "orientation", "per_page", "query"]);
+  });
+
   it("searchPath: the search text is encoded, so it can't add or override parameters", () => {
     const url = new URL(searchPath("R&D / tech&per_page=999&content_filter=low", 1), UNSPLASH_API);
     assert.equal(url.searchParams.get("query"), "R&D / tech&per_page=999&content_filter=low");

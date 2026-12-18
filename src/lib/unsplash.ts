@@ -29,6 +29,7 @@ import {
   isValidPhotoId,
   photoFromCache,
   searchPath,
+  type SearchOrientation,
   toPhoto,
   type Photo,
   type UnsplashPhoto,
@@ -84,17 +85,17 @@ async function unsplashGet<T>(urlOrPath: string): Promise<T | null> {
 
 // Search Unsplash for landscape photos matching some text (e.g. "Healthcare").
 // Used for the "pick one of several photos" step on a person's profile.
-export async function searchPhotos(query: string, count = 6): Promise<Photo[]> {
-  return (await searchPhotosOrNull(query, count)) ?? [];
+export async function searchPhotos(query: string, count = 6, orientation?: SearchOrientation): Promise<Photo[]> {
+  return (await searchPhotosOrNull(query, count, orientation)) ?? [];
 }
 
 // Same search, but returns null when the REQUEST failed (no key, rate limit,
 // network error) as opposed to [] when Unsplash simply had no matches. The
 // difference matters for caching: we remember "no matches" but never "failed".
-async function searchPhotosOrNull(query: string, count: number): Promise<Photo[] | null> {
+export async function searchPhotosOrNull(query: string, count: number, orientation?: SearchOrientation): Promise<Photo[] | null> {
   const q = cleanSearchTerm(query);
   if (!q) return [];
-  const data = await unsplashGet<{ results: UnsplashPhoto[] }>(searchPath(q, count));
+  const data = await unsplashGet<{ results: UnsplashPhoto[] }>(searchPath(q, count, orientation));
   return data ? data.results.map(toPhoto) : null;
 }
 

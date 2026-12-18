@@ -246,6 +246,32 @@ an IDOR).
    learn anything about someone else's resume or import (they must not); that nothing from the resume is logged;
    and that the model-controlled fields can't produce stored XSS (rows are shown on public profiles). The real
    model call can't be controlled by the tester: reason about prompt injection from the code instead.
+   **Saved brand kits (private)** (`brand_kits`, `save_brand_kit()`, migration 0048, `brand-kit-actions.ts`,
+   `/resources/brand-kit`): an account keeps at most 3 kits, readable and deletable only by its owner. Try, as a
+   person, a company and signed out: reading, deleting or listing another account's kit (RLS gives 0 rows, not
+   an error), calling `save_brand_kit` directly (anon must be refused) with an owner argument (it has none),
+   inserting or updating the table directly (no grant), a 4th kit and five parallel saves (the cap is a trigger
+   with a per-account lock: exactly 3 may succeed), over-long or control-character text, a palette with a bad
+   hex, a repeated role, extra keys or a non-array, an unknown font id, a `deleteBrandKit` call with a malformed
+   or another account's id, the write budget (30/hour per account), and that the log holds the actor only
+   (never a kit's name, tagline, notes or colours).
+   **Social ad generator** (`/resources/ad-generator`, `ad-actions.ts`, `ad-copy.ts`, `ad-layout.ts`,
+   `pdf-image.ts`): sends a short brief to a third party (Anthropic); nothing is stored (no table, no file) and
+   the PDF is built in the browser. Try calling `generateAdCopy` as a company and as a person, signed out, with
+   fields over each limit (brand 40, offer 200, USP 150, benefit 150, proof 100, audience 100, tone 100), an
+   unknown format or goal such as `constructor` (the goal is an id from a fixed list, never free text), line breaks and fake `--- END DATA ---` markers in every field, past the budgets (10/hour per
+   account, 60/hour shared); a hand-made `brand-kit.json` (huge, not JSON, extra keys, CSS or HTML in a colour
+   or name) loaded in the browser; that nothing from the brief or the copy is logged; and that the ads are
+   drawn only from validated text (no HTML path: they go on a canvas). The real model call can't be controlled
+   by the tester: reason about prompt injection from the code instead.
+   **Ad photos** (`ad-image-actions.ts`, `ad-photo.ts`, `AdImagePicker.tsx`): `searchAdPhotos` and `trackAdPhotoDownloads` call
+   Unsplash with our access key. Try them signed out and as a company; a search term of 1 and 61 characters, with line breaks
+   and `constructor`; an unknown ad size; the per-account Unsplash budget (20/hour, shared with the profile photo picker) and the
+   shared 40/hour; `trackAdPhotoDownloads` with any link that is not exactly `https://api.unsplash.com/photos/<id>/download`
+   (another host, `..`, user-info, a port, a fourth link): it must follow nothing. The access key must never appear in a response
+   or the page. In the browser: a picture that is an SVG with a script, HTML renamed `.png`, a PDF, a file over 5 MB, a tiny file
+   whose header claims a huge size (it must be refused before decoding) and a hostile file name; a credit line with markup (it is
+   drawn on a canvas, never inserted as HTML). No picture or search text may be stored or logged.
    **Company watchlist (private)** (`watchlist_entries`, migration 0031, `/watchlist`, `watchlist-actions.ts`,
    `get_my_watchlist()`): a watchlist and its notes must be readable ONLY by their owner, and a company must never
    learn who watches it. Try reading, listing, updating and deleting another account's entries through the API

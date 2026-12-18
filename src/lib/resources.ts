@@ -24,7 +24,14 @@ export const RESOURCES: readonly Resource[] = [
     title: "Brand identity starter kit",
     description:
       "Describe a business in a few lines and get a draft brand: name, tagline, voice notes, a five-colour " +
-      "palette and a font pairing. (In progress.)",
+      "palette and a font pairing. Save up to 3 kits to use in other tools. (In progress.)",
+  },
+  {
+    slug: "ad-generator",
+    title: "Social ad generator",
+    description:
+      "Pick a saved brand kit, describe what you want to advertise and get three ad ideas (headline and button) " +
+      "in square, story or wide sizes. Edit them and download a PDF. Ads are temporary and never saved.",
   },
   {
     slug: "design-tools",

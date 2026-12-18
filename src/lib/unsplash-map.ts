@@ -70,8 +70,15 @@ export function cleanSearchTerm(query: string): string {
 
 // The path (and query string) of a photo search. `content_filter=high` asks Unsplash to leave out
 // questionable images. The term is URL-encoded so it can't add parameters of its own.
-export function searchPath(term: string, count: number): string {
-  return `/search/photos?query=${encodeURIComponent(term)}&per_page=${count}&orientation=landscape&content_filter=high`;
+// `orientation` is one of Unsplash's three words; it defaults to landscape (the profile banner). The social ad generator
+// asks for squarish or portrait photos to suit a square or a Story. Anything else falls back to landscape, so a stray value
+// can never add a parameter of its own.
+export const PHOTO_ORIENTATIONS = ["landscape", "portrait", "squarish"] as const;
+export type SearchOrientation = (typeof PHOTO_ORIENTATIONS)[number];
+
+export function searchPath(term: string, count: number, orientation: SearchOrientation = "landscape"): string {
+  const safe = PHOTO_ORIENTATIONS.includes(orientation) ? orientation : "landscape";
+  return `/search/photos?query=${encodeURIComponent(term)}&per_page=${count}&orientation=${safe}&content_filter=high`;
 }
 
 // Unsplash ids are letters, digits, "-" and "_". Anything else is refused so a crafted id can't
