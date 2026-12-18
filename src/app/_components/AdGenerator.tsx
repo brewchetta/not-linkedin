@@ -103,8 +103,9 @@ export default function AdGenerator({ savedKits }: { savedKits: SavedKit[] }) {
   return (
     <>
       <form action={generate} className="card mt-8 grid max-w-5xl gap-6 p-5" aria-busy={pending}>
-        <fieldset className="grid min-w-0 gap-3">
-          <legend className="eyebrow">1. Brand kit (colours and fonts)</legend>
+        {/* Phones (owner, Dec 18 2026): every legend below is centred on the fieldset line (`mx-auto text-center`), and the fieldsets no longer carry `min-w-0` (so they keep the browser default minimum width). */}
+        <fieldset className="grid gap-3">
+          <legend className="eyebrow max-sm:mx-auto max-sm:text-center">Brand kit (colours and fonts)</legend>
           <label className="grid gap-1">
             <span className="eyebrow">Use this kit</span>
             <select className="w-full min-w-0"
@@ -149,8 +150,8 @@ export default function AdGenerator({ savedKits }: { savedKits: SavedKit[] }) {
           )}
         </fieldset>
 
-        <fieldset className="grid min-w-0 gap-4">
-          <legend className="eyebrow">2. What is the ad for?</legend>
+        <fieldset className="grid gap-4">
+          <legend className="eyebrow max-sm:mx-auto max-sm:text-center">What is the ad for?</legend>
           <label className="grid gap-1">
             <span className="eyebrow">Brand name</span>
             <input name={AD_FIELDS.brand} type="text" required maxLength={MAX_AD_BRAND} value={brand} onChange={(e) => setBrand(e.target.value)} />
@@ -174,8 +175,8 @@ export default function AdGenerator({ savedKits }: { savedKits: SavedKit[] }) {
 
         {/* The marketing basics: all optional, all plain text the person can edit. The server turns them into lines of the
             brief (between the DATA markers); the goal is an id from OUR list. The AI is told to use only what is written here. */}
-        <fieldset className="grid min-w-0 gap-4">
-          <legend className="eyebrow">3. Marketing basics (optional, but they make better ads)</legend>
+        <fieldset className="grid gap-4">
+          <legend className="eyebrow max-sm:mx-auto max-sm:text-center">Marketing basics (optional)</legend>
           <label className="grid gap-1">
             <span className="eyebrow">What makes you different? (your USP)</span>
             <textarea
@@ -233,8 +234,8 @@ export default function AdGenerator({ savedKits }: { savedKits: SavedKit[] }) {
           </label>
         </fieldset>
 
-        <fieldset className="grid min-w-0 gap-2">
-          <legend className="eyebrow">4. Ad size</legend>
+        <fieldset className="grid gap-2">
+          <legend className="eyebrow max-sm:mx-auto max-sm:text-center">Ad size</legend>
           {AD_FORMATS.map((f) => (
             <label key={f.id} className="flex items-center gap-2">
               <input type="radio" name={AD_FIELDS.format} value={f.id} checked={format === f.id} onChange={() => setFormat(f.id)} />
