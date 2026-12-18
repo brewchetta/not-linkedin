@@ -19,11 +19,14 @@ const SIZES = {
   // Used by the search cards so the photo is as tall as the text beside it.
   fill: "absolute inset-0 h-full w-full text-5xl",
   lg: "h-28 w-28 text-6xl",
+  // `watch`: the watchlist cards. 64px on phones, where the card stacks and the logo has room to be seen
+  // (owner, Dec 18 2026), and the small 32px (`sm`) from the `sm` breakpoint up, where it sits beside the text.
+  watch: "h-16 w-16 text-4xl sm:h-8 sm:w-8 sm:text-lg",
 } as const;
 
 // The pixel size to tell the browser, matching the classes above. Giving <img> real
 // width/height stops the page from jumping around while the picture loads.
-const PIXELS = { sm: 32, md: 56, card: 62, fill: 120, lg: 112 } as const;
+const PIXELS = { sm: 32, md: 56, card: 62, fill: 120, lg: 112, watch: 64 } as const;
 
 
 export default function Avatar({
