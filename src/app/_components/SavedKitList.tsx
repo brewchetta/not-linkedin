@@ -50,20 +50,22 @@ export default function SavedKitList({ kits }: { kits: SavedKit[] }) {
         // At most 3 kits, so from `lg` they sit side by side (2 across from `sm`): the cards wrap their own contents.
         <ul className="m-0 mt-3 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
           {kits.map(({ id, kit }) => (
-            <li key={id} className="card flex flex-wrap items-center gap-3 p-3">
+            // A card is a vertical stack (swatches, then the words, then the button). Side by side, three cards are narrow
+            // (about 180px each), and a row of swatches plus a button left the words a sliver a few pixels wide.
+            <li key={id} className="card grid content-start gap-3 p-3">
               <span className="flex" aria-hidden="true">
                 {kit.palette.map((c) => (
-                  <span key={c.role} className="h-8 w-8 border border-line/30" style={{ backgroundColor: c.hex }} />
+                  <span key={c.role} className="h-8 min-w-0 flex-1 border border-line/30" style={{ backgroundColor: c.hex }} />
                 ))}
               </span>
-              <span className="grid min-w-0 flex-1 gap-0">
+              <span className="grid min-w-0 gap-0">
                 <strong className="break-words">{kit.name}</strong>
                 <span className="break-words text-fg-soft">{kit.tagline}</span>
                 <span className="eyebrow text-muted">
                   {kit.fonts.heading} + {kit.fonts.body}
                 </span>
               </span>
-              <button type="button" className="btn-danger" disabled={pending} onClick={() => remove(id)} aria-label={confirming === id ? `Confirm: delete the kit ${kit.name}` : `Delete the kit ${kit.name}`}>
+              <button type="button" className="btn-danger justify-self-start" disabled={pending} onClick={() => remove(id)} aria-label={confirming === id ? `Confirm: delete the kit ${kit.name}` : `Delete the kit ${kit.name}`}>
                 {confirming === id ? "Click again to delete" : "Delete"}
               </button>
             </li>
