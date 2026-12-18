@@ -329,6 +329,13 @@ body {
     font-weight: 600;
     font-size: 1.1875rem; /* 19px, a little bigger than the 17px of other fields */
   }
+  /* Phones (under 640px): 16px so the shorter placeholder fits a phone-width box (16px also stops iOS zooming in
+     on focus). The selector is the same long one as above, so it is as specific and, coming later, wins. */
+  @media (max-width: 639.98px) {
+    [data-side] input.search-field:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]) {
+      font-size: 1rem;
+    }
+  }
   input.search-field:focus-visible {
     outline-offset: 2px;
   }

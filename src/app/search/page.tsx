@@ -115,7 +115,11 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
       {/* A plain GET form (no JavaScript): the text and filter go into the URL as ?q=...&type=...
           and this page reads them back above. The labels are visually hidden (`sr-only`) because the
           placeholder and options already say what each control is, but screen readers still need them. */}
-      <form className="mb-12 flex flex-wrap items-center gap-4">
+      {/* On phones the search box takes its own full-width row (`basis-full`) with the filter and button
+          beside each other underneath; from `sm` up everything shares one row. The placeholder is short on
+          purpose: the long wording ("Search by name, industry, or job title", which is still the label for
+          screen readers) did not fit a phone-width box at a readable size. */}
+      <form className="mb-8 flex flex-wrap items-center gap-3 sm:mb-12 sm:gap-4">
         <label htmlFor="search-q" className="sr-only">
           Search by name, industry, or job title
         </label>
@@ -123,8 +127,8 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
           id="search-q"
           name="q"
           defaultValue={q}
-          placeholder="Search by name, industry, or job title"
-          className="search-field min-w-64 flex-1"
+          placeholder="Name, industry, or job title"
+          className="search-field min-w-0 flex-1 basis-full sm:basis-64"
         />
         {/* Only companies get the "who" filter. A person's search is always companies, so there is nothing
             to choose and no `type` field is sent (the server ignores one anyway). */}
@@ -149,30 +153,36 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
       {/* Equal-size cards: grid items already stretch to the tallest one in their row, and the <li> is a
           flex box whose link is `w-full` and fills it, so both cards in a row are the same height and width.
           `min-h-36` also gives every card the same minimum height across rows. */}
-      <ul className="m-0 grid list-none gap-6 p-0 sm:grid-cols-2">
+      {/* `grid-cols-[minmax(0,1fr)]` pins the phone column to the screen's width. Without it the column is
+          `auto`, which grows to fit the widest unbreakable text (a long company name or handle) and pushes
+          the cards off the right edge; `minmax(0, ...)` lets the text shrink and truncate instead. */}
+      <ul className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-4 p-0 sm:grid-cols-2 sm:gap-6">
         {results?.map((r) => (
           <li key={r.handle} className="flex">
             <Link
               href={`/p/${r.handle}`}
-              className="flex min-h-36 w-full items-stretch gap-4 card p-4 text-fg no-underline transition hover:-translate-x-1 hover:-translate-y-1 hover:text-fg"
+              className="flex w-full min-w-0 flex-col items-center gap-3 card p-4 text-center sm:min-h-36 sm:flex-row sm:items-stretch sm:gap-4 sm:text-left text-fg no-underline transition hover:-translate-x-1 hover:-translate-y-1 hover:text-fg"
             >
-              {/* The photo box is as tall as the text beside it (`self-stretch`) and square (`aspect-square`
-                  makes its width follow that height). The photo itself is absolutely positioned to fill
-                  the box, so it adds nothing to the card's height: the text decides the height. */}
-              <span className="relative aspect-square shrink-0 self-stretch">
+              {/* On phones (under `sm`) everything in the card STACKS (`flex-col`): the photo on top at a fixed
+                  80px square, then the name, the tag and handle, and the industry, one under the other.
+                  From `sm` up the card is a row again: the photo box is as tall as the text beside it
+                  (`self-stretch`) and square (`aspect-square` makes its width follow that height). The
+                  photo itself is absolutely positioned to fill the box, so it adds nothing to the card's
+                  height: the text decides the height. */}
+              <span className="relative aspect-square h-20 w-20 shrink-0 sm:h-auto sm:w-auto sm:self-stretch">
                 <Avatar url={r.avatar_url} name={r.display_name} size="fill" />
               </span>
-              <span className="min-w-0 self-center">
-                <span className="block truncate font-heading text-2xl uppercase leading-none">{r.display_name}</span>
-                <span className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="min-w-0 max-w-full sm:self-center">
+                <span className="block break-words font-heading text-xl uppercase leading-tight sm:truncate sm:text-2xl sm:leading-none">{r.display_name}</span>
+                <span className="mt-2 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
                   <span className="tag">{r.account_type}</span>
-                  <span className="eyebrow text-muted">@{r.handle}</span>
+                  <span className="eyebrow min-w-0 max-w-full truncate text-muted">@{r.handle}</span>
                 </span>
                 {/* Companies show their industry (the thing the list is sorted by) on its own line, under
                     the tag and handle. `block` puts it on a new line; `truncate` keeps one long industry
                     from stretching the card. */}
                 {industryOf(r.companies) && (
-                  <span className="eyebrow mt-2 block truncate text-muted">{industryOf(r.companies)}</span>
+                  <span className="eyebrow mt-2 block break-words text-muted sm:truncate">{industryOf(r.companies)}</span>
                 )}
               </span>
             </Link>
@@ -184,30 +194,63 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
           number is in the URL), so they work without JavaScript and keep the search text and filter.
           At the first/last page the unavailable button is a greyed-out span, not a dead link. */}
       {pages > 1 && (
-        <nav aria-label="Search result pages" className="mt-12 flex flex-wrap items-center justify-between gap-4">
-          {page > 1 ? (
-            <Link href={searchHref({ q, type, page: page - 1 })} rel="prev" className="btn-secondary min-h-11 text-lg">
-              Previous
-            </Link>
-          ) : (
-            <span aria-disabled="true" className="btn-secondary min-h-11 text-lg opacity-40">
-              Previous
-            </span>
-          )}
-          <p className="eyebrow m-0 text-muted" aria-live="polite">
-            Page {page} of {pages} · {total} results
+        // Previous / page count / Next stay on ONE line on phones (`flex-nowrap`). Below `sm` the two buttons are
+        // red-block arrows and the middle text drops its "· N results" part (`sr-only`), so all three fit a
+        // phone-width row. From `sm` up the words and the full count return, and the row may wrap if it needs to.
+        <nav aria-label="Search result pages" className="mt-8 flex flex-nowrap items-center justify-between gap-2 sm:mt-12 sm:flex-wrap sm:gap-4">
+          <PagerButton direction="prev" href={page > 1 ? searchHref({ q, type, page: page - 1 }) : null} />
+          <p className="eyebrow m-0 min-w-0 text-center text-muted" aria-live="polite">
+            Page {page} of {pages}
+            <span className="sr-only sm:not-sr-only"> · {total} results</span>
           </p>
-          {page < pages ? (
-            <Link href={searchHref({ q, type, page: page + 1 })} rel="next" className="btn min-h-11 text-lg">
-              Next
-            </Link>
-          ) : (
-            <span aria-disabled="true" className="btn min-h-11 text-lg opacity-40">
-              Next
-            </span>
-          )}
+          <PagerButton direction="next" href={page < pages ? searchHref({ q, type, page: page + 1 }) : null} />
         </nav>
       )}
+    </>
+  );
+}
+
+/**
+ * One Previous / Next button. `href` is null when there is no such page (first or last page): the button is then
+ * a greyed-out span, not a dead link.
+ *
+ * Two looks, swapped by CSS, because a `.btn*` class must never carry a Tailwind display utility (the swap
+ * needs `hidden`), so each look sits inside its own wrapper that is shown or hidden instead:
+ *   - phones (below `sm`): a red block (`.btn`) with just an arrow, for BOTH directions;
+ *   - `sm` and up: the words, as before (Previous is the quieter `.btn-secondary`, Next the red `.btn`).
+ * Whichever wrapper is `display: none` is also hidden from screen readers, so each button is announced once
+ * (as "Previous" / "Next", via the `sr-only` text in the arrow version).
+ */
+function PagerButton({ direction, href }: { direction: "prev" | "next"; href: string | null }) {
+  const prev = direction === "prev";
+  const word = prev ? "Previous" : "Next";
+  const arrow = prev ? "←" : "→";
+  const rel = prev ? "prev" : "next";
+  const phoneClass = "btn min-h-11 min-w-14 px-4 text-xl";
+  const wideClass = `${prev ? "btn-secondary" : "btn"} min-h-11 text-lg`;
+  const content = (cls: string, children: React.ReactNode, disabledClass = "") =>
+    href ? (
+      <Link href={href} rel={rel} className={cls}>
+        {children}
+      </Link>
+    ) : (
+      <span aria-disabled="true" className={`${cls} ${disabledClass}`}>
+        {children}
+      </span>
+    );
+  return (
+    <>
+      <span className="sm:hidden">
+        {content(
+          phoneClass,
+          <>
+            <span aria-hidden="true">{arrow}</span>
+            <span className="sr-only">{word}</span>
+          </>,
+          "opacity-40",
+        )}
+      </span>
+      <span className="hidden sm:block">{content(wideClass, word, "opacity-40")}</span>
     </>
   );
 }
