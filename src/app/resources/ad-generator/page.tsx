@@ -11,6 +11,7 @@ import Link from "next/link";
 import AdGenerator from "../../_components/AdGenerator";
 import { perAccountBudget } from "@/lib/api-limits";
 import { AD_TEMPORARY_NOTE } from "@/lib/ad-formats";
+import { UNSPLASH_LICENSE_URL, UNSPLASH_NOTE } from "@/lib/ad-photo";
 import { loadSavedKits } from "@/lib/saved-kits";
 
 export const metadata = { title: "Social ad generator | NotLinkedIn" };
@@ -18,6 +19,8 @@ export const metadata = { title: "Social ad generator | NotLinkedIn" };
 // The hourly limit, read from the same place the server enforces it (the id is irrelevant: only the number is used),
 // so this note can never say a different number than the limit.
 const HOURLY_LIMIT = perAccountBudget.adGenerate("-").limit;
+// The same for photo searches (Unsplash allows the whole site only 50 calls an hour, so each account gets a small share).
+const PHOTO_LIMIT = perAccountBudget.unsplash("-").limit;
 
 export default async function AdGeneratorPage() {
   const savedKits = await loadSavedKits();
@@ -46,6 +49,18 @@ export default async function AdGeneratorPage() {
           that are true about your business.
         </li>
         <li>You can write ads up to {HOURLY_LIMIT} times an hour.</li>
+        <li>
+          Pictures are optional. Search for photos on Unsplash, or add a picture from your computer, and write the copyright or
+          credit line that is printed under it. What you type in a photo search is sent to Unsplash, and its photos load from
+          Unsplash&apos;s servers. Pictures from your computer stay in your browser: we don&apos;t upload or save them, and they are
+          not sent to Anthropic. You can search for photos up to {PHOTO_LIMIT} times an hour.
+        </li>
+        <li>
+          {UNSPLASH_NOTE}{" "}
+          <a href={UNSPLASH_LICENSE_URL} target="_blank" rel="noopener noreferrer">
+            Unsplash License
+          </a>
+        </li>
         <li>
           The ads are pictures: the PDF is not editable text. To keep your colours and fonts for next time, save a kit on
           the <Link href="/resources/brand-kit">Brand kit page</Link> (up to 3, private to you).

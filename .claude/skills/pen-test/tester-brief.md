@@ -264,6 +264,14 @@ an IDOR).
    or name) loaded in the browser; that nothing from the brief or the copy is logged; and that the ads are
    drawn only from validated text (no HTML path: they go on a canvas). The real model call can't be controlled
    by the tester: reason about prompt injection from the code instead.
+   **Ad photos** (`ad-image-actions.ts`, `ad-photo.ts`, `AdImagePicker.tsx`): `searchAdPhotos` and `trackAdPhotoDownloads` call
+   Unsplash with our access key. Try them signed out and as a company; a search term of 1 and 61 characters, with line breaks
+   and `constructor`; an unknown ad size; the per-account Unsplash budget (20/hour, shared with the profile photo picker) and the
+   shared 40/hour; `trackAdPhotoDownloads` with any link that is not exactly `https://api.unsplash.com/photos/<id>/download`
+   (another host, `..`, user-info, a port, a fourth link): it must follow nothing. The access key must never appear in a response
+   or the page. In the browser: a picture that is an SVG with a script, HTML renamed `.png`, a PDF, a file over 5 MB, a tiny file
+   whose header claims a huge size (it must be refused before decoding) and a hostile file name; a credit line with markup (it is
+   drawn on a canvas, never inserted as HTML). No picture or search text may be stored or logged.
    **Company watchlist (private)** (`watchlist_entries`, migration 0031, `/watchlist`, `watchlist-actions.ts`,
    `get_my_watchlist()`): a watchlist and its notes must be readable ONLY by their owner, and a company must never
    learn who watches it. Try reading, listing, updating and deleting another account's entries through the API

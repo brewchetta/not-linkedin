@@ -6,6 +6,7 @@
 // it (the layout it plays back is what is tested). It is called from effects and event handlers, never during rendering.
 import { buildAdScene, type AdLayoutId, type AdScene, type FontRole, type Measure } from "@/lib/ad-layout";
 import { fontStacks } from "@/lib/brand-preview";
+import { coverCrop } from "@/lib/ad-photo";
 import type { BrandKit } from "@/lib/creative-brief";
 import type { AdFormat } from "@/lib/ad-formats";
 
@@ -15,10 +16,15 @@ function fontString(stacks: { heading: string; body: string }, role: FontRole, s
   return `${bold ? 700 : 400} ${size}px ${stacks[role]}`;
 }
 
-// Draws one ad at the format's full pixel size and returns the scene that was drawn.
+// A photo ready to draw: the decoded picture (an <img> loaded for Unsplash, or an ImageBitmap decoded from a file the
+// person chose), its pixel size, and the credit line to print under it. The credit is already cleaned (cleanCredit).
+export type AdPicture = { source: CanvasImageSource; width: number; height: number; credit: string };
+
+// Draws one ad at the format's full pixel size and returns the scene that was drawn. With a `picture` the layout makes room
+// for it (buildAdScene) and the picture is drawn into its block, cropped to fill it without stretching.
 export function renderAd(
   ctx: CanvasRenderingContext2D,
-  input: { kit: BrandKit; headline: string; cta: string; format: Pick<AdFormat, "width" | "height">; layout: AdLayoutId },
+  input: { kit: BrandKit; headline: string; cta: string; format: Pick<AdFormat, "width" | "height">; layout: AdLayoutId; picture?: AdPicture | null },
 ): AdScene {
   const stacks = fontStacks(input.kit);
   // The layout asks the canvas how wide text really is in the real, loaded font.
@@ -34,14 +40,23 @@ export function renderAd(
     height: input.format.height,
     layout: input.layout,
     measure,
+    image: input.picture ? { credit: input.picture.credit } : null,
   });
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
+  ctx.imageSmoothingQuality = "high";
   for (const item of scene.items) {
-    ctx.fillStyle = item.fill;
-    if (item.kind === "rect") {
+    if (item.kind === "image") {
+      // The part of the picture that fills this block without stretching (coverCrop, src/lib/ad-photo.ts).
+      const pic = input.picture;
+      if (!pic) continue;
+      const crop = coverCrop(pic.width, pic.height, item.width, item.height);
+      ctx.drawImage(pic.source, crop.sx, crop.sy, crop.sw, crop.sh, item.x, item.y, item.width, item.height);
+    } else if (item.kind === "rect") {
+      ctx.fillStyle = item.fill;
       ctx.fillRect(item.x, item.y, item.width, item.height);
     } else {
+      ctx.fillStyle = item.fill;
       ctx.font = fontString(stacks, item.font, item.size, item.bold);
       ctx.fillText(item.text, item.x, item.y);
     }

@@ -9,6 +9,13 @@ import assert from "node:assert/strict";
 import {
   AD_LAYOUTS,
   BUTTON_MIN_RATIO,
+  CREDIT_STRIP,
+  CREDIT_TEXT,
+  PHOTO_SHARE_SQUARE,
+  PHOTO_SHARE_TALL,
+  PHOTO_SHARE_WIDE,
+  WIDE_RATIO,
+  photoBlock,
   HEADLINE_LINE_HEIGHT,
   HEADLINE_MAX_LINES,
   buildAdScene,
@@ -238,7 +245,7 @@ describe("a hand-computed square ad (1080 x 1080, block look, the starter kit)",
 
   it("has the shapes and text in drawing order: background, brand, stripe, headline lines, button, label", () => {
     assert.deepEqual(
-      s.items.map((i) => (i.kind === "rect" ? "rect" : i.text)),
+      s.items.map((i) => (i.kind === "text" ? i.text : i.kind)),
       ["rect", "Your brand", "rect", "Fresh bread", "every week", "rect", "Order now"],
     );
     assert.equal(s.width, 1080);
@@ -394,5 +401,261 @@ describe("every ad is readable and fits, whatever the kit, size, words or look",
     const long: BrandKit = { ...STARTER_KIT, name: "M".repeat(40) };
     const s = buildAdScene({ kit: long, headline: "Hello there", cta: "X".repeat(24), width: 1200, height: 628, layout: "paper", measure: half });
     for (const t of texts(s)) assert.ok(t.x + half(t.text, t.size) <= 1200, t.text);
+  });
+});
+
+
+// ---------- a photo in the ad ----------
+
+describe("photoBlock: where the photo, its credit strip and the words go (all worked out by hand)", () => {
+  it("the shares and sizes are pinned", () => {
+    assert.equal(PHOTO_SHARE_SQUARE, 0.45);
+    assert.equal(PHOTO_SHARE_TALL, 0.36);
+    assert.equal(PHOTO_SHARE_WIDE, 0.5);
+    assert.equal(WIDE_RATIO, 1.3);
+    assert.equal(CREDIT_STRIP, 0.055);
+    assert.equal(CREDIT_TEXT, 0.026);
+  });
+
+  it("square 1080 x 1080 with a credit: photo 486 high (45%), strip round(59.4) = 59, the words get the rest, type scaled 1.25", () => {
+    assert.deepEqual(photoBlock(1080, 1080, true), {
+      photo: { x: 0, y: 0, width: 1080, height: 486 },
+      strip: { x: 0, y: 486, width: 1080, height: 59 },
+      panel: { x: 0, y: 545, width: 1080, height: 535 },
+      unitScale: 1.25,
+      sideBySide: false,
+    });
+  });
+
+  it("square without a credit: no strip, and the words get its 59 pixels", () => {
+    const b = photoBlock(1080, 1080, false);
+    assert.equal(b.strip.height, 0);
+    assert.deepEqual(b.photo, { x: 0, y: 0, width: 1080, height: 486 });
+    assert.deepEqual(b.panel, { x: 0, y: 486, width: 1080, height: 594 });
+  });
+
+  it("story 1080 x 1920: photo round(691.2) = 691 high (36%), strip 59, panel 1170 high, type not scaled", () => {
+    assert.deepEqual(photoBlock(1080, 1920, true), {
+      photo: { x: 0, y: 0, width: 1080, height: 691 },
+      strip: { x: 0, y: 691, width: 1080, height: 59 },
+      panel: { x: 0, y: 750, width: 1080, height: 1170 },
+      unitScale: 1,
+      sideBySide: false,
+    });
+  });
+
+  it("wide 1200 x 628: the photo is the right half (600 wide), the strip is round(34.54) = 35 under it, the words the left half", () => {
+    assert.deepEqual(photoBlock(1200, 628, true), {
+      photo: { x: 600, y: 0, width: 600, height: 593 },
+      strip: { x: 600, y: 593, width: 600, height: 35 },
+      panel: { x: 0, y: 0, width: 600, height: 628 },
+      unitScale: 1,
+      sideBySide: true,
+    });
+  });
+
+  it("an ad is 'wide' only when it is MORE than 1.3 times as wide as tall (1300 x 1000 is not, 1301 x 1000 is)", () => {
+    assert.equal(photoBlock(1300, 1000, true).sideBySide, false);
+    assert.equal(photoBlock(1301, 1000, true).sideBySide, true);
+  });
+
+  it("the three blocks always tile the ad exactly: no gap and no overlap", () => {
+    for (const [w, h] of [[1080, 1080], [1080, 1920], [1200, 628], [1000, 1300], [2000, 1000]]) {
+      for (const credit of [true, false]) {
+        const b = photoBlock(w, h, credit);
+        const area = (r: { width: number; height: number }) => r.width * r.height;
+        assert.equal(area(b.photo) + area(b.strip) + area(b.panel), w * h, `${w}x${h} credit=${credit}`);
+      }
+    }
+  });
+});
+
+describe("a hand-computed square ad with a photo (1080 x 1080, block look, the starter kit)", () => {
+  // THE WORKING (by hand). Geometry from photoBlock above: photo 0,0 1080 x 486; strip y 486, 59 high; panel at y 545,
+  // 1080 x 535, type scale 1.25.
+  //   Inside the panel: unit = 535 x 1.25 = 668.75.  margin = round(53.5) = 54.  content width = 1080 - 108 = 972.  gap = round(33.44) = 33.
+  //   Brand "Your brand": size round(26.75) = 27; box top 54, height round(35.1) = 35, so bottom 89 and centre 54 + 17.5 = 71.5.
+  //   Button "Order now": size round(33.44) = 33 -> 9 x 16.5 = 148.5 px; padX = round(36.3) = 36, padY = round(19.8) = 20;
+  //     width = round(148.5) + 72 = 149 + 72 = 221; height = round(37.95) + 40 = 78; top = 535 - 54 - 78 = 403.
+  //   Headline area: top 89 + 33 = 122, bottom 403 - 33 = 370, so 248 high. Base size round(86.94) = 87 (43.5 px a letter): the whole
+  //     22-letter headline is 957 px, which fits 972, so ONE line at 87 (100.05 high), centred: its centre is 122 + 124 = 246.
+  //   Everything inside the panel moves down by 545. So brand centre y = 616.5, headline centre y = 791, button top = 948.
+  //   Block stripe (panel): round(668.75 x 0.025 = 16.7) = 17 high at panel y 535 - 17 = 518, so ad y 1063; colour: the accent is
+  //     too weak on the green, so paper.
+  //   Credit "Photo by Jane Doe on Unsplash": strip pad round(43.2) = 43; size min(round(28.08) = 28, floor(59 x 0.7) = 41) = 28;
+  //     centre y = 486 + 29.5 = 515.5; 29 letters x 14 = 406 px fits 1080 - 86.
+  const credit = "Photo by Jane Doe on Unsplash";
+  const s = scene({ image: { credit } });
+  const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.01, `${a} is not ${b}`);
+
+  it("draws, in order: the whole ad's colour, the photo, the panel's content, then the credit", () => {
+    assert.deepEqual(
+      s.items.map((i) => (i.kind === "text" ? i.text : i.kind)),
+      ["rect", "image", "Your brand", "rect", "Fresh bread every week", "rect", "Order now", credit],
+    );
+  });
+
+  it("colours the whole ad in the panel's colour first (so the credit strip matches), then places the photo in its block", () => {
+    assert.deepEqual(s.items[0], { kind: "rect", x: 0, y: 0, width: 1080, height: 1080, fill: "#1b4d3e" });
+    assert.deepEqual(s.items[1], { kind: "image", x: 0, y: 0, width: 1080, height: 486 });
+  });
+
+  it("moves the brand name, headline, stripe and button down into the panel", () => {
+    assert.deepEqual(s.items[2], { kind: "text", text: "Your brand", x: 54, y: 616.5, size: 27, font: "body", bold: true, fill: "#f6f1e7" });
+    assert.deepEqual(s.items[3], { kind: "rect", x: 0, y: 1063, width: 1080, height: 17, fill: "#f6f1e7" });
+    const headline = s.items[4] as SceneText;
+    assert.equal(headline.size, 87);
+    assert.equal(headline.x, 54);
+    close(headline.y, 791);
+    assert.deepEqual(s.items[5], { kind: "rect", x: 54, y: 948, width: 221, height: 78, fill: "#f6f1e7" });
+    assert.deepEqual(s.items[6], { kind: "text", text: "Order now", x: 90, y: 987, size: 33, font: "heading", bold: false, fill: "#1a1a1a" });
+  });
+
+  it("prints the credit in the strip under the photo, in the panel's readable colour", () => {
+    assert.deepEqual(s.items[7], { kind: "text", text: credit, x: 43, y: 515.5, size: 28, font: "body", bold: false, fill: "#f6f1e7" });
+  });
+
+  it("with no credit there is no credit text and no strip, and the panel (and its type) grows into the strip's 59 pixels", () => {
+    // Panel 1080 x 594 starting at y 486: unit = 594 x 1.25 = 742.5; margin round(59.4) = 59; brand size round(29.7) = 30,
+    // box height round(39) = 39, so its centre is 59 + 19.5 = 78.5, and on the ad 486 + 78.5 = 564.5.
+    const bare = scene({ image: { credit: "" } });
+    assert.ok(!texts(bare).some((t) => t.text === credit));
+    assert.deepEqual(bare.items[1], { kind: "image", x: 0, y: 0, width: 1080, height: 486 });
+    assert.deepEqual(texts(bare)[0], { kind: "text", text: "Your brand", x: 59, y: 564.5, size: 30, font: "body", bold: true, fill: "#f6f1e7" });
+  });
+
+  it("a credit of only spaces counts as no credit: the whole scene is the same as with an empty one", () => {
+    // (Compared in full, not by counting items: a stray credit would shrink the panel, which can change the number of
+    // headline lines and hide the extra item in a count.)
+    assert.deepEqual(scene({ image: { credit: "   " } }), scene({ image: { credit: "" } }));
+    assert.deepEqual(scene({ image: { credit: " \t " } }), scene({ image: { credit: "" } }));
+  });
+
+  it("a credit with spaces around it is drawn without them", () => {
+    assert.deepEqual(scene({ image: { credit: "  © Jane  " } }), scene({ image: { credit: "© Jane" } }));
+  });
+
+  it("without an image there is no image item, and the scene is the one without a photo", () => {
+    assert.ok(!scene().items.some((i) => i.kind === "image"));
+    assert.deepEqual(scene({ image: null }).items, scene().items);
+    assert.deepEqual(scene({ image: undefined }).items, scene().items);
+  });
+});
+
+describe("a photo never sits under text, and everything stays readable and inside the ad", () => {
+  const sizes = [
+    { name: "square", width: 1080, height: 1080 },
+    { name: "story", width: 1080, height: 1920 },
+    { name: "wide", width: 1200, height: 628 },
+  ];
+  const headlines = ["Hi!", "Fresh bread every week", "Wonderful wonderful wonderful wonderful wonderful 12345", "W".repeat(60)];
+  const credits = ["", "© Jane Doe", "Photo by Jane Doe on Unsplash", "x".repeat(120), "W".repeat(120), "Photo by " + "Wonderful ".repeat(10).trim()];
+  const kits: [string, BrandKit][] = [
+    ["starter", STARTER_KIT],
+    ["all mid grey", grey("#777777")],
+    ["all white", grey("#ffffff")],
+    ["all black", grey("#000000")],
+  ];
+  const overlap = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  const box = (t: SceneText) => ({ x: t.x, y: t.y - t.size / 2, width: half(t.text, t.size), height: t.size });
+
+  it("passes every invariant across kits x sizes x looks x headlines x credits", () => {
+    let checked = 0;
+    for (const [kitName, kit] of kits) {
+      for (const size of sizes) {
+        for (const layout of AD_LAYOUTS as readonly AdLayoutId[]) {
+          for (const headline of headlines) {
+            for (const credit of credits) {
+              const where = `${kitName} ${size.name} ${layout} "${headline.slice(0, 10)}" credit="${credit.slice(0, 12)}"`;
+              const s = buildAdScene({ kit, headline, cta: "Order now", width: size.width, height: size.height, layout, measure: half, image: { credit } });
+              const block = photoBlock(size.width, size.height, credit !== "");
+              const background = (s.items[0] as SceneRect).fill;
+
+              // Exactly one photo, exactly where photoBlock says.
+              const images = s.items.filter((i) => i.kind === "image");
+              assert.equal(images.length, 1, `${where}: one photo`);
+              assert.deepEqual({ x: images[0].x, y: images[0].y, width: (images[0] as { width: number }).width, height: (images[0] as { height: number }).height }, block.photo, `${where}: photo block`);
+
+              const all = texts(s);
+              const creditText = credit === "" ? null : all[all.length - 1];
+              const words = credit === "" ? all : all.slice(0, -1);
+              const button = rects(s)[rects(s).length - 1];
+
+              // Everything is inside the ad.
+              for (const r of rects(s)) assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.width <= size.width + 0.001 && r.y + r.height <= size.height + 0.001, `${where}: rect inside`);
+              for (const t of all) {
+                assert.ok(t.x >= 0 && t.x + half(t.text, t.size) <= size.width + 0.001, `${where}: "${t.text.slice(0, 12)}" fits across`);
+                assert.ok(t.y - t.size / 2 >= -0.001 && t.y + t.size / 2 <= size.height + 0.001, `${where}: "${t.text.slice(0, 12)}" fits down`);
+              }
+
+              // THE POINT: no word of the ad is on the photo or on its credit strip, and everything of the panel is inside the panel.
+              for (const t of words) {
+                assert.ok(!overlap(box(t), block.photo), `${where}: "${t.text.slice(0, 12)}" is on the photo`);
+                assert.ok(!overlap(box(t), block.strip), `${where}: "${t.text.slice(0, 12)}" is on the credit strip`);
+                const b = box(t);
+                assert.ok(b.x >= block.panel.x - 0.001 && b.x + b.width <= block.panel.x + block.panel.width + 0.001, `${where}: "${t.text.slice(0, 12)}" inside the panel (across)`);
+                assert.ok(b.y >= block.panel.y - 0.001 && b.y + b.height <= block.panel.y + block.panel.height + 0.001, `${where}: "${t.text.slice(0, 12)}" inside the panel (down)`);
+              }
+              for (const r of rects(s).slice(1)) {
+                assert.ok(!overlap(r, block.photo) && !overlap(r, block.strip), `${where}: a shape is on the photo or strip`);
+              }
+
+              // The credit sits inside its strip.
+              if (creditText) {
+                const b = box(creditText);
+                assert.ok(b.x >= block.strip.x - 0.001 && b.x + b.width <= block.strip.x + block.strip.width + 0.001, `${where}: credit across`);
+                assert.ok(b.y >= block.strip.y - 0.001 && b.y + b.height <= block.strip.y + block.strip.height + 0.001, `${where}: credit down`);
+              } else {
+                assert.equal(block.strip.height, 0, `${where}: no strip without a credit`);
+              }
+
+              // Readable: every text except the button's label (the credit too: it is on the panel's colour) is 4.5:1 or better
+              // against the ad; the label is 4.5:1 or better on the button; the button stands out from the ad.
+              const label = words[words.length - 1];
+              for (const t of all) {
+                if (t === label) continue;
+                assert.ok(contrastRatio(background, t.fill) >= 4.5, `${where}: "${t.text.slice(0, 12)}" ${contrastRatio(background, t.fill).toFixed(2)}`);
+              }
+              assert.ok(contrastRatio(button.fill, label.fill) >= 4.5, `${where}: label contrast`);
+              assert.ok(contrastRatio(background, button.fill) >= 3, `${where}: button contrast`);
+              checked++;
+            }
+          }
+        }
+      }
+    }
+    assert.equal(checked, 4 * 3 * 3 * 4 * 6);
+  });
+
+  it("a very long credit is shrunk or cut with … to fit its strip, never wider", () => {
+    const s = buildAdScene({ kit: STARTER_KIT, headline: "Hello there", cta: "Go", width: 1200, height: 628, layout: "paper", measure: half, image: { credit: "W".repeat(120) } });
+    const credit = texts(s)[texts(s).length - 1];
+    assert.ok(credit.text.endsWith("…"));
+    assert.ok(half(credit.text, credit.size) <= 600 - 2 * Math.round(628 * 0.04));
+    // 120 letters need a size of about 9 to fit 550 px, below the 12 px floor, so it stops at 12 and is cut.
+    assert.equal(credit.size, 12);
+  });
+
+  it("a credit a little too long for its strip shrinks (down to the floor of 12) before it is cut", () => {
+    // Wide 1200 x 628: the strip is 600 wide with 25 px padding each side, so 550 px. The normal size is round(16.3) = 16, and
+    // 75 letters at 16 px (8 px each) are 600 px. At 14 px (7 px each) they are 525 px, which fits: so 14, text unchanged.
+    const credit = "x".repeat(75);
+    const s = buildAdScene({ kit: STARTER_KIT, headline: "Hello there", cta: "Go", width: 1200, height: 628, layout: "paper", measure: half, image: { credit } });
+    const line = texts(s)[texts(s).length - 1];
+    assert.equal(line.text, credit);
+    assert.equal(line.size, 14);
+  });
+
+  it("the normal credit size is a fraction of the short side: round(628 x 0.026) = 16 in a wide ad", () => {
+    const s = buildAdScene({ kit: STARTER_KIT, headline: "Hello there", cta: "Go", width: 1200, height: 628, layout: "paper", measure: half, image: { credit: "© Jane" } });
+    assert.equal(texts(s)[texts(s).length - 1].size, 16);
+  });
+
+  it("a credit that fits keeps its full text, at the normal size", () => {
+    const s = buildAdScene({ kit: STARTER_KIT, headline: "Hello there", cta: "Go", width: 1080, height: 1080, layout: "paper", measure: half, image: { credit: "© Jane Doe" } });
+    const credit = texts(s)[texts(s).length - 1];
+    assert.equal(credit.text, "© Jane Doe");
+    assert.equal(credit.size, 28);
   });
 });

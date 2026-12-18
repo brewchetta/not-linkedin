@@ -9,7 +9,7 @@ import { useEffect, useRef } from "react";
 import type { BrandKit } from "@/lib/creative-brief";
 import type { AdFormat } from "@/lib/ad-formats";
 import type { AdLayoutId } from "@/lib/ad-layout";
-import { renderAd } from "./ad-draw";
+import { renderAd, type AdPicture } from "./ad-draw";
 import { useKitFonts } from "./useKitFonts";
 
 // How wide the preview is shown, by ad size. A tall Story would be enormous at full width, so it is narrower.
@@ -21,12 +21,15 @@ export default function AdCanvas({
   cta,
   format,
   layout,
+  picture,
 }: {
   kit: BrandKit;
   headline: string;
   cta: string;
   format: AdFormat;
   layout: AdLayoutId;
+  // A photo to draw in its own block, with the credit line under it (ad-draw.ts), or none.
+  picture?: AdPicture | null;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   // The text this canvas draws, so the fonts' character pieces it needs are downloaded before it draws.
@@ -35,9 +38,9 @@ export default function AdCanvas({
   useEffect(() => {
     const ctx = ref.current?.getContext("2d");
     if (!ctx) return;
-    renderAd(ctx, { kit, headline, cta, format, layout });
+    renderAd(ctx, { kit, headline, cta, format, layout, picture });
     // `fonts.version` is here on purpose: it changes when the fonts finish loading, which should redraw.
-  }, [kit, headline, cta, format, layout, fonts.version]);
+  }, [kit, headline, cta, format, layout, picture, fonts.version]);
 
   return (
     <div className="grid gap-1">
@@ -46,7 +49,7 @@ export default function AdCanvas({
         width={format.width}
         height={format.height}
         role="img"
-        aria-label={`Ad preview, ${format.label.toLowerCase()}: ${headline}. Button: ${cta}.`}
+        aria-label={`Ad preview, ${format.label.toLowerCase()}: ${headline}. Button: ${cta}.${picture ? " With a photo." : ""}${picture && picture.credit ? ` Credit: ${picture.credit}.` : ""}`}
         className="block h-auto border border-line"
         style={{ width: "100%", maxWidth: PREVIEW_WIDTH[format.id], aspectRatio: `${format.width} / ${format.height}` }}
       />

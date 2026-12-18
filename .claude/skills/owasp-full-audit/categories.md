@@ -210,6 +210,11 @@ Check in this app:
   kebab-case names including mode names, size and count limits), that preview variables are set with `style.setProperty` (never a
   built stylesheet string), that every exporter re-validates and writes only the clean copy, and that PDF text goes through
   `encodeText` (brackets and backslashes escaped, Latin-1 only). The page has no server input and no storage.
+- **Ad photos** (`src/app/ad-image-actions.ts`, `src/lib/ad-photo.ts`, `AdImagePicker.tsx`): the Unsplash key stays on the server;
+  results from Unsplash are re-validated (`parseAdPhoto`: https on Unsplash hosts only, cleaned names); the download ping follows
+  only an exact `https://api.unsplash.com/photos/<id>/download` link (`isDownloadLocation`), so it can't be aimed at another
+  API path (SSRF-style); budgets are taken before each call; pictures from the computer are checked by their real bytes, size
+  and header pixel size before decoding, never uploaded, SVG refused; credit text is drawn on a canvas, never as HTML.
 - **Command/code injection**: `child_process`, `eval`, `new Function`, dynamic `import()` of user
   input, shell scripts in `scripts/`, `.claude/hooks/*.mjs` (they read tool input), CSV/file
   parsing in `tracer.ts` (CSV/formula injection if exported, path traversal in file arguments).

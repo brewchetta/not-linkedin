@@ -40,7 +40,10 @@ export type Measure = (text: string, size: number, font: FontRole, bold: boolean
 export type SceneRect = { kind: "rect"; x: number; y: number; width: number; height: number; fill: string };
 // `y` is the vertical CENTRE of the line (the canvas draws with textBaseline "middle"), `x` the left edge.
 export type SceneText = { kind: "text"; text: string; x: number; y: number; size: number; font: FontRole; bold: boolean; fill: string };
-export type SceneItem = SceneRect | SceneText;
+// Where a PHOTO goes (the canvas draws the picture's pixels there, cropped to fill it: coverCrop in ad-photo.ts). The
+// scene never holds pixels: it only says where. A scene has at most one.
+export type SceneImage = { kind: "image"; x: number; y: number; width: number; height: number };
+export type SceneItem = SceneRect | SceneText | SceneImage;
 export type AdScene = { width: number; height: number; layout: AdLayoutId; items: SceneItem[] };
 
 export type SceneInput = {
@@ -51,6 +54,10 @@ export type SceneInput = {
   height: number;
   layout: AdLayoutId;
   measure: Measure;
+  // A photo for the ad, or null/absent for none. `credit` is the (already cleaned) copyright / credit line drawn under it;
+  // an empty credit draws no line. The photo gets a block of its own and the words stay on the solid panel, so text never
+  // sits on a picture and the readability guarantee above still holds whatever the picture is.
+  image?: { credit: string } | null;
 };
 
 // ---------- 2. Colours ----------
@@ -158,10 +165,13 @@ function fitOneLine(text: string, maxWidth: number, base: number, min: number, f
 
 // ---------- 4. The scene ----------
 
-// Everything is a fraction of the SHORT side, so the same look works for a square, a tall story and a wide banner.
-export function buildAdScene(input: SceneInput): AdScene {
-  const { kit, headline, cta, width, height, layout, measure } = input;
-  const unit = Math.min(width, height);
+// The words, the brand name, the button and the decoration, laid out inside a `width x height` box whose top left is (0, 0).
+// Everything is a fraction of the SHORT side (times `unitScale`), so the same look works for a square, a tall story, a wide
+// banner, and for the smaller panel that is left when a photo takes part of the ad. The FIRST item is the panel's own
+// background rectangle (`buildAdScene` replaces it with a full-size one when there is a photo).
+function buildPanel(input: SceneInput, width: number, height: number, unitScale: number): { items: SceneItem[]; background: string; fg: string } {
+  const { kit, headline, cta, layout, measure } = input;
+  const unit = Math.min(width, height) * unitScale;
   const margin = Math.round(unit * 0.08);
   const contentWidth = width - 2 * margin;
   const gap = Math.round(unit * 0.05);
@@ -249,5 +259,96 @@ export function buildAdScene(input: SceneInput): AdScene {
   items.push({ kind: "rect", x: margin, y: buttonY, width: buttonWidth, height: buttonHeight, fill: button.fill });
   items.push({ kind: "text", text: label.text, x: margin + padX, y: buttonY + buttonHeight / 2, size: label.size, font: "heading", bold: false, fill: button.label });
 
+  return { items, background, fg };
+}
+
+// ---------- 5. A photo in the ad ----------
+
+// How much of the ad a photo takes, and how it is split from the words.
+//   - A WIDE ad (wider than 1.3 : 1): the photo is the right half, full height (less the credit line), the words the left half.
+//   - A SQUARE ad: the photo is the top 45%. A TALL ad (a Story): the top 36%. The words are on the panel below.
+// The credit line is a strip just under the photo, in the panel's colour, with text in the panel's readable colour.
+export const PHOTO_SHARE_SQUARE = 0.45;
+export const PHOTO_SHARE_TALL = 0.36;
+export const PHOTO_SHARE_WIDE = 0.5; // the photo's share of the WIDTH in a wide ad
+export const WIDE_RATIO = 1.3;
+export const CREDIT_STRIP = 0.055; // the credit strip's height, as a fraction of the short side
+export const CREDIT_TEXT = 0.026; // the credit text's size, as a fraction of the short side
+
+// Shifts every item by (dx, dy).
+function shifted(items: readonly SceneItem[], dx: number, dy: number): SceneItem[] {
+  return items.map((item) => ({ ...item, x: item.x + dx, y: item.y + dy }));
+}
+
+export type Box = { x: number; y: number; width: number; height: number };
+export type PhotoBlock = { photo: Box; strip: Box; panel: Box; unitScale: number; sideBySide: boolean };
+
+// Where the photo, its credit strip and the panel for the words go in a `width x height` ad. `hasCredit` says whether the
+// credit strip exists (no credit, no strip, and the photo block grows by its height). Exported so the photo finder can ask
+// Unsplash for a picture cropped to exactly this block.
+export function photoBlock(width: number, height: number, hasCredit: boolean): PhotoBlock {
+  const unit = Math.min(width, height);
+  const stripHeight = hasCredit ? Math.round(unit * CREDIT_STRIP) : 0;
+  if (width / height > WIDE_RATIO) {
+    const panelWidth = Math.round(width * (1 - PHOTO_SHARE_WIDE));
+    return {
+      photo: { x: panelWidth, y: 0, width: width - panelWidth, height: height - stripHeight },
+      strip: { x: panelWidth, y: height - stripHeight, width: width - panelWidth, height: stripHeight },
+      panel: { x: 0, y: 0, width: panelWidth, height },
+      unitScale: 1,
+      sideBySide: true,
+    };
+  }
+  const photoHeight = Math.round(height * (height > width ? PHOTO_SHARE_TALL : PHOTO_SHARE_SQUARE));
+  return {
+    photo: { x: 0, y: 0, width, height: photoHeight },
+    strip: { x: 0, y: photoHeight, width, height: stripHeight },
+    panel: { x: 0, y: photoHeight + stripHeight, width, height: height - photoHeight - stripHeight },
+    // A square ad's panel is shorter than it is wide, so its type would come out small: scale it up (the headline still
+    // shrinks to fit, so it can never overflow). A tall ad's panel is roomy already.
+    unitScale: height <= width ? 1.25 : 1,
+    sideBySide: false,
+  };
+}
+
+export function buildAdScene(input: SceneInput): AdScene {
+  const { width, height, layout, measure } = input;
+  if (!input.image) {
+    const panel = buildPanel(input, width, height, 1);
+    return { width, height, layout, items: panel.items };
+  }
+
+  const credit = input.image.credit.trim();
+  const unit = Math.min(width, height);
+  const block = photoBlock(width, height, credit !== "");
+  const photo = block.photo;
+  const strip = block.strip;
+  const panelBox = block.panel;
+  const unitScale = block.unitScale;
+  const stripHeight = strip.height;
+
+  const panel = buildPanel(input, panelBox.width, panelBox.height, unitScale);
+  const items: SceneItem[] = [
+    // The whole ad in the panel's colour first (this also colours the credit strip), then the photo, then the panel's content.
+    { kind: "rect", x: 0, y: 0, width, height, fill: panel.background },
+    { kind: "image", ...photo },
+    ...shifted(panel.items.slice(1), panelBox.x, panelBox.y),
+  ];
+
+  if (credit !== "") {
+    const pad = Math.round(unit * 0.04);
+    const base = Math.min(Math.round(unit * CREDIT_TEXT), Math.floor(stripHeight * 0.7));
+    const line = fitCreditLine(credit, strip.width - 2 * pad, base, measure);
+    items.push({ kind: "text", text: line.text, x: strip.x + pad, y: strip.y + stripHeight / 2, size: line.size, font: "body", bold: false, fill: panel.fg });
+  }
   return { width, height, layout, items };
+}
+
+// The credit shrunk (down to 12 px, never below) until it fits `maxWidth`, then cut with "…" if it still doesn't.
+function fitCreditLine(text: string, maxWidth: number, base: number, measure: Measure): { size: number; text: string } {
+  const min = 12;
+  for (let size = Math.max(base, min); size >= min; size -= 1) {
+    if (measure(text, size, "body", false) <= maxWidth) return { size, text };
+  }
+  return { size: min, text: ellipsize(text, maxWidth, min, "body", false, measure) };
 }
