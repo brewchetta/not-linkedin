@@ -31,13 +31,18 @@ export default function IndustryBanner({
     return (
       <div>
         <div>{children}</div>
-        {actions && <div className="mt-4 flex justify-end">{actions}</div>}
+        {actions && <div className="mt-4 flex justify-center sm:justify-end">{actions}</div>}
       </div>
     );
   }
 
+  // On phones (owner, Dec 18 2026) the banner is ONE centred column with the SAME gap (`gap-5`, 20px) between
+  // every item: photo, name, handle line, edit / watch buttons, photo credit. The items live in nested wrappers,
+  // so each wrapper uses the same `gap-5` (see the heading blocks in p/[handle]/page.tsx and the credit group
+  // below) and the spacing comes out equal all the way down. From `sm` up it is the three-row grid again
+  // (heading centred, actions and credit lower right).
   return (
-    <header className="relative mb-8 grid min-h-56 grid-rows-[1fr_auto_1fr] overflow-hidden on-inverse rounded-3xl p-6 offset-shadow sm:min-h-72 sm:p-10">
+    <header className="relative mb-8 flex min-h-56 flex-col items-center justify-center gap-5 overflow-hidden on-inverse rounded-3xl p-6 offset-shadow sm:grid sm:min-h-72 sm:grid-rows-[1fr_auto_1fr] sm:items-stretch sm:justify-normal sm:gap-0 sm:p-10">
       {/*
         A plain <img> instead of next/image on purpose: Unsplash's rules ask us
         to hotlink their image URLs directly (that is how they count views), and
@@ -61,7 +66,8 @@ export default function IndustryBanner({
           NOT centred: they sit in the bottom row, pushed to the lower right corner (`self-end justify-self-end`,
           right-aligned). `relative` lifts the content above the absolutely-positioned image and gradient. */}
       <div className="relative row-start-2">{children}</div>
-      <div className="relative row-start-3 flex flex-col items-end gap-3 self-end justify-self-end text-right">
+      {/* On phones the actions and the credit are centred under the heading; from `sm` up they sit in the lower right. */}
+      <div className="relative row-start-3 flex flex-col items-center gap-5 self-center text-center sm:items-end sm:gap-3 sm:self-end sm:justify-self-end sm:text-right">
         {actions}
         {/* Credit line required by Unsplash's API guidelines. */}
         <p className="m-0 text-xs text-fg-soft">
