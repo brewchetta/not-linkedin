@@ -1858,3 +1858,21 @@ body {
     clip-path: path("M16 0 H32 A16 16 0 0 1 48 16 V30 A16 16 0 0 1 32 46 C34 50 36 53 40 56 C34 54 28 52 22 46 H16 A16 16 0 0 1 0 30 V16 A16 16 0 0 1 16 0 Z");
   }
 }
+
+/*
+  Brand kit page fields (owner, Dec 18 2026): the text boxes, text areas and drop-down lists (select) on Resources > Brand kit sit on a
+  card that is the same raised colour as a normal field, so they barely showed. Here they get a darker ground:
+  8% of the ink colour mixed into the raised colour, which is a light tint on both looks (paper-ish on the worker
+  side, cool grey on the corporate side), so the black text on it stays well above the 4.5:1 floor. It keeps each
+  look's own border and corners (only the background colour is set), and `[data-side]` in front makes it beat the
+  per-side field rules above. Checkboxes, radios, the colour picker and buttons are left alone.
+*/
+[data-side] .brand-kit :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):not([type="file"]):not([type="submit"]):not([type="button"]), textarea, select) {
+  background-color: color-mix(in srgb, var(--color-ink) 8%, var(--color-raised));
+}
+/* Placeholder text on those darker fields: ink mixed 72% into the raised colour (about 6:1 on the field), because the
+   usual muted placeholder fell to 4.2:1 there and small text needs 4.5:1. */
+[data-side] .brand-kit :is(input, textarea)::placeholder {
+  color: color-mix(in srgb, var(--color-ink) 72%, var(--color-raised));
+  opacity: 1;
+}
