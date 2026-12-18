@@ -87,24 +87,26 @@ export default async function EventSignup({
       <p className="eyebrow m-0 text-muted">{describeSpots(eventType, info.capacity, info.signup_count)}</p>
 
       {action.kind === "signup" && (
-        <form action={signUpForEvent} className="mt-2">
+        <form action={signUpForEvent} className="mt-2 max-sm:mt-5">
           {hidden}
           <button type="submit" className="btn min-h-11 text-lg">{words.join}</button>
         </form>
       )}
+      {/* Phones (owner, Dec 18 2026): more air between the spots line, the "going" tag and the leave button. The cancel form is a
+          centred column with a 20px gap (its <br> is hidden there; it is only needed for the block layout from `sm` up). */}
       {action.kind === "cancel" && (
-        <form action={cancelEventSignup} className="mt-2">
+        <form action={cancelEventSignup} className="mt-2 flex flex-col items-center gap-5 max-sm:mt-5 sm:block">
           {hidden}
-          <p className="tag m-0 mb-2 inline-block">{words.going}</p>
-          <br />
+          <p className="tag m-0 inline-block sm:mb-2">{words.going}</p>
+          <br className="hidden sm:inline" />
           <button type="submit" className="btn-secondary min-h-11 text-lg">{words.leave}</button>
         </form>
       )}
-      {action.kind === "none" && <p className="m-0 mt-2 text-sm">{NOTE_FOR_REASON[action.reason]}</p>}
+      {action.kind === "none" && <p className="m-0 mt-2 text-sm max-sm:mt-5">{NOTE_FOR_REASON[action.reason]}</p>}
 
       {/* Organizer tools: the roster and the open/close switch. */}
       {info.is_organizer && (
-        <div className="mt-3 flex flex-wrap items-center gap-3">
+        <div className="mt-3 flex flex-wrap items-center gap-3 max-sm:mt-5">
           <Link href={rosterHref(eventId)} className="text-sm">See who signed up</Link>
           {!ended && (
             <form action={setSignupsClosed}>

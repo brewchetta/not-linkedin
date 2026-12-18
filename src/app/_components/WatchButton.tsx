@@ -32,7 +32,7 @@ export default async function WatchButton({
   const isError = watchlistErrorMessage(error) !== undefined;
 
   return (
-    <div className="flex flex-col items-end text-right">
+    <div className="flex flex-col items-center text-center sm:items-end sm:text-right">
       <form action={watching ? unwatchCompany : watchCompany}>
         <input type="hidden" name="company_id" value={companyId} />
         <input type="hidden" name="back" value={back} />

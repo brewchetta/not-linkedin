@@ -195,11 +195,15 @@ function QuoteStats({ quote }: { quote: StockQuote }) {
   if (shown.length === 0) return null;
   return (
     // <dl> (description list) is the right HTML for label/value pairs.
-    <dl className="m-0 grid grid-cols-2 gap-4 sm:grid-cols-4">
+    // On phones (owner, Dec 18 2026) the numbers STACK, one per line: a single column where each pair is a row
+    // with the name at the left and the value at the right (`flex justify-between`; `text-right` lets a long
+    // value such as a range wrap neatly). Same look as the review categories in CompanyReviews.tsx. From `sm`
+    // up it is the four-across grid again, each pair a small block (`sm:block`).
+    <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-4 sm:gap-y-4">
       {shown.map(([label, value]) => (
-        <div key={label}>
+        <div key={label} className="flex items-baseline justify-between gap-4 border-b border-line/20 pb-2 sm:block sm:border-0 sm:pb-0">
           <dt className="eyebrow text-muted">{label}</dt>
-          <dd className="m-0 font-semibold">{value}</dd>
+          <dd className="m-0 text-right font-semibold sm:text-left">{value}</dd>
         </div>
       ))}
     </dl>
@@ -232,7 +236,9 @@ function NewsList({
           // card is the same size (500px wide, or the row's width minus a sliver of the next card on
           // a narrow screen, so there is always a hint that more is to the right), `shrink-0` stops the
           // row squeezing it, and `snap-start` makes it stop at the left edge when scrolling.
-          <li key={n.url} className="flex h-[500px] w-[min(500px,calc(100%-2rem))] shrink-0 snap-start flex-col overflow-hidden bg-raised rounded-2xl">
+          // On phones the cards are not in a row at all: they stack (see NewsCarousel.tsx), each one the full
+          // width and as tall as its own text (`w-full`, no fixed height); the fixed 500px size is `sm:` and up.
+          <li key={n.url} className="flex w-full shrink-0 snap-start flex-col overflow-hidden bg-raised rounded-2xl sm:h-[500px] sm:w-[min(500px,calc(100%-2rem))]">
             <StoryPicture image={n.image} source={n.source} />
             <div className="flex flex-1 flex-col px-5 pb-5 pt-4">
               {/* target="_blank" opens the article in a new tab; rel="noopener noreferrer"
@@ -261,9 +267,12 @@ function NewsList({
               {/* The bottom row: the source and date on the left, the discussion link on the right. They share
                   ONE row (a second row would push the tightest cards past their fixed 500px height). `mt-auto`
                   pins the row to the card's bottom edge; the source text is cut with an ellipsis (`truncate`)
-                  instead of wrapping, so a long source name can never make the row two lines tall. */}
-              <div className="mt-auto flex items-baseline justify-between gap-4 pt-3 text-base">
-                <p className="m-0 min-w-0 truncate text-muted">
+                  instead of wrapping, so a long source name can never make the row two lines tall.
+                  That is for the fixed-height cards from `sm` up. On phones the cards are as tall as their text,
+                  so the row may wrap (`flex-wrap`) and the source line is not cut: if the source and the discuss
+                  link do not fit side by side, the link drops to its own line. */}
+              <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pt-3 text-base sm:flex-nowrap">
+                <p className="m-0 min-w-0 text-muted sm:truncate">
                   {n.source}
                   {n.publishedAt && <> · {formatWith(newsDate, n.publishedAt)}</>}
                 </p>

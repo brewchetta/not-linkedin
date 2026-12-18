@@ -38,7 +38,8 @@ import {
   type CalendarFilters,
   type YearMonth,
 } from "@/lib/calendar";
-import { dayHref } from "@/lib/calendar-day";
+import { dayHref, shiftDay } from "@/lib/calendar-day";
+import { eventsInWindow, windowLabel, windowMonths, WINDOW_DAYS } from "@/lib/calendar-window";
 import { GOING_TAG, goingFirst, soonestFirst } from "@/lib/going";
 import { loadCalendarMonth } from "../calendar-actions";
 
@@ -69,6 +70,38 @@ export default function CalendarBoard({
   // Only the LATEST click may update the screen: if you click Next twice quickly, the first answer
   // arriving late must not overwrite the second.
   const latest = useRef(0);
+
+  // ---------- Phone view: a 14-day window (owner, Dec 18 2026) ----------
+  // On a phone the list shows two weeks at a time instead of a whole month, and the arrows step 14 days. `start`
+  // is the window's first day ("YYYY-MM-DD"): today when today is in the month the page opened on, else that
+  // month's first day. A window can touch two months, so the months it needs are fetched (once each) into the same
+  // `cache` the month view uses; `tick` only exists to redraw when one arrives. Desktop never uses any of this.
+  const [start, setStart] = useState(() => {
+    const todayKey = dateKeyInZone(new Date().toISOString()) ?? `${monthKey(initialMonth)}-01`;
+    return todayKey.startsWith(monthKey(initialMonth)) ? todayKey : `${monthKey(initialMonth)}-01`;
+  });
+  // The months the phone list can draw from, kept in state (not read from the `cache` ref) so React redraws when one arrives.
+  const [phoneMonths, setPhoneMonths] = useState<Record<string, CalendarEvent[]>>({ [monthKey(initialMonth)]: initialEvents });
+  // Months already asked for (so the effect never asks twice); the first month came with the page.
+  const loadedKeys = useRef(new Set<string>([monthKey(initialMonth)]));
+  const needed = windowMonths(start);
+  const neededKey = needed.map(monthKey).join(",");
+  useEffect(() => {
+    for (const key of neededKey.split(",")) {
+      if (loadedKeys.current.has(key)) continue;
+      loadedKeys.current.add(key);
+      startTransition(async () => {
+        const result = await loadCalendarMonth(key, { types: filters.types, industry: filters.industry, skill: filters.skill });
+        if (result.ok) {
+          cache.current.set(key, result.events);
+          setPhoneMonths((m) => ({ ...m, [key]: result.events }));
+        } else {
+          loadedKeys.current.delete(key); // allow another try
+          setFailed(true);
+        }
+      });
+    }
+  }, [neededKey, filters]);
 
   const goTo = useCallback(
     (target: YearMonth, push: boolean) => {
@@ -122,6 +155,38 @@ export default function CalendarBoard({
   const monthEvents = soonestFirst(eventsInMonth(byDay, month));
   const hasFilters = filters.types.length > 0 || filters.industry !== "" || filters.skill !== "";
   const today = currentMonth(new Date());
+  // The phone list: every cached month the window needs, cut down to the 14 days. `windowReady` is false while one
+  // of its months is still on the way (the list is dimmed meanwhile, like the month view).
+  const windowReady = needed.every((m) => monthKey(m) in phoneMonths);
+  const windowEvents = eventsInWindow(needed.flatMap((m) => phoneMonths[monthKey(m)] ?? []), start);
+  const todayKey = dateKeyInZone(new Date().toISOString()) ?? start;
+
+  // One event card, shared by the month list (desktop) and the 14-day list (phones).
+  const eventCard = (e: CalendarEvent) => (
+    // Phones (owner, Dec 18 2026): the card's content is stacked (tags, time, title, details, link, one under the
+    // other) and centred, and the card is about 50% taller than its text needs (`min-h-[52svh]`, ~420px on an 812px phone, with the
+    // parts spread evenly down it, as on the watchlist cards); from `sm` up it is left-aligned running text as before.
+    <li key={e.event_id} className="card flex min-h-[52svh] flex-col justify-evenly p-4 text-center sm:block sm:min-h-0 sm:text-left">
+      <p className="eyebrow m-0 flex flex-col items-center gap-2 text-muted sm:block">
+        {e.i_am_going && <span className="tag mr-2">{GOING_TAG}</span>}
+        <span className={e.i_am_going ? "tag-quiet mr-2 px-1" : "tag mr-2"}>{typeLabel(e.event_type)}</span>
+        {formatEventWhen(e.starts_at, e.ends_at)}
+        {e.i_am_subscribed && <span className="tag-quiet ml-2 px-1">reminder on</span>}
+      </p>
+      <h3 className="m-0 mt-1 text-2xl">
+        <Link href={threadHref(e.thread_id)}>{e.title}</Link>
+      </h3>
+      <p className="m-0 mt-1 text-sm text-muted">
+        {[e.location ?? (e.is_online ? "Online" : null), e.industry, e.skills.length ? e.skills.join(", ") : null, e.organizer_name]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      {/* The day view shows this event with all its details and the signup button. */}
+      <p className="m-0 mt-2 text-sm">
+        <Link href={`${dayHref(dateKeyInZone(e.starts_at) ?? "", filters)}#event-${e.event_id}`}>See this day</Link>
+      </p>
+    </li>
+  );
 
   return (
     <>
@@ -154,13 +219,34 @@ export default function CalendarBoard({
         </div>
       </form>
 
-      <nav aria-label="Month" className="mt-8 flex flex-wrap items-center gap-4">
+      {/* Month switcher: tablets and desktops (from `sm`). Phones use the 14-day window nav further down. */}
+      <nav aria-label="Month" className="mt-8 hidden flex-wrap items-center gap-4 sm:flex">
         <Link href={calendarHref(shiftMonth(month, -1), filters)} onClick={onNavClick(shiftMonth(month, -1))} aria-label="Previous month">← Previous</Link>
         {/* aria-live: a screen reader hears the new month when it changes. */}
         <h2 className="m-0 text-3xl" aria-live="polite">{monthTitle(month)}</h2>
         <Link href={calendarHref(shiftMonth(month, 1), filters)} onClick={onNavClick(shiftMonth(month, 1))} aria-label="Next month">Next →</Link>
         <Link href={calendarHref(today, filters)} onClick={onNavClick(today)} className="ml-auto">Today</Link>
       </nav>
+
+      {/* Phones only: the 14-day window. The two arrows and the date range sit on ONE line that never wraps (the arrows
+          are the visible text; their meaning is in `aria-label`), and "Today" is on its own line under it. */}
+      <section aria-label="Next two weeks" className="sm:hidden">
+        <div className="mt-8 flex items-center justify-between gap-2">
+          <button type="button" aria-label="Previous 14 days" onClick={() => setStart(shiftDay(start, -WINDOW_DAYS))} className="h-11 w-11 flex-none p-0 text-xl">←</button>
+          <h2 className="m-0 min-w-0 text-center text-xl" aria-live="polite">{windowLabel(start)}</h2>
+          <button type="button" aria-label="Next 14 days" onClick={() => setStart(shiftDay(start, WINDOW_DAYS))} className="h-11 w-11 flex-none p-0 text-xl">→</button>
+        </div>
+        <p className="m-0 mt-3 text-center">
+          <button type="button" onClick={() => setStart(todayKey)} className="btn-quiet">Today</button>
+        </p>
+        <div className={!windowReady || pending ? "opacity-60 transition-opacity" : "transition-opacity"} aria-busy={!windowReady || pending}>
+          {windowEvents.length === 0 ? (
+            <p className="text-center">{!windowReady ? "Loading…" : hasFilters ? "No events match these filters in these 14 days." : "No events in these 14 days."}</p>
+          ) : (
+            <ul className="m-0 mt-6 list-none space-y-4 p-0">{windowEvents.map(eventCard)}</ul>
+          )}
+        </div>
+      </section>
       {failed && <p role="alert" className="alert mt-4">Couldn&apos;t load that month. Please try again.</p>}
 
       {/* Dimmed while the next month loads. */}
@@ -215,35 +301,15 @@ export default function CalendarBoard({
           ))}
         </div>
 
-        <h2 className="mt-10 text-3xl">Events in {monthTitle(month)}</h2>
-        {monthEvents.length === 0 ? (
-          <p>{hasFilters ? "No events match these filters this month." : "No events this month yet."}</p>
-        ) : (
-          <ul className="m-0 list-none space-y-4 p-0">
-            {monthEvents.map((e) => (
-              <li key={e.event_id} className={`card p-4 ${e.i_am_going ? "" : ""}`}>
-                <p className="eyebrow m-0 text-muted">
-                  {e.i_am_going && <span className="tag mr-2">{GOING_TAG}</span>}
-                  <span className={e.i_am_going ? "tag-quiet mr-2 px-1" : "tag mr-2"}>{typeLabel(e.event_type)}</span>
-                  {formatEventWhen(e.starts_at, e.ends_at)}
-                  {e.i_am_subscribed && <span className="tag-quiet ml-2 px-1">reminder on</span>}
-                </p>
-                <h3 className="m-0 mt-1 text-2xl">
-                  <Link href={threadHref(e.thread_id)}>{e.title}</Link>
-                </h3>
-                <p className="m-0 mt-1 text-sm text-muted">
-                  {[e.location ?? (e.is_online ? "Online" : null), e.industry, e.skills.length ? e.skills.join(", ") : null, e.organizer_name]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-                {/* The day view shows this event with all its details and the signup button. */}
-                <p className="m-0 mt-2 text-sm">
-                  <Link href={`${dayHref(dateKeyInZone(e.starts_at) ?? "", filters)}#event-${e.event_id}`}>See this day</Link>
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
+        {/* The month's list is for tablets and desktops; phones have the 14-day list above. */}
+        <div className="hidden sm:block">
+          <h2 className="mt-10 text-3xl">Events in {monthTitle(month)}</h2>
+          {monthEvents.length === 0 ? (
+            <p>{hasFilters ? "No events match these filters this month." : "No events this month yet."}</p>
+          ) : (
+            <ul className="m-0 list-none space-y-4 p-0">{monthEvents.map(eventCard)}</ul>
+          )}
+        </div>
       </div>
     </>
   );

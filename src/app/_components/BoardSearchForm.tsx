@@ -22,9 +22,12 @@ export default function BoardSearchForm({
   id?: string;
 }) {
   return (
-    <form action={SEARCH_PATH} method="get" role="search" className="flex max-w-2xl flex-wrap items-end gap-3">
-      <div className="min-w-0 flex-1">
-        <label htmlFor={id} className="eyebrow block text-muted">
+    <form action={SEARCH_PATH} method="get" role="search" className="flex max-w-2xl flex-col items-stretch gap-5 sm:flex-row sm:gap-3 sm:flex-wrap sm:items-end">
+      {/* Phones (owner, Dec 18 2026): the form is one column, so the search box takes the FULL width and the
+          Search button sits under it (`items-stretch` also makes the button full width). From `sm` up the box
+          and button share a row as before. */}
+      <div className="min-w-0 sm:flex-1">
+        <label htmlFor={id} className="eyebrow mb-3 block text-muted sm:mb-0">
           {category && categoryName ? `Search ${categoryName}` : "Search all threads"}
         </label>
         <input
@@ -38,7 +41,8 @@ export default function BoardSearchForm({
         />
       </div>
       {category && <input type="hidden" name="category" value={category} />}
-      <button type="submit" className="btn">
+      {/* Phones: a smaller button that only takes the width of its label (`self-start` stops the column stretching it; the `max-sm:!` rules beat the per-side button styles: 44px tall is the tap-target floor, text 14px is the text floor). Normal size from `sm` up. */}
+      <button type="submit" className="btn self-start max-sm:!min-h-11 max-sm:!px-4 max-sm:!text-sm sm:self-auto">
         Search
       </button>
     </form>

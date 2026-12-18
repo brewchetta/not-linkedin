@@ -42,6 +42,10 @@ import DesignTokenRows from "./DesignTokenRows";
 
 // A card for each section, like the cost estimator. `[&>h2:first-child]:mt-0` removes the big space the worker look
 // puts above an h2 so a heading at the top of a card doesn't float. (Tailwind only sees complete class strings.)
+// Phones: each contrast row becomes a small stacked block (cells one under the other, centred), and a cell says what
+// it is with its `data-label` (the column headings are hidden there). From `sm` up it is the ordinary table.
+const CONTRAST_STACK =
+  "max-sm:[&_thead]:hidden max-sm:[&_tr]:mb-4 max-sm:[&_tr]:block max-sm:[&_tr]:border-b max-sm:[&_tr]:border-line max-sm:[&_th]:block max-sm:[&_td]:block max-sm:[&_th]:!text-center max-sm:[&_td]:!text-center max-sm:[&_th]:!border-0 max-sm:[&_td]:!border-0 max-sm:[&_td]:before:block max-sm:[&_td]:before:text-xs max-sm:[&_td]:before:uppercase max-sm:[&_td]:before:text-muted max-sm:[&_td]:before:content-[attr(data-label)]";
 const SECTION = "card p-6 sm:p-8 [&>h2:first-child]:mt-0";
 
 type ImportState =
@@ -167,7 +171,10 @@ export default function DesignTools() {
   }
 
   return (
-    <div className="grid gap-8">
+    // Phones (owner, Dec 18 2026): everything is centred and stacked, and every grid column is `minmax(0,1fr)` so a wide
+    // child (a code box, a long token name) can no longer stretch the whole page past the screen; from `sm` up it is
+    // left-aligned as before.
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 text-center sm:text-left">
       {/* ---------- Load ---------- */}
       <section className={SECTION} aria-labelledby="dt-load">
         <h2 id="dt-load">Start from a design system</h2>
@@ -176,18 +183,18 @@ export default function DesignTools() {
           Paste CSS custom properties (a <code>:root</code> block, Tailwind <code>@theme</code>, <code>.dark</code> or{" "}
           <code>[data-theme]</code> blocks) or design tokens JSON to try your own, or go back to the NotLinkedIn sample.
         </p>
-        <div className="grid gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
           <label htmlFor="dt-import">CSS or JSON to import</label>
           <textarea
             id="dt-import"
             rows={6}
-            className="font-mono text-sm"
+            className="w-full text-left font-mono text-sm"
             value={importText}
             onChange={(event) => setImportText(event.target.value)}
             placeholder={":root {\n  --color-fg: #111111;\n  --color-page: #ffffff;\n}"}
             spellCheck={false}
           />
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-col items-center gap-3 sm:flex-row sm:flex-wrap">
             <button type="button" className="btn" onClick={runImport} disabled={importText.trim() === ""}>
               Import
             </button>
@@ -196,7 +203,7 @@ export default function DesignTools() {
             </label>
             <input id="dt-file" type="file" accept=".css,.json,text/css,application/json" className="sr-only" onChange={readFile} />
             <button type="button" className="btn-secondary" onClick={() => load(NOTLINKEDIN_SAMPLE)}>
-              Use the NotLinkedIn sample
+              Use sample
             </button>
           </div>
           <p className="m-0 text-sm text-muted">Everything stays in your browser. Nothing is uploaded or saved yet.</p>
@@ -206,7 +213,7 @@ export default function DesignTools() {
             </p>
           ) : null}
           {imported?.kind === "done" ? (
-            <div role="status" className="grid gap-2">
+            <div role="status" className="grid grid-cols-[minmax(0,1fr)] gap-2">
               <p className="m-0 font-bold">
                 Imported {imported.tokens} {imported.tokens === 1 ? "token" : "tokens"} in {imported.modes} {imported.modes === 1 ? "mode" : "modes"}.
                 {imported.skipped.length + imported.more > 0 ? ` ${imported.skipped.length + imported.more} could not be imported.` : ""}
@@ -231,14 +238,14 @@ export default function DesignTools() {
       </section>
 
       {/* ---------- Editor + preview ---------- */}
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <section className={SECTION} aria-labelledby="dt-tokens">
           <h2 id="dt-tokens">Tokens</h2>
-          <div className="grid gap-4">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
             {set.modes.length > 1 ? (
-              <fieldset>
+              <fieldset className="min-w-0">
                 <legend>Mode you are editing</legend>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-col items-center gap-2 sm:flex-row sm:flex-wrap">
                   {set.modes.map((name) => (
                     <button key={name} type="button" className={name === mode ? "btn" : "btn-secondary"} aria-pressed={name === mode} onClick={() => setMode(name)}>
                       {name === mode ? "✓ " : ""}
@@ -252,11 +259,11 @@ export default function DesignTools() {
                 </p>
               </fieldset>
             ) : null}
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-col items-center gap-3 sm:flex-row sm:flex-wrap">
               <label htmlFor="dt-filter" className="sr-only">
                 Filter tokens by name
               </label>
-              <input id="dt-filter" type="text" className="min-w-0 flex-1" placeholder="Filter tokens by name" value={filter} onChange={(event) => setFilter(event.target.value)} />
+              <input id="dt-filter" type="text" className="w-full min-w-0 sm:flex-1" placeholder="Filter tokens by name" value={filter} onChange={(event) => setFilter(event.target.value)} />
               <button type="button" className="btn-secondary" disabled={!edited} onClick={() => load(original)}>
                 Reset edits
               </button>
@@ -267,10 +274,10 @@ export default function DesignTools() {
 
         <section className={`${SECTION} xl:sticky xl:top-4 xl:self-start`} aria-labelledby="dt-preview">
           <h2 id="dt-preview">Preview</h2>
-          <div className="grid gap-4">
-            <fieldset>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+            <fieldset className="min-w-0">
               <legend>Width</legend>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-col items-center gap-2 sm:flex-row sm:flex-wrap">
                 {(Object.keys(STAGE_WIDTHS) as StageWidth[]).map((name) => (
                   <button key={name} type="button" className={name === width ? "btn" : "btn-secondary"} aria-pressed={name === width} onClick={() => setWidth(name)}>
                     {name === width ? "✓ " : ""}
@@ -302,7 +309,7 @@ export default function DesignTools() {
             const row = roleRows.find((r) => r.role === role.id);
             const choices = set.tokens.filter((token) => token.type === role.kind);
             return (
-              <li key={role.id} className="grid gap-1 border border-line bg-page p-3">
+              <li key={role.id} className="grid grid-cols-[minmax(0,1fr)] gap-1 border border-line bg-page p-3">
                 <label htmlFor={`dt-role-${role.id}`}>{role.label}</label>
                 <select id={`dt-role-${role.id}`} value={roleMap[role.id] ?? ""} onChange={(event) => setRole(role.id, event.target.value)}>
                   <option value="">(none: use a neutral default)</option>
@@ -331,7 +338,7 @@ export default function DesignTools() {
           </strong>
         </p>
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left">
+          <table className={`w-full border-collapse text-left ${CONTRAST_STACK}`}>
             <caption className="sr-only">Contrast of text and marks on their backgrounds, in the {mode} mode</caption>
             <thead>
               <tr>
@@ -348,14 +355,14 @@ export default function DesignTools() {
                   <th scope="row" className="border-b border-line p-2 font-normal">
                     {pair.label}
                   </th>
-                  <td className="border-b border-line p-2">
+                  <td data-label="Colour" className="border-b border-line p-2">
                     <Swatch value={pair.textValue} />
                   </td>
-                  <td className="border-b border-line p-2">
+                  <td data-label="On" className="border-b border-line p-2">
                     <Swatch value={pair.backgroundValue} />
                   </td>
-                  <td className="border-b border-line p-2 font-mono">{pair.ratio === null ? "-" : `${pair.ratio.toFixed(2)}:1`}</td>
-                  <td className="border-b border-line p-2 font-bold">
+                  <td data-label="Ratio" className="border-b border-line p-2 font-mono">{pair.ratio === null ? "-" : `${pair.ratio.toFixed(2)}:1`}</td>
+                  <td data-label="Result" className="border-b border-line p-2 font-bold">
                     {pair.verdict !== null ? pair.verdict.label : <span className="font-normal text-muted">{PAIR_STATUS_TEXT[pair.status]}</span>}
                     {pair.verdict !== null && pair.size === "large" ? <span className="font-normal text-muted"> (as a mark)</span> : null}
                   </td>
@@ -369,24 +376,26 @@ export default function DesignTools() {
       {/* ---------- Export ---------- */}
       <section className={SECTION} aria-labelledby="dt-export">
         <h2 id="dt-export">Export</h2>
-        <div className="grid gap-4">
-          <fieldset>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+          <fieldset className="min-w-0">
             <legend>Format</legend>
-            <div className="grid gap-1">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
               {EXPORT_FORMATS.map((f) => (
-                <label key={f.id} className="flex items-center gap-2 font-normal">
+                <label key={f.id} className="flex items-center justify-center gap-2 font-normal sm:justify-start">
                   <input type="radio" name="dt-format" checked={format === f.id} onChange={() => { setFormat(f.id); setExportStatus(""); }} />
                   {f.label}
                 </label>
               ))}
             </div>
           </fieldset>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-col items-center gap-3 sm:flex-row sm:flex-wrap">
             <button type="button" className="btn-secondary" onClick={copy}>
               Copy
             </button>
-            <button type="button" className="btn-secondary" onClick={download}>
-              Download {filename}
+            {/* Phones (owner, Dec 18 2026): the button says only the file type ("Download .CSS"); the full file name made it too wide. From `sm` up it shows the whole name, and the name is always in the accessible label and the status line. */}
+            <button type="button" className="btn-secondary" aria-label={`Download ${filename}`} onClick={download}>
+              <span className="sm:hidden">Download {filename.slice(filename.lastIndexOf(".")).toUpperCase()}</span>
+              <span className="hidden sm:inline">Download {filename}</span>
             </button>
             <span role="status" className="text-sm text-muted">
               {exportStatus}
@@ -395,19 +404,19 @@ export default function DesignTools() {
           <label htmlFor="dt-export-text" className="sr-only">
             Exported text
           </label>
-          <textarea id="dt-export-text" readOnly rows={14} className="font-mono text-sm" value={exportText} />
+          <textarea id="dt-export-text" readOnly rows={14} className="w-full text-left font-mono text-sm" value={exportText} />
           <p className="m-0 text-sm text-muted">
             JSON keeps everything (mode names and order, every type, descriptions). CSS and Tailwind keep names, values and aliases; types are worked out again
             when you import them.
           </p>
-          <div className="grid gap-2 border-t border-line pt-4">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-2 border-t border-line pt-4">
             <h3 className="m-0">PDF report</h3>
             <p className="m-0">
               Every token with its value in every mode (aliases and inherited values explained), which token plays which part, and the contrast of every pair
               in every mode, as a PDF to share or keep. It shows the set as it is now, including your edits.
             </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <button type="button" className="btn" onClick={downloadReport}>
+            <div className="flex flex-col items-center gap-3 sm:flex-row sm:flex-wrap">
+              <button type="button" className="btn max-w-full max-sm:!h-auto max-sm:!whitespace-normal max-sm:py-3" onClick={downloadReport}>
                 Download PDF report ({reportFilename(set.name)})
               </button>
             </div>
@@ -423,7 +432,7 @@ export default function DesignTools() {
 function Swatch({ value }: { value: string | null }) {
   if (value === null) return <span className="text-muted">-</span>;
   return (
-    <span className="flex items-center gap-2">
+    <span className="flex items-center justify-center gap-2 sm:justify-start">
       <span aria-hidden="true" className="inline-block h-6 w-6 shrink-0 border border-line" style={{ background: value }} />
       <code className="break-all text-sm">{value}</code>
     </span>

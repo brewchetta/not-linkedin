@@ -12,6 +12,11 @@ import CompanyScore from "../../_components/CompanyScore";
 import WatchButton from "../../_components/WatchButton";
 import { describeStudy, describeYears } from "@/lib/education";
 
+// Classes for the company facts under the banner (Industry, Size, Location, Website): a row with the name left and
+// the value right on phones, a small stacked block from `sm` up. Shared so the four facts always match.
+const FACT_ROW = "flex items-baseline justify-between gap-4 border-b border-line/20 pb-3 sm:block sm:border-0 sm:pb-0";
+const FACT_VALUE = "m-0 min-w-0 break-words text-right text-xl font-bold sm:text-left";
+
 export default async function ProfilePage({ params, searchParams }: PageProps<"/p/[handle]">) {
   const { handle } = await params;
   // `reviewed` is added to the URL by the review form's Server Action after a save.
@@ -35,7 +40,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   // No `inline-block` here on purpose: `.btn-secondary` is `inline-flex` with `align-items: center`, which is
   // what centres the label vertically, and a Tailwind `display` utility would override it.
   const editButton = isOwnProfile ? (
-    <Link href="/profile/edit" className="btn-secondary mt-4">
+    <Link href="/profile/edit" className="btn-secondary sm:mt-4">
       Edit profile
     </Link>
   ) : null;
@@ -71,23 +76,28 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             />
           }
         >
-          {/* Big round logo/photo on the left, name and handle beside it. `items-start` lines the top of the photo up with the top of the name, however many lines a long name wraps to. */}
-          <div className="flex flex-wrap items-start gap-6">
+          {/* Big round logo/photo on the left, name and handle beside it. `items-start` lines the top of the photo up with the top of the name, however many lines a long name wraps to.
+              On phones (owner, Dec 18 2026) it is CENTRED instead: a column with the photo on top, then the name and handle, all centred (`flex-col items-center text-center`); the row layout is `sm:` and up. */}
+          <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:flex-wrap sm:items-start sm:gap-6 sm:text-left">
             <Avatar url={account.avatar_url} name={c?.name ?? account.display_name} size="lg" />
-            <div>
+            <div className="flex flex-col items-center gap-5 sm:block">
               <h1 className="m-0 text-[clamp(2.25rem,6vw,4.5rem)] leading-[1.02]">{c?.name ?? account.display_name}</h1>
-              <p className="eyebrow m-0 mt-3 text-emphasis">Company / @{account.handle}</p>
+              <p className="eyebrow m-0 text-emphasis sm:mt-3">Company / @{account.handle}</p>
               {editButton}
             </div>
           </div>
         </IndustryBanner>
         {/* Key facts as a row of labelled blocks. <dl> is the right HTML for label/value pairs; the
             `div` around each pair is allowed inside it and lets us style them as a unit. */}
-        <dl className="my-8 flex flex-wrap gap-x-10 gap-y-5">
-          {c?.industry && (<div><dt className="eyebrow text-muted">Industry</dt><dd className="m-0 text-xl font-bold">{c.industry}</dd></div>)}
-          {c?.size_range && (<div><dt className="eyebrow text-muted">Size</dt><dd className="m-0 text-xl font-bold">{c.size_range}</dd></div>)}
-          {c?.location && (<div><dt className="eyebrow text-muted">Location</dt><dd className="m-0 text-xl font-bold">{c.location}</dd></div>)}
-          {c?.website && (<div><dt className="eyebrow text-muted">Website</dt><dd className="m-0 text-xl font-bold">{c.website}</dd></div>)}
+        {/* On phones (owner, Dec 18 2026) the facts STACK, one per line: a single column where each pair is a row with the
+            name at the left and the value at the right (`flex justify-between`), the same look as the review
+            categories and the stock numbers. `break-words` lets a long website address wrap instead of pushing the
+            page sideways. From `sm` up they are a wrapping row of small blocks again. */}
+        <dl className="my-8 grid grid-cols-1 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-10 sm:gap-y-5">
+          {c?.industry && (<div className={FACT_ROW}><dt className="eyebrow text-muted">Industry</dt><dd className={FACT_VALUE}>{c.industry}</dd></div>)}
+          {c?.size_range && (<div className={FACT_ROW}><dt className="eyebrow text-muted">Size</dt><dd className={FACT_VALUE}>{c.size_range}</dd></div>)}
+          {c?.location && (<div className={FACT_ROW}><dt className="eyebrow text-muted">Location</dt><dd className={FACT_VALUE}>{c.location}</dd></div>)}
+          {c?.website && (<div className={FACT_ROW}><dt className="eyebrow text-muted">Website</dt><dd className={FACT_VALUE}>{c.website}</dd></div>)}
         </dl>
         {c?.description && <p className="max-w-3xl text-[19px] leading-[30px]">{c.description}</p>}
         {/* The combined 0-100 score (reviews + stock trend + headline sentiment) with its breakdown. */}
@@ -178,12 +188,12 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             : null
         }
       >
-        {/* Same layout as the company banner: round photo, then the text, top-aligned. */}
-        <div className="flex flex-wrap items-start gap-6">
+        {/* Same layout as the company banner: round photo, then the text, top-aligned; centred and stacked on phones. */}
+        <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:flex-wrap sm:items-start sm:gap-6 sm:text-left">
           <Avatar url={account.avatar_url} name={account.display_name} size="lg" />
-          <div>
+          <div className="flex flex-col items-center gap-5 sm:block">
             <h1 className="m-0 text-[clamp(2.25rem,6vw,4.5rem)] leading-[1.02]">{account.display_name}</h1>
-            <p className="eyebrow m-0 mt-3 text-emphasis">
+            <p className="eyebrow m-0 text-emphasis sm:mt-3">
               @{account.handle}
               {p?.headline && <> / {p.headline}</>}
               {p?.industry && <> / {p.industry}</>}

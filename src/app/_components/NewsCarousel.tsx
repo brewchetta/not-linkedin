@@ -81,11 +81,17 @@ export default function NewsCarousel({ label, children }: { label: string; child
           `tabIndex={0}` lets a keyboard user focus the row and scroll it with the arrow keys (a
           scrolling box is otherwise not reachable); the ring is drawn outside, in the focus colour.
           `snap-x snap-mandatory` + `snap-start` on each card make cards stop at the left edge. */}
+      {/* On phones (owner, Dec 18 2026) there is NO carousel: below `sm` the list is a plain vertical stack
+          (`flex-col`, `overflow-visible`), one story on top of the next, and the cards are full width (see
+          CompanyStock.tsx). From `sm` up it is the sideways row again (`sm:flex-row`, `sm:overflow-x-auto`,
+          snapping). Because a stacked list never scrolls sideways, `scrollable` below is false there, so the
+          arrows and the position label stay hidden by themselves, and the list is not made a keyboard stop
+          or described as "scrolls sideways" (it is only when it can actually scroll, or before we know). */}
       <ul
         ref={rowRef}
-        tabIndex={0}
-        aria-label={`${label}, scrolls sideways`}
-        className="m-0 flex list-none snap-x snap-mandatory gap-4 overflow-x-auto p-0 pb-3 [scrollbar-width:thin] focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-fg"
+        tabIndex={state === null || scrollable ? 0 : undefined}
+        aria-label={state === null || scrollable ? `${label}, scrolls sideways` : label}
+        className="m-0 flex list-none flex-col gap-4 p-0 pb-3 sm:snap-x sm:snap-mandatory sm:flex-row sm:overflow-x-auto sm:[scrollbar-width:thin] focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-fg"
       >
         {children}
       </ul>

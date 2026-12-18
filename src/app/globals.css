@@ -291,6 +291,11 @@ body {
   select {
     color: var(--color-fg);
     font: inherit;
+    /* Never wider than the space it sits in (owner, Dec 18 2026). A textarea written with `cols={50}`, or a text
+       input with its default `size`, has a built-in width of several hundred pixels that ignores the screen, so
+       on a phone it pushed past the right edge. `max-width: 100%` caps it at its container's width (a field
+       narrower than the container is unaffected, and `w-full` fields are unaffected too). */
+    max-width: 100%;
   }
   input::placeholder,
   textarea::placeholder {
@@ -328,6 +333,13 @@ body {
   [data-side="corporate"] input.search-field:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]) {
     font-weight: 600;
     font-size: 1.1875rem; /* 19px, a little bigger than the 17px of other fields */
+  }
+  /* Phones (under 640px): 16px so the shorter placeholder fits a phone-width box (16px also stops iOS zooming in
+     on focus). The selector is the same long one as above, so it is as specific and, coming later, wins. */
+  @media (max-width: 639.98px) {
+    [data-side] input.search-field:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]) {
+      font-size: 1rem;
+    }
   }
   input.search-field:focus-visible {
     outline-offset: 2px;
@@ -414,6 +426,9 @@ body {
     background-color: #ffffff;
   }
   [data-side="worker"] select {
+    /* The field rule above sets all four paddings in one shorthand, which wiped out the room the base `select` rule
+       leaves on the right for the arrow, so long option text ran underneath it. Put that room back. */
+    padding-right: 2.5rem;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1.5l6 6 6-6' fill='none' stroke='%23111111' stroke-width='2.2'/%3E%3C/svg%3E");
   }
   /* Plain buttons (no class): the ink block with a red offset shadow. */
@@ -1297,6 +1312,176 @@ body {
     min-height: 44px;
   }
 
+  /*
+    ---------- The hamburger menu (src/app/_components/NavMenu.tsx) ----------
+    Under 1024px (Tailwind's `lg`) the signed-in bar shows a button instead of the link row. The button is
+    `position: fixed` in the top right corner (owner, Dec 18 2026), so it stays on screen while the page
+    scrolls. Pressing it fills the whole screen with a colour (`.site-menu-panel`, also fixed) and the links
+    sit on top of that colour, centred. The button stays above the panel and turns into an X to close it.
+    `.site-wide-only` marks everything the button replaces. SiteNav puts the menu outside the <nav> bar
+    because the corporate bar's `backdrop-filter` would otherwise trap fixed children inside the pill.
+    Colours (kept to the contrast floor): worker = red with black text, so every link is 24px or bigger,
+    as the red rule requires; corporate = steel with white text (5.7:1).
+    The button uses the ordinary button look (ink block / ink pill); only its size and place are set here.
+  */
+  .site-menu {
+    display: none;
+  }
+  .site-menu-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    position: fixed;
+    top: 6px;
+    right: 16px;
+    z-index: 56; /* above the panel (55) and the chat bubble (50) */
+  }
+  [data-side="corporate"] .site-menu-button {
+    top: 16px;
+    right: 20px;
+  }
+  .site-menu-panel {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 88px 24px 40px; /* the top padding keeps content clear of the button */
+    overflow-y: auto;
+    text-align: center;
+    /* Closed: invisible and unclickable. Visibility flips AFTER the fade-out (the 0.25s delay) so the
+       fade is seen, and it also takes the closed links out of the tab order. */
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.25s ease, visibility 0s linear 0.25s;
+  }
+  .site-menu-panel[data-open="true"] {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.25s ease;
+  }
+  [data-side="worker"] .site-menu-panel {
+    background: var(--color-red);
+    --color-fg: #000000;
+    --focus-ring: #000000;
+  }
+  [data-side="corporate"] .site-menu-panel {
+    background: var(--color-steel);
+    --color-fg: #ffffff;
+    --focus-ring: #ffffff;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .site-menu-panel,
+    .site-menu-panel[data-open="true"] {
+      transition: none;
+    }
+  }
+  .site-menu-nav {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    margin: auto 0; /* centred while there is room, scrolls from the top when there is not */
+  }
+  .site-menu-links,
+  .site-menu-account {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .site-menu-account {
+    gap: 16px;
+    padding-top: 24px;
+    border-top: 2px solid var(--color-fg);
+    width: 100%;
+    max-width: 280px;
+  }
+  /* Big, easy-to-tap links (32px, owner Dec 18 2026): 24px+ also satisfies the red-ground rule on the worker side. */
+  /* `[data-side]` in front raises the specificity above the bar's per-side link rules (font-size, padding). */
+  [data-side] .site-menu-panel .site-nav-link,
+  [data-side] .site-menu-panel .site-nav-user {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    font-size: 2rem;
+    color: var(--color-fg);
+  }
+  [data-side] .site-menu-panel .site-nav-user {
+    padding-left: 0;
+  }
+  /* The button stays ink (worker block / corporate pill) even on hover: the ordinary hover colour (red /
+     steel) would be the same as the panel behind it and the button would disappear. */
+  [data-side] .site-menu-button,
+  [data-side] .site-menu-button:hover {
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+  [data-side="corporate"] .site-menu-button,
+  [data-side="corporate"] .site-menu-button:hover {
+    color: #ffffff;
+  }
+  /* Red hover text would vanish on the red ground, so hover underlines instead. */
+  [data-side="worker"] .site-menu-panel .site-nav-link:hover,
+  [data-side="worker"] .site-menu-panel .site-nav-user:hover {
+    color: var(--color-fg);
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 4px;
+  }
+  [data-side="worker"] .site-menu-panel .nav-underline path {
+    stroke: #000000;
+  }
+  /* The barcode sits on a paper-coloured label so it stays high-contrast (and scannable) on red. */
+  [data-side="worker"] .site-menu-panel .site-checkout,
+  [data-side="worker"] .site-menu-panel .site-checkout:hover {
+    font-size: 1rem;
+    padding: 10px 14px;
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+  [data-side="corporate"] .site-menu-panel .site-nav-link {
+    color: #ffffff;
+  }
+  [data-side="corporate"] .site-menu-panel .site-nav-link:hover {
+    color: var(--color-ink);
+  }
+  [data-side="corporate"] .site-menu-panel .nav-underline {
+    background: #ffffff;
+  }
+  /* Page behind the open menu does not scroll. `:has` finds the open button; the rule only applies on
+     small screens, so resizing to desktop while open cannot leave the page stuck. */
+  @media (max-width: 1023.98px) {
+    .site-menu {
+      display: contents; /* the wrapper draws nothing: its button and panel are fixed */
+    }
+    body:has(.site-menu-button[aria-expanded="true"]) {
+      overflow: hidden;
+    }
+    .site-header {
+      position: static;
+    }
+    /* The masthead / pill leave room for the fixed button in their top right corner. */
+    [data-side="worker"] .site-masthead {
+      min-height: 60px;
+    }
+    [data-side="corporate"] .site-nav {
+      min-height: 72px;
+      padding-right: 76px;
+    }
+    html[data-side] .site-wide-only {
+      display: none;
+    }
+  }
+  @media (min-width: 1024px) {
+    .site-menu {
+      display: none;
+    }
+  }
+
   [data-side="worker"] .site-masthead {
     display: flex;
     flex-wrap: wrap; /* on a narrow screen the profile link and barcode drop under the issue line */
@@ -1500,6 +1685,72 @@ body {
 }
 
 /*
+  The login page hero (src/app/login/page.tsx): everything before the Clock in form is one screen tall, with a
+  scroll cue at the bottom (owner, Dec 18 2026). The height is the visible screen (`svh` = the small viewport,
+  so a phone's address bar never pushes the cue off screen) minus what is already used above it (the nav bar and
+  <main>'s top padding), measured in the browser by LoginHero.tsx into --login-hero-top. `min-height`, not `height`,
+  so a very short or zoomed-in screen grows the hero instead of clipping it.
+*/
+.login-hero {
+  /* Fallback if JavaScript has not run: the distance from the page top to the hero, a typical value for phones.
+     LoginHero.tsx replaces it with the measured `--login-hero-top` (the nav bar's height varies with wrapping). */
+  --login-hero-offset: 18rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: calc(100svh - var(--login-hero-top, var(--login-hero-offset)));
+  padding-bottom: 0.75rem;
+}
+@media (min-width: 640px) {
+  .login-hero {
+    --login-hero-offset: 11.25rem;
+  }
+}
+@media (min-width: 1024px) {
+  .login-hero {
+    --login-hero-offset: 10rem;
+  }
+}
+.login-hero-short {
+  min-height: 0;
+}
+/* Smooth scrolling, only on pages with the hero and only for people who have not asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.login-hero) {
+    scroll-behavior: smooth;
+  }
+}
+/* The cue: the word "Clock in" over a ringed down-arrow. Colours are the semantic tokens, so both sides work. */
+.scroll-cue {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-fg);
+  text-decoration: none;
+}
+.scroll-cue-arrow {
+  box-sizing: content-box;
+  padding: 8px;
+  border: 2px solid var(--color-fg);
+  border-radius: 999px;
+}
+.scroll-cue:hover .scroll-cue-arrow {
+  background: var(--color-fg);
+  color: var(--color-page);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scroll-cue-arrow {
+    animation: scroll-cue-bob 1.6s ease-in-out infinite;
+  }
+}
+@keyframes scroll-cue-bob {
+  50% {
+    transform: translateY(6px);
+  }
+}
+
+/*
   The scrolling banner strip on the login page. It holds the same text twice, side by side, and
   slides left by exactly half its own width, so the loop is seamless.
 */
@@ -1570,4 +1821,62 @@ body {
 .design-tools *:not(h1, h2, h3) {
   font-family: var(--font-archivo), Arial, system-ui, sans-serif;
   font-size: 16px;
+}
+
+/*
+  The chat launcher on phones (src/app/_components/ChatWidget.tsx): a small speech bubble instead of the
+  "Ask First Mate" pill (owner, Dec 18 2026). Unlayered on purpose, like the login page rules above: it must
+  beat the side's plain-button rules (padding, radius, size) whatever their specificity.
+
+  The bubble is ONE shape: `clip-path: path()` cuts the button to a 48 x 56px outline, a 48 x 46 rounded body
+  (16px corners) with a curved tail that sweeps down and to the right from the bottom edge to a point at
+  (40, 56). The button's own background (ink, or the side's hover colour) fills exactly that outline, so the
+  tail always matches the body, hovered or not. Path points, clockwise from the top left:
+  M16 0 H32 (top edge), A16 16 .. 48 16 (top right corner), V30 and A16 16 .. 32 46 (bottom right corner),
+  C34 50 36 53 40 56 (the tail's outer curve down to the tip), C34 54 28 52 22 46 (back up its inner curve to
+  the bottom edge), H16 and A16 16 .. 0 30 (bottom left corner), V16 and A16 16 .. 16 0 (top left corner).
+  The 10px of bottom padding centres the icon in the 46px body, not the 56px whole.
+
+  A clip-path also cuts off a button's own shadow and focus ring, so both are drawn on the wrapper instead:
+  `drop-shadow` follows the clipped outline, and while the button has KEYBOARD focus the wrapper gets a white
+  then dark 2px outline (four chained offset drop-shadows each), which shows against both the dark button and
+  a light page.
+*/
+@media (max-width: 639.98px) {
+  .chat-launcher {
+    display: block;
+    filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.45));
+  }
+  .chat-launcher:has(.chat-launcher-btn:focus-visible) {
+    filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff)
+      drop-shadow(2px 0 0 #111) drop-shadow(-2px 0 0 #111) drop-shadow(0 2px 0 #111) drop-shadow(0 -2px 0 #111);
+  }
+  [data-side] button.chat-launcher-btn {
+    width: 48px;
+    height: 56px;
+    padding: 0 0 10px;
+    border-radius: 0;
+    box-shadow: none;
+    outline: none;
+    clip-path: path("M16 0 H32 A16 16 0 0 1 48 16 V30 A16 16 0 0 1 32 46 C34 50 36 53 40 56 C34 54 28 52 22 46 H16 A16 16 0 0 1 0 30 V16 A16 16 0 0 1 16 0 Z");
+  }
+}
+
+/*
+  Brand kit, Social ad generator and Blocked words (admin) fields (owner, Dec 18 2026): the text boxes, text areas and drop-down lists (select) on Resources > Brand kit, Resources > Ad generator and Admin > Blocked words (anything inside a `.tint-fields` wrapper) sit on a
+  card that is the same raised colour as a normal field, so they barely showed. Here they get a darker ground:
+  8% of the ink colour mixed into the raised colour, which is a light tint on both looks (paper-ish on the worker
+  side, cool grey on the corporate side), so the black text on it stays well above the 4.5:1 floor. It keeps each
+  look's own border and corners (only the background colour is set), and `[data-side]` in front makes it beat the
+  per-side field rules above. Checkboxes, radios, the colour picker and buttons are left alone, and so are search bars (`.search-field`): they are the
+  site's black fields with white text, and a light background under their white text made it unreadable.
+*/
+[data-side] :is(.brand-kit, .ad-generator, .tint-fields) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):not([type="file"]):not([type="submit"]):not([type="button"]):not(.search-field), textarea, select) {
+  background-color: color-mix(in srgb, var(--color-ink) 8%, var(--color-raised));
+}
+/* Placeholder text on those darker fields: ink mixed 72% into the raised colour (about 6:1 on the field), because the
+   usual muted placeholder fell to 4.2:1 there and small text needs 4.5:1. */
+[data-side] :is(.brand-kit, .ad-generator, .tint-fields) :is(input:not(.search-field), textarea)::placeholder {
+  color: color-mix(in srgb, var(--color-ink) 72%, var(--color-raised));
+  opacity: 1;
 }

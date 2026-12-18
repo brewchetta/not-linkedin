@@ -91,7 +91,8 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
       <p className="relative z-10 m-0">
         <Link href={BOARD_HOME}>← Happy Hour</Link>
       </p>
-      <h1 className="mt-4">{category.name}</h1>
+      {/* Phones (owner, Dec 18 2026): a smaller heading so long names such as "Announcements" fit the screen; `!` beats the per-side h1 size. */}
+      <h1 className="mt-4 max-sm:!text-[1.75rem]">{category.name}</h1>
       <p>{category.description}</p>
 
       {error && <p role="alert" className="alert">{error}</p>}
@@ -121,7 +122,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
         </div>
       )}
 
-      <h2 className="mt-0 text-3xl">{archived ? "Archived threads" : showTrending ? "More threads" : "Threads"}</h2>
+      <h2 className="mt-0 text-2xl sm:text-3xl">{archived ? "Archived threads" : showTrending ? "More threads" : "Threads"}</h2>
       {/* Threads nobody has posted in for 90 days move to their own list: still readable and
           searchable, and a new reply brings them back. */}
       <p className="mt-0 text-sm">

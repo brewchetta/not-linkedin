@@ -193,14 +193,17 @@ function Averages({ summary, total }: { summary: Record<string, number | string 
           {total} {total === 1 ? "review" : "reviews"}
         </p>
       </div>
-      {/* <dl>: label/value pairs. The same category names as on the review form. */}
-      <dl className="m-0 grid flex-1 grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-5">
+      {/* <dl>: label/value pairs. The same category names as on the review form.
+          On phones (owner, Dec 18 2026) the categories STACK, one per line: a single column, and each pair is a
+          row with the name at the left and the score at the right (`flex justify-between`). From `sm` up it is
+          the five-across grid again, each pair a small block (`sm:block`). */}
+      <dl className="m-0 grid flex-1 grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-5 sm:gap-y-6">
         {RATING_CATEGORIES.filter((c) => c.key !== "overall").map((c) => (
-          <div key={c.key}>
+          <div key={c.key} className="flex items-baseline justify-between gap-4 border-b border-line/20 pb-2 sm:block sm:border-0 sm:pb-0">
             <dt className="eyebrow text-muted" title={c.description}>
               {c.label}
             </dt>
-            <dd className="m-0 mt-1 font-heading text-2xl tracking-[0.12em]">{avg(c.key)?.toFixed(1) ?? "—"}</dd>
+            <dd className="m-0 font-heading text-2xl tracking-[0.12em] sm:mt-1">{avg(c.key)?.toFixed(1) ?? "—"}</dd>
           </div>
         ))}
       </dl>
@@ -244,9 +247,10 @@ function ReviewCard({ review: r }: { review: Review }) {
       )}
       <details className="text-sm">
         <summary className="eyebrow cursor-pointer underline">Ratings by category</summary>
-        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+        {/* Same stacking on phones as the averages above: one category per line, name left, score right. */}
+        <dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2 sm:gap-y-3">
           {RATING_CATEGORIES.filter((c) => c.key !== "overall").map((c) => (
-            <div key={c.key}>
+            <div key={c.key} className="flex items-baseline justify-between gap-4 sm:block">
               <dt className="eyebrow text-fg-soft">{c.label}</dt>
               <dd className="m-0 font-semibold">{Number(r[ratingField(c.key)])} / 5</dd>
             </div>

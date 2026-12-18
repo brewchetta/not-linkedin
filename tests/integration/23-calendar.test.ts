@@ -202,7 +202,8 @@ describe("creating events", () => {
       ["skill with a wildcard", { skills: ["100%"] }],
       ["skill too short", { skills: ["C"] }],
       ["nine skills", { skills: ["aa", "bb", "cc", "dd", "ee", "ff", "gg", "hh", "ii"].map((s) => `${s}${RUN}`) }],
-      ["title over 120", { title: "t".repeat(121) }],
+      ["title over 60", { title: "t".repeat(61) }],
+      ["description over 240", { description: "d".repeat(241) }],
       ["industry over 80", { industry: "i".repeat(81) }],
     ];
     for (const [name, o] of bad) assertDbError(await create(ana, o), "23514", name);
@@ -211,9 +212,9 @@ describe("creating events", () => {
     assert.equal(mine.length, 0, "nothing was saved");
   });
 
-  it("accepts the edges: start 30 minutes ago, 8 skills, title of 120, capacity 1 and 100000", async () => {
+  it("accepts the edges: start 30 minutes ago, 8 skills, title of 60, description of 240, capacity 1 and 100000", async () => {
     const ana = await createPerson();
-    await createOk(ana, { starts: new Date(Date.now() - 30 * 60_000).toISOString(), title: "t".repeat(120), capacity: 1 });
+    await createOk(ana, { starts: new Date(Date.now() - 30 * 60_000).toISOString(), title: "t".repeat(60), description: "d".repeat(240), capacity: 1 });
     await createOk(ana, { skills: ["aa", "bb", "cc", "dd", "ee", "ff", "gg", "hh"].map((s) => `${s}${RUN}`), capacity: 100000 });
   });
 

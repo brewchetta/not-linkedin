@@ -1,6 +1,10 @@
 // The admin panel's reports page (the front page is the Overview dashboard, ../page.tsx): the reports queue (open and resolved) and the list of disabled
 // accounts. Each reported POST is one card, however many people reported it: the post, who really
 // wrote it (an admin sees through an alias), every report with its reason, and the form to close them.
+// Phones (owner, Dec 18 2026): each REPORT card in the queue is taller, with about twice the vertical space between its
+// parts (the `max-sm:` margins and paddings on the card, its heading, lists and decision form; each report under the "N reports"
+// heading is a column with 12px between its tag, "from" line, details and note, and 40px between one report and the next); from `sm` up it is as
+// compact as before.
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
@@ -169,50 +173,50 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin/
       ) : queue.length === 0 ? (
         <p>{tab === "open" ? "No open reports. Nothing to review right now." : "No resolved reports yet."}</p>
       ) : (
-        <ul className="m-0 list-none space-y-6 p-0">
+        <ul className="m-0 list-none space-y-6 p-0 max-sm:space-y-8">
           {queue.map((r) => (
-            <li key={r.post_id} className="card p-5">
+            <li key={r.post_id} className="card p-5 max-sm:py-8">
               <p className="eyebrow m-0 text-muted">
                 {r.category_name} · in{" "}
                 <Link href={threadHref(r.thread_id, { post: r.post_id })}>{r.thread_title}</Link>
               </p>
 
               {/* Who really wrote it. For an alias post we show the alias AND the account behind it. */}
-              <p className="m-0 mt-3 text-lg">
+              <p className="m-0 mt-3 text-lg max-sm:mt-6">
                 <Link href={adminAccountHref(r.author_id)}>{r.author_name}</Link>{" "}
                 <span className="eyebrow text-muted">@{r.author_handle} · {r.author_type}</span>
                 {r.is_anonymous && <span className="tag-quiet ml-2 px-1">posted as alias “{r.alias}”</span>}
                 {r.author_disabled && <span className="tag ml-2">Account disabled</span>}
               </p>
-              <p className="eyebrow mb-0 mt-1 text-muted">
+              <p className="eyebrow mb-0 mt-1 text-muted max-sm:mt-3">
                 {boardTime(r.post_created_at)} · {postStateLabel(r.post_hidden_reason)}
               </p>
-              <p className="m-0 mt-3 whitespace-pre-wrap break-words border-l-4 border-line/40 pl-4 text-base leading-relaxed">{r.body}</p>
+              <p className="m-0 mt-3 whitespace-pre-wrap break-words border-l-4 border-line/40 pl-4 text-base leading-relaxed max-sm:mt-6">{r.body}</p>
 
-              <h2 className="mb-2 mt-6 text-xl">
+              <h2 className="mb-2 mt-6 text-xl text-danger max-sm:mb-6 max-sm:mt-10">
                 {Number(r.report_count)} {Number(r.report_count) === 1 ? "report" : "reports"}
               </h2>
-              <ul className="m-0 list-none space-y-2 p-0">
+              <ul className="m-0 list-none space-y-2 p-0 max-sm:space-y-10">
                 {(r.reports ?? []).map((rep) => (
-                  <li key={rep.id} className="text-sm">
+                  <li key={rep.id} className="text-sm max-sm:flex max-sm:flex-col max-sm:items-center max-sm:gap-3 max-sm:[&>*]:max-w-full max-sm:[&>*]:[overflow-wrap:anywhere]">
                     <span className="tag mr-2">{Object.hasOwn(REPORT_REASONS, rep.reason) ? REPORT_REASONS[rep.reason as keyof typeof REPORT_REASONS] : rep.reason}</span>
                     from @{rep.reporter_handle} · {boardTime(rep.created_at)}
                     {rep.status !== "open" && <span className="tag-quiet ml-2 px-1">{rep.status}</span>}
-                    {rep.details && <span className="block whitespace-pre-wrap break-words text-muted">“{rep.details}”</span>}
-                    {rep.resolution_note && <span className="block text-muted">Admin note: {rep.resolution_note}</span>}
+                    {rep.details && <span className="block whitespace-pre-wrap break-words text-muted [overflow-wrap:anywhere]">“{rep.details}”</span>}
+                    {rep.resolution_note && <span className="block text-muted [overflow-wrap:anywhere]">Admin note: {rep.resolution_note}</span>}
                   </li>
                 ))}
               </ul>
 
               {tab === "open" && (
-                <form action={resolveReports} className="mt-5 space-y-3 border-t-2 border-line/30 pt-4">
+                <form action={resolveReports} className="mt-5 space-y-3 border-t-2 border-line/30 pt-4 max-sm:mt-10 max-sm:space-y-6 max-sm:pt-8">
                   <input type="hidden" name="post_id" value={r.post_id} />
                   <input type="hidden" name="tab" value={tab} />
                   <input type="hidden" name="page" value={String(page)} />
                   <fieldset className="m-0 border-0 p-0">
                     <legend className="eyebrow text-muted">Decision</legend>
                     {(Object.keys(RESOLVE_ACTIONS) as (keyof typeof RESOLVE_ACTIONS)[]).map((a, i) => (
-                      <label key={a} className="mt-1 flex items-center gap-2 text-base">
+                      <label key={a} className="mt-1 flex items-center gap-2 text-base max-sm:mt-3">
                         <input type="radio" name="action" value={a} required defaultChecked={i === 0} />
                         {RESOLVE_ACTIONS[a]}
                       </label>

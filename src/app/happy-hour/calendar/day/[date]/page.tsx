@@ -16,7 +16,6 @@ import {
   EVENT_TYPES,
   capacityLabel,
   calendarHref,
-  dateKeyInZone,
   formatEventWhen,
   isEventType,
   parseFilters,
@@ -46,7 +45,6 @@ export default async function CalendarDayPage({ params, searchParams }: PageProp
   const events = goingFirst(eventsOnDay(await annotateGoing((data ?? []) as CalendarEvent[]), key));
 
   const month = monthOfDay(key);
-  const todayKey = dateKeyInZone(new Date().toISOString());
   const here = dayHref(key, filters); // the signup buttons return here
   const signupError = firstParam(query.signup_error);
   const signupNotice = firstParam(query.signup_notice);
@@ -61,11 +59,20 @@ export default async function CalendarDayPage({ params, searchParams }: PageProp
         {eventCountLabel(events.length)}. Times are US Eastern.
       </p>
 
+      {/* Phones (owner, Dec 18 2026): "Previous day" and "Tomorrow" share ONE line (the wrapper is a no-wrap row,
+          the two links pushed to the edges); "Back to the month" moves below the event cards
+          (owner, Dec 18 2026; the "Today" link was taken out). From `sm` up the wrapper is `contents` (it disappears) and the three links sit in
+          one wrapping row as before, with the long name "Next day". The link's aria-label stays "Next day". */}
       <nav aria-label="Day" className="mt-6 flex flex-wrap items-center gap-4">
-        <Link href={dayHref(shiftDay(key, -1), filters)} aria-label="Previous day">← Previous day</Link>
-        <Link href={dayHref(shiftDay(key, 1), filters)} aria-label="Next day">Next day →</Link>
-        {todayKey && todayKey !== key && <Link href={dayHref(todayKey, filters)}>Today</Link>}
-        <Link href={calendarHref(month, filters)} className="ml-auto">
+        <div className="flex w-full items-center justify-between gap-4 sm:contents">
+          <Link href={dayHref(shiftDay(key, -1), filters)} aria-label="Previous day">← Previous day</Link>
+          <Link href={dayHref(shiftDay(key, 1), filters)} aria-label="Next day">
+            <span className="sm:hidden">Tomorrow</span>
+            <span className="hidden sm:inline">Next day</span> →
+          </Link>
+        </div>
+        {/* On phones this link is not here but BELOW the event cards (see the end of the page). */}
+        <Link href={calendarHref(month, filters)} className="hidden sm:ml-auto sm:inline">
           Back to the month
         </Link>
       </nav>
@@ -80,15 +87,16 @@ export default async function CalendarDayPage({ params, searchParams }: PageProp
           {events.map((e) => {
             const length = durationLabel(e.starts_at, e.ends_at);
             return (
+              // Phones: the card content is stacked and centred (across and, with the taller card, down); `sm:` restores the left-aligned block.
               // An event I signed up for gets a thick inner outline AND the words "You're going", so it
               // never relies on colour alone. (An outline drawn inside the card, because the worker card's
               // torn edge is cut with clip-path, which would cut off anything drawn outside it.)
               <li
                 key={e.event_id}
                 id={`event-${e.event_id}`}
-                className={`card m-0 max-w-3xl space-y-3 p-5 ${e.i_am_going ? "outline-[3px] outline-offset-[-9px] outline-line outline-solid" : ""}`}
+                className={`card m-0 flex max-w-3xl flex-col items-center justify-evenly gap-4 p-5 text-center max-sm:min-h-[52svh] sm:block sm:space-y-3 sm:text-left ${e.i_am_going ? "outline-[3px] outline-offset-[-9px] outline-line outline-solid" : ""}`}
               >
-                <p className="eyebrow m-0 text-muted">
+                <p className="eyebrow m-0 flex flex-col items-center gap-2 text-muted sm:block">
                   {e.i_am_going && <span className="tag mr-2">{GOING_TAG}</span>}
                   <span className={e.i_am_going ? "tag-quiet mr-2 px-1" : "tag mr-2"}>{typeLabel(e.event_type)}</span>
                   {formatEventWhen(e.starts_at, e.ends_at)}
@@ -100,28 +108,29 @@ export default async function CalendarDayPage({ params, searchParams }: PageProp
                 </h2>
                 {/* The whole description, with the organizer's line breaks kept. React escapes it, so it is plain text. */}
                 <p className="m-0 max-w-prose whitespace-pre-line">{e.description}</p>
-                <dl className="m-0 grid gap-x-6 gap-y-1 text-base sm:grid-cols-[auto_1fr]">
-                  <dt className="eyebrow text-muted">Where</dt>
+                {/* Phones: `mt-4` on each label (Where, Organizer, ...) puts a little air before every section; none before the first, and none from `sm` up. */}
+                <dl className="m-0 grid w-full justify-items-center gap-x-6 gap-y-1 text-base sm:w-auto sm:grid-cols-[auto_1fr] sm:justify-items-start">
+                  <dt className="eyebrow mt-4 text-muted first:mt-0 sm:mt-0">Where</dt>
                   <dd className="m-0">
                     {e.location ?? (e.is_online ? "Online" : "Not given")}
                     {e.location && e.is_online ? " (and online)" : ""}
                   </dd>
-                  <dt className="eyebrow text-muted">Organizer</dt>
+                  <dt className="eyebrow mt-4 text-muted first:mt-0 sm:mt-0">Organizer</dt>
                   <dd className="m-0">
                     <Link href={`/p/${e.organizer_handle}`}>{e.organizer_name}</Link>
                   </dd>
-                  <dt className="eyebrow text-muted">Places</dt>
+                  <dt className="eyebrow mt-4 text-muted first:mt-0 sm:mt-0">Places</dt>
                   <dd className="m-0">{capacityLabel(e.capacity)}</dd>
                   {e.industry && (
                     <>
-                      <dt className="eyebrow text-muted">Industry</dt>
+                      <dt className="eyebrow mt-4 text-muted first:mt-0 sm:mt-0">Industry</dt>
                       <dd className="m-0">{e.industry}</dd>
                     </>
                   )}
                   {e.skills.length > 0 && (
                     <>
-                      <dt className="eyebrow text-muted">Skills</dt>
-                      <dd className="m-0 flex flex-wrap gap-2">
+                      <dt className="eyebrow mt-4 text-muted first:mt-0 sm:mt-0">Skills</dt>
+                      <dd className="m-0 flex flex-wrap justify-center gap-2 sm:justify-start">
                         {e.skills.map((skill) => (
                           <Link key={skill} className="chip" href={calendarHref(month, { types: [], industry: "", skill })}>
                             {skill}
@@ -151,6 +160,11 @@ export default async function CalendarDayPage({ params, searchParams }: PageProp
           })}
         </ol>
       )}
+
+      {/* Phones only: the way back to the month, below the events (on larger screens it is in the row at the top). */}
+      <p className="mt-8 text-center sm:hidden">
+        <Link href={calendarHref(month, filters)}>Back to the month</Link>
+      </p>
     </HappyHourColumns>
   );
 }

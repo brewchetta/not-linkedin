@@ -151,11 +151,12 @@ export const SECURITY_EVENT_TYPES = {
   "admin.account_enabled": "info",
   // An admin closed an automatic language flag (details: the action word only).
   "admin.language_flag_resolved": "info",
-  // An admin added a term to the blocked list or switched one on/off (/admin/words). Details: the
-  // category word (added) or `enabled` true/false (switched), NEVER the term itself or its id: the
-  // list is secret from members.
+  // An admin added a term to the blocked list, switched one on/off (older entries, before 0050) or deleted one
+  // (/admin/words). Details: the category word (added), `enabled` true/false (switched) or nothing (deleted),
+  // NEVER the term itself or its id: the list is secret from members.
   "admin.blocked_term_added": "info",
   "admin.blocked_term_switched": "info",
+  "admin.blocked_term_deleted": "info",
   // "Report a bug" (migration 0045, see "Bug reports" in CLAUDE.md). The actor is logged; details are only the
   // severity word and `security` true/false, NEVER the title, text, page or report number's contents.
   // `security_flagged` is a warning on purpose: a member says it may be a security or privacy problem.

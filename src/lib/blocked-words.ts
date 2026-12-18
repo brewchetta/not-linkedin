@@ -1,8 +1,8 @@
 // Rules for the admin page that manages the language screen's blocked list (/admin/words).
 //
 // The list itself lives in the table `blocked_terms` (migrations 0029 and 0042). Admins manage it
-// through the `admin_get_blocked_terms`, `admin_add_blocked_term`, `admin_set_blocked_term_enabled`
-// and `admin_check_text` database functions, which check `site_admins` INSIDE Postgres. This file is
+// through the `admin_get_blocked_terms`, `admin_add_blocked_term`, `admin_delete_blocked_term` (0050; before that
+// a term could only be switched off, 0042) and `admin_check_text` database functions, which check `site_admins` INSIDE Postgres. This file is
 // only the friendly layer: it reads what the forms sent, gives early answers and builds addresses.
 //
 // Same style as moderation.ts and board.ts: no `server-only` or `@/` imports, so the Server Actions,
@@ -62,17 +62,13 @@ export function parseTermId(value: unknown): number | null {
   return typeof value === "string" && TERM_ID.test(value) ? Number(value) : null;
 }
 
-export type SwitchInput = { id: number; enabled: boolean };
+export type DeleteInput = { id: number };
 
-// Checks the on/off button next to a term: which term, and the state WANTED ("on" or "off"). Sending
-// the wanted state, not "toggle", makes a double click harmless (same idea as the like and
-// reminder buttons).
-export function parseSwitchForm(get: FormGetter): Parsed<SwitchInput> {
+// Checks the delete form (the one inside the "Delete this term?" pop-up): which term. A bad id answers "gone".
+export function parseDeleteForm(get: FormGetter): Parsed<DeleteInput> {
   const id = parseTermId(text(get, "term_id"));
   if (id === null) return { ok: false, error: "gone" };
-  const want = text(get, "enabled");
-  if (want !== "on" && want !== "off") return { ok: false, error: "gone" };
-  return { ok: true, value: { id, enabled: want === "on" } };
+  return { ok: true, value: { id } };
 }
 
 // The text typed into the "check a text" box (from the address). Whitespace squeezed, cut to the cap.
@@ -95,7 +91,7 @@ export const WORD_ERRORS = {
   bad_term:
     "That isn't a valid term. Use letters and digits (no punctuation), single spaces between words, emoji one after another, and at most " +
     `${MAX_TERM_LENGTH} characters. Apostrophes are dropped for you.`,
-  duplicate: "That term is already on the list. Switch it back on instead of adding it again.",
+  duplicate: "That term is already on the list.",
   gone: "That term no longer exists.",
   not_allowed: "You can't do that.",
   rate_limited: "You're doing that too often. Please wait a moment and try again.",
@@ -127,8 +123,7 @@ export function wordErrorFromDb(dbCode: string | undefined): WordErrorCode {
 
 export const WORD_NOTICES = {
   added: "Term added. The screen uses it straight away.",
-  switched_on: "Term switched on. The screen uses it again.",
-  switched_off: "Term switched off. The screen no longer uses it (it stays in the list).",
+  deleted: "Term deleted. The screen no longer uses it.",
 } as const;
 export type WordNotice = keyof typeof WORD_NOTICES;
 

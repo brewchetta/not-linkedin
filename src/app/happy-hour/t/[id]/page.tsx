@@ -92,7 +92,7 @@ export default async function ThreadPage({ params, searchParams }: PageProps<"/h
       <p className="relative z-10 m-0">
         <Link href={BOARD_HOME}>Happy Hour</Link> / <Link href={categoryHref(header.category_slug)}>{header.category_name}</Link>
       </p>
-      {/* Thread titles can be up to 120 characters, so they use a smaller size than the global h1
+      {/* Thread titles can be up to 120 characters (events: 60), so they use a smaller size than the global h1
           (5.5rem, line-height 0.9, whose capitals stick out above the line and covered the links). */}
       <h1 className="mt-4 text-2xl leading-[1.1] sm:text-4xl">{header.title}</h1>
       {/* An Archived thread (nobody posted for 90 days, migration 0043) is still readable: it says

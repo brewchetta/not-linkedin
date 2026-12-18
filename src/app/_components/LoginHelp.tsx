@@ -59,8 +59,9 @@ export default function LoginHelp({ error = null, notice = null }: { error?: str
 
       {/* Two cards side by side on large screens, stacked on phones. */}
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        {/* ---------- FAQ ---------- */}
-        <div className="card p-6 sm:p-8">
+        {/* ---------- FAQ ---------- (`id="faq"` is the target of the "FAQ" link in the signed-out nav bar, SiteNav.tsx;
+            `scroll-mt-6` leaves a little air above the card when the link scrolls to it) */}
+        <div id="faq" className="card scroll-mt-6 p-6 sm:p-8">
           <h3 className="m-0 mb-4 text-xl">Frequently asked</h3>
           <div>
             {FAQ.map((item) => (

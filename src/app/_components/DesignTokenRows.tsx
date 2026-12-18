@@ -65,7 +65,7 @@ function TokenRow({ token, set, mode, onEdit }: { token: Token; set: TokenSet; m
           : "";
 
   return (
-    <li className="grid gap-2 border border-line bg-page p-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:items-start">
+    <li className="grid grid-cols-[minmax(0,1fr)] gap-2 border border-line bg-page p-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:items-start">
       <div className="min-w-0">
         <code className="break-all text-sm font-bold">{token.name}</code>
         {token.description !== undefined ? <p className="m-0 text-sm text-muted">{token.description}</p> : null}
@@ -73,7 +73,7 @@ function TokenRow({ token, set, mode, onEdit }: { token: Token; set: TokenSet; m
         {alias !== null ? <p className="m-0 text-sm text-muted">An alias of {alias}</p> : null}
       </div>
       <div className="grid min-w-0 gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col items-center gap-2 sm:flex-row sm:flex-wrap">
           {token.type === "color" && hex !== null ? (
             <input
               type="color"
@@ -91,7 +91,7 @@ function TokenRow({ token, set, mode, onEdit }: { token: Token; set: TokenSet; m
             type="text"
             aria-label={`${token.name}: value in ${mode}`}
             aria-invalid={error !== null}
-            className="min-w-0 flex-1 font-mono text-sm"
+            className="w-full min-w-0 text-left font-mono text-sm sm:flex-1"
             value={draft ?? own}
             placeholder={hint}
             onChange={(event) => onText(event.target.value)}
@@ -118,7 +118,7 @@ function TokenRow({ token, set, mode, onEdit }: { token: Token; set: TokenSet; m
         {!isBase && source === "own" ? (
           <button
             type="button"
-            className="btn-quiet w-fit"
+            className="btn-quiet w-fit justify-self-center sm:justify-self-start"
             onClick={() => {
               setDraft(null);
               setError(null);
@@ -159,13 +159,13 @@ export default function DesignTokenRows({
   if (groups.length === 0) return <p className="m-0 text-muted">No token has that in its name.</p>;
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       {groups.map((group) => (
         <section key={group.type} aria-label={group.label}>
           <h3 className="m-0 mb-2">
             {group.label} <span className="text-sm text-muted">({group.tokens.length})</span>
           </h3>
-          <ul className="m-0 grid list-none gap-2 p-0">
+          <ul className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-2 p-0">
             {group.tokens.map((token) => (
               <TokenRow key={`${resetKey}:${mode}:${token.name}`} token={token} set={set} mode={mode} onEdit={onEdit} />
             ))}

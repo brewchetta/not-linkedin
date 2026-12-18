@@ -53,14 +53,16 @@ import {
 } from "./calendar.ts";
 
 const migration = readFileSync(new URL("../../supabase/migrations/0032_community_calendar.sql", import.meta.url), "utf8");
+// Migration 0049 replaced the title and description limits of 0032 (120 and 3000) with 60 and 240.
+const limits = readFileSync(new URL("../../supabase/migrations/0049_event_text_limits.sql", import.meta.url), "utf8");
 
 // Monday 14 Dec 2026, 12:00 US Eastern (EST = UTC-5, so 17:00 UTC).
 const NOW = new Date("2026-12-14T17:00:00Z");
 
 describe("policy numbers (pinned with literals, and equal to migration 0032)", () => {
   it("has the limits we promise", () => {
-    assert.equal(MAX_EVENT_TITLE_LENGTH, 120);
-    assert.equal(MAX_EVENT_DESCRIPTION_LENGTH, 3000);
+    assert.equal(MAX_EVENT_TITLE_LENGTH, 60);
+    assert.equal(MAX_EVENT_DESCRIPTION_LENGTH, 240);
     assert.equal(MAX_EVENT_LOCATION_LENGTH, 200);
     assert.equal(MAX_EVENT_INDUSTRY_LENGTH, 80);
     assert.equal(MAX_EVENT_SKILLS, 8);
@@ -73,8 +75,8 @@ describe("policy numbers (pinned with literals, and equal to migration 0032)", (
   });
 
   it("drift: the database checks use the same numbers", () => {
-    assert.match(migration, /char_length\(title\) between 1 and 120/);
-    assert.match(migration, /char_length\(description\) between 1 and 3000/);
+    assert.match(limits, /char_length\(title\) between 1 and 60/);
+    assert.match(limits, /char_length\(description\) between 1 and 240/);
     assert.match(migration, /char_length\(location\) between 1 and 200/);
     assert.match(migration, /char_length\(industry\) between 1 and 80/);
     assert.match(migration, /capacity between 1 and 100000/);
@@ -457,16 +459,16 @@ describe("parseEventForm", () => {
     assert.equal(errorOf({ event_type: "", title: "" }), "bad_type", "type is checked before the title");
   });
 
-  it("title: empty, and 120 vs 121 characters", () => {
+  it("title: empty, and 60 vs 61 characters", () => {
     assert.equal(errorOf({ title: "   " }), "empty_title");
-    assert.equal(errorOf({ title: "t".repeat(120) }), "ok");
-    assert.equal(errorOf({ title: "t".repeat(121) }), "title_too_long");
+    assert.equal(errorOf({ title: "t".repeat(60) }), "ok");
+    assert.equal(errorOf({ title: "t".repeat(61) }), "title_too_long");
   });
 
-  it("description: empty, and 3000 vs 3001 characters", () => {
+  it("description: empty, and 240 vs 241 characters", () => {
     assert.equal(errorOf({ description: "  " }), "empty_description");
-    assert.equal(errorOf({ description: "d".repeat(3000) }), "ok");
-    assert.equal(errorOf({ description: "d".repeat(3001) }), "description_too_long");
+    assert.equal(errorOf({ description: "d".repeat(240) }), "ok");
+    assert.equal(errorOf({ description: "d".repeat(241) }), "description_too_long");
   });
 
   it("start: must be present and a real time", () => {

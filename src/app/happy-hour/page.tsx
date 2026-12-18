@@ -23,11 +23,13 @@ export default async function HappyHourPage() {
         The community board. Pick a category to read what people are talking about, start a thread, or join one. You can post under your
         own name or, if you are a person, under a random alias.
       </p>
-      <p className="max-w-2xl">
+      {/* Phones (owner, Dec 18 2026): extra room above the button so it sits evenly between the intro and the search. */}
+      <p className="max-w-2xl max-sm:!mt-10">
         <Link href="/happy-hour/calendar" className="btn">Community calendar</Link>
       </p>
       {/* Search every thread, archived ones included (migration 0043). */}
-      <div className="my-6">
+      {/* More room above the search on phones (owner, Dec 18 2026): `mt-10` there, the old `mt-6` from `sm` up. */}
+      <div className="mb-6 mt-10 sm:mt-6">
         <BoardSearchForm />
       </div>
       <p className="max-w-2xl text-sm text-muted">
@@ -36,17 +38,19 @@ export default async function HappyHourPage() {
     </div>
   );
 
+  // The category grid uses `minmax(0,1fr)` so a card can shrink to the screen; a plain `1fr` track never goes below
+  // its content's width, which pushed the cards off the page on phones (owner, Dec 18 2026).
   return (
     <HappyHourColumns header={header}>
       {categories.length === 0 ? (
         <p>The board isn&apos;t available right now. Please try again later.</p>
       ) : (
-        <ul className="m-0 grid list-none gap-6 p-0 sm:grid-cols-2">
+        <ul className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-6 p-0 sm:grid-cols-2">
           {categories.map((c) => {
             const threads = Number(c.thread_count);
             return (
               <li key={c.slug} className="card flex flex-col p-5">
-                <h2 className="m-0 text-3xl">
+                <h2 className="m-0 text-center text-2xl sm:text-left sm:text-3xl">
                   <Link href={categoryHref(c.slug)}>{c.name}</Link>
                 </h2>
                 <p className="mb-0 mt-2 text-base">{c.description}</p>
