@@ -12,6 +12,7 @@ import { getJobWithDescription, searchJobs, type JobWithDescription } from "@/li
 import { matchSkills, type MatchResult } from "@/lib/match";
 import { takeBudget } from "@/lib/api-budget";
 import { perAccountBudget } from "@/lib/api-limits";
+import { LiveResults, LiveSearch, LiveSearchForm } from "../_components/LiveSearch";
 
 // A job together with its match details. `score` is copied out as a plain number
 // (MatchResult.score can be null, but we only keep jobs that have a real score here).
@@ -137,9 +138,12 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
         </p>
       ) : (
         <>
-          {/* A plain GET form: submitting puts the text in the URL as ?q=..., which
-              this page reads back above. No JavaScript needed. */}
-          <form className="flex flex-wrap items-center gap-4">
+          {/* A live-search form: submitting puts the text in the URL as ?q=..., which this page reads back
+              above, and the new postings load in place without a page reload (see LiveSearch.tsx). It
+              searches on submit only, NOT per keystroke, because every search spends one of the person's
+              hourly job-search budget (perAccountBudget.jobSearch). Still a plain GET form without JavaScript. */}
+          <LiveSearch>
+          <LiveSearchForm action="/matches" className="flex flex-wrap items-center gap-4">
             <label htmlFor="job-search" className="sr-only">
               Job title
             </label>
@@ -147,8 +151,9 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
             <button type="submit" className="btn">
               Search jobs
             </button>
-          </form>
+          </LiveSearchForm>
 
+          <LiveResults>
           {searchedTooOften && (
             <p role="alert">You&apos;ve searched a lot in the last hour. Please wait a little and try again.</p>
           )}
@@ -239,6 +244,8 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
             </a>
             .
           </p>
+          </LiveResults>
+          </LiveSearch>
         </>
       )}
     </>

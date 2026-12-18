@@ -11,6 +11,7 @@ import {
 } from "@/lib/search-filter";
 import { canSearchPeople, effectiveSearchType } from "@/lib/search-scope";
 import Avatar from "../_components/Avatar";
+import { LiveResults, LiveSearch, LiveSearchForm } from "../_components/LiveSearch";
 
 // The embedded `companies` row comes back as an object (or null for people). Take the industry text
 // out of it defensively, since a blank industry is stored as null or an empty string.
@@ -112,14 +113,16 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
     <>
       <p className="eyebrow mb-3 text-emphasis">{peopleAllowed ? "Find your people" : "Find your next crew"}</p>
       <h1>Search</h1>
-      {/* A plain GET form (no JavaScript): the text and filter go into the URL as ?q=...&type=...
-          and this page reads them back above. The labels are visually hidden (`sr-only`) because the
+      {/* Live search: the text and filter go into the URL as ?q=...&type=... and this page reads them back above.
+          `LiveSearchForm` fetches the new results in the background as you type or change the filter (no page
+          reload; see LiveSearch.tsx), and is still a plain GET form when JavaScript is off. The labels are visually hidden (`sr-only`) because the
           placeholder and options already say what each control is, but screen readers still need them. */}
       {/* On phones the search box takes its own full-width row (`basis-full`) with the filter and button
           beside each other underneath; from `sm` up everything shares one row. The placeholder is short on
           purpose: the long wording ("Search by name, industry, or job title", which is still the label for
           screen readers) did not fit a phone-width box at a readable size. */}
-      <form className="mb-8 flex flex-wrap items-center gap-3 sm:mb-12 sm:gap-4">
+      <LiveSearch>
+      <LiveSearchForm action="/search" typing className="mb-8 flex flex-wrap items-center gap-3 sm:mb-12 sm:gap-4">
         <label htmlFor="search-q" className="sr-only">
           Search by name, industry, or job title
         </label>
@@ -147,7 +150,8 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
         <button type="submit" className="btn">
           Search
         </button>
-      </form>
+      </LiveSearchForm>
+      <LiveResults>
       {/* One row per result: photo, big name, and a tag saying person or company. Hovering a row
           lifts it a little. */}
       {/* Equal-size cards: grid items already stretch to the tallest one in their row, and the <li> is a
@@ -206,6 +210,8 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
           <PagerButton direction="next" href={page < pages ? searchHref({ q, type, page: page + 1 }) : null} />
         </nav>
       )}
+      </LiveResults>
+      </LiveSearch>
     </>
   );
 }

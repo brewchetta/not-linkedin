@@ -29,6 +29,7 @@ import {
 } from "@/lib/board";
 import { clampPage, pageRange, parsePage, totalPages } from "@/lib/pagination";
 import BoardSearchForm from "../../_components/BoardSearchForm";
+import { LiveResults, LiveSearch } from "../../_components/LiveSearch";
 import { boardTime, firstParam, getViewer } from "../shared";
 import HappyHourColumns from "@/app/_components/HappyHourColumns";
 
@@ -91,6 +92,8 @@ export default async function BoardSearchPage({ searchParams }: PageProps<"/happ
         Names and aliases are not searched.
       </p>
 
+      {/* LiveSearch lets the form (submit-only here) and the results share a "searching" flag, so the old results dim while the new ones load in place. */}
+      <LiveSearch>
       <BoardSearchForm category={scope?.slug ?? null} categoryName={scope?.name ?? null} defaultValue={parsed.ok ? parsed.value.text : (rawQ ?? "")} />
       {scope && (
         <p className="mt-2 text-sm text-muted">
@@ -98,6 +101,7 @@ export default async function BoardSearchPage({ searchParams }: PageProps<"/happ
         </p>
       )}
 
+      <LiveResults>
       {problem && <p role="alert" className="alert mt-4">{problem}</p>}
 
       {parsed.ok && (
@@ -166,6 +170,8 @@ export default async function BoardSearchPage({ searchParams }: PageProps<"/happ
           )}
         </>
       )}
+      </LiveResults>
+      </LiveSearch>
     </HappyHourColumns>
   );
 }
