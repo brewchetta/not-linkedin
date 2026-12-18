@@ -112,15 +112,18 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
     <>
       {/* The page header is a full-width poster block (the accent colour: red-ink on the worker side)
           with a giant headline. The negative margins pull it out to the edges of the page, cancelling
-          the padding the layout adds around <main>; the matching px puts the text back in line. */}
-      <section className="-mx-4 -mt-8 mb-12 bg-accent px-6 py-14 text-on-accent sm:-mx-12 sm:px-12">
-        <p className="eyebrow mb-4">Ranked by how much of the job you already cover</p>
-        <h1 className="m-0 font-display text-[clamp(4rem,13vw,10rem)] leading-[0.85]">
+          the padding the layout adds around <main>; the matching px puts the text back in line.
+          On phones (owner, Dec 18 2026) the block is compact so it AND the search box fit on one screen: less padding
+          (`py-8`), a smaller headline (it starts at 3rem instead of 4rem), a tighter intro paragraph and a smaller gap
+          under the block. The unprefixed classes are the phone sizes; the `sm:` ones are the original poster sizes. */}
+      <section className="-mx-4 -mt-8 mb-6 bg-accent px-6 py-8 text-on-accent sm:-mx-12 sm:mb-12 sm:px-12 sm:py-14">
+        <p className="eyebrow mb-3 sm:mb-4">Ranked by how much of the job you already cover</p>
+        <h1 className="m-0 font-display text-[clamp(3rem,13vw,10rem)] leading-[0.85]">
           Job
           <br />
           matches
         </h1>
-        <p className="mb-0 mt-8 max-w-[52ch] text-[19px] leading-[30px]">
+        <p className="mb-0 mt-4 max-w-[52ch] text-base leading-6 sm:mt-8 sm:text-[19px] sm:leading-[30px]">
           No vibes. Postings are ranked by how much of what the job asks for you already have. Skills a posting calls
           &ldquo;required&rdquo; count more than &ldquo;nice to have&rdquo; ones.
         </p>
