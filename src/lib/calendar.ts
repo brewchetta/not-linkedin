@@ -13,8 +13,8 @@ import { cleanLine, truncateText } from "./clean-text.ts";
 import { isUuid } from "./security-log.ts";
 
 // ---------- Limits (each equals a number in migration 0032) ----------
-export const MAX_EVENT_TITLE_LENGTH = 120; // events.title check
-export const MAX_EVENT_DESCRIPTION_LENGTH = 3000; // events.description check
+export const MAX_EVENT_TITLE_LENGTH = 60; // events.title check (migration 0049)
+export const MAX_EVENT_DESCRIPTION_LENGTH = 240; // events.description check (migration 0049)
 export const MAX_EVENT_LOCATION_LENGTH = 200; // events.location check
 export const MAX_EVENT_INDUSTRY_LENGTH = 80; // events.industry check (same cap as companies.industry)
 export const MAX_EVENT_SKILLS = 8; // add_event refuses more
