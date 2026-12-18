@@ -134,7 +134,7 @@ export default function AdResults({ kit, variants, formatId }: { kit: BrandKit; 
     setEdits((all) => all.map((e, n) => (n === i ? { ...e, ...patch } : e)));
 
   return (
-    <section aria-labelledby="ads-heading" className="mt-10 grid max-w-4xl gap-6">
+    <section aria-labelledby="ads-heading" className="mt-10 grid max-w-7xl gap-6">
       <div>
         <p className="tag m-0 w-fit">AI generated: check it before you use it</p>
         <h2 id="ads-heading" className="mb-0 mt-3">

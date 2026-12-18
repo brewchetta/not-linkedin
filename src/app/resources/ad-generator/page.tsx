@@ -36,7 +36,7 @@ export default async function AdGeneratorPage() {
         your brand kit&apos;s colours and fonts. Edit the words, then download the ads as a PDF.
       </p>
       {/* Privacy + honesty notes, up front: what we send, what we keep, and that AI can be wrong. */}
-      <ul className="max-w-2xl">
+      <ul className="grid max-w-6xl gap-3">
         <li>
           <strong>{AD_TEMPORARY_NOTE}</strong>
         </li>
