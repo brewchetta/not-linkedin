@@ -102,7 +102,7 @@ export default function AdGenerator({ savedKits }: { savedKits: SavedKit[] }) {
 
   return (
     <>
-      <form action={generate} className="card mt-8 grid max-w-2xl gap-6 p-5" aria-busy={pending}>
+      <form action={generate} className="card mt-8 grid max-w-5xl gap-6 p-5" aria-busy={pending}>
         <fieldset className="grid min-w-0 gap-3">
           <legend className="eyebrow">1. Brand kit (colours and fonts)</legend>
           <label className="grid gap-1">
