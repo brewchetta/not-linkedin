@@ -31,10 +31,15 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   }
 
   return (
-    <>
-      <p className="eyebrow m-0 text-muted">Staff only</p>
+    // Phones (owner, Dec 18 2026): every heading in the admin panel (h1 to h3, on this layout and on every admin page
+    // inside it) is centred, along with the "Staff only" line above the title. `max-sm:[&_h1]:...` means "any h1 below
+    // here, below 640px"; the text inside every `.card` is centred too. From `sm` up nothing changes.
+    <div className="max-sm:[&_h1]:text-center max-sm:[&_h2]:text-center max-sm:[&_h3]:text-center max-sm:[&_.card]:text-center">
+      <p className="eyebrow m-0 text-muted max-sm:text-center">Staff only</p>
       <h1 className="mt-4 text-3xl sm:text-5xl">Admin panel</h1>
-      <nav aria-label="Admin" className="mb-8 flex flex-wrap gap-x-6 gap-y-2">
+      {/* Phones (owner, Dec 18 2026): the menu links are stacked one under the next and centred; from `sm` up they are the
+          old wrapping row at the left. */}
+      <nav aria-label="Admin" className="mb-8 flex flex-col items-center gap-y-3 sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-6 sm:gap-y-2">
         <Link href={ADMIN_HOME}>Overview</Link>
         <Link href={ADMIN_REPORTS}>Reports</Link>
         <Link href={adminUsersHref()}>Find an account</Link>
@@ -44,6 +49,6 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         <Link href={ADMIN_CONTACT_HREF}>Contact messages</Link>
       </nav>
       {children}
-    </>
+    </div>
   );
 }
