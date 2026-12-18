@@ -89,7 +89,7 @@ export function signupNoticeMessage(code: unknown): string | null {
 // volunteer shift, JOIN a collab and RESERVE a spot at office hours.
 const WORDS: Record<SignupEventType, { join: string; leave: string; going: string; people: string }> = {
   workshop: { join: "Sign up", leave: "Cancel my signup", going: "You're signed up", people: "signed up" },
-  volunteering: { join: "I'm interested", leave: "Withdraw my interest", going: "You've said you're interested", people: "interested" },
+  volunteering: { join: "I'm interested", leave: "Withdraw", going: "You've said you're interested", people: "interested" },
   office_hours: { join: "Reserve a spot", leave: "Cancel my spot", going: "You have a spot", people: "reserved" },
   collab: { join: "Join this collab", leave: "Leave this collab", going: "You've joined", people: "joined" },
 };
