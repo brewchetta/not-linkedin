@@ -54,7 +54,7 @@ import {
 import { inboxHref, parseInboxStatus } from "@/lib/admin-inbox";
 import {
   parseAddTermForm,
-  parseSwitchForm,
+  parseDeleteForm,
   parseWordSearch,
   wordErrorFromDb,
   wordsHref,
@@ -269,10 +269,10 @@ export async function resolveChatReports(formData: FormData) {
   redirect(adminChatHref({ page, result: parsed.action === "dismiss" ? "dismissed" : "hidden" }));
 }
 
-// ---------- The blocked list (migration 0042): add a term, switch one on or off ----------
+// ---------- The blocked list (migrations 0042 and 0050): add a term, delete one ----------
 // The list is the language screen's word list (`blocked_terms`). Both actions go through the
 // admin_* database functions, which check staff again inside Postgres (the third lock, see the
-// header). There is deliberately NO delete: a term is switched off, so the history stays.
+// header). Terms were once only switched off; since migration 0050 an admin can delete one.
 // Neither the term nor its id is ever logged: the list is secret from members.
 
 // "Go back to the words page, showing this error." Declared with an explicit `never` return type so
@@ -298,22 +298,25 @@ export async function addBlockedTerm(formData: FormData) {
   redirect(wordsHref({ q, notice: "added" }));
 }
 
-export async function setBlockedTermEnabled(formData: FormData) {
+// Deletes a term from the blocked list for good (migration 0050). The page asks "Delete this term?" first (a link to
+// `?confirm=<id>`); only the confirm form posts here. The log line carries NO details: the term and its id stay out of it,
+// because the list is secret from members.
+export async function deleteBlockedTerm(formData: FormData) {
   const { supabase, user } = await adminOnly();
   const q = parseWordSearch(str(formData, "q"));
   const page = parsePage(str(formData, "page"));
   const fail: WordsBack = (error) => redirect(wordsHref({ q, page, error }));
 
-  const parsed = parseSwitchForm((name) => formData.get(name));
+  const parsed = parseDeleteForm((name) => formData.get(name));
   if (!parsed.ok) fail(parsed.error);
   if (!(await takeBudget(perAccountBudget.adminAction(user.id)))) fail("rate_limited");
 
-  const { error } = await supabase.rpc("admin_set_blocked_term_enabled", { p_id: parsed.value.id, p_enabled: parsed.value.enabled });
+  const { error } = await supabase.rpc("admin_delete_blocked_term", { p_id: parsed.value.id });
   if (error) fail(wordErrorFromDb(error.code));
 
-  await logSecurityEvent({ type: "admin.blocked_term_switched", actorId: user.id, details: { enabled: parsed.value.enabled } });
+  await logSecurityEvent({ type: "admin.blocked_term_deleted", actorId: user.id });
   refreshAdmin();
-  redirect(wordsHref({ q, page, notice: parsed.value.enabled ? "switched_on" : "switched_off" }));
+  redirect(wordsHref({ q, page, notice: "deleted" }));
 }
 
 // ---------- Contact messages (migration 0046): mark read / mark new / archive ----------

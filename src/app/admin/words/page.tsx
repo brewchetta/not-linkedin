@@ -2,7 +2,8 @@
 //
 // Staff only: the admin layout already hides this page from everyone else, and every call below goes
 // through an `admin_*` database function that checks the staff list again. What an admin can do:
-//   - search the list and switch a term on or off (nothing is ever deleted),
+//   - search the list and DELETE a term (the red X opens a "Delete this term?" pop-up, see DeleteTermButton; terms were once
+//     only switched off, migration 0050 added the real delete),
 //   - add a term (the database cleans it: lower-case, no apostrophes, a space around every emoji),
 //   - "check a text": see which category the screen would block it with and the plain form the
 //     matcher read, to tune the list without posting anything.
@@ -25,7 +26,8 @@ import {
 } from "@/lib/blocked-words";
 import { clampPage, pageRange, parsePage, totalPages } from "@/lib/pagination";
 import { createClient } from "@/lib/supabase/server";
-import { addBlockedTerm, setBlockedTermEnabled } from "../../admin-actions";
+import { addBlockedTerm } from "../../admin-actions";
+import DeleteTermButton from "../../_components/DeleteTermButton";
 import { firstParam } from "../../happy-hour/shared";
 
 const SMALL_BUTTON =
@@ -56,11 +58,13 @@ export default async function BlockedWordsPage({ searchParams }: PageProps<"/adm
   }
 
   return (
-    <>
+    // `tint-fields` (globals.css) gives the text boxes, text areas and drop-down lists on this page a slightly darker ground,
+    // like the Brand kit and Ad generator pages, so they stand out from the cards (owner, Dec 18 2026).
+    <div className="tint-fields">
       <h2 className="text-3xl">Blocked words</h2>
       <p>
-        The language screen refuses board posts and chat messages that contain a term on this list. Members never see the list. Terms are
-        never deleted: switch one off and it stays here. Changes work straight away.
+        The language screen refuses board posts and chat messages that contain a term on this list. Members never see the list. Deleting a
+        term removes it for good. Changes work straight away.
       </p>
 
       {error && <p role="alert" className="alert">{error}</p>}
@@ -72,8 +76,9 @@ export default async function BlockedWordsPage({ searchParams }: PageProps<"/adm
         <form method="get" action={wordsHref()} className="flex flex-wrap items-end gap-3">
           {q && <input type="hidden" name="q" value={q} />}
           <div className="min-w-64 flex-1">
-            <label htmlFor="check-text" className="eyebrow block text-muted">Text to check</label>
-            <input id="check-text" name="check" type="text" maxLength={MAX_CHECK_LENGTH} defaultValue={check} className="w-full" />
+            {/* The visible labels on the three text boxes were removed (owner, Dec 18 2026): the placeholder says what to type, and
+                `aria-label` keeps the box named for screen readers (a placeholder alone is not a reliable name). */}
+            <input id="check-text" name="check" type="text" aria-label="Text to check" placeholder="Text to check" maxLength={MAX_CHECK_LENGTH} defaultValue={check} className="w-full" />
           </div>
           <button type="submit" className={SMALL_BUTTON}>Check</button>
         </form>
@@ -101,8 +106,7 @@ export default async function BlockedWordsPage({ searchParams }: PageProps<"/adm
         <form action={addBlockedTerm} className="flex flex-wrap items-end gap-3">
           <input type="hidden" name="q" value={q} />
           <div className="min-w-64 flex-1">
-            <label htmlFor="new-term" className="eyebrow block text-muted">Term</label>
-            <input id="new-term" name="term" type="text" required maxLength={MAX_TERM_INPUT_LENGTH} autoComplete="off" className="w-full" />
+            <input id="new-term" name="term" type="text" required aria-label="Term" placeholder="Term" maxLength={MAX_TERM_INPUT_LENGTH} autoComplete="off" className="w-full" />
           </div>
           <div>
             <label htmlFor="new-category" className="eyebrow block text-muted">Category</label>
@@ -118,8 +122,7 @@ export default async function BlockedWordsPage({ searchParams }: PageProps<"/adm
 
       <form method="get" action={wordsHref()} className="mb-4 flex flex-wrap items-end gap-3">
         <div className="min-w-64 flex-1">
-          <label htmlFor="word-search" className="eyebrow block text-muted">Search the list</label>
-          <input id="word-search" name="q" type="search" defaultValue={q} maxLength={80} className="search-field w-full" />
+          <input id="word-search" name="q" type="search" aria-label="Search the list" placeholder="Search the list" defaultValue={q} maxLength={80} className="search-field w-full" />
         </div>
         <button type="submit" className={SMALL_BUTTON}>Search</button>
         {q && <Link href={wordsHref()} className="text-sm">Clear</Link>}
@@ -135,17 +138,12 @@ export default async function BlockedWordsPage({ searchParams }: PageProps<"/adm
       ) : (
         <ul className="m-0 list-none space-y-2 p-0">
           {rows.map((w) => (
-            <li key={w.id} className="card flex flex-wrap items-center gap-3 px-4 py-2">
-              <span className="min-w-40 flex-1 break-words text-lg">{w.term}</span>
-              <span className="tag-quiet px-1">{Object.hasOwn(WORD_CATEGORIES, w.category) ? WORD_CATEGORIES[w.category as keyof typeof WORD_CATEGORIES] : w.category}</span>
-              <span className={w.enabled ? "tag" : "tag-quiet px-1"}>{w.enabled ? "On" : "Off"}</span>
-              <form action={setBlockedTermEnabled}>
-                <input type="hidden" name="term_id" value={w.id} />
-                <input type="hidden" name="enabled" value={w.enabled ? "off" : "on"} />
-                <input type="hidden" name="q" value={q} />
-                <input type="hidden" name="page" value={String(page)} />
-                <button type="submit" className={SMALL_BUTTON}>{w.enabled ? "Switch off" : "Switch on"}</button>
-              </form>
+            <li key={w.id} className="card flex flex-wrap items-center gap-3 px-4 py-2 max-sm:flex-nowrap">
+              <span className="min-w-0 flex-1 break-words text-lg sm:min-w-40">{w.term}</span>
+              <span className="tag-quiet flex-none px-1">{Object.hasOwn(WORD_CATEGORIES, w.category) ? WORD_CATEGORIES[w.category as keyof typeof WORD_CATEGORIES] : w.category}</span>
+              {/* Terms switched off before the delete existed still say so; every term now only has Delete. */}
+              {!w.enabled && <span className="tag-quiet flex-none px-1">Off</span>}
+              <DeleteTermButton id={w.id} term={w.term} q={q} page={page} />
             </li>
           ))}
         </ul>
@@ -158,6 +156,6 @@ export default async function BlockedWordsPage({ searchParams }: PageProps<"/adm
           {page < pages ? <Link href={wordsHref({ q, page: page + 1 })}>Next →</Link> : <span className="text-muted">Next →</span>}
         </nav>
       )}
-    </>
+    </div>
   );
 }

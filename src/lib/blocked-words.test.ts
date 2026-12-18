@@ -1,6 +1,6 @@
 // Tests for src/lib/blocked-words.ts (the rules of the admin page that manages the blocked list).
 // Run with `npm test`. Limits are written as literals on purpose; the drift tests at the bottom read
-// migrations 0029 and 0042 so a change on only one side fails.
+// migrations 0029, 0042 and 0050 so a change on only one side fails.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -15,7 +15,7 @@ import {
   isWordCategory,
   parseAddTermForm,
   parseCheckText,
-  parseSwitchForm,
+  parseDeleteForm,
   parseTermId,
   parseWordSearch,
   wordErrorFromDb,
@@ -69,20 +69,19 @@ describe("parseAddTermForm", () => {
   });
 });
 
-describe("parseTermId and parseSwitchForm", () => {
+describe("parseTermId and parseDeleteForm", () => {
   it("a term id is 1 to 9 digits with no leading zero", () => {
     assert.equal(parseTermId("1"), 1);
     assert.equal(parseTermId("123456789"), 123456789);
     for (const bad of ["0", "01", "1234567890", "-1", "1.5", "1e3", " 1", "", "abc", null, undefined, 7]) assert.equal(parseTermId(bad), null, String(bad));
   });
 
-  it("the button sends the state WANTED ('on' or 'off'), never 'toggle'", () => {
-    assert.deepEqual(parseSwitchForm(form({ term_id: "42", enabled: "off" })), { ok: true, value: { id: 42, enabled: false } });
-    assert.deepEqual(parseSwitchForm(form({ term_id: "42", enabled: "on" })), { ok: true, value: { id: 42, enabled: true } });
-    for (const enabled of ["toggle", "true", "", "ON", undefined]) {
-      assert.deepEqual(parseSwitchForm(form({ term_id: "42", enabled })), { ok: false, error: "gone" }, String(enabled));
+  it("the delete form carries only the term id; a missing or bad id answers 'gone'", () => {
+    assert.deepEqual(parseDeleteForm(form({ term_id: "42" })), { ok: true, value: { id: 42 } });
+    assert.deepEqual(parseDeleteForm(form({ term_id: " 42 " })), { ok: true, value: { id: 42 } }, "surrounding spaces are trimmed");
+    for (const term_id of ["x", "0", "042", "-1", "", undefined]) {
+      assert.deepEqual(parseDeleteForm(form({ term_id })), { ok: false, error: "gone" }, String(term_id));
     }
-    assert.deepEqual(parseSwitchForm(form({ term_id: "x", enabled: "on" })), { ok: false, error: "gone" });
   });
 });
 
@@ -114,10 +113,11 @@ describe("messages", () => {
     }
   });
 
-  it("the invalid-term message states the limit and the rules, and no message says 'delete'", () => {
+  it("the invalid-term message states the limit and the rules, and the delete notice says the term is deleted", () => {
     assert.match(WORD_ERRORS.bad_term, /60 characters/);
     assert.match(WORD_ERRORS.term_too_long, /60 characters/);
-    for (const message of [...Object.values(WORD_ERRORS), ...Object.values(WORD_NOTICES)]) assert.doesNotMatch(message, /delet/i);
+    assert.equal(WORD_NOTICES.deleted, "Term deleted. The screen no longer uses it.");
+    assert.deepEqual(Object.keys(WORD_NOTICES), ["added", "deleted"], "the switch notices are gone");
   });
 
   it("database codes map as the migration raises them", () => {
@@ -149,6 +149,7 @@ describe("wordsHref", () => {
 describe("drift against the migrations", () => {
   const m29 = readFileSync(new URL("../../supabase/migrations/0029_language_screen.sql", import.meta.url), "utf8");
   const m42 = readFileSync(new URL("../../supabase/migrations/0042_language_screen_emoji.sql", import.meta.url), "utf8");
+  const m50 = readFileSync(new URL("../../supabase/migrations/0050_delete_blocked_term.sql", import.meta.url), "utf8");
 
   it("the term length is the table's CHECK", () => {
     assert.match(m42, new RegExp(`char_length\\(term\\) <= ${MAX_TERM_LENGTH}`));
@@ -158,6 +159,16 @@ describe("drift against the migrations", () => {
     const list = Object.keys(WORD_CATEGORIES).map((c) => `'${c}'`).join(", ");
     assert.ok(m29.includes(`category in (${list})`), "the CHECK lists the same categories");
     assert.ok(m42.includes(`array[${list}]`), "the admin list sorts by the same order");
+  });
+
+  it("the delete function checks the caller is staff, raises P0002 for a missing term, and is closed to anon", () => {
+    assert.match(m50, /create function admin_delete_blocked_term\(p_id int\)/);
+    assert.match(m50, /perform assert_site_admin\(\)/);
+    assert.match(m50, /delete from blocked_terms where id = p_id/);
+    assert.match(m50, /errcode = 'P0002'/);
+    assert.match(m50, /revoke execute on function admin_delete_blocked_term\(int\) from public, anon/);
+    assert.match(m50, /grant execute on function admin_delete_blocked_term\(int\) to authenticated/);
+    assert.equal(wordErrorFromDb("P0002"), "gone", "the code the function raises is the one the page maps to 'gone'");
   });
 
   it("the page size is inside what the database clamps to (1-100)", () => {

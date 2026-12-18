@@ -139,7 +139,7 @@ one breaks a promise made to users:
   evasions (leetspeak, repeated letters, spaced letters, accents; changed letters and lookalike alphabets are KNOWN
   gaps), the Scunthorpe cases (innocent words containing a blocked word must be allowed), reading `blocked_terms`,
   `board_blocked_attempts` and `language_flags` directly (no grant), calling `screen_text` / `record_blocked_attempt`
-  (closed), and the admin flag functions (`admin_get_language_flags`, `admin_resolve_language_flag`) as a non-admin.
+  (closed), the admin flag functions (`admin_get_language_flags`, `admin_resolve_language_flag`) and the blocked-list functions (`admin_get_blocked_terms`, `admin_add_blocked_term`, `admin_delete_blocked_term` from migration 0050, which hard-deletes a term) as a non-admin: all must refuse with 42501 and change nothing.
   Three blocked attempts in 24 hours must open exactly one flag.
 - `accounts.avatar_url`, `bg_*`, `handle`, `account_type` must not be user-writable.
 - Cache/snapshot tables (`job_postings`, `company_stock_*`, `company_political_snapshots`,

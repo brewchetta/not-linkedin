@@ -61,6 +61,7 @@ describe("who can call the new functions", () => {
     assertNoPrivilege(await anon.rpc("admin_add_blocked_term", { p_term: "x", p_category: "slur" }), "anon adds");
     assertNoPrivilege(await anon.rpc("admin_set_blocked_term_enabled", { p_id: 1, p_enabled: false }), "anon switches");
     assertNoPrivilege(await anon.rpc("admin_check_text", { p_text: "hi" }), "anon checks");
+    assertNoPrivilege(await anon.rpc("admin_delete_blocked_term", { p_id: 1 }), "anon deletes");
     const ana = await createPerson();
     assertNoPrivilege(await ana.client.rpc("clean_blocked_term", { p_term: "x" }), "a user calls the cleaner");
   });
@@ -72,6 +73,10 @@ describe("who can call the new functions", () => {
     assertDbError(await ana.client.rpc("admin_add_blocked_term", { p_term: randomWord(), p_category: "slur" }), "42501", "add");
     assertDbError(await ana.client.rpc("admin_set_blocked_term_enabled", { p_id: 1, p_enabled: false }), "42501", "switch");
     assertDbError(await ana.client.rpc("admin_check_text", { p_text: "hello" }), "42501", "check");
+    const { data: fuck } = await adminClient().from("blocked_terms").select("id").eq("term", "fuck").single();
+    assertDbError(await ana.client.rpc("admin_delete_blocked_term", { p_id: fuck?.id }), "42501", "delete");
+    const { data: still } = await adminClient().from("blocked_terms").select("id").eq("id", fuck?.id);
+    assert.equal(still?.length, 1, "the refused delete removed nothing");
     const { data } = await adminClient().from("blocked_terms").select("enabled").eq("term", "fuck").single();
     assert.equal(data?.enabled, true, "the refused switch changed nothing");
   });
@@ -285,6 +290,21 @@ describe("admins manage the blocked list", () => {
     assertOk(await staff.client.rpc("admin_set_blocked_term_enabled", { p_id: id, p_enabled: null }), "null");
     const { data } = await adminClient().from("blocked_terms").select("enabled").eq("id", id).single();
     assert.equal(data?.enabled, false);
+  });
+
+  it("deleting a term removes it for good: the screen lets the text through at once, a second delete is P0002, and the same word can be added again", async () => {
+    const staff = await makeStaff();
+    const word = randomWord();
+    const id = assertOk<number>(await staff.client.rpc("admin_add_blocked_term", { p_term: word, p_category: "threat" }), "add");
+    assert.equal((await check(staff, `x ${word} y`)).category, "threat", "blocked while it is on the list");
+    assertOk(await staff.client.rpc("admin_delete_blocked_term", { p_id: id }), "delete");
+    assert.equal((await check(staff, `x ${word} y`)).category, null, "deleted: allowed straight away");
+    const { data } = await adminClient().from("blocked_terms").select("id").eq("id", id);
+    assert.equal(data?.length, 0, "the row is really gone, not just switched off");
+    assertDbError(await staff.client.rpc("admin_delete_blocked_term", { p_id: id }), "P0002", "deleting it again");
+    assertDbError(await staff.client.rpc("admin_delete_blocked_term", { p_id: 2147483000 }), "P0002", "an unknown id");
+    // Gone for good means the word can be added fresh (no leftover row to collide with).
+    addedTermIds.push(assertOk<number>(await staff.client.rpc("admin_add_blocked_term", { p_term: word, p_category: "slur" }), "re-add"));
   });
 
   it("lists terms: search is a plain 'contains' match, % and _ are ordinary characters, paging is clamped 1-100, order is category then term", async () => {

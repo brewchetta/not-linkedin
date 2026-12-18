@@ -68,7 +68,7 @@ Check in this app:
   alias on a reported post (stated to users in the board forms). IP tracking/blocking is NOT built yet.
 - Language screen (migration 0029, `blocked_terms`, `board_blocked_attempts`, `language_flags`, the `screen_*` and
   `record_blocked_attempt` helpers): the three board write functions must screen BEFORE writing and return NULL (not
-  raise) for blocked text so the attempt is recorded; the helpers and tables must be closed to users (the list must not
+  raise) for blocked text so the attempt is recorded; the helpers and tables must be closed to users (including `admin_delete_blocked_term`, migration 0050: staff only, anon has no privilege) (the list must not
   be readable or probeable); a blocked attempt must be recorded against the real account even for an alias; the flag
   policy is 3 attempts / 24 h; the admin flag functions check `site_admins`. Known limits: changed letters, lookalike
   alphabets and symbol substitutions are not caught; report details, profile text and display names are not screened.

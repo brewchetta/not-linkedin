@@ -426,6 +426,9 @@ body {
     background-color: #ffffff;
   }
   [data-side="worker"] select {
+    /* The field rule above sets all four paddings in one shorthand, which wiped out the room the base `select` rule
+       leaves on the right for the arrow, so long option text ran underneath it. Put that room back. */
+    padding-right: 2.5rem;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1.5l6 6 6-6' fill='none' stroke='%23111111' stroke-width='2.2'/%3E%3C/svg%3E");
   }
   /* Plain buttons (no class): the ink block with a red offset shadow. */
@@ -1860,19 +1863,20 @@ body {
 }
 
 /*
-  Brand kit and Social ad generator fields (owner, Dec 18 2026): the text boxes, text areas and drop-down lists (select) on Resources > Brand kit and Resources > Ad generator sit on a
+  Brand kit, Social ad generator and Blocked words (admin) fields (owner, Dec 18 2026): the text boxes, text areas and drop-down lists (select) on Resources > Brand kit, Resources > Ad generator and Admin > Blocked words (anything inside a `.tint-fields` wrapper) sit on a
   card that is the same raised colour as a normal field, so they barely showed. Here they get a darker ground:
   8% of the ink colour mixed into the raised colour, which is a light tint on both looks (paper-ish on the worker
   side, cool grey on the corporate side), so the black text on it stays well above the 4.5:1 floor. It keeps each
   look's own border and corners (only the background colour is set), and `[data-side]` in front makes it beat the
-  per-side field rules above. Checkboxes, radios, the colour picker and buttons are left alone.
+  per-side field rules above. Checkboxes, radios, the colour picker and buttons are left alone, and so are search bars (`.search-field`): they are the
+  site's black fields with white text, and a light background under their white text made it unreadable.
 */
-[data-side] :is(.brand-kit, .ad-generator) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):not([type="file"]):not([type="submit"]):not([type="button"]), textarea, select) {
+[data-side] :is(.brand-kit, .ad-generator, .tint-fields) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):not([type="file"]):not([type="submit"]):not([type="button"]):not(.search-field), textarea, select) {
   background-color: color-mix(in srgb, var(--color-ink) 8%, var(--color-raised));
 }
 /* Placeholder text on those darker fields: ink mixed 72% into the raised colour (about 6:1 on the field), because the
    usual muted placeholder fell to 4.2:1 there and small text needs 4.5:1. */
-[data-side] :is(.brand-kit, .ad-generator) :is(input, textarea)::placeholder {
+[data-side] :is(.brand-kit, .ad-generator, .tint-fields) :is(input:not(.search-field), textarea)::placeholder {
   color: color-mix(in srgb, var(--color-ink) 72%, var(--color-raised));
   opacity: 1;
 }
