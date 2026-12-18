@@ -291,6 +291,11 @@ body {
   select {
     color: var(--color-fg);
     font: inherit;
+    /* Never wider than the space it sits in (owner, Dec 18 2026). A textarea written with `cols={50}`, or a text
+       input with its default `size`, has a built-in width of several hundred pixels that ignores the screen, so
+       on a phone it pushed past the right edge. `max-width: 100%` caps it at its container's width (a field
+       narrower than the container is unaffected, and `w-full` fields are unaffected too). */
+    max-width: 100%;
   }
   input::placeholder,
   textarea::placeholder {
