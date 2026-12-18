@@ -119,6 +119,17 @@ export default function SiteNav({ side, user, issueMonth }: Props) {
           </>
         ) : (
           <div className="site-nav-end">
+            {/* Help links for visitors (owner, Dec 18 2026): the FAQ and the contact form sit at the very bottom of
+                the login page, where nobody would think to look. These plain links jump straight there
+                (`#faq` and `#contact` are ids in LoginHelp.tsx; the login page scrolls smoothly). They use
+                `/login#...` rather than just `#...` so they also work from the sign-up and code pages.
+                They are ordinary <Link>s, not <NavLink>s: a link to part of a page is never "the current page". */}
+            <Link href="/login#faq" className="site-nav-link">
+              FAQ
+            </Link>
+            <Link href="/login#contact" className="site-nav-link">
+              Contact us
+            </Link>
             <NavLink href="/login" className="site-nav-link">
               Clock in
             </NavLink>

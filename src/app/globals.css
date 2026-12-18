@@ -1670,6 +1670,72 @@ body {
 }
 
 /*
+  The login page hero (src/app/login/page.tsx): everything before the Clock in form is one screen tall, with a
+  scroll cue at the bottom (owner, Dec 18 2026). The height is the visible screen (`svh` = the small viewport,
+  so a phone's address bar never pushes the cue off screen) minus what is already used above it (the nav bar and
+  <main>'s top padding), measured in the browser by LoginHero.tsx into --login-hero-top. `min-height`, not `height`,
+  so a very short or zoomed-in screen grows the hero instead of clipping it.
+*/
+.login-hero {
+  /* Fallback if JavaScript has not run: the distance from the page top to the hero, a typical value for phones.
+     LoginHero.tsx replaces it with the measured `--login-hero-top` (the nav bar's height varies with wrapping). */
+  --login-hero-offset: 18rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: calc(100svh - var(--login-hero-top, var(--login-hero-offset)));
+  padding-bottom: 0.75rem;
+}
+@media (min-width: 640px) {
+  .login-hero {
+    --login-hero-offset: 11.25rem;
+  }
+}
+@media (min-width: 1024px) {
+  .login-hero {
+    --login-hero-offset: 10rem;
+  }
+}
+.login-hero-short {
+  min-height: 0;
+}
+/* Smooth scrolling, only on pages with the hero and only for people who have not asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.login-hero) {
+    scroll-behavior: smooth;
+  }
+}
+/* The cue: the word "Clock in" over a ringed down-arrow. Colours are the semantic tokens, so both sides work. */
+.scroll-cue {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-fg);
+  text-decoration: none;
+}
+.scroll-cue-arrow {
+  box-sizing: content-box;
+  padding: 8px;
+  border: 2px solid var(--color-fg);
+  border-radius: 999px;
+}
+.scroll-cue:hover .scroll-cue-arrow {
+  background: var(--color-fg);
+  color: var(--color-page);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scroll-cue-arrow {
+    animation: scroll-cue-bob 1.6s ease-in-out infinite;
+  }
+}
+@keyframes scroll-cue-bob {
+  50% {
+    transform: translateY(6px);
+  }
+}
+
+/*
   The scrolling banner strip on the login page. It holds the same text twice, side by side, and
   slides left by exactly half its own width, so the loop is seamless.
 */

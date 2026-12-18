@@ -1,4 +1,5 @@
 import { signIn } from "../actions";
+import LoginHero from "./LoginHero";
 import { sendLoginCode } from "../otp-actions";
 import AlbumCover from "../_components/AlbumCover";
 import LoginHelp from "../_components/LoginHelp";
@@ -31,13 +32,15 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
     // (it plays once per tab session, never for reduced motion, never after a failed password or after the
     // contact form redirects back here).
     <>
-      {/* Two columns on large screens (text + form on the left, the album cover on the right);
-          a single column on phones. `items-start` keeps the left column at the top while the
-          cover sits beside it. `gap-y` only matters when the columns stack. */}
-      <section className={`grid gap-x-8 gap-y-14 py-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:py-10 ${SHOW_ALBUM_COVER ? "items-center" : "items-start"}`}>
-        {/* ---------- Left column: headline + login form (the text above the card is centred, like the card) ---------- */}
-        <div>
-          <p className="eyebrow mb-5 text-center text-emphasis">Vol. 1 / The worker-owned job network</p>
+      {/* ---------- The hero: everything BEFORE the Clock in form, one screen tall ----------
+          `.login-hero` (globals.css) makes it as tall as the visible screen under the nav bar, so a visitor first
+          sees only the welcome. The headline block is centred in the free space (`my-auto`) and the scroll cue
+          sits at the bottom. */}
+      {/* After a failed sign-in or a contact-form redirect the visitor needs to SEE the message, which is
+          in the card below. So then the hero is not stretched to a full screen (`login-hero-short`). */}
+      <LoginHero className={`login-hero${error || contact_error || contact_notice ? " login-hero-short" : ""}`}>
+        <div className="my-auto">
+          <p className="eyebrow mb-3 text-center text-emphasis sm:mb-5">Vol. 1 / The worker-owned job network</p>
 
           {/* `w-min` makes this box exactly as wide as its widest unbreakable piece, which is the one-line headline, so the
               intro paragraph below wraps to the SAME width as the headline. */}
@@ -45,26 +48,51 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           {/* The headline, all on ONE line (`whitespace-nowrap`): "Own the" and then "work." on a tilted red
               block (`.highlight-block`: ink on big red is 4.05:1, allowed only because the text is huge).
               Sizes use clamp(): never smaller than the first number, never bigger than the last, and
-              scaling with the screen width in between. The size is smaller from `lg` up, where the headline
-              shares the row with the top-ten list and its column is narrower. */}
-          <h1 className="m-0 whitespace-nowrap text-center font-display text-[clamp(2.25rem,9vw,6.5rem)] leading-[1] lg:text-[clamp(2.5rem,5.2vw,6.5rem)]">
+              scaling with the screen width in between. */}
+          <h1 className="m-0 whitespace-nowrap text-center font-display text-[clamp(2.25rem,9vw,6.5rem)] leading-[1]">
             Own the <span className="highlight-block px-[0.2em]">work.</span>
           </h1>
 
           {/* The intro, with a marker swipe (`.highlight`) behind the key phrase. */}
-          <p className="mb-0 mt-10 text-center text-[19px] leading-[30px]">
+          <p className="mb-0 mt-6 text-center text-[19px] leading-[30px] sm:mt-10">
             A job network that <span className="highlight">belongs to the people who do the work</span>. Anonymous
             company reviews. Skill-based matches. No feed.
           </p>
           </div>
           {/* One hand-written note (worker: Permanent Marker in red-ink). Decoration that repeats the
               intro, so screen readers skip it. */}
-          <p aria-hidden="true" className="scribble tilt-sm mb-10 mt-3 text-center">no feed. we mean it.</p>
+          <p aria-hidden="true" className="scribble tilt-sm mb-4 mt-3 text-center sm:mb-10">no feed. we mean it.</p>
+        </div>
+        {/* The scroll cue: a plain link to the form's section (`#clock-in`), so it works without JavaScript and
+            keyboard users can use it. The smooth scrolling is CSS (`html:has(.login-hero)` in globals.css) and
+            is switched off for people who ask for reduced motion. The arrow is decoration, hidden from
+            screen readers; the words are the link's name. */}
+        <a href="#clock-in" className="scroll-cue">
+          <span className="eyebrow">Clock in</span>
+          <svg aria-hidden="true" className="scroll-cue-arrow" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square">
+            <path d="M4 8 L12 17 L20 8" />
+          </svg>
+        </a>
+      </LoginHero>
 
+      {/* Two columns on large screens (the login card on the left, the top-ten list on the right);
+          a single column on phones. `items-start` keeps the card at the top while the list sits beside
+          it. `gap-y` only matters when the columns stack. `scroll-mt-0` (no scroll margin) and no top padding
+          below `lg` make the cue scroll the section's top edge exactly to the top of the screen, so none of the
+          hero (or the cue itself) peeks out above it. */}
+      <section id="clock-in" className={`grid scroll-mt-0 gap-x-8 gap-y-14 py-0 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:py-10 ${SHOW_ALBUM_COVER ? "items-center" : "items-start"}`}>
+        {/* ---------- Left column: the login form ----------
+            Below `lg` (when the columns stack) this column is exactly one screen tall (`min-h-svh`, owner Dec 18
+            2026) with the card centred in it, so the form fills the screen the cue scrolls to; the top-ten
+            list follows underneath. From `lg` up it is just the card, beside the list. */}
+        <div className="flex min-h-svh flex-col justify-center py-6 lg:block lg:min-h-0 lg:py-0">
           {/* The login card: torn paper on the worker side, glass on the corporate side (`.card`). It is centred in its
-              grid cell (`mx-auto`), and its buttons are only as wide as their labels. */}
-          <div className="card mx-auto w-full max-w-4xl p-8 sm:p-10">
-            <h2 className="mb-6 mt-0 text-4xl">Clock in</h2>
+              grid cell (`mx-auto`), and its buttons are only as wide as their labels.
+              On phones the whole card must fit on ONE screen (owner, Dec 18 2026), so the padding, heading,
+              gaps and button are smaller below `sm` (640px); the unprefixed classes are the phone sizes and
+              the `sm:` ones are the original sizes. */}
+          <div className="card mx-auto w-full max-w-4xl p-5 sm:p-10">
+            <h2 className="mb-3 mt-0 text-3xl sm:mb-6 sm:text-4xl">Clock in</h2>
 
             {/* `role="alert"` makes screen readers announce the error right away. `.alert` is the
                 side's error box (worker: red-ink block with paper text, 5.1:1). */}
@@ -76,12 +104,12 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
 
             {/* `action={signIn}` hands the form to the Server Action: the browser sends the
                 fields to the server, which checks the password with Supabase. */}
-            <form action={signIn} className="space-y-5">
+            <form action={signIn} className="space-y-3 sm:space-y-5">
               <label className="eyebrow block">
                 Email
                 {/* `w-full` stretches the input to the card's width; the colors,
                     border and padding come from the base styles in globals.css. */}
-                <input name="email" type="email" required autoComplete="email" className="mt-2 w-full text-base normal-case tracking-normal" />
+                <input name="email" type="email" required autoComplete="email" className="mt-1 w-full text-base normal-case tracking-normal sm:mt-2" />
               </label>
               <label className="eyebrow block">
                 Password
@@ -90,11 +118,11 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
                   type="password"
                   required
                   autoComplete="current-password"
-                  className="mt-2 w-full text-base normal-case tracking-normal"
+                  className="mt-1 w-full text-base normal-case tracking-normal sm:mt-2"
                 />
               </label>
               {/* The primary action (`.btn`: the tilted red-ink block on the worker side). */}
-              <button type="submit" className="btn min-h-14 px-10 text-xl">
+              <button type="submit" className="btn min-h-12 px-10 text-lg sm:min-h-14 sm:text-xl">
                 Clock in
               </button>
             </form>
@@ -102,13 +130,13 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             {/* The alternative login: a one-time code by email. Only works for accounts that already
                 exist (sendLoginCode never creates one), and the next page says the same thing whether
                 or not the email has an account. The password form above is unchanged. */}
-            <div className="mt-8 border-t-2 border-line pt-6">
-              <h3 className="mb-1 mt-0 text-2xl">Or get a one-time code</h3>
-              <p className="mb-4 mt-0 text-sm font-semibold text-muted">We&apos;ll email you a code instead of using your password.</p>
-              <form action={sendLoginCode} className="space-y-4">
+            <div className="mt-5 border-t-2 border-line pt-4 sm:mt-8 sm:pt-6">
+              <h3 className="mb-1 mt-0 text-xl sm:text-2xl">Or get a one-time code</h3>
+              <p className="mb-2 mt-0 text-sm font-semibold text-muted sm:mb-4">We&apos;ll email you a code instead of using your password.</p>
+              <form action={sendLoginCode} className="space-y-3 sm:space-y-4">
                 <label className="eyebrow block">
                   Email
-                  <input name="email" type="email" required autoComplete="email" className="mt-2 w-full text-base normal-case tracking-normal" />
+                  <input name="email" type="email" required autoComplete="email" className="mt-1 w-full text-base normal-case tracking-normal sm:mt-2" />
                 </label>
                 {/* The quieter option: the secondary pill, so "Clock in" stays the loud one. */}
                 <button type="submit" className="btn-secondary">
@@ -117,7 +145,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
               </form>
             </div>
 
-            <p className="eyebrow mb-0 mt-6 text-fg-soft">
+            <p className="eyebrow mb-0 mt-4 text-fg-soft sm:mt-6">
               No account?{" "}
               <a href="/signup" className="text-fg">
                 Join the crew
