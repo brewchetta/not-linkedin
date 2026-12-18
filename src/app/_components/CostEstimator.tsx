@@ -47,6 +47,9 @@ const KIND_LABEL: Record<AiFeature["kind"], string> = { chat: "Chat", rag: "Docu
 // Tailwind only sees complete class strings, so these are written out.
 const SECTION = "card p-6 sm:p-8 font-bold [&>h2:first-child]:mt-0";
 const ITEM = "border border-line bg-page p-5";
+// Phones (owner, Dec 18 2026): a small table becomes a stack, each row a block with its cells one under the other and
+// centred (`!` beats the cells' own `text-right`). From `sm` up the tables are ordinary tables again.
+const STACKED = "max-sm:[&_tr]:mb-3 max-sm:[&_tr]:block max-sm:[&_td]:block max-sm:[&_td]:!text-center max-sm:[&_th]:block max-sm:[&_th]:!text-center";
 
 export default function CostEstimator({ nowIso }: { nowIso: string }) {
   const [mau, setMau] = useState(DEFAULT_MAU);
@@ -79,7 +82,9 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
   ].sort((a, b) => b.amount - a.amount);
 
   return (
-    <div className="mt-8 space-y-8">
+    // Phones (owner, Dec 18 2026): everything below is centred and stacked one item under the next instead of
+    // side by side (`flex-col items-center`, tables turned into stacks); from `sm` up the layout is unchanged.
+    <div className="mt-8 space-y-8 text-center sm:text-left">
       {/* ---- the headline number ---- */}
       <section aria-labelledby="est-total" className={SECTION}>
         <h2 id="est-total">Estimated monthly cost</h2>
@@ -96,8 +101,8 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
         )}
 
         <p className="eyebrow m-0 text-muted">Monthly active users: {fullCount(mau)}</p>
-        <div className="mt-2 flex flex-wrap items-center gap-4">
-          <div className="w-44">
+        <div className="mt-2 flex flex-col items-center gap-4 sm:flex-row sm:flex-wrap">
+          <div className="w-full sm:w-44">
             <NumberBox label="Type an exact number" value={mau} min={MIN_MAU} max={MAX_MAU} onChange={(n) => setMau(clampMau(n))} />
           </div>
           <input
@@ -107,10 +112,10 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
             value={mauToPos(mau)}
             aria-label="Monthly active users (log scale, 10 to 10 million)"
             onChange={(e) => setMau(posToMau(Number(e.target.value)))}
-            className="min-w-56 flex-1"
+            className="w-full sm:min-w-56 sm:flex-1"
           />
         </div>
-        <div className="mt-3 flex flex-wrap gap-3">
+        <div className="mt-3 flex flex-col items-center gap-3 sm:flex-row sm:flex-wrap">
           {PRESETS.map((p) => (
             <button
               key={p.label}
@@ -147,7 +152,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       {/* ---- where the money goes ---- */}
       <section aria-labelledby="est-breakdown" className={SECTION}>
         <h2 id="est-breakdown">Where it goes</h2>
-        <table className="w-full text-left">
+        <table className={`w-full text-left ${STACKED} max-sm:[&_thead]:hidden`}>
           <thead>
             <tr className="eyebrow text-muted">
               <th>Part</th>
@@ -194,7 +199,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
         <p className="text-muted">
           Token costs depend on the model, on prompt caching and, for agents, on how many steps a run takes.
         </p>
-        <div className="mt-4 flex flex-wrap gap-3">
+        <div className="mt-4 flex flex-col items-center gap-3 sm:flex-row sm:flex-wrap">
           {(["chat", "rag", "agent"] as const).map((kind) => (
             <button
               key={kind}
@@ -217,7 +222,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
             const isAgent = f.kind === "agent";
             return (
               <li key={f.id} className={ITEM}>
-                <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex flex-col items-center gap-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
                   <div>
                     <p className="eyebrow m-0 text-muted">{KIND_LABEL[f.kind]}</p>
                     <input
@@ -227,7 +232,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
                       onChange={(e) => updateAi(f.id, { name: e.target.value || f.name })}
                     />
                   </div>
-                  <div className="text-right">
+                  <div className="sm:text-right">
                     <p className="m-0 text-2xl">{money(r?.monthly ?? 0)}</p>
                     <p className="m-0 text-sm text-muted">
                       {r ? `${moneyPrecise(r.perRun)} per ${isAgent ? "run" : "request"}` : "Unknown model"}
@@ -292,7 +297,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           <NumberBox label="Users who pay (%)" value={pricing.share} min={0.1} max={100} step="any" onChange={(v) => setPricing((p) => ({ ...p, share: v }))} />
           <NumberBox label="Target margin (%)" value={pricing.margin} min={0} max={90} step="any" onChange={(v) => setPricing((p) => ({ ...p, margin: v }))} />
-          <label className="flex items-end gap-3 pb-2">
+          <label className="flex items-end gap-3 pb-2 max-sm:flex-col max-sm:items-center">
             <input type="checkbox" checked={pricing.fees} onChange={(e) => setPricing((p) => ({ ...p, fees: e.target.checked }))} />
             <span>Include payment fees</span>
           </label>
@@ -304,7 +309,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
           )}
         </div>
         {price.feasible && (
-          <table className="mt-6 w-full text-left">
+          <table className={`mt-6 w-full text-left ${STACKED}`}>
             <tbody>
               <tr><td>Operating costs</td><td className="text-right">{money(price.operatingCost)}</td></tr>
               {pricing.fees && <tr><td>Payment processing</td><td className="text-right">{money(price.fees)}</td></tr>}
@@ -319,7 +324,7 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
           </p>
         )}
         <h3 className="mt-8">If a different share of users pay</h3>
-        <table className="w-full text-left">
+        <table className={`w-full text-left ${STACKED}`}>
           <tbody>
             {SHARES.map((share) => {
               const x = requiredPrice(cost, mau, { ...pricing, share });
@@ -450,12 +455,12 @@ function CategoryRow({
   const value = c.mode === "manual" ? (c.chosen?.id ?? "auto") : c.mode;
   return (
     <li className={ITEM}>
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-col items-center gap-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
         <div>
           <h3 className="m-0">{meta.label}</h3>
           <p className="m-0 text-sm text-muted">{meta.blurb}</p>
         </div>
-        <div className="text-right">
+        <div className="sm:text-right">
           <p className="m-0 text-2xl">{c.mode === "off" ? "Off" : money(c.amount)}</p>
           {c.chosen && <p className="m-0 text-sm text-muted">{c.chosen.vendor.name} · {c.chosen.plan.name}</p>}
           {c.mode === "auto" && !c.chosen && <p className="m-0 text-sm text-muted">No plan fits: needs a custom quote</p>}
@@ -478,7 +483,7 @@ function CategoryRow({
           <summary>Line items and usage</summary>
           {c.chosen && (
             <>
-              <table className="mt-2 w-full text-left">
+              <table className={`mt-2 w-full text-left ${STACKED}`}>
                 <tbody>
                   {c.chosen.result.lines.map((l, i) => (
                     <tr key={i}>
