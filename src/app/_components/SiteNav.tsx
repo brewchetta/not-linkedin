@@ -12,6 +12,13 @@
     - corporate: one floating glass pill with the wide logo; the current page sits in a white pill.
   The styles are the `.site-*` classes in globals.css.
 
+  Small screens (under 1024px): the link row, "My profile" and Clock out are hidden (class
+`.site-wide-only`) and a fixed hamburger button (<NavMenu>) in the top right opens a full-screen colour
+  panel with the same things, centred and stacked.
+  The panel's content is built here on the server, so the signOut Server Action and the avatar stay
+  server-side; NavMenu only adds the open/close behaviour. Signed-out visitors keep their two buttons
+  in the bar: there is nothing worth hiding.
+
   Which links show is ONLY about what to show: every page and Server Action checks the signed-in
   account itself, so hiding a link is never the protection.
 */
@@ -21,6 +28,7 @@ import type { Side } from "@/lib/side";
 import { code39 } from "@/lib/code39";
 import Avatar from "./Avatar";
 import NavLink from "./NavLink";
+import NavMenu from "./NavMenu";
 
 type Props = {
   side: Side;
@@ -68,7 +76,7 @@ export default function SiteNav({ side, user, issueMonth }: Props) {
           {/* When signed in the right end needs the room, so the tagline waits for a wide screen (xl). */}
           <span className={user ? "hidden xl:inline" : "hidden sm:inline"}>Printed by the people who do the work</span>
           {user && (
-            <div className="site-masthead-end">
+            <div className="site-masthead-end site-wide-only">
               {user.handle && <ProfileLink handle={user.handle} user={user} className="site-nav-user site-masthead-profile" />}
               {/* Clock out (the old "Log out") is a <form> (not a link) so it can call the signOut Server Action. The whole barcode
                   is the button: the picture is hidden from screen readers and the visible words
@@ -90,7 +98,7 @@ export default function SiteNav({ side, user, issueMonth }: Props) {
         </Link>
         {user ? (
           <>
-            <div className="site-nav-links">
+            <div className="site-nav-links site-wide-only">
               {mainLinks(user).map((link) => (
                 <NavLink key={link.href} href={link.href} className="site-nav-link">
                   {link.label}
@@ -99,7 +107,7 @@ export default function SiteNav({ side, user, issueMonth }: Props) {
             </div>
             {/* On the worker side "My profile" and Clock out live in the masthead strip above. */}
             {side === "corporate" && (
-              <div className="site-nav-end">
+              <div className="site-nav-end site-wide-only">
                 {user.handle && <ProfileLink handle={user.handle} user={user} className="site-nav-user" />}
                 <form action={signOut}>
                   <button type="submit" className="btn-secondary site-nav-button">
@@ -121,6 +129,39 @@ export default function SiteNav({ side, user, issueMonth }: Props) {
           </div>
         )}
       </nav>
+      {/* The hamburger and its full-screen menu: shown only below 1024px. It sits OUTSIDE the <nav> bar on
+          purpose: the corporate bar uses `backdrop-filter`, and a filtered element becomes the containing
+          block for `position: fixed` children, which would trap the fixed button and full-screen panel
+          inside the pill. Same links as the bar, stacked and centred, then "My profile" and Clock out
+          (the barcode on the worker side, a button on the corporate side). */}
+      {user && (
+        <NavMenu>
+          <nav aria-label="Menu" className="site-menu-nav">
+            <div className="site-menu-links">
+              {mainLinks(user).map((link) => (
+                <NavLink key={link.href} href={link.href} className="site-nav-link">
+                  {link.label}
+                </NavLink>
+              ))}
+            </div>
+            <div className="site-menu-account">
+              {user.handle && <ProfileLink handle={user.handle} user={user} className="site-nav-user" />}
+              <form action={signOut}>
+                {side === "worker" ? (
+                  <button type="submit" className="site-checkout">
+                    <CheckoutBarcode />
+                    <span>Clock out</span>
+                  </button>
+                ) : (
+                  <button type="submit" className="btn-secondary site-nav-button">
+                    Clock out
+                  </button>
+                )}
+              </form>
+            </div>
+          </nav>
+        </NavMenu>
+      )}
     </header>
   );
 }

@@ -1297,6 +1297,176 @@ body {
     min-height: 44px;
   }
 
+  /*
+    ---------- The hamburger menu (src/app/_components/NavMenu.tsx) ----------
+    Under 1024px (Tailwind's `lg`) the signed-in bar shows a button instead of the link row. The button is
+    `position: fixed` in the top right corner (owner, Dec 18 2026), so it stays on screen while the page
+    scrolls. Pressing it fills the whole screen with a colour (`.site-menu-panel`, also fixed) and the links
+    sit on top of that colour, centred. The button stays above the panel and turns into an X to close it.
+    `.site-wide-only` marks everything the button replaces. SiteNav puts the menu outside the <nav> bar
+    because the corporate bar's `backdrop-filter` would otherwise trap fixed children inside the pill.
+    Colours (kept to the contrast floor): worker = red with black text, so every link is 24px or bigger,
+    as the red rule requires; corporate = steel with white text (5.7:1).
+    The button uses the ordinary button look (ink block / ink pill); only its size and place are set here.
+  */
+  .site-menu {
+    display: none;
+  }
+  .site-menu-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    position: fixed;
+    top: 6px;
+    right: 16px;
+    z-index: 56; /* above the panel (55) and the chat bubble (50) */
+  }
+  [data-side="corporate"] .site-menu-button {
+    top: 16px;
+    right: 20px;
+  }
+  .site-menu-panel {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 88px 24px 40px; /* the top padding keeps content clear of the button */
+    overflow-y: auto;
+    text-align: center;
+    /* Closed: invisible and unclickable. Visibility flips AFTER the fade-out (the 0.25s delay) so the
+       fade is seen, and it also takes the closed links out of the tab order. */
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.25s ease, visibility 0s linear 0.25s;
+  }
+  .site-menu-panel[data-open="true"] {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.25s ease;
+  }
+  [data-side="worker"] .site-menu-panel {
+    background: var(--color-red);
+    --color-fg: #000000;
+    --focus-ring: #000000;
+  }
+  [data-side="corporate"] .site-menu-panel {
+    background: var(--color-steel);
+    --color-fg: #ffffff;
+    --focus-ring: #ffffff;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .site-menu-panel,
+    .site-menu-panel[data-open="true"] {
+      transition: none;
+    }
+  }
+  .site-menu-nav {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    margin: auto 0; /* centred while there is room, scrolls from the top when there is not */
+  }
+  .site-menu-links,
+  .site-menu-account {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .site-menu-account {
+    gap: 16px;
+    padding-top: 24px;
+    border-top: 2px solid var(--color-fg);
+    width: 100%;
+    max-width: 280px;
+  }
+  /* Big, easy-to-tap links (32px, owner Dec 18 2026): 24px+ also satisfies the red-ground rule on the worker side. */
+  /* `[data-side]` in front raises the specificity above the bar's per-side link rules (font-size, padding). */
+  [data-side] .site-menu-panel .site-nav-link,
+  [data-side] .site-menu-panel .site-nav-user {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    font-size: 2rem;
+    color: var(--color-fg);
+  }
+  [data-side] .site-menu-panel .site-nav-user {
+    padding-left: 0;
+  }
+  /* The button stays ink (worker block / corporate pill) even on hover: the ordinary hover colour (red /
+     steel) would be the same as the panel behind it and the button would disappear. */
+  [data-side] .site-menu-button,
+  [data-side] .site-menu-button:hover {
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+  [data-side="corporate"] .site-menu-button,
+  [data-side="corporate"] .site-menu-button:hover {
+    color: #ffffff;
+  }
+  /* Red hover text would vanish on the red ground, so hover underlines instead. */
+  [data-side="worker"] .site-menu-panel .site-nav-link:hover,
+  [data-side="worker"] .site-menu-panel .site-nav-user:hover {
+    color: var(--color-fg);
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 4px;
+  }
+  [data-side="worker"] .site-menu-panel .nav-underline path {
+    stroke: #000000;
+  }
+  /* The barcode sits on a paper-coloured label so it stays high-contrast (and scannable) on red. */
+  [data-side="worker"] .site-menu-panel .site-checkout,
+  [data-side="worker"] .site-menu-panel .site-checkout:hover {
+    font-size: 1rem;
+    padding: 10px 14px;
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+  [data-side="corporate"] .site-menu-panel .site-nav-link {
+    color: #ffffff;
+  }
+  [data-side="corporate"] .site-menu-panel .site-nav-link:hover {
+    color: var(--color-ink);
+  }
+  [data-side="corporate"] .site-menu-panel .nav-underline {
+    background: #ffffff;
+  }
+  /* Page behind the open menu does not scroll. `:has` finds the open button; the rule only applies on
+     small screens, so resizing to desktop while open cannot leave the page stuck. */
+  @media (max-width: 1023.98px) {
+    .site-menu {
+      display: contents; /* the wrapper draws nothing: its button and panel are fixed */
+    }
+    body:has(.site-menu-button[aria-expanded="true"]) {
+      overflow: hidden;
+    }
+    .site-header {
+      position: static;
+    }
+    /* The masthead / pill leave room for the fixed button in their top right corner. */
+    [data-side="worker"] .site-masthead {
+      min-height: 60px;
+    }
+    [data-side="corporate"] .site-nav {
+      min-height: 72px;
+      padding-right: 76px;
+    }
+    html[data-side] .site-wide-only {
+      display: none;
+    }
+  }
+  @media (min-width: 1024px) {
+    .site-menu {
+      display: none;
+    }
+  }
+
   [data-side="worker"] .site-masthead {
     display: flex;
     flex-wrap: wrap; /* on a narrow screen the profile link and barcode drop under the issue line */
