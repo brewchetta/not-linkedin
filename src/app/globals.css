@@ -1814,3 +1814,42 @@ body {
   font-family: var(--font-archivo), Arial, system-ui, sans-serif;
   font-size: 16px;
 }
+
+/*
+  The chat launcher on phones (src/app/_components/ChatWidget.tsx): a small speech bubble instead of the
+  "Ask First Mate" pill (owner, Dec 18 2026). Unlayered on purpose, like the login page rules above: it must
+  beat the side's plain-button rules (padding, radius, size) whatever their specificity.
+
+  The bubble is ONE shape: `clip-path: path()` cuts the button to a 48 x 56px outline, a 48 x 46 rounded body
+  (16px corners) with a curved tail that sweeps down and to the right from the bottom edge to a point at
+  (40, 56). The button's own background (ink, or the side's hover colour) fills exactly that outline, so the
+  tail always matches the body, hovered or not. Path points, clockwise from the top left:
+  M16 0 H32 (top edge), A16 16 .. 48 16 (top right corner), V30 and A16 16 .. 32 46 (bottom right corner),
+  C34 50 36 53 40 56 (the tail's outer curve down to the tip), C34 54 28 52 22 46 (back up its inner curve to
+  the bottom edge), H16 and A16 16 .. 0 30 (bottom left corner), V16 and A16 16 .. 16 0 (top left corner).
+  The 10px of bottom padding centres the icon in the 46px body, not the 56px whole.
+
+  A clip-path also cuts off a button's own shadow and focus ring, so both are drawn on the wrapper instead:
+  `drop-shadow` follows the clipped outline, and while the button has KEYBOARD focus the wrapper gets a white
+  then dark 2px outline (four chained offset drop-shadows each), which shows against both the dark button and
+  a light page.
+*/
+@media (max-width: 639.98px) {
+  .chat-launcher {
+    display: block;
+    filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.45));
+  }
+  .chat-launcher:has(.chat-launcher-btn:focus-visible) {
+    filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff)
+      drop-shadow(2px 0 0 #111) drop-shadow(-2px 0 0 #111) drop-shadow(0 2px 0 #111) drop-shadow(0 -2px 0 #111);
+  }
+  [data-side] button.chat-launcher-btn {
+    width: 48px;
+    height: 56px;
+    padding: 0 0 10px;
+    border-radius: 0;
+    box-shadow: none;
+    outline: none;
+    clip-path: path("M16 0 H32 A16 16 0 0 1 48 16 V30 A16 16 0 0 1 32 46 C34 50 36 53 40 56 C34 54 28 52 22 46 H16 A16 16 0 0 1 0 30 V16 A16 16 0 0 1 16 0 Z");
+  }
+}

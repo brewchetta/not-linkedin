@@ -140,6 +140,8 @@ export default function ChatWidget() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const openButtonRef = useRef<HTMLButtonElement>(null);
+  // The fixed container that holds the panel and the button (see the footer effect below).
+  const dockRef = useRef<HTMLDivElement>(null);
 
   // Loads the saved conversation. Called from the click handler the FIRST time the panel opens
   // (an event handler, not an effect: loading is a reaction to a click, and setting state from
@@ -165,6 +167,46 @@ export default function ChatWidget() {
   useEffect(() => {
     if (open) textareaRef.current?.focus();
   }, [open]);
+
+  // Keep the chat button (and the open panel above it) from sitting ON the page footer (owner, Dec 18 2026).
+  // The container is `fixed` to the bottom of the window, so at the very end of a page it would cover the footer's
+  // links. This lifts it by exactly as much of the footer as is on screen: while the footer is below the window's
+  // bottom edge nothing changes (the container keeps its 16px gap, the `bottom-4` class); once the footer starts to
+  // show, the container's `bottom` grows to (the footer's visible height + the gap below), so it rests just above the footer
+  // and scrolls up with it. It sets the style directly on the element instead of using state, so scrolling never
+  // re-renders the chat. `requestAnimationFrame` batches the work to once per painted frame. The footer only
+  // exists for signed-in users, like this widget; if a page has none, nothing is lifted.
+  useEffect(() => {
+    const dock = dockRef.current;
+    if (!dock) return;
+    // The gap kept between the button and the footer: 16px (the same 1rem as the `bottom-4` class), and on phones
+    // (under 640px, Tailwind's `sm`) 10px more, so the bubble and its tail are not crowded against the footer's line
+    // (owner, Dec 18 2026). Read on every move so rotating the phone or resizing the window picks the right one.
+    const PHONE_EXTRA = 10;
+    let frame = 0;
+    function place() {
+      frame = 0;
+      const footer = document.querySelector("footer");
+      const visible = footer ? Math.max(0, window.innerHeight - footer.getBoundingClientRect().top) : 0;
+      const gap = 16 + (window.innerWidth < 640 ? PHONE_EXTRA : 0);
+      dock!.style.bottom = visible > 0 ? `${visible + gap}px` : "";
+    }
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(place);
+    }
+    place();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    // The footer also moves when the page above it changes height (images load, a section opens).
+    const observer = new ResizeObserver(schedule);
+    observer.observe(document.body);
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      observer.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
 
   // Escape closes the panel and returns focus to the bubble (keyboard users shouldn't get lost).
   useEffect(() => {
@@ -217,7 +259,7 @@ export default function ChatWidget() {
 
   return (
     // `fixed` pins it to the corner of the window while the page scrolls underneath.
-    <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-3">
+    <div ref={dockRef} className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-3">
       {open && (
         <section
           id="chat-panel"
@@ -424,22 +466,46 @@ export default function ChatWidget() {
         </section>
       )}
 
-      {/* The round button that opens and closes the chat: a pill with a soft shadow. Its fill and font
-          come from the side's plain-button style in globals.css (ink with paper text on the worker
-          side, the ink pill on the corporate side). */}
-      <button
-        ref={openButtonRef}
-        type="button"
-        onClick={() => {
-          if (!open) loadHistoryOnce();
-          setOpen((o) => !o);
-        }}
-        aria-expanded={open}
-        aria-controls="chat-panel"
-        className="inline-flex h-12 items-center justify-center rounded-full px-6 text-lg tracking-[0.06em] shadow-[0_2px_4px_rgba(0,0,0,0.4),0_10px_22px_rgba(0,0,0,0.4)] transition-transform hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-      >
-        {open ? "Hide chat" : "\u{1F3F4}‍☠️ Ask First Mate"}
-      </button>
+      {/* The button that opens and closes the chat. Its fill and font come from the side's plain-button style in
+          globals.css (ink with paper text on the worker side, the ink pill on the corporate side).
+          Two shapes (owner, Dec 18 2026):
+            - `sm` and wider: the pill with "Ask First Mate" / "Hide chat", as before;
+            - phones: a small SPEECH BUBBLE holding the same pirate flag emoji as the pill, or a cross while the
+              chat is open. The bubble's outline (rounded body plus a curved tail) is a `clip-path` on the button,
+              and the shadow is a `drop-shadow` on the `.chat-launcher` wrapper, because a shadow on the clipped
+              button itself would be cut off too. Both live in globals.css (`.chat-launcher`, `.chat-launcher-btn`).
+          The words are `hidden` on phones, so the button gets an `aria-label` that always names it. */}
+      <span className="chat-launcher">
+        <button
+          ref={openButtonRef}
+          type="button"
+          onClick={() => {
+            if (!open) loadHistoryOnce();
+            setOpen((o) => !o);
+          }}
+          aria-label={open ? "Hide chat" : "Ask First Mate"}
+          aria-expanded={open}
+          aria-controls="chat-panel"
+          className={
+            "chat-launcher-btn inline-flex h-12 items-center justify-center rounded-full px-6 text-lg tracking-[0.06em] " +
+            "shadow-[0_2px_4px_rgba(0,0,0,0.4),0_10px_22px_rgba(0,0,0,0.4)] transition-transform hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+          }
+        >
+          {open ? (
+            <>
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="sm:hidden">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+              <span className="hidden sm:inline">Hide chat</span>
+            </>
+          ) : (
+            <>
+              <span aria-hidden="true" className="text-[26px] leading-none sm:hidden">{"\u{1F3F4}‍☠️"}</span>
+              <span className="hidden sm:inline">{"\u{1F3F4}‍☠️ Ask First Mate"}</span>
+            </>
+          )}
+        </button>
+      </span>
     </div>
   );
 }

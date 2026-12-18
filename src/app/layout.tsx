@@ -84,10 +84,13 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           issueMonth={issueMonth(new Date())}
           user={data.user ? { handle, displayName, avatarUrl, isCompany, isAdmin } : null}
         />
+        {/* The bottom padding is 96px on phones (64px from `sm` up): the chat button rests just above the footer at
+            the end of a page (ChatWidget.tsx lifts it), and on a phone that bubble plus its gap is about 82px tall,
+            so it needs this much empty room to settle in without covering the last thing on the page. */}
         {/* Page content: full width with side gutters. `overflow-x-clip` is here as well as on <body>:
             on a phone, tilted pieces poke past the screen edge, and body's clip alone doesn't stop
             the browser from adding a sideways scrollbar. */}
-        <main className="w-full overflow-x-clip px-4 pb-16 pt-8 sm:px-12">{children}</main>
+        <main className="w-full overflow-x-clip px-4 pb-24 pt-8 sm:px-12 sm:pb-16">{children}</main>
         {/* "Report a bug" and "My bug reports": signed-in only (the report form needs an account). */}
         {data.user && <SiteFooter />}
         {/* The pirate chat bubble: only for signed-in users. The Server Actions behind it check
