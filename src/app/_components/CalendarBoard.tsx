@@ -14,7 +14,8 @@
 // The address bar is kept up to date with history.pushState, so a month can be bookmarked and the
 // browser's Back button walks back through the months (the popstate listener below).
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useTransition, type MouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition, type FormEvent, type MouseEvent } from "react";
+import { LIVE_SEARCH_DEBOUNCE_MS } from "@/lib/live-search";
 import { threadHref } from "@/lib/board";
 import {
   EVENT_TYPES,
@@ -23,6 +24,7 @@ import {
   WEEKDAY_NAMES,
   buildMonthGrid,
   calendarHref,
+  parseFilters,
   currentMonth,
   dateKeyInZone,
   eventsInMonth,
@@ -51,12 +53,15 @@ const typeLabel = (type: string) => (isEventType(type) ? EVENT_TYPES[type].label
 export default function CalendarBoard({
   initialMonth,
   initialEvents,
-  filters,
+  filters: initialFilters,
 }: {
   initialMonth: YearMonth;
   initialEvents: CalendarEvent[];
   filters: CalendarFilters;
 }) {
+  // The filters are STATE, not just a prop (live search): changing a box refetches in place, with no page
+  // reload. The server gave us the first set (from the address); after that the form owns them.
+  const [filters, setFilters] = useState(initialFilters);
   const [month, setMonth] = useState(initialMonth);
   const [events, setEvents] = useState(initialEvents);
   const [failed, setFailed] = useState(false);
@@ -70,6 +75,13 @@ export default function CalendarBoard({
   // Only the LATEST click may update the screen: if you click Next twice quickly, the first answer
   // arriving late must not overwrite the second.
   const latest = useRef(0);
+  // Bumped whenever the filters change: an answer that was asked for under OLD filters must be thrown away.
+  const epoch = useRef(0);
+  // The latest month, for the debounced filter handler below (a timer closure would otherwise see an old one).
+  const monthRef = useRef(month);
+  useEffect(() => {
+    monthRef.current = month;
+  }, [month]);
 
   // ---------- Phone view: a 14-day window (owner, Dec 18 2026) ----------
   // On a phone the list shows two weeks at a time instead of a whole month, and the arrows step 14 days. `start`
@@ -90,8 +102,10 @@ export default function CalendarBoard({
     for (const key of neededKey.split(",")) {
       if (loadedKeys.current.has(key)) continue;
       loadedKeys.current.add(key);
+      const asked = epoch.current;
       startTransition(async () => {
         const result = await loadCalendarMonth(key, { types: filters.types, industry: filters.industry, skill: filters.skill });
+        if (asked !== epoch.current) return; // the filters changed meanwhile: this answer is for the old ones
         if (result.ok) {
           cache.current.set(key, result.events);
           setPhoneMonths((m) => ({ ...m, [key]: result.events }));
@@ -115,9 +129,10 @@ export default function CalendarBoard({
         setEvents(cached);
         return;
       }
+      const asked = epoch.current;
       startTransition(async () => {
         const result = await loadCalendarMonth(key, { types: filters.types, industry: filters.industry, skill: filters.skill });
-        if (ticket !== latest.current) return; // a newer click took over
+        if (ticket !== latest.current || asked !== epoch.current) return; // a newer click / filter change took over
         if (result.ok) {
           cache.current.set(key, result.events);
           setMonth(target);
@@ -130,6 +145,60 @@ export default function CalendarBoard({
     },
     [filters],
   );
+
+  // ---------- Live filters ----------
+  // Reads the filter form, and if the filters really changed: forget every cached month (they were fetched
+  // under the old filters), refetch the month on screen, and update the address with `replaceState` (so the
+  // filtered view can still be bookmarked, without one history entry per keystroke). The same
+  // `parseFilters` the page uses cleans the values, so the browser and the server always agree.
+  const formRef = useRef<HTMLFormElement>(null);
+  const filterTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(filterTimer.current), []);
+  const applyFilters = (next: CalendarFilters) => {
+    if (JSON.stringify(next) === JSON.stringify(filters)) return;
+    const asked = ++epoch.current;
+    const ticket = ++latest.current;
+    cache.current.clear();
+    loadedKeys.current.clear();
+    setPhoneMonths({}); // the phone effect refetches the months its window needs, under the new filters
+    setFailed(false);
+    setFilters(next);
+    const target = monthRef.current;
+    window.history.replaceState(null, "", calendarHref(target, next));
+    startTransition(async () => {
+      const result = await loadCalendarMonth(monthKey(target), { types: next.types, industry: next.industry, skill: next.skill });
+      if (ticket !== latest.current || asked !== epoch.current) return;
+      if (result.ok) {
+        cache.current.set(monthKey(target), result.events);
+        setEvents(result.events);
+      } else {
+        setFailed(true);
+      }
+    });
+  };
+  const readFilters = (): CalendarFilters => {
+    const data = new FormData(formRef.current!);
+    return parseFilters({
+      type: data.getAll("type").filter((v): v is string => typeof v === "string"),
+      industry: String(data.get("industry") ?? ""),
+      skill: String(data.get("skill") ?? ""),
+    });
+  };
+  const onFilterChange = (e: FormEvent<HTMLFormElement>) => {
+    if ((e.nativeEvent as InputEvent).isComposing) return; // half-typed input-method text
+    clearTimeout(filterTimer.current);
+    // Ticking a box is one decision: apply at once. Typing waits for a pause.
+    const instant = e.target instanceof HTMLInputElement && e.target.type === "checkbox";
+    filterTimer.current = setTimeout(() => applyFilters(readFilters()), instant ? 0 : LIVE_SEARCH_DEBOUNCE_MS);
+  };
+  // The "Clear filters" button: empty the boxes, then apply.
+  const clearFilters = () => {
+    for (const el of Array.from(formRef.current!.elements)) {
+      if (el instanceof HTMLInputElement && el.type === "checkbox") el.checked = false;
+      else if (el instanceof HTMLInputElement && el.type === "search") el.value = "";
+    }
+    applyFilters(readFilters());
+  };
 
   // The browser's Back / Forward buttons: read the month from the address and show it.
   useEffect(() => {
@@ -190,8 +259,21 @@ export default function CalendarBoard({
 
   return (
     <>
-      {/* Filters: a plain GET form, so it works without JavaScript. It sends the month being viewed. */}
-      <form method="get" action="/happy-hour/calendar" className="card mt-8 space-y-4 p-5" aria-label="Filter events">
+      {/* Filters: a GET form, so it still works without JavaScript (it sends the month being viewed). With
+          JavaScript the events update live as you tick or type (see applyFilters), with no page reload. */}
+      <form
+        ref={formRef}
+        method="get"
+        action="/happy-hour/calendar"
+        className="card mt-8 space-y-4 p-5"
+        aria-label="Filter events"
+        onChange={onFilterChange}
+        onSubmit={(e) => {
+          e.preventDefault();
+          clearTimeout(filterTimer.current);
+          applyFilters(readFilters());
+        }}
+      >
         <input type="hidden" name="month" value={monthKey(month)} />
         <fieldset className="m-0 border-0 p-0">
           <legend className="eyebrow mb-2 text-muted">Type of event</legend>
@@ -215,7 +297,7 @@ export default function CalendarBoard({
         </div>
         <div className="flex flex-wrap items-center gap-4">
           <button type="submit" className="btn">Filter</button>
-          {hasFilters && <Link href={calendarHref(month)}>Clear filters</Link>}
+          {hasFilters && <button type="button" className="btn-quiet" onClick={clearFilters}>Clear filters</button>}
         </div>
       </form>
 

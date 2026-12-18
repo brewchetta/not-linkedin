@@ -28,6 +28,7 @@ import { clampPage, pageRange, parsePage, totalPages } from "@/lib/pagination";
 import { createClient } from "@/lib/supabase/server";
 import { addBlockedTerm } from "../../admin-actions";
 import DeleteTermButton from "../../_components/DeleteTermButton";
+import { LiveResults, LiveSearch, LiveSearchForm } from "../../_components/LiveSearch";
 import { firstParam } from "../../happy-hour/shared";
 
 const SMALL_BUTTON =
@@ -120,14 +121,17 @@ export default async function BlockedWordsPage({ searchParams }: PageProps<"/adm
         </form>
       </section>
 
-      <form method="get" action={wordsHref()} className="mb-4 flex flex-wrap items-end gap-3">
+      {/* Searching the list is live: results update as you type, with no page reload (see LiveSearch.tsx). */}
+      <LiveSearch>
+      <LiveSearchForm action={wordsHref()} typing className="mb-4 flex flex-wrap items-end gap-3">
         <div className="min-w-64 flex-1">
           <input id="word-search" name="q" type="search" aria-label="Search the list" placeholder="Search the list" defaultValue={q} maxLength={80} className="search-field w-full" />
         </div>
         <button type="submit" className={SMALL_BUTTON}>Search</button>
         {q && <Link href={wordsHref()} className="text-sm">Clear</Link>}
-      </form>
+      </LiveSearchForm>
 
+      <LiveResults>
       <p className="eyebrow text-muted">
         {total} {total === 1 ? "term" : "terms"}
         {q ? ` containing “${q}”` : ""}
@@ -156,6 +160,8 @@ export default async function BlockedWordsPage({ searchParams }: PageProps<"/adm
           {page < pages ? <Link href={wordsHref({ q, page: page + 1 })}>Next →</Link> : <span className="text-muted">Next →</span>}
         </nav>
       )}
+      </LiveResults>
+      </LiveSearch>
     </div>
   );
 }
