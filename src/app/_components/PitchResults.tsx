@@ -41,11 +41,17 @@ type Edit = { headline: string; bullets: string[] };
 
 // Every options panel has the SAME fixed height and scrolls inside it when it has more to show, so the card never changes size when the
 // person switches tabs (the slide beside it stays put). `tabIndex` 0 lets a keyboard user scroll a panel that has no control in view.
-// 38rem is the room the tallest panel needs (the Text tab of a slide with four lines, measured at 600 px), so only a very long photo finder or a
-// large-text setting on a phone ever scrolls.
 // `grid-cols-[minmax(0,1fr)]` pins the one column to the panel's width: without it a grid column grows to fit its widest content (a long font
-// name in a select, a button that does not wrap) and pushes the panel off the side of a phone.
-const PANEL = "grid h-[38rem] min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-y-auto pr-2";
+// name in a select, a button that does not wrap) and pushes the panel off the side of a phone. 38rem is the room the tallest panel needs (the
+// Text tab of a slide with four lines, measured at 600 px).
+// On a phone there are no tabs: every panel is shown, one after another, at its natural height (`max-md:h-auto`, no inner scrolling).
+const PANEL = "h-[38rem] min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-y-auto pr-2 max-md:h-auto max-md:overflow-visible max-md:pr-0";
+// The panel's classes. The open tab is a grid; the others are `hidden` on a wide screen and a grid again on a phone (`max-md:grid` comes
+// after `hidden` in the generated CSS, so it wins there). No `hidden` ATTRIBUTE is used, because the global [hidden] rule is `!important`
+// and an earlier cascade layer's `!important` always beats a utility's.
+function panelClass(open: boolean): string {
+  return open ? `grid ${PANEL}` : `hidden max-md:grid ${PANEL}`;
+}
 
 // The sets of options a slide's tab bar switches between: one is shown at a time, next to the slide itself.
 const TABS = [
@@ -259,7 +265,9 @@ export default function PitchResults({ kit, slides, company, brief }: { kit: Bra
                 {/* One set of options at a time, so the controls stay next to the slide they change. A tab bar (tabs, not links: nothing
                     here leaves the page); the selected tab is bold and underlined as well as filled, so colour is not the only signal.
                     Left and right arrows, Home and End move between tabs, and only the selected tab is in the tab order. */}
-                <div role="tablist" aria-label={`Edit slide ${i + 1}`} className="flex flex-wrap gap-2" onKeyDown={(e) => tabKey(i, e)}>
+                {/* The tab bar is for wider screens. On a phone (below `md`, where the card goes single-column) the buttons would take up too much room, so
+                    they are hidden and every section is shown, one after another (see `panelClass`). */}
+                <div role="tablist" aria-label={`Edit slide ${i + 1}`} className="flex flex-wrap gap-2 max-md:hidden" onKeyDown={(e) => tabKey(i, e)}>
                   {TABS.map((t) => (
                     <button
                       key={t.id}
@@ -279,7 +287,7 @@ export default function PitchResults({ kit, slides, company, brief }: { kit: Bra
 
                 {/* Every panel stays on the page and the others are just hidden, so nothing a person has typed or searched for (a photo
                     search, say) is lost when they switch tabs. */}
-                <div role="tabpanel" id={`slide-${i}-panel-text`} aria-labelledby={`slide-${i}-tab-text`} hidden={tabs[i] !== "text"} tabIndex={0} className={PANEL}>
+                <div role="tabpanel" id={`slide-${i}-panel-text`} aria-labelledby={`slide-${i}-tab-text`} tabIndex={0} className={panelClass(tabs[i] === "text")}>
                   <label className="grid gap-1">
                     <span className="eyebrow">Headline</span>
                     <input type="text" value={edits[i].headline} onChange={(e) => setHeadline(i, e.target.value)} aria-describedby={`slide-${i}-problem`} />
@@ -313,7 +321,7 @@ export default function PitchResults({ kit, slides, company, brief }: { kit: Bra
                   </div>
                 </div>
 
-                <div role="tabpanel" id={`slide-${i}-panel-font`} aria-labelledby={`slide-${i}-tab-font`} hidden={tabs[i] !== "font"} tabIndex={0} className={PANEL}>
+                <div role="tabpanel" id={`slide-${i}-panel-font`} aria-labelledby={`slide-${i}-tab-font`} tabIndex={0} className={panelClass(tabs[i] === "font")}>
                   {/* The fonts are always one of the six pairings a brand kit may use (a fixed list of real fonts), or the kit's own. The size is a scale
                       on the sizes the layout would use: text that does not fit is still shrunk, so no choice can make a slide overflow. */}
                   <label className="grid gap-1">
@@ -365,7 +373,7 @@ export default function PitchResults({ kit, slides, company, brief }: { kit: Bra
                   </div>
                 </div>
 
-                <div role="tabpanel" id={`slide-${i}-panel-layout`} aria-labelledby={`slide-${i}-tab-layout`} hidden={tabs[i] !== "layout"} tabIndex={0} className={PANEL}>
+                <div role="tabpanel" id={`slide-${i}-panel-layout`} aria-labelledby={`slide-${i}-tab-layout`} tabIndex={0} className={panelClass(tabs[i] === "layout")}>
                   {/* The layout templates: a plain choice of how this slide is drawn. Radio buttons, so it works from the keyboard and
                       a screen reader reads each name with its description. */}
                   <fieldset className="grid gap-1">
@@ -404,7 +412,7 @@ export default function PitchResults({ kit, slides, company, brief }: { kit: Bra
                   </fieldset>
                 </div>
 
-                <div role="tabpanel" id={`slide-${i}-panel-colours`} aria-labelledby={`slide-${i}-tab-colours`} hidden={tabs[i] !== "colours"} tabIndex={0} className={PANEL}>
+                <div role="tabpanel" id={`slide-${i}-panel-colours`} aria-labelledby={`slide-${i}-tab-colours`} tabIndex={0} className={panelClass(tabs[i] === "colours")}>
                   {/* The slide's colour, from the person's own palette. Each choice shows its colour as a swatch (decorative: the name says it). */}
                   <fieldset className="grid gap-1">
                     <legend className="eyebrow">Colours</legend>
@@ -429,7 +437,7 @@ export default function PitchResults({ kit, slides, company, brief }: { kit: Bra
                   </fieldset>
                 </div>
 
-                <div role="tabpanel" id={`slide-${i}-panel-photo`} aria-labelledby={`slide-${i}-tab-photo`} hidden={tabs[i] !== "photo"} tabIndex={0} className={PANEL}>
+                <div role="tabpanel" id={`slide-${i}-panel-photo`} aria-labelledby={`slide-${i}-tab-photo`} tabIndex={0} className={panelClass(tabs[i] === "photo")}>
                   <AdImagePicker index={i} format={photoFormat(sides[i], overlays[i])} block={(overlays[i] ? slideOverlayBlock(sides[i], true) : slidePhotoBlock(sides[i], true)).photo} noun="slide" modal value={images[i]} onChange={(patch) => setImage(i, patch)} />
                   {/* Where the photo goes: only offered once the slide has a photo. */}
                   {images[i].choice !== null && (

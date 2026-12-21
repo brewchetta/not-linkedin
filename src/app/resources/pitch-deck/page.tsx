@@ -56,6 +56,11 @@ export default async function PitchDeckPage() {
         Tell us about your company and get a six-slide pitch deck (title, problem, solution, market, traction and the ask), drawn in your
         brand kit&apos;s colours and fonts or one of our themes. Edit the words, then download the deck as a PDF.
       </p>
+      {/* A heads-up for small screens only (`md:hidden`: it disappears from tablet width up, where it would be pointless). The deck's options
+          are many, so they are easiest to use with more room. */}
+      <p role="note" className="alert-notice md:hidden">
+        This tool works best on a tablet or a larger screen. You can use it on a phone, but there is more to scroll through.
+      </p>
       {/* Privacy + honesty notes, up front: what we send, what we keep, and that AI can be wrong. */}
       <ul className="grid max-w-6xl gap-3">
         <li>
