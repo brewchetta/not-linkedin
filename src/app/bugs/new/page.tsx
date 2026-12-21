@@ -21,6 +21,9 @@ import { createClient } from "@/lib/supabase/server";
 import { submitBugReport } from "../../bug-actions";
 import { firstParam } from "../../happy-hour/shared";
 
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Report a bug" };
+
 export default async function NewBugReportPage({ searchParams }: PageProps<"/bugs/new">) {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();

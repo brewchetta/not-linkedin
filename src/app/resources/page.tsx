@@ -6,7 +6,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { resourceHref, resourcesFor } from "@/lib/resources";
 
-export const metadata = { title: "Resources | NotLinkedIn" };
+export const metadata = { title: "Resources" };
 
 export default async function ResourcesPage() {
   const supabase = await createClient();

@@ -3,6 +3,9 @@
 // The page itself changes NOTHING, because mail scanners open links in emails.
 import { parseUnsubscribeParams, UNSUBSCRIBE_POST_PATH } from "@/lib/unsubscribe";
 
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Unsubscribe" };
+
 const RESULTS: Record<string, string> = {
   done: "You are unsubscribed. We will not send you these emails any more. You can turn them back on any time in your profile.",
   invalid: "This link doesn't look right, so we changed nothing. Use the link in your latest email, or turn the email off in your profile.",
@@ -16,7 +19,9 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
   const parsed = parseUnsubscribeParams({ get: one });
 
   return (
-    <main className="mx-auto max-w-xl px-6 py-16">
+    // A <div>, not <main>: the root layout already wraps every page in the one <main> landmark, and a second, nested one
+    // confuses screen readers' "jump to main content" (WCAG 1.3.1).
+    <div className="mx-auto max-w-xl px-6 py-16">
       <h1 className="text-4xl uppercase">Unsubscribe</h1>
       {result && Object.hasOwn(RESULTS, result) ? (
         <p className="mt-6">{RESULTS[result]}</p>
@@ -31,6 +36,6 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
       ) : (
         <p className="mt-6">{RESULTS.invalid}</p>
       )}
-    </main>
+    </div>
   );
 }

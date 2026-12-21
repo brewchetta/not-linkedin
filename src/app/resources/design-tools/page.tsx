@@ -1,18 +1,16 @@
 // Interactive design tools (a Resource). A thin Server Component: all the interactivity lives in the client component
 // and all the logic in `src/lib/` (token model, importers, exporters, roles, contrast maths). No data is fetched and
 // nothing is stored, so there is no server input to validate.
-import Link from "next/link";
 import DesignTools from "../../_components/DesignTools";
+import { Breadcrumb } from "../../_components/Breadcrumb";
 
-export const metadata = { title: "Design tools | NotLinkedIn" };
+export const metadata = { title: "Design tools" };
 
 export default function DesignToolsPage() {
   return (
     // `.design-tools` (globals.css) gives this page, and only this page, sans-serif text at 16px.
     <div className="design-tools">
-      <p className="eyebrow m-0 text-muted">
-        <Link href="/resources">Resources</Link> / Design tools
-      </p>
+      <Breadcrumb className="eyebrow m-0 text-muted" items={[{ label: "Resources", href: "/resources" }, { label: "Design tools" }]} />
       <h1>Design tools</h1>
       <p>
         Edit a design system&apos;s tokens (colours, sizes, fonts, shadows) and watch a sample page redraw as you change them. Check the contrast of every

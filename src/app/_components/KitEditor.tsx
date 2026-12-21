@@ -93,17 +93,17 @@ export default function KitEditor({ kit, brief, savedCount }: { kit: BrandKit; b
       {/* LEFT COLUMN: the parts you edit. */}
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-8">
       <div className="card grid gap-4 p-5">
-        <label className="grid gap-1">
+        <label className="grid grid-cols-1 gap-1">
           <span className="eyebrow">Name</span>
           <input type="text" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
         </label>
         {/* "Check this name": does a business with this name already exist? Paid and slow, so only on a button press. */}
         <NameCheck name={draft.name} industry={brief.industry} />
-        <label className="grid gap-1">
+        <label className="grid grid-cols-1 gap-1">
           <span className="eyebrow">Tagline</span>
           <input type="text" value={draft.tagline} onChange={(e) => setDraft({ ...draft, tagline: e.target.value })} />
         </label>
-        <label className="grid gap-1">
+        <label className="grid grid-cols-1 gap-1">
           <span className="eyebrow">Voice notes (one per line)</span>
           <textarea rows={5} value={draft.voiceText} onChange={(e) => setDraft({ ...draft, voiceText: e.target.value })} />
         </label>

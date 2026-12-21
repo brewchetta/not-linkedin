@@ -16,6 +16,10 @@ import {
 } from "@/lib/bug-report";
 import { createClient } from "@/lib/supabase/server";
 import { boardTime, firstParam } from "../../happy-hour/shared";
+import { BackLink } from "../../_components/Breadcrumb";
+
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Bug report" };
 
 export default async function MyBugReportPage({ params, searchParams }: PageProps<"/bugs/[id]">) {
   const { id: rawId } = await params;
@@ -37,7 +41,7 @@ export default async function MyBugReportPage({ params, searchParams }: PageProp
   return (
     <div className="max-w-3xl">
       <p className="eyebrow m-0 text-fg-soft">
-        <Link href={bugsHref()}>← My bug reports</Link>
+        <BackLink href={bugsHref()}>My bug reports</BackLink>
       </p>
       {notice && (
         <p role="status" className="alert-notice mt-4">

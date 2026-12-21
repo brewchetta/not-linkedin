@@ -12,8 +12,12 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { startScreening, withdrawScreening } from "../../../screening-actions";
+import ConfirmAction from "../../../_components/ConfirmAction";
 import ScreeningChat from "../../../_components/ScreeningChat";
 import { MAX_USER_TURNS } from "@/lib/screening";
+
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Screening interview" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -150,15 +154,16 @@ export default async function InterviewPage({ params, searchParams }: PageProps<
         </section>
       )}
 
-      <form action={withdrawScreening} className="mt-8">
-        <input type="hidden" name="session_id" value={session.id} />
-        <button
-          type="submit"
-          className="btn-secondary min-h-11 text-base"
+      <div className="mt-8">
+        <ConfirmAction
+          action={withdrawScreening}
+          label="Withdraw and delete this interview"
+          warning="The whole conversation and the assessment will be deleted for good, and the company will no longer see this interview. This cannot be undone."
+          confirmLabel="Yes, withdraw and delete"
         >
-          Withdraw and delete this interview
-        </button>
-      </form>
+          <input type="hidden" name="session_id" value={session.id} />
+        </ConfirmAction>
+      </div>
     </>
   );
 }

@@ -27,8 +27,18 @@ import { annotateGoing } from "../../../../signup-data";
 import EventSignup from "../../../../_components/EventSignup";
 import { firstParam, getViewer } from "../../../shared";
 import HappyHourColumns from "@/app/_components/HappyHourColumns";
+import { Breadcrumb } from "../../../../_components/Breadcrumb";
 
 const typeLabel = (type: string) => (isEventType(type) ? EVENT_TYPES[type].label : "Event");
+
+// The tab title is the day itself (WCAG 2.4.2), e.g. "Tuesday, December 22". An impossible date gets a generic
+// title, and the page 404s.
+export async function generateMetadata({ params }: PageProps<"/happy-hour/calendar/day/[date]">) {
+  const { date } = await params;
+  const key = parseDayParam(date);
+  return { title: key ? `Events on ${dayTitle(key)}` : "Calendar day" };
+}
+
 
 export default async function CalendarDayPage({ params, searchParams }: PageProps<"/happy-hour/calendar/day/[date]">) {
   const { date } = await params;
@@ -51,9 +61,7 @@ export default async function CalendarDayPage({ params, searchParams }: PageProp
 
   return (
     <HappyHourColumns>
-      <p className="relative z-10 m-0">
-        <Link href="/happy-hour">Happy Hour</Link> / <Link href={CALENDAR_HOME}>Calendar</Link> / {key}
-      </p>
+      <Breadcrumb className="relative z-10 m-0" items={[{ label: "Happy Hour", href: "/happy-hour" }, { label: "Calendar", href: CALENDAR_HOME }, { label: key }]} />
       <h1 className="mt-4">{dayTitle(key)}</h1>
       <p className="m-0 text-muted">
         {eventCountLabel(events.length)}. Times are US Eastern.
@@ -62,13 +70,18 @@ export default async function CalendarDayPage({ params, searchParams }: PageProp
       {/* Phones (owner, Dec 18 2026): "Previous day" and "Tomorrow" share ONE line (the wrapper is a no-wrap row,
           the two links pushed to the edges); "Back to the month" moves below the event cards
           (owner, Dec 18 2026; the "Today" link was taken out). From `sm` up the wrapper is `contents` (it disappears) and the three links sit in
-          one wrapping row as before, with the long name "Next day". The link's aria-label stays "Next day". */}
+          one wrapping row as before, with the long name "Next day". The link's name is whichever of the two words is showing. */}
       <nav aria-label="Day" className="mt-6 flex flex-wrap items-center gap-4">
         <div className="flex w-full items-center justify-between gap-4 sm:contents">
-          <Link href={dayHref(shiftDay(key, -1), filters)} aria-label="Previous day">← Previous day</Link>
-          <Link href={dayHref(shiftDay(key, 1), filters)} aria-label="Next day">
+          {/* No aria-label here: the visible words are the accessible name, so speech-control users can say what they
+              see ("click Tomorrow"). An aria-label of "Next day" did not contain the visible "Tomorrow" (WCAG 2.5.3).
+              The arrows are decoration (`aria-hidden`), and the links are 44px tall to tap (2.5.8). */}
+          <Link href={dayHref(shiftDay(key, -1), filters)} className="inline-flex min-h-11 items-center gap-1">
+            <span aria-hidden="true">←</span> Previous day
+          </Link>
+          <Link href={dayHref(shiftDay(key, 1), filters)} className="inline-flex min-h-11 items-center gap-1">
             <span className="sm:hidden">Tomorrow</span>
-            <span className="hidden sm:inline">Next day</span> →
+            <span className="hidden sm:inline">Next day</span> <span aria-hidden="true">→</span>
           </Link>
         </div>
         {/* On phones this link is not here but BELOW the event cards (see the end of the page). */}

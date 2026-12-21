@@ -10,6 +10,9 @@ import { createClient } from "@/lib/supabase/server";
 import ResumeImport from "../../../_components/ResumeImport";
 import { importErrorMessage } from "@/lib/resume-import";
 
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Import from your resume" };
+
 export default async function ImportResumePage() {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();

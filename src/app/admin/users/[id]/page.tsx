@@ -22,6 +22,10 @@ import { clampPage, pageRange, parsePage, totalPages } from "@/lib/pagination";
 import { createClient } from "@/lib/supabase/server";
 import { disableAccount, enableAccount } from "../../../admin-actions";
 import { boardTime, firstParam } from "../../../happy-hour/shared";
+import { BackLink } from "../../../_components/Breadcrumb";
+
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Admin: user" };
 
 const SMALL_BUTTON =
   "ml-0 cursor-pointer border-2 border-line bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-fg hover:bg-raised hover:text-fg";
@@ -55,7 +59,7 @@ export default async function AdminAccountPage({ params, searchParams }: PagePro
   return (
     <>
       <p className="m-0">
-        <Link href={adminUsersHref()}>← Find an account</Link>
+        <BackLink href={adminUsersHref()}>Find an account</BackLink>
       </p>
       <h2 className="mt-4 text-4xl">{account.display_name}</h2>
       <p className="eyebrow m-0 text-muted">

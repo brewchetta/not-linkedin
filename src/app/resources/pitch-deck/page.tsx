@@ -18,8 +18,9 @@ import { perAccountBudget } from "@/lib/api-limits";
 import { PITCH_TEMPORARY_NOTE } from "@/lib/pitch-formats";
 import { UNSPLASH_LICENSE_URL, UNSPLASH_NOTE } from "@/lib/ad-photo";
 import { loadSavedKits } from "@/lib/saved-kits";
+import { Breadcrumb } from "../../_components/Breadcrumb";
 
-export const metadata = { title: "Pitch deck designer | NotLinkedIn" };
+export const metadata = { title: "Pitch deck designer" };
 
 // The hourly limit, read from the same place the server enforces it (the id is irrelevant: only the number is used), so this note can
 // never say a different number than the limit. The same for photo searches.
@@ -35,9 +36,7 @@ export default async function PitchDeckPage() {
   if (account?.account_type !== "person") {
     return (
       <div className="pitch-deck">
-        <p className="eyebrow mb-4 mt-0 text-muted">
-          <Link href="/resources">Resources</Link> / Pitch deck
-        </p>
+        <Breadcrumb className="eyebrow mb-4 mt-0 text-muted" items={[{ label: "Resources", href: "/resources" }, { label: "Pitch deck" }]} />
         <h1>Pitch deck designer</h1>
         <p>This tool is for people. Company accounts can&apos;t use it.</p>
       </div>
@@ -48,9 +47,7 @@ export default async function PitchDeckPage() {
   return (
     // `.pitch-deck` (globals.css) gives this page, and only this page, sans-serif text at 16px, like the ad generator.
     <div className="pitch-deck">
-      <p className="eyebrow mb-4 mt-0 text-muted">
-        <Link href="/resources">Resources</Link> / Pitch deck
-      </p>
+      <Breadcrumb className="eyebrow mb-4 mt-0 text-muted" items={[{ label: "Resources", href: "/resources" }, { label: "Pitch deck" }]} />
       <h1>Pitch deck designer</h1>
       <p>
         Tell us about your company and get a six-slide pitch deck (title, problem, solution, market, traction and the ask), drawn in your

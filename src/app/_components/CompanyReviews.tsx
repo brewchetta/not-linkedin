@@ -226,7 +226,9 @@ function ReviewCard({ review: r }: { review: Review }) {
         </span>
       </p>
       <div className="flex flex-wrap items-center gap-x-3">
-        <span aria-label={`${overall} out of 5`}>
+        {/* `role="img"` is what makes the aria-label count: on a plain <span> screen readers ignore it, so the
+            rating was silent (the stars themselves are aria-hidden). WCAG 1.1.1 / 4.1.2. */}
+        <span role="img" aria-label={`${overall} out of 5`}>
           <Stars value={overall} />
         </span>
       </div>

@@ -158,14 +158,14 @@ export default function AdResults({ kit, variants, formatId }: { kit: BrandKit; 
                 <p className="eyebrow m-0">
                   Ad {i + 1}: {v.angle}
                 </p>
-                <label className="grid gap-1">
+                <label className="grid grid-cols-1 gap-1">
                   <span className="eyebrow">Headline</span>
                   <input type="text" value={edits[i].headline} onChange={(e) => setEdit(i, { headline: e.target.value })} aria-describedby={`ad-${i}-problem`} />
                   <span className="text-sm text-fg-soft">
                     {Array.from(edits[i].headline).length} of {MAX_AD_HEADLINE} characters
                   </span>
                 </label>
-                <label className="grid gap-1">
+                <label className="grid grid-cols-1 gap-1">
                   <span className="eyebrow">Call to action (the button)</span>
                   <input type="text" value={edits[i].cta} onChange={(e) => setEdit(i, { cta: e.target.value })} aria-describedby={`ad-${i}-problem`} />
                   <span className="text-sm text-fg-soft">

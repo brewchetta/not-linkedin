@@ -106,7 +106,7 @@ export default function AdGenerator({ savedKits }: { savedKits: SavedKit[] }) {
         {/* Phones (owner, Dec 18 2026): every legend below is centred on the fieldset line (`mx-auto text-center`), and the fieldsets no longer carry `min-w-0` (so they keep the browser default minimum width). */}
         <fieldset className="grid gap-3">
           <legend className="eyebrow max-sm:mx-auto max-sm:text-center">Brand kit (colours and fonts)</legend>
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">Use this kit</span>
             <select className="w-full min-w-0"
               value={source}
@@ -139,7 +139,7 @@ export default function AdGenerator({ savedKits }: { savedKits: SavedKit[] }) {
               </>
             )}
           </p>
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">Or load a brand-kit.json file (read in your browser, not uploaded)</span>
             <input type="file" className="w-full min-w-0" accept=".json,application/json" onChange={(e) => onFile(e.target.files?.[0])} />
           </label>
@@ -152,11 +152,11 @@ export default function AdGenerator({ savedKits }: { savedKits: SavedKit[] }) {
 
         <fieldset className="grid gap-4">
           <legend className="eyebrow max-sm:mx-auto max-sm:text-center">What is the ad for?</legend>
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">Brand name</span>
             <input name={AD_FIELDS.brand} type="text" required maxLength={MAX_AD_BRAND} value={brand} onChange={(e) => setBrand(e.target.value)} />
           </label>
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">What do you want to advertise?</span>
             <textarea
               name={AD_FIELDS.offer}
@@ -177,7 +177,7 @@ export default function AdGenerator({ savedKits }: { savedKits: SavedKit[] }) {
             brief (between the DATA markers); the goal is an id from OUR list. The AI is told to use only what is written here. */}
         <fieldset className="grid gap-4">
           <legend className="eyebrow max-sm:mx-auto max-sm:text-center">Marketing basics (optional)</legend>
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">What makes you different? (your USP)</span>
             <textarea
               name={AD_FIELDS.usp}
@@ -192,7 +192,7 @@ export default function AdGenerator({ savedKits }: { savedKits: SavedKit[] }) {
               don&apos;t, or do better.
             </span>
           </label>
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">What does the customer get?</span>
             <textarea
               name={AD_FIELDS.benefit}
@@ -206,22 +206,22 @@ export default function AdGenerator({ savedKits }: { savedKits: SavedKit[] }) {
               {Array.from(benefit).length} of {MAX_AD_BENEFIT} characters. The result for them, not what you do.
             </span>
           </label>
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">Proof you can back up</span>
             <input name={AD_FIELDS.proof} type="text" maxLength={MAX_AD_PROOF} value={proof} onChange={(e) => setProof(e.target.value)} placeholder="For example: 4.9 stars from 300 neighbours" />
             <span className="text-sm text-fg-soft">
               {Array.from(proof).length} of {MAX_AD_PROOF} characters. Used exactly as you write it, so only add what is true.
             </span>
           </label>
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">Who is it for?</span>
             <input name={AD_FIELDS.audience} type="text" maxLength={MAX_AD_AUDIENCE} value={audience} onChange={(e) => setAudience(e.target.value)} />
           </label>
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">Tone</span>
             <input name={AD_FIELDS.tone} type="text" maxLength={MAX_AD_TONE} value={tone} onChange={(e) => setTone(e.target.value)} />
           </label>
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">What should the ad get people to do?</span>
             <select name={AD_FIELDS.goal} className="w-full min-w-0" value={goal} onChange={(e) => setGoal(e.target.value)}>
               <option value="">No goal chosen</option>

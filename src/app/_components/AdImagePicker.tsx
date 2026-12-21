@@ -209,7 +209,9 @@ export default function AdImagePicker({
             type="file"
             accept={UPLOAD_ACCEPT}
             className="sr-only"
-            aria-label={`Add a picture from your computer to ${noun} ${index + 1}`}
+            // The accessible name must START with the visible words ("Add a picture from my computer") so speech-control
+            // users can say what they see (WCAG 2.5.3); the rest says which ad it is for.
+            aria-label={`Add a picture from my computer to ${noun} ${index + 1}`}
             onChange={(e) => {
               void pickFile(e.target.files?.[0]);
               e.target.value = ""; // so choosing the same file again still counts as a choice
@@ -408,7 +410,7 @@ export default function AdImagePicker({
               {value.problem}
             </p>
           )}
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">Copyright or credit line (optional)</span>
             <input
               type="text"

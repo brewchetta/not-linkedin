@@ -35,14 +35,28 @@ export function LiveSearch({ children }: { children: ReactNode }) {
   return <LiveContext.Provider value={{ pending, start }}>{children}</LiveContext.Provider>;
 }
 
-/** Wrap the results part of the page: dimmed (and `aria-busy`) while a search is running. */
-export function LiveResults({ children }: { children: ReactNode }) {
+/**
+ * Wrap the results part of the page: dimmed (and `aria-busy`) while a search is running.
+ *
+ * `summary` is a short sentence about the new results, e.g. "12 results" or "No postings found". Results are
+ * swapped in place without a page load, so for someone who cannot see the screen NOTHING would say that the
+ * search finished or what it found (WCAG 4.1.3 Status Messages). The sentence goes in a visually hidden
+ * `role="status"` region, which screen readers read out politely whenever its text changes. The region must already
+ * be on the page when the text changes (a region added together with its text is often not announced), which
+ * is why it lives here, in a component that stays mounted while the results inside it are replaced.
+ */
+export function LiveResults({ children, summary }: { children: ReactNode; summary?: string }) {
   const ctx = useContext(LiveContext);
   const pending = ctx?.pending ?? false;
   return (
-    <div aria-busy={pending} className={pending ? "opacity-60 transition-opacity" : "transition-opacity"}>
-      {children}
-    </div>
+    <>
+      <p role="status" className="sr-only">
+        {pending ? "Searching…" : summary}
+      </p>
+      <div aria-busy={pending} className={pending ? "opacity-60 transition-opacity" : "transition-opacity"}>
+        {children}
+      </div>
+    </>
   );
 }
 

@@ -9,6 +9,9 @@ import { MY_SIGNUPS_HREF, signupErrorMessage, signupNoticeMessage, signupWords, 
 import { cancelEventSignup } from "@/app/signup-actions";
 import HappyHourColumns from "@/app/_components/HappyHourColumns";
 
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "My signups" };
+
 type Row = {
   event_id: string;
   event_type: string;
@@ -60,7 +63,7 @@ export default async function MySignupsPage({ searchParams }: PageProps<"/happy-
             <form action={cancelEventSignup} className="mt-3">
               <input type="hidden" name="event_id" value={r.event_id} />
               <input type="hidden" name="back" value={MY_SIGNUPS_HREF} />
-              <button type="submit" className="btn-secondary min-h-11 text-lg">Cancel my signup</button>
+              <button type="submit" className="btn-secondary min-h-11 text-lg">Cancel my signup<span className="sr-only"> for {r.title}</span></button>
             </form>
           </li>
         ))}

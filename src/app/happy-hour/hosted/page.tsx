@@ -10,6 +10,10 @@ import { rosterHref } from "@/lib/signups";
 import { getViewer } from "../shared";
 import { loadMyHostedEvents } from "../../signup-data";
 import HappyHourColumns from "@/app/_components/HappyHourColumns";
+import { Breadcrumb } from "../../_components/Breadcrumb";
+
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Your hosted events" };
 
 export default async function HostedEventsPage() {
   await getViewer(); // signed in, or off to /login
@@ -18,9 +22,7 @@ export default async function HostedEventsPage() {
   const { shown } = hostedPanel(rows, Math.max(rows.length, 1));
   return (
     <HappyHourColumns>
-      <p className="relative z-10 m-0">
-        <Link href="/happy-hour">Happy Hour</Link> / Hosted events
-      </p>
+      <Breadcrumb className="relative z-10 m-0" items={[{ label: "Happy Hour", href: "/happy-hour" }, { label: "Hosted events" }]} />
       <h1 className="mt-4">Your hosted events</h1>
       <p className="text-sm text-muted">
         Upcoming events you organize. Only you (and site admins) can see who signed up.
@@ -46,7 +48,7 @@ export default async function HostedEventsPage() {
                 {status && <p className="m-0 mt-1">{status}</p>}
                 {status && (
                   <p className="m-0 mt-1 text-sm">
-                    <Link href={rosterHref(r.event_id)}>See who signed up</Link>
+                    <Link href={rosterHref(r.event_id)}>See who signed up<span className="sr-only"> for {r.title}</span></Link>
                   </p>
                 )}
               </li>

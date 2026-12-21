@@ -20,6 +20,7 @@ import {
 } from "../../actions";
 import Avatar from "../../_components/Avatar";
 import AvatarFileInput from "../../_components/AvatarFileInput";
+import ConfirmAction from "../../_components/ConfirmAction";
 import ResumeFileInput from "../../_components/ResumeFileInput";
 import IndustryPhotoPicker from "../../_components/IndustryPhotoPicker";
 import JobPostingForm from "../../_components/JobPostingForm";
@@ -29,6 +30,9 @@ import { describeStudy, describeYears, educationErrorMessage } from "@/lib/educa
 import { importNoticeText, parseNoticeCount } from "@/lib/resume-import";
 import { addCompanyPerk, deleteCompanyPerk } from "../../perk-actions";
 import { availableCategories, perkErrorMessage, perkLabel, sortPerks } from "@/lib/perks";
+
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Edit profile" };
 
 // Skills and work preferences are drawn as a responsive grid of rows (owner, Dec 17 2026): each row is about
 // 500px across (`500px` columns, as many as fit; a row shrinks to the screen width on a phone, `min(100%, ...)`),
@@ -100,13 +104,17 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         </p>
         <button type="submit">Upload photo</button>
         <br />
-        <small>JPG, PNG or WebP, up to 2 MB.</small>
+        {/* `id` lets the file input point at this hint with aria-describedby (see AvatarFileInput). */}
+        <small id="avatar-hint">JPG, PNG or WebP, up to 2 MB.</small>
       </form>
       {/* Only offer "Remove" when there is a photo to remove. */}
       {account.avatar_url && (
-        <form action={removeAvatar}>
-          <button type="submit">Remove photo</button>
-        </form>
+        <ConfirmAction
+          action={removeAvatar}
+          label="Remove photo"
+          warning="Your profile photo will be removed and your initial will be shown instead."
+          confirmLabel="Yes, remove my photo"
+        />
       )}
     </section>
   );
@@ -136,7 +144,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         {photoSection}
         <h2>Company details</h2>
         <form action={saveCompanyProfile}>
-          <p><label>Name <input name="name" defaultValue={c?.name ?? ""} required /></label></p>
+          <p><label>Name (required) <input name="name" defaultValue={c?.name ?? ""} required autoComplete="organization" /></label></p>
           <p>
             <label>
               Industry <input name="industry" defaultValue={c?.industry ?? ""} list="industry-options" />
@@ -149,8 +157,8 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
             <small>We use your industry to pick the background photo on your profile.</small>
           </p>
           <p><label>Size <input name="size_range" defaultValue={c?.size_range ?? ""} placeholder="e.g. 11-50" /></label></p>
-          <p><label>Location <input name="location" defaultValue={c?.location ?? ""} /></label></p>
-          <p><label>Website <input name="website" defaultValue={c?.website ?? ""} /></label></p>
+          <p><label>Location <input name="location" defaultValue={c?.location ?? ""} autoComplete="off" /></label></p>
+          <p><label>Website <input name="website" inputMode="url" defaultValue={c?.website ?? ""} autoComplete="url" /></label></p>
           {/* Optional stock symbol (e.g. XEL). When set, we show the company's share price
               and recent news headlines from CNBC, refreshed at most once a day
               (src/lib/stock-snapshot.ts). The server re-checks the format; the
@@ -187,7 +195,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
                   <strong>{perkLabel(p.category)}</strong>
                   {p.detail ? `: ${p.detail}` : ""}
                   <form action={deleteCompanyPerk} style={{ display: "inline" }}>
-                    <input type="hidden" name="id" value={p.id} /> <button type="submit">Remove</button>
+                    <input type="hidden" name="id" value={p.id} /> <button type="submit">Remove<span className="sr-only"> {perkLabel(p.category)}</span></button>
                   </form>
                 </li>
               ))}
@@ -227,9 +235,15 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
             {listings.map((l) => (
               <li key={l.id}>
                 <Link href={`/jobs/${l.id}`}>{l.title}</Link> (see top matches)
-                <form action={deleteJobListing} style={{ display: "inline" }}>
-                  <input type="hidden" name="id" value={l.id} /> <button type="submit">Remove</button>
-                </form>
+                {/* Deleting a posting also deletes its screening interviews, so it asks first (ConfirmAction). */}
+                <ConfirmAction
+                  action={deleteJobListing}
+                  label="Remove"
+                  warning={`Remove the posting "${l.title}"? Its screening interviews are deleted with it. This cannot be undone.`}
+                  confirmLabel="Yes, remove this posting"
+                >
+                  <input type="hidden" name="id" value={l.id} />
+                </ConfirmAction>
               </li>
             ))}
           </ul>
@@ -303,9 +317,12 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         <small>PDF only, up to {MAX_RESUME_BYTES / (1024 * 1024)} MB. A new upload replaces the old one.</small>
       </form>
       {resume && (
-        <form action={removeResume}>
-          <button type="submit">Remove resume</button>
-        </form>
+        <ConfirmAction
+          action={removeResume}
+          label="Remove resume"
+          warning="Your resume file will be deleted for good. Employers can no longer be shown it. You can upload it again later."
+          confirmLabel="Yes, remove my resume"
+        />
       )}
       {/* Optional, and only ever started by the person: it opens a consent screen first (nothing is sent to
           anyone until they agree there, and nothing is saved until they confirm what was found). */}
@@ -327,9 +344,9 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
 
       <h2>About you</h2>
       <form action={savePersonProfile}>
-        <p><label>Name <input name="display_name" defaultValue={account.display_name} required /></label></p>
-        <p><label>Headline <input name="headline" defaultValue={p?.headline ?? ""} /></label></p>
-        <p><label>Location <input name="location" defaultValue={p?.location ?? ""} /></label></p>
+        <p><label>Name (required) <input name="display_name" defaultValue={account.display_name} required autoComplete="name" /></label></p>
+        <p><label>Headline <input name="headline" defaultValue={p?.headline ?? ""} autoComplete="organization-title" /></label></p>
+        <p><label>Location <input name="location" defaultValue={p?.location ?? ""} autoComplete="address-level2" /></label></p>
         {/* Industry + choose-a-photo picker (a Client Component inside this form). */}
         <IndustryPhotoPicker
           initialIndustry={p?.industry ?? ""}
@@ -386,14 +403,15 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
           <li key={e.id}>
             {e.title} at {e.company_name} ({e.start_date} – {e.end_date ?? "present"})
             <form action={deleteExperience} style={{ display: "inline" }}>
-              <input type="hidden" name="id" value={e.id} /> <button type="submit">Remove</button>
+              {/* Every Remove button repeats the same word, so a screen reader list of buttons says "Remove, Remove, Remove". The hidden suffix (read out, never shown) names the item; the visible word stays the start of the name (WCAG 2.4.4, 2.5.3). */}
+              <input type="hidden" name="id" value={e.id} /> <button type="submit">Remove<span className="sr-only"> {e.title} at {e.company_name}</span></button>
             </form>
           </li>
         ))}
       </ul>
       <form action={addExperience}>
-        <p><label>Title <input name="title" required /></label></p>
-        <p><label>Company <input name="company_name" required /></label></p>
+        <p><label>Title (required) <input name="title" required /></label></p>
+        <p><label>Company (required) <input name="company_name" required /></label></p>
         <p>
           <label>
             Type{" "}
@@ -407,7 +425,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
             </select>
           </label>
         </p>
-        <p><label>Start <input name="start_date" type="date" required /></label></p>
+        <p><label>Start (required) <input name="start_date" type="date" required /></label></p>
         <p><label>End (blank = current) <input name="end_date" type="date" /></label></p>
         <p><label>Description <br /><textarea name="description" rows={3} cols={50} /></label></p>
         <button type="submit">Add experience</button>
@@ -424,13 +442,13 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
             {describeStudy(e) && <>, {describeStudy(e)}</>}
             {describeYears(e) && <> ({describeYears(e)})</>}
             <form action={deleteEducation} style={{ display: "inline" }}>
-              <input type="hidden" name="id" value={e.id} /> <button type="submit">Remove</button>
+              <input type="hidden" name="id" value={e.id} /> <button type="submit">Remove<span className="sr-only"> {e.school_name}</span></button>
             </form>
           </li>
         ))}
       </ul>
       <form action={addEducation}>
-        <p><label>School <input name="school_name" maxLength={120} required /></label></p>
+        <p><label>School (required) <input name="school_name" maxLength={120} required /></label></p>
         <p><label>Degree <input name="degree" maxLength={120} placeholder="e.g. B.S." /></label></p>
         <p><label>Field of study <input name="field_of_study" maxLength={120} placeholder="e.g. Computer Science" /></label></p>
         <p><label>Start year <input name="start_year" type="number" min={1950} max={2100} step={1} /></label></p>
@@ -447,7 +465,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
               <li key={sk.id} className={ROW}>
                 <span>{sk.name}</span>
                 <form action={removeSkill} className="m-0">
-                  <input type="hidden" name="skill_id" value={sk.id} /> <button type="submit">Remove</button>
+                  <input type="hidden" name="skill_id" value={sk.id} /> <button type="submit">Remove<span className="sr-only"> {sk.name}</span></button>
                 </form>
               </li>
             )
@@ -455,7 +473,9 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         })}
       </ul>
       <form action={addSkill} className="mb-10">
-        <input name="name" placeholder="Add a skill" required /> <button type="submit">Add</button>
+        {/* A placeholder disappears as soon as you type and is not a label for screen readers, so the field gets
+            a real accessible name (WCAG 1.3.1, 3.3.2, 4.1.2). */}
+        <input name="name" placeholder="Add a skill" aria-label="Skill to add" required /> <button type="submit">Add</button>
       </form>
 
       <h2>Work preferences</h2>
@@ -464,17 +484,18 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
           <li key={x.id} className={ROW}>
             <span>{x.kind === "like" ? "Likes" : "Dislikes"}: {x.label}</span>
             <form action={deletePreference} className="m-0">
-              <input type="hidden" name="id" value={x.id} /> <button type="submit">Remove</button>
+              <input type="hidden" name="id" value={x.id} /> <button type="submit">Remove<span className="sr-only"> {x.label}</span></button>
             </form>
           </li>
         ))}
       </ul>
       <form action={addPreference} className="mb-10">
-        <select name="kind" defaultValue="like">
+        {/* Both controls need names of their own: there is no <label> here, only a placeholder and a lone dropdown. */}
+        <select name="kind" defaultValue="like" aria-label="Like or dislike">
           <option value="like">I like</option>
           <option value="dislike">I dislike</option>
         </select>{" "}
-        <input name="label" placeholder="e.g. remote work, big meetings" required />{" "}
+        <input name="label" placeholder="e.g. remote work, big meetings" aria-label="Work preference" required />{" "}
         <button type="submit">Add</button>
       </form>
     </>

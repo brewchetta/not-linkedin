@@ -9,6 +9,9 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Avatar from "../../../_components/Avatar";
 
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Screening interviews" };
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // How each shortlist status is labelled.

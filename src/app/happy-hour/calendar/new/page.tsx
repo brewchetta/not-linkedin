@@ -1,7 +1,6 @@
 // "Add an event" form for the community calendar. A plain <form> bound to the `createEvent` Server
 // Action (src/app/calendar-actions.ts): one submit creates the board thread (in the category that
 // matches the event type), the event, and its skills.
-import Link from "next/link";
 import {
   CALENDAR_HOME,
   EVENT_TYPES,
@@ -18,6 +17,10 @@ import {
 import { createEvent } from "../../../calendar-actions";
 import { firstParam, getViewer } from "../../shared";
 import HappyHourColumns from "@/app/_components/HappyHourColumns";
+import { BackLink } from "../../../_components/Breadcrumb";
+
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Add an event" };
 
 export default async function NewEventPage({ searchParams }: PageProps<"/happy-hour/calendar/new">) {
   const query = await searchParams;
@@ -29,7 +32,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/happy-h
   return (
     <HappyHourColumns>
       <p className="relative z-10 m-0">
-        <Link href={CALENDAR_HOME}>← Calendar</Link>
+        <BackLink href={CALENDAR_HOME}>Calendar</BackLink>
       </p>
       <h1 className="mt-4">Add an event</h1>
       <form action={createEvent} className="card max-w-2xl space-y-4 p-5">

@@ -5,7 +5,6 @@
 //     thread in "Current events & news stories", with this comment as its first reply.
 //   - The story is no longer listed and has no thread -> explain that a new discussion can't be
 //     started (an existing thread of an unlisted story stays open; that is the first case).
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { BOARD_HOME, boardErrorMessage, parseBoardId, threadHref, type StoryRow, type StoryThreadRow } from "@/lib/board";
 import BoardComposer from "../../../_components/BoardComposer";
@@ -13,6 +12,10 @@ import BoardStoryCard, { companiesForTicker } from "../../../_components/BoardSt
 import { discussStory } from "../../../board-actions";
 import { firstParam, getViewer } from "../../shared";
 import HappyHourColumns from "@/app/_components/HappyHourColumns";
+import { BackLink } from "../../../_components/Breadcrumb";
+
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Discuss this story" };
 
 export default async function StoryDiscussionPage({ params, searchParams }: PageProps<"/happy-hour/story/[storyId]">) {
   const { storyId: rawId } = await params;
@@ -36,7 +39,7 @@ export default async function StoryDiscussionPage({ params, searchParams }: Page
   return (
     <HappyHourColumns>
       <p className="relative z-10 m-0">
-        <Link href={BOARD_HOME}>← Happy Hour</Link>
+        <BackLink href={BOARD_HOME}>Happy Hour</BackLink>
       </p>
       <h1 className="mt-4">Discuss this story</h1>
       {/* The story card spans the same width as a post in a thread (owner, Dec 17 2026): no max-width here. */}

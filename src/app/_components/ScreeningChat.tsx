@@ -33,8 +33,11 @@ export default function ScreeningChat({
   const [done, setDone] = useState(initiallyDone);
   // An invisible element at the end of the list, scrolled into view when messages change.
   const bottomRef = useRef<HTMLDivElement>(null);
+  // The answer box, so focus can be put back in it after each reply (see `send`).
+  const answerRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    // Smooth scrolling is skipped for people who asked their system for less motion (WCAG 2.3.3).
+    bottomRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "end" });
   }, [messages, pending]);
 
   async function send(e: React.FormEvent) {
@@ -63,6 +66,11 @@ export default function ScreeningChat({
       setError("Something went wrong. Please try again.");
     } finally {
       setPending(false);
+      // Sending clears the box and disables the Send button, so focus would fall to <body> after every answer.
+      // Once the screen has updated, return it to the answer box, but only if it was lost (WCAG 2.4.3).
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) answerRef.current?.focus();
+      });
     }
   }
 
@@ -104,15 +112,17 @@ export default function ScreeningChat({
           </label>
           <textarea
             id="screening-answer"
+            ref={answerRef}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             maxLength={MAX_MESSAGE_LENGTH}
             rows={4}
-            disabled={pending}
+            // `readOnly`, not `disabled`: a disabled field cannot keep keyboard focus (WCAG 2.4.3).
+            readOnly={pending}
             placeholder="Type your answer…"
           />
           <div className="flex items-center justify-between gap-3">
-            <span className="text-xs text-muted">
+            <span className="text-sm text-muted">
               {draft.length}/{MAX_MESSAGE_LENGTH}
             </span>
             <button type="submit" disabled={pending || !draft.trim()} className="disabled:opacity-50">

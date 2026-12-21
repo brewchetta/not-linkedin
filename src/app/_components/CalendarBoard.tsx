@@ -40,7 +40,7 @@ import {
   type CalendarFilters,
   type YearMonth,
 } from "@/lib/calendar";
-import { dayHref, shiftDay } from "@/lib/calendar-day";
+import { dayHref, dayTitle, shiftDay } from "@/lib/calendar-day";
 import { eventsInWindow, windowLabel, windowMonths, WINDOW_DAYS } from "@/lib/calendar-window";
 import { GOING_TAG, goingFirst, soonestFirst } from "@/lib/going";
 import { loadCalendarMonth } from "../calendar-actions";
@@ -348,10 +348,17 @@ export default function CalendarBoard({
                 // Inside a day box my own events come first, so the "+N more" cut never hides them.
                 const dayEvents = goingFirst(byDay[cell.key] ?? []);
                 return (
-                  <div key={cell.key} role="cell" className={`min-h-28 border border-line/30 p-1.5 ${cell.inMonth ? "" : "opacity-50"}`}>
-                    {/* The date opens that day's full list (the day view). aria-label says which day. */}
+                  <div key={cell.key} role="cell" className={`min-h-28 border border-line/30 p-1.5 ${cell.inMonth ? "" : "bg-fg/5"}`}>
+                    {/* Days outside this month are told apart by a grey background, NOT by fading the cell: `opacity-50`
+                        dropped the day link and the events to 2.13:1 contrast, below the 4.5:1 the site requires
+                        (WCAG 1.4.3). The sr-only words say it in text too, so it is not colour alone (1.4.1). */}
+                    {!cell.inMonth && <span className="sr-only">Outside this month: </span>}
+                    {/* The date opens that day's full list (the day view). The accessible name is a full date
+                        ("Open Wednesday, December 23, 2026") because the number alone means nothing to a screen reader;
+                        it contains the visible number, as speech-control users need (WCAG 2.5.3). `min-h-6 min-w-6`
+                        makes the target at least 24px square (WCAG 2.5.8). */}
                     <p className="eyebrow m-0">
-                      <Link href={dayHref(cell.key, filters)} aria-label={`Open ${cell.key}`} className="text-muted">
+                      <Link href={dayHref(cell.key, filters)} aria-label={`Open ${dayTitle(cell.key)}`} className="inline-flex min-h-6 min-w-6 items-center justify-center text-muted">
                         {cell.day}
                       </Link>
                     </p>
@@ -361,18 +368,18 @@ export default function CalendarBoard({
                         // "You're going" and a thick left edge, so it is obvious without relying on colour.
                         <li
                           key={e.event_id}
-                          className={`m-0 text-xs leading-tight ${e.i_am_going ? "border-l-4 border-line bg-highlight p-1 text-fg" : ""}`}
+                          className={`m-0 text-sm leading-tight ${e.i_am_going ? "border-l-4 border-line bg-highlight p-1 text-fg" : ""}`}
                         >
                           {e.i_am_going && <span className="block font-mono font-bold uppercase">{GOING_TAG}</span>}
-                          <Link href={threadHref(e.thread_id)} className={`break-words ${e.i_am_going ? "text-fg hover:text-fg" : ""}`}>
+                          <Link href={threadHref(e.thread_id)} className={`inline-block py-0.5 break-words ${e.i_am_going ? "text-fg hover:text-fg" : ""}`}>
                             <span className="font-mono">{formatTime(e.starts_at)}</span> {e.title}
                           </Link>
                           <span className={`block ${e.i_am_going ? "text-fg" : "text-muted"}`}>{typeLabel(e.event_type)}</span>
                         </li>
                       ))}
                       {dayEvents.length > EVENTS_PER_DAY_BOX && (
-                        <li className="m-0 text-xs">
-                          <Link href={dayHref(cell.key, filters)}>+{dayEvents.length - EVENTS_PER_DAY_BOX} more (open the day)</Link>
+                        <li className="m-0 text-sm">
+                          <Link href={dayHref(cell.key, filters)} className="inline-block py-0.5">+{dayEvents.length - EVENTS_PER_DAY_BOX} more (open the day)</Link>
                         </li>
                       )}
                     </ul>

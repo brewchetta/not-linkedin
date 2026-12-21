@@ -49,6 +49,9 @@ const SECTION = "card p-6 sm:p-8 font-bold [&>h2:first-child]:mt-0";
 const ITEM = "border border-line bg-page p-5";
 // Phones (owner, Dec 18 2026): a small table becomes a stack, each row a block with its cells one under the other and
 // centred (`!` beats the cells' own `text-right`). From `sm` up the tables are ordinary tables again.
+// The explicit `role` attributes on every table, row and cell below are deliberate. On a phone the STACKED rules
+// below turn rows and cells into `display: block`, and several browsers then DROP the table meaning, so a screen reader
+// would read loose lines with no "row 2 of 5" or column names. Writing the roles out keeps them (WCAG 1.3.1).
 const STACKED = "max-sm:[&_tr]:mb-3 max-sm:[&_tr]:block max-sm:[&_td]:block max-sm:[&_td]:!text-center max-sm:[&_th]:block max-sm:[&_th]:!text-center";
 
 export default function CostEstimator({ nowIso }: { nowIso: string }) {
@@ -111,6 +114,9 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
             max={1000}
             value={mauToPos(mau)}
             aria-label="Monthly active users (log scale, 10 to 10 million)"
+            // The slider's raw value is a 0 to 1000 position on a log scale, which means nothing when read out. `aria-valuetext`
+            // is what a screen reader says instead: the actual number of users (WCAG 4.1.2).
+            aria-valuetext={`${fullCount(mau)} monthly active users`}
             onChange={(e) => setMau(posToMau(Number(e.target.value)))}
             className="w-full sm:min-w-56 sm:flex-1"
           />
@@ -152,20 +158,20 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
       {/* ---- where the money goes ---- */}
       <section aria-labelledby="est-breakdown" className={SECTION}>
         <h2 id="est-breakdown">Where it goes</h2>
-        <table className={`w-full text-left ${STACKED} max-sm:[&_thead]:hidden`}>
-          <thead>
-            <tr className="eyebrow text-muted">
-              <th>Part</th>
-              <th>Plan</th>
-              <th className="text-right">Per month</th>
+        <table role="table" className={`w-full text-left ${STACKED} max-sm:[&_thead]:hidden`}>
+          <thead role="rowgroup">
+            <tr role="row" className="eyebrow text-muted">
+              <th role="columnheader">Part</th>
+              <th role="columnheader">Plan</th>
+              <th role="columnheader" className="text-right">Per month</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {breakdown.map((r) => (
-              <tr key={r.label}>
-                <td>{r.label}</td>
-                <td className="text-muted">{r.detail}</td>
-                <td className="text-right">{money(r.amount)}</td>
+              <tr role="row" key={r.label}>
+                <td role="cell">{r.label}</td>
+                <td role="cell" className="text-muted">{r.detail}</td>
+                <td role="cell" className="text-right">{money(r.amount)}</td>
               </tr>
             ))}
           </tbody>
@@ -309,12 +315,12 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
           )}
         </div>
         {price.feasible && (
-          <table className={`mt-6 w-full text-left ${STACKED}`}>
-            <tbody>
-              <tr><td>Operating costs</td><td className="text-right">{money(price.operatingCost)}</td></tr>
-              {pricing.fees && <tr><td>Payment processing</td><td className="text-right">{money(price.fees)}</td></tr>}
-              <tr><td>{pricing.margin > 0 ? "Profit" : "Profit (break-even)"}</td><td className="text-right">{money(price.profit)}</td></tr>
-              <tr className="font-bold"><td>Revenue needed</td><td className="text-right">{money(price.revenue)}</td></tr>
+          <table role="table" className={`mt-6 w-full text-left ${STACKED}`}>
+            <tbody role="rowgroup">
+              <tr role="row"><td role="cell">Operating costs</td><td role="cell" className="text-right">{money(price.operatingCost)}</td></tr>
+              {pricing.fees && <tr role="row"><td role="cell">Payment processing</td><td role="cell" className="text-right">{money(price.fees)}</td></tr>}
+              <tr role="row"><td role="cell">{pricing.margin > 0 ? "Profit" : "Profit (break-even)"}</td><td role="cell" className="text-right">{money(price.profit)}</td></tr>
+              <tr role="row" className="font-bold"><td role="cell">Revenue needed</td><td role="cell" className="text-right">{money(price.revenue)}</td></tr>
             </tbody>
           </table>
         )}
@@ -324,14 +330,14 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
           </p>
         )}
         <h3 className="mt-8">If a different share of users pay</h3>
-        <table className={`w-full text-left ${STACKED}`}>
-          <tbody>
+        <table role="table" className={`w-full text-left ${STACKED}`}>
+          <tbody role="rowgroup">
             {SHARES.map((share) => {
               const x = requiredPrice(cost, mau, { ...pricing, share });
               return (
-                <tr key={share}>
-                  <td>{share}% pay{Math.abs(share - pricing.share) < 1e-9 && <span className="tag ml-2">current</span>}</td>
-                  <td className="text-right">{x.feasible ? `${moneyPrecise(x.pricePerPayer)} / mo` : "—"}</td>
+                <tr role="row" key={share}>
+                  <td role="cell">{share}% pay{Math.abs(share - pricing.share) < 1e-9 && <span className="tag ml-2">current</span>}</td>
+                  <td role="cell" className="text-right">{x.feasible ? `${moneyPrecise(x.pricePerPayer)} / mo` : "—"}</td>
                 </tr>
               );
             })}
@@ -345,21 +351,24 @@ export default function CostEstimator({ nowIso }: { nowIso: string }) {
         <p className="text-muted">
           The same stack priced from 10 to 10 million users. Parts set to Cheapest available switch plans as usage grows.
         </p>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="eyebrow text-muted">
-                <th>Users</th>
-                <th className="text-right">Per month</th>
-                <th className="text-right">Per user</th>
+        {/* A region that can scroll sideways must be reachable by keyboard, or people who cannot use a mouse can never
+            scroll it: `tabIndex={0}` makes it focusable (arrow keys then scroll), and `role="region"` plus a name says what it
+            is (WCAG 2.1.1, axe "scrollable-region-focusable"). */}
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Cost at different numbers of users">
+          <table role="table" className="w-full text-left">
+            <thead role="rowgroup">
+              <tr role="row" className="eyebrow text-muted">
+                <th role="columnheader">Users</th>
+                <th role="columnheader" className="text-right">Per month</th>
+                <th role="columnheader" className="text-right">Per user</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {sweep.data.filter((_, i) => i % 3 === 0 || i === sweep.data.length - 1).map((p) => (
-                <tr key={p.mau}>
-                  <td>{fullCount(p.mau)}</td>
-                  <td className="text-right">{money(p.total)}</td>
-                  <td className="text-right">{moneyPrecise(p.total / p.mau)}</td>
+                <tr role="row" key={p.mau}>
+                  <td role="cell">{fullCount(p.mau)}</td>
+                  <td role="cell" className="text-right">{money(p.total)}</td>
+                  <td role="cell" className="text-right">{moneyPrecise(p.total / p.mau)}</td>
                 </tr>
               ))}
             </tbody>
@@ -483,12 +492,12 @@ function CategoryRow({
           <summary>Line items and usage</summary>
           {c.chosen && (
             <>
-              <table className={`mt-2 w-full text-left ${STACKED}`}>
-                <tbody>
+              <table role="table" className={`mt-2 w-full text-left ${STACKED}`}>
+                <tbody role="rowgroup">
                   {c.chosen.result.lines.map((l, i) => (
-                    <tr key={i}>
-                      <td>{l.label}</td>
-                      <td className="text-right">{money(l.amount)}</td>
+                    <tr role="row" key={i}>
+                      <td role="cell">{l.label}</td>
+                      <td role="cell" className="text-right">{money(l.amount)}</td>
                     </tr>
                   ))}
                 </tbody>
