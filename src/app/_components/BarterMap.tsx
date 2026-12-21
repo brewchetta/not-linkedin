@@ -89,13 +89,11 @@ export default function BarterMap({
   const mapOn = useMap && center !== null;
 
   return (
-    <figure className="m-0 mb-8 w-full">
-      {/* Measured box: always rendered, so the width is known before the first tile is asked for. */}
-      <div ref={box} className="w-full">
-        {mapOn && center && width > 0 && <MapPicture radius={radius} center={center} width={width} />}
-        {!mapOn && <RadarDrawing people={people} radius={radius} />}
-      </div>
-      <figcaption className="mx-auto mt-3 max-w-md text-center sm:text-left">
+    // Layout (owner, Dec 2026): the map text (counts, notes, button) sits to the LEFT of the map from
+    // `md` up. The text comes first in the markup, and below `md` the column is reversed so the map
+    // still shows on top with its text underneath on a phone.
+    <figure className="m-0 mb-8 flex w-full flex-col-reverse gap-6 md:flex-row md:items-start">
+      <figcaption className="text-left md:w-64 md:shrink-0">
         <BandLegend people={people} radius={radius} note={note} />
         {mapOn ? (
           <>
@@ -123,6 +121,11 @@ export default function BarterMap({
           )
         )}
       </figcaption>
+      {/* Measured box: always rendered, so the width is known before the first tile is asked for. */}
+      <div ref={box} className="min-w-0 flex-1">
+        {mapOn && center && width > 0 && <MapPicture radius={radius} center={center} width={width} />}
+        {!mapOn && <RadarDrawing people={people} radius={radius} />}
+      </div>
     </figure>
   );
 }
