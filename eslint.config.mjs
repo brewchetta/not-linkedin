@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Claude worktrees are full copies of the repo (thousands of files). Without this, lint in
+    // the main checkout also lints every worktree: ~6x the work and ~2 GB of memory.
+    ".claude/worktrees/**",
   ]),
 ]);
 
