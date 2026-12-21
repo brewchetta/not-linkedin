@@ -9,6 +9,9 @@ import { createClient } from "@/lib/supabase/server";
 import Avatar from "../../../../_components/Avatar";
 import { setShortlistStatus } from "../../../../screening-actions";
 
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Screening interview" };
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Assessment = {

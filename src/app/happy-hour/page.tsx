@@ -9,6 +9,9 @@ import BoardSearchForm from "../_components/BoardSearchForm";
 import HappyHourColumns from "../_components/HappyHourColumns";
 import { boardTime, getViewer } from "./shared";
 
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Happy Hour" };
+
 export default async function HappyHourPage() {
   const { supabase } = await getViewer();
   const { data } = await supabase.rpc("get_board_categories");
@@ -52,7 +55,8 @@ export default async function HappyHourPage() {
             const threads = Number(c.thread_count);
             return (
               <li key={c.slug} className="card flex flex-col p-5">
-                <h2 className="m-0 text-center text-2xl sm:text-left sm:text-3xl">
+                {/* `[overflow-wrap:anywhere]`: the corporate side's wide capitals made "IMPORTANT NOTICES & ANNOUNCEMENTS" wider than a 320px card, and the page clips sideways overflow, so the end of the word was hidden (WCAG 1.4.10). A very long word now breaks instead. */}
+                <h2 className="m-0 text-center text-2xl [overflow-wrap:anywhere] sm:text-left sm:text-3xl">
                   <Link href={categoryHref(c.slug)}>{c.name}</Link>
                 </h2>
                 <p className="mb-0 mt-2 text-base">{c.description}</p>

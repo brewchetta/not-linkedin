@@ -236,6 +236,9 @@ body {
   }
   small {
     color: var(--color-fg-soft);
+    /* Browsers shrink <small> to 80% of the surrounding text, which is 12.8 to 13.6px here. The site never
+       shows text under 14px (project rule, WCAG 1.4.4 readability). */
+    font-size: max(0.875rem, 0.8em);
   }
   a {
     color: var(--color-link);
@@ -254,6 +257,57 @@ body {
   :focus-visible {
     outline: 3px solid var(--focus-ring, var(--color-fg));
     outline-offset: 3px;
+  }
+  /*
+    "Skip to main content" link (see layout.tsx). Parked above the top edge of the screen until it receives
+    keyboard focus, then slid into the top-left corner. It is NOT `display: none` or `sr-only` clipped to a
+    point: it must stay focusable and, once focused, fully visible. Ink background with white text is 16:1 on
+    both sides; z-index 100 puts it above the grain overlay (60) and the full-screen menu (55 to 56).
+  */
+  .skip-link {
+    position: fixed;
+    top: 0.75rem;
+    left: 0.75rem;
+    z-index: 100;
+    padding: 0.75rem 1.25rem;
+    background: var(--color-ink);
+    color: #ffffff;
+    font-weight: 700;
+    text-decoration: none;
+    transform: translateY(-200%);
+  }
+  .skip-link:hover {
+    color: #ffffff;
+  }
+  .skip-link:focus {
+    transform: none;
+    outline: 3px solid #ffffff;
+    outline-offset: 0;
+    box-shadow: 0 0 0 6px var(--color-ink);
+  }
+  /*
+    A visually hidden input (`sr-only`: a file picker, a photo radio) cannot show a focus ring itself, it is a 1px dot. The
+    thing a sighted keyboard user sees is the LABEL drawn as a button or a photo, so that gets the ring instead
+    (WCAG 2.4.7). Two layouts are covered: the input INSIDE the label, and the input directly BEFORE its label.
+  */
+  label:has(> input.sr-only:focus-visible),
+  input.sr-only:focus-visible + label {
+    outline: 3px solid var(--focus-ring, var(--color-fg));
+    outline-offset: 3px;
+  }
+  /* The "Are you sure?" disclosure (ConfirmAction.tsx): its <summary> is drawn as a button, so the browser's own
+     triangle marker must go (Safari draws a separate one). Opening and closing still works with Enter and Space. */
+  .confirm-action > summary {
+    list-style: none;
+    width: fit-content;
+  }
+  .confirm-action > summary::-webkit-details-marker {
+    display: none;
+  }
+  /* <main> only receives focus from the skip link (tabindex -1). A big ring around the whole page body
+     would be noise, and it is not an interactive control, so it gets none. */
+  main:focus {
+    outline: none;
   }
   input[type="checkbox"],
   input[type="radio"] {
@@ -285,6 +339,16 @@ body {
   li button {
     margin-left: 0.5rem;
   }
+  /*
+    Keep the element that has keyboard focus (or an in-page link's target) out from under the fixed bars: the menu button
+    at the top right and the chat bubble at the bottom right float over the page and used to cover whatever the browser
+    had just scrolled into view (WCAG 2.4.11 Focus Not Obscured). The browser scrolls far enough to leave this much
+    free room at the top and the bottom.
+  */
+  html {
+    scroll-padding-top: 5rem;
+    scroll-padding-bottom: 6rem;
+  }
   /* Text fields and dropdowns (checkboxes and radios keep their native shape, see above). */
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]),
   textarea,
@@ -295,6 +359,12 @@ body {
        input with its default `size`, has a built-in width of several hundred pixels that ignores the screen, so
        on a phone it pushed past the right edge. `max-width: 100%` caps it at its container's width (a field
        narrower than the container is unaffected, and `w-full` fields are unaffected too). */
+    max-width: 100%;
+  }
+  /* File pickers are left out of the text-field rule above (it styles borders and padding they should not get),
+     but they need the same width cap: the native "Choose file / No file chosen" control is about 350px wide and
+     pushed the profile page past a 320px screen, where the sideways clipping hid its right-hand end. */
+  input[type="file"] {
     max-width: 100%;
   }
   input::placeholder,
@@ -999,6 +1069,33 @@ body {
   [data-side="corporate"] .tag-accent {
     background: var(--color-ink);
     color: #ffffff;
+  }
+
+  /*
+    Narrow screens: let button and tag labels WRAP. Both are `white-space: nowrap` on wide screens so a label
+    stays on one line, but a long label ("Chat with the screening assistant", "AI generated: check it before you
+    use it") is then wider than a phone. The page body clips sideways overflow (`overflow-x-clip` in layout.tsx),
+    so the end of the label was cut off with no way to read it (WCAG 1.4.10 Reflow). Under 40rem (the `sm`
+    breakpoint) the label wraps and is centred, and the tag becomes a rounded block instead of a pill so two
+    lines of text still sit inside its shape. `[data-side] .tag` is as specific as the corporate rule above and
+    comes after it, so it wins on both sides.
+  */
+  @media (max-width: 40rem) {
+    .btn,
+    .btn-punk,
+    .btn-secondary,
+    .btn-ghost,
+    .btn-quiet,
+    .btn-danger {
+      white-space: normal;
+      text-align: center;
+    }
+    [data-side] .tag {
+      white-space: normal;
+      max-width: 100%;
+      line-height: 1.25;
+      border-radius: 1rem;
+    }
   }
 
   [data-side="corporate"] .chip {
@@ -1762,6 +1859,17 @@ body {
 
 .animate-marquee {
   animation: marquee 30s linear infinite;
+}
+/*
+  WCAG 2.2.2 (Pause, Stop, Hide): moving content that lasts more than 5 seconds needs a way to stop it. The strip
+  is decoration (its words are in the page elsewhere), so it holds still whenever the pointer is over it: hovering it to
+  read it is enough, and nothing moves at all for people who asked their system for less motion (below). `:active`
+  covers a finger held on it on a phone. It has no links or buttons, so there is no keyboard focus to wait for.
+*/
+.animate-marquee:hover,
+.animate-marquee:active,
+.animate-marquee:focus-within {
+  animation-play-state: paused;
 }
 
 /* People who ask their system to reduce motion get no animation at all. */

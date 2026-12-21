@@ -16,6 +16,10 @@ export default function AvatarFileInput() {
       type="file"
       // `name` is how the file arrives in the Server Action's FormData.
       name="avatar"
+      // The file input has no <label> around it, so it needs a name of its own, and it points at the "JPG, PNG or
+      // WebP, up to 2 MB" hint on the profile page so a screen reader reads the rules too (WCAG 1.3.1, 3.3.2).
+      aria-label="Profile photo"
+      aria-describedby="avatar-hint"
       // Only filters what the file dialog shows; it doesn't stop a determined user.
       accept={Object.keys(AVATAR_TYPES).join(",")}
       required

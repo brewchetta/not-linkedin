@@ -121,6 +121,8 @@ function PhotoOption({
       <input type="radio" name="bg_photo_id" value={id} checked={selected} onChange={() => onChoose(id)} className="sr-only" />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={sizedImage(url, 400, 260)} alt={label} className="h-28 w-full object-cover" />
+      {/* The chosen photo is marked with a check and the word "Selected", not only a different border colour (WCAG 1.4.1). */}
+      {selected && <span className="absolute left-1 top-1 bg-ink px-2 py-0.5 text-sm font-bold text-white">✓ Selected</span>}
     </label>
   );
 }

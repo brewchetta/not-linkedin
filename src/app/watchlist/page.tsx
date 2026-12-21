@@ -21,6 +21,9 @@ import {
   type WatchRow,
 } from "@/lib/watchlist";
 
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Watchlist" };
+
 export default async function WatchlistPage({ searchParams }: PageProps<"/watchlist">) {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
@@ -80,7 +83,7 @@ export default async function WatchlistPage({ searchParams }: PageProps<"/watchl
           <input type="hidden" name="company_id" value={w.company_id} />
           <input type="hidden" name="back" value={WATCHLIST_PATH} />
           <button type="submit" className="btn-secondary min-h-11 text-lg">
-            Stop watching
+            Stop watching<span className="sr-only"> {w.company_name ?? "this company"}</span>
           </button>
         </form>
       </div>

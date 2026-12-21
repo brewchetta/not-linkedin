@@ -24,6 +24,10 @@ import { saveSkillAlertOptIn } from "../../calendar-actions";
 import { getViewer } from "../shared";
 import { annotateGoing } from "../../signup-data";
 import HappyHourColumns from "@/app/_components/HappyHourColumns";
+import { Breadcrumb } from "../../_components/Breadcrumb";
+
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Community calendar" };
 
 export default async function CalendarPage({ searchParams }: PageProps<"/happy-hour/calendar">) {
   const query = await searchParams;
@@ -51,9 +55,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/happy-h
 
   return (
     <HappyHourColumns>
-      <p className="relative z-10 m-0">
-        <Link href="/happy-hour">Happy Hour</Link> / Calendar
-      </p>
+      <Breadcrumb className="relative z-10 m-0" items={[{ label: "Happy Hour", href: "/happy-hour" }, { label: "Calendar" }]} />
       <h1 className="mt-4">Community calendar</h1>
       <p>
         Workshops, volunteering, office hours and more. Every event has its own discussion thread on the board. Times are US Eastern.

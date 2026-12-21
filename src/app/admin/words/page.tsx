@@ -31,6 +31,9 @@ import DeleteTermButton from "../../_components/DeleteTermButton";
 import { LiveResults, LiveSearch, LiveSearchForm } from "../../_components/LiveSearch";
 import { firstParam } from "../../happy-hour/shared";
 
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Admin: word list" };
+
 const SMALL_BUTTON =
   "ml-0 cursor-pointer border-2 border-line bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-fg hover:bg-raised hover:text-fg";
 
@@ -131,7 +134,8 @@ export default async function BlockedWordsPage({ searchParams }: PageProps<"/adm
         {q && <Link href={wordsHref()} className="text-sm">Clear</Link>}
       </LiveSearchForm>
 
-      <LiveResults>
+      {/* `summary` is read out by screen readers when the list changes in place (see LiveResults). */}
+      <LiveResults summary={`${total} ${total === 1 ? "term" : "terms"}`}>
       <p className="eyebrow text-muted">
         {total} {total === 1 ? "term" : "terms"}
         {q ? ` containing “${q}”` : ""}

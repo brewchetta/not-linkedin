@@ -14,6 +14,7 @@ A LinkedIn-style app with a different vision: transparency about companies and s
 - `sideFor(account_type)` (`src/lib/side.ts`) sets `data-side="worker|corporate"` on `<html>`; only an exact `company` gets corporate. Tokens and per-side classes live in `src/app/globals.css`. Design systems: https://claude.ai/artifact/ScbUFAr6ofX2Q8WiGeKJ17 (worker), https://claude.ai/artifact/VCkFcBfs376cb1HbcWMPxm (corporate).
 - **Pages never name a side.** Use semantic tokens (`bg-page`, `text-fg-soft`, `border-line`...) and shared classes (`.btn*`, `.card`, `.tag`, `.chip`, `.alert`, `.search-field`, `.on-inverse`...). Worker tilts are `.tilt*`, never `-rotate-*`; never put a Tailwind `display` utility on a `.btn*`.
 - Contrast floor 4.05:1 for all text (4.5:1 if small); never colour as the only signal; no yellow or orange; worker red always carries black text; no text under 14px. `font-display` (Rubik Dirt) only for the logo, a few hero lines and big numerals.
+- **Accessibility (WCAG 2.2 AA):** every page exports a `metadata` title; destructive buttons use `ConfirmAction`; a `grid` label needs `grid-cols-1` (the body clips sideways overflow, it never scrolls).
 - Signed-in pages are mostly only typechecked: look at them in a browser before merging (`dev-local-3004` in `.claude/launch.json`).
 
 ## Conventions

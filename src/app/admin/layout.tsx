@@ -4,7 +4,7 @@
 // "page not found" a mistyped address gets, so the panel doesn't announce itself. This is only the
 // FRIENDLY layer: the pages' data comes from `admin_*` database functions that check the staff list
 // again, and the Server Actions check it a third time (src/app/admin-actions.ts).
-import Link from "next/link";
+import AdminNavLink from "../_components/AdminNavLink";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { logSecurityEvent } from "@/lib/security-events";
@@ -40,13 +40,13 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
       {/* Phones (owner, Dec 18 2026): the menu links are stacked one under the next and centred; from `sm` up they are the
           old wrapping row at the left. */}
       <nav aria-label="Admin" className="mb-8 flex flex-col items-center gap-y-3 sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-6 sm:gap-y-2">
-        <Link href={ADMIN_HOME}>Overview</Link>
-        <Link href={ADMIN_REPORTS}>Reports</Link>
-        <Link href={adminUsersHref()}>Find an account</Link>
-        <Link href={ADMIN_CHAT_HREF}>Chat reports</Link>
-        <Link href={ADMIN_BUGS_HOME}>Bug reports</Link>
-        <Link href={WORDS_HOME}>Blocked words</Link>
-        <Link href={ADMIN_CONTACT_HREF}>Contact messages</Link>
+        <AdminNavLink href={ADMIN_HOME} exact>Overview</AdminNavLink>
+        <AdminNavLink href={ADMIN_REPORTS}>Reports</AdminNavLink>
+        <AdminNavLink href={adminUsersHref()}>Find an account</AdminNavLink>
+        <AdminNavLink href={ADMIN_CHAT_HREF}>Chat reports</AdminNavLink>
+        <AdminNavLink href={ADMIN_BUGS_HOME}>Bug reports</AdminNavLink>
+        <AdminNavLink href={WORDS_HOME}>Blocked words</AdminNavLink>
+        <AdminNavLink href={ADMIN_CONTACT_HREF}>Contact messages</AdminNavLink>
       </nav>
       {children}
     </div>

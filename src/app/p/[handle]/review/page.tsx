@@ -15,8 +15,13 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { deleteCompanyReview, submitCompanyReview } from "../../../actions";
+import ConfirmAction from "../../../_components/ConfirmAction";
 import RatingInput from "../../../_components/RatingInput";
 import { MAX_HEADLINE, MAX_PROS_CONS, RATING_CATEGORIES, ratingField, commentField, sameCompanyName } from "@/lib/reviews";
+import { BackLink } from "../../../_components/Breadcrumb";
+
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Write a review" };
 
 export default async function ReviewCompanyPage({ params, searchParams }: PageProps<"/p/[handle]/review">) {
   const { handle } = await params;
@@ -52,7 +57,7 @@ export default async function ReviewCompanyPage({ params, searchParams }: PagePr
   const name = company?.name ?? account.display_name;
   const back = (
     <p>
-      <Link href={`/p/${account.handle}`}>← Back to {name}</Link>
+      <BackLink href={`/p/${account.handle}`}>Back to {name}</BackLink>
     </p>
   );
 
@@ -173,12 +178,16 @@ export default async function ReviewCompanyPage({ params, searchParams }: PagePr
       {/* Deleting is its own little form (forms can't be nested), only shown when there's
           a review to delete. */}
       {existing && (
-        <form action={deleteCompanyReview} className="mt-8">
-          <input type="hidden" name="company_id" value={account.id} />
-          <button type="submit" className="btn-secondary min-h-11 text-lg">
-            Delete my review
-          </button>
-        </form>
+        <div className="mt-8">
+          <ConfirmAction
+            action={deleteCompanyReview}
+            label="Delete my review"
+            warning="Your review will be deleted for good. This cannot be undone, but you can write a new one later."
+            confirmLabel="Yes, delete my review"
+          >
+            <input type="hidden" name="company_id" value={account.id} />
+          </ConfirmAction>
+        </div>
       )}
     </>
   );

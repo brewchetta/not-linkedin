@@ -5,17 +5,15 @@
 // 45 days. If the browser and the server each asked for "now" they could disagree by a second
 // (or a day, around midnight) and React would complain the page hydrated differently. The server
 // reads the clock once and hands the same value to both.
-import Link from "next/link";
 import CostEstimator from "../../_components/CostEstimator";
+import { Breadcrumb } from "../../_components/Breadcrumb";
 
-export const metadata = { title: "App feature cost estimator | NotLinkedIn" };
+export const metadata = { title: "App feature cost estimator" };
 
 export default function CostEstimatorPage() {
   return (
     <>
-      <p className="eyebrow m-0 text-muted">
-        <Link href="/resources">Resources</Link> / Cost estimator
-      </p>
+      <Breadcrumb className="eyebrow m-0 text-muted" items={[{ label: "Resources", href: "/resources" }, { label: "Cost estimator" }]} />
       <h1>App feature cost estimator</h1>
       <p>
         Pick the parts of your app, set how many monthly active users you expect, and see the monthly bill. Prices come

@@ -31,14 +31,29 @@ import { clampPage, pageRange, parsePage, totalPages } from "@/lib/pagination";
 import EventBox from "../../../_components/EventBox";
 import BoardComposer from "../../../_components/BoardComposer";
 import BoardStoryCard, { companiesForTicker } from "../../../_components/BoardStoryCard";
+import { createClient } from "@/lib/supabase/server";
 import { archiveBoardPost, replyToThread, reportBoardPost } from "../../../board-actions";
 import { boardTime, firstParam, getViewer } from "../../shared";
 import HappyHourColumns from "@/app/_components/HappyHourColumns";
+import { Breadcrumb } from "../../../_components/Breadcrumb";
 
 // A small button that looks like a link-with-a-border (`li button` in globals.css adds a left
 // margin; ml-0 resets it).
 const SMALL_BUTTON =
   "ml-0 cursor-pointer border-2 border-line bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-fg hover:bg-raised hover:text-fg";
+
+// The tab title is the thread's title (WCAG 2.4.2). get_board_thread returns no row for an unknown or archived
+// thread, in which case the page itself 404s and the title here is just a generic fallback.
+export async function generateMetadata({ params }: PageProps<"/happy-hour/t/[id]">) {
+  const { id: rawId } = await params;
+  const threadId = parseBoardId(rawId);
+  if (!threadId) return { title: "Thread" };
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("get_board_thread", { p_thread_id: threadId });
+  const header = ((data ?? []) as ThreadHeader[])[0];
+  return { title: header?.title ?? "Thread" };
+}
+
 
 export default async function ThreadPage({ params, searchParams }: PageProps<"/happy-hour/t/[id]">) {
   const { id: rawId } = await params;
@@ -89,9 +104,7 @@ export default async function ThreadPage({ params, searchParams }: PageProps<"/h
   return (
     <HappyHourColumns>
       {/* relative z-10 keeps the links above the heading, in case its big letters ever reach up. */}
-      <p className="relative z-10 m-0">
-        <Link href={BOARD_HOME}>Happy Hour</Link> / <Link href={categoryHref(header.category_slug)}>{header.category_name}</Link>
-      </p>
+      <Breadcrumb className="relative z-10 m-0" items={[{ label: "Happy Hour", href: BOARD_HOME }, { label: header.category_name, href: categoryHref(header.category_slug) }]} />
       {/* Thread titles can be up to 120 characters (events: 60), so they use a smaller size than the global h1
           (5.5rem, line-height 0.9, whose capitals stick out above the line and covered the links). */}
       <h1 className="mt-4 text-2xl leading-[1.1] sm:text-4xl">{header.title}</h1>

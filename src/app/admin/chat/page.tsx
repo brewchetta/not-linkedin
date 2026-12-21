@@ -18,6 +18,9 @@ import { createClient } from "@/lib/supabase/server";
 import { resolveChatReports } from "../../admin-actions";
 import { boardTime, firstParam } from "../../happy-hour/shared";
 
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Admin: chat" };
+
 const PER_PAGE = 10;
 const SMALL_BUTTON =
   "ml-0 cursor-pointer border-2 border-line bg-transparent px-2 py-0.5 font-mono text-xs font-bold normal-case tracking-normal text-fg hover:bg-raised hover:text-fg";

@@ -61,10 +61,13 @@ export default function BrandKitForm({ savedCount }: { savedCount: number }) {
     <>
       {/* WIDE LAYOUT: from `lg` up the form is two columns (see BriefFields for which block goes where). Below `lg` it is
           one column in the same order as before, so a phone is unchanged. Each direct child of this grid is placed
-          explicitly, so the DOM order (and so the tab and screen-reader order) never changes. */}
-      <form key={formKey} action={generate} className="card mt-8 grid max-w-6xl gap-6 p-5 lg:grid-cols-2 lg:gap-x-10" aria-busy={pending}>
+          explicitly, so the DOM order (and so the tab and screen-reader order) never changes.
+          `grid-cols-1` is `minmax(0, 1fr)`: without it the single column is `auto`, as wide as its widest field
+          (a textarea's default width, 324px), which pushed the form past a 320px screen where the page's sideways
+          clipping hid the right-hand end of every field (WCAG 1.4.10 Reflow). */}
+      <form key={formKey} action={generate} className="card mt-8 grid max-w-6xl grid-cols-1 gap-6 p-5 lg:grid-cols-2 lg:gap-x-10" aria-busy={pending}>
         <BriefFields values={values} />
-        <label className="grid gap-1 lg:col-span-2">
+        <label className="grid grid-cols-1 gap-1 lg:col-span-2">
           <span className="eyebrow">Inspiration files (optional): up to {MAX_INSPIRATION_FILES} images or PDFs</span>
           <input
             name={INSPIRATION_FIELD}
@@ -104,6 +107,11 @@ export default function BrandKitForm({ savedCount }: { savedCount: number }) {
 
 // All the controls. A separate component INSIDE the keyed form, so its little state (the ticked chips, the colour
 // picker) restarts from `values` whenever the form is refilled.
+// A NOTE ON `grid-cols-1` ON EVERY `<label className="grid ...">` BELOW AND IN AdGenerator / PitchDesigner: a grid with no
+// template has ONE automatic column, which grows to the widest thing inside it (a file picker or a textarea has a
+// built-in width of about 320 to 350px). On a 320px phone that column was wider than the screen and the page's sideways
+// clipping hid the end of the field. `grid-cols-1` is `minmax(0, 1fr)`: exactly the width available, never more
+// (WCAG 1.4.10 Reflow).
 function BriefFields({ values }: { values: Brief }) {
   const [moods, setMoods] = useState<string[]>(values.moods);
   const [liked, setLiked] = useState<string[]>(values.likedColors);
@@ -116,7 +124,7 @@ function BriefFields({ values }: { values: Brief }) {
   // (`lg:row-span-3`). Placement is by class, not by moving the markup, so the order in the DOM is unchanged.
   return (
     <>
-      <label className="grid gap-1 lg:col-span-2">
+      <label className="grid grid-cols-1 gap-1 lg:col-span-2">
         <span className="eyebrow">What does the business do?</span>
         <textarea
           name={BRIEF_FIELDS.what}
@@ -135,11 +143,11 @@ function BriefFields({ values }: { values: Brief }) {
           <SelectField label="Industry" name={BRIEF_FIELDS.industry} options={BRIEF_INDUSTRIES} value={values.industry} />
           <SelectField label="Who are the customers?" name={BRIEF_FIELDS.customers} options={BRIEF_CUSTOMERS} value={values.customers} />
         </div>
-        <label className="grid gap-1">
+        <label className="grid grid-cols-1 gap-1">
           <span className="eyebrow">More about who it is for</span>
           <input name={BRIEF_FIELDS.audience} type="text" maxLength={MAX_AUDIENCE_LENGTH} defaultValue={values.audience} placeholder="For example: families in the neighbourhood, early risers" />
         </label>
-        <label className="grid gap-1">
+        <label className="grid grid-cols-1 gap-1">
           <span className="eyebrow">Already have a name?</span>
           <input name={BRIEF_FIELDS.name} type="text" maxLength={MAX_NAME_LENGTH} defaultValue={values.name} placeholder="Leave empty and we will suggest one" />
           <span className="text-sm text-fg-soft">If you give one, the kit keeps it exactly as written.</span>
@@ -156,7 +164,7 @@ function BriefFields({ values }: { values: Brief }) {
           onChange={setMoods}
           max={MAX_MOODS}
         />
-        <label className="grid gap-1">
+        <label className="grid grid-cols-1 gap-1">
           <span className="eyebrow">Any other words for the tone?</span>
           <input name={BRIEF_FIELDS.tone} type="text" maxLength={MAX_TONE_LENGTH} defaultValue={values.tone} placeholder="For example: blunt, a little cheeky" />
         </label>
@@ -236,7 +244,7 @@ function BriefFields({ values }: { values: Brief }) {
         </div>
       </fieldset>
 
-      <label className="grid gap-1 lg:col-start-1">
+      <label className="grid grid-cols-1 gap-1 lg:col-start-1">
         <span className="eyebrow">Anything to avoid? (optional)</span>
         <input name={BRIEF_FIELDS.avoid} type="text" maxLength={MAX_AVOID_LENGTH} defaultValue={values.avoid} placeholder="For example: puns, anything that looks like a bank" />
       </label>
@@ -248,7 +256,7 @@ function SelectField({ label, name, options, value }: { label: string; name: str
   return (
     // `min-w-0` + `w-full`: a select is as wide as its longest option unless told otherwise, which pushed the second
     // one out of the card in the two-column row.
-    <label className="grid min-w-0 gap-1">
+    <label className="grid grid-cols-1 min-w-0 gap-1">
       <span className="eyebrow">{label}</span>
       <select name={name} defaultValue={value} className="w-full min-w-0">
         <option value="">Not sure / something else</option>

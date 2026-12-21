@@ -16,7 +16,7 @@
 //   * If the connection drops we say so in words, and when it comes back we reload the history so
 //     nothing is missed.
 // React escapes every string we render, so message text can't inject markup.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { reportChatMessage, sendChatMessage } from "@/app/board-chat-actions";
 import { REPORT_REASONS, MAX_REPORT_DETAILS_LENGTH } from "@/lib/board";
@@ -60,6 +60,9 @@ export default function BoardChat({ room, initial, viewerIsCompany, viewerName }
   const [messages, setMessages] = useState<ChatMessage[]>(initial);
   const [connection, setConnection] = useState<Connection>("connecting");
   const [text, setText] = useState("");
+  // A unique id for the message box (was the fixed "chat-input", which the First Mate chat also used: both on one page
+  // meant the labels pointed at the wrong box, WCAG 1.3.1 / 4.1.2).
+  const inputId = useId();
   const [anonymous, setAnonymous] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -229,9 +232,9 @@ export default function BoardChat({ room, initial, viewerIsCompany, viewerName }
         }}
         className="space-y-2"
       >
-        <label htmlFor="chat-input" className="eyebrow block text-muted">Message (Enter sends, Shift+Enter adds a line)</label>
+        <label htmlFor={inputId} className="eyebrow block text-muted">Message (Enter sends, Shift+Enter adds a line)</label>
         <textarea
-          id="chat-input"
+          id={inputId}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {

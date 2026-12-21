@@ -198,10 +198,12 @@ export default function DesignTools() {
             <button type="button" className="btn" onClick={runImport} disabled={importText.trim() === ""}>
               Import
             </button>
+            {/* The input comes BEFORE its label so the CSS `input.sr-only:focus-visible + label` rule can draw the focus ring
+                on the visible button (the input itself is a 1px dot). */}
+            <input id="dt-file" type="file" accept=".css,.json,text/css,application/json" className="sr-only" onChange={readFile} />
             <label htmlFor="dt-file" className="btn-secondary cursor-pointer">
               Choose a file
             </label>
-            <input id="dt-file" type="file" accept=".css,.json,text/css,application/json" className="sr-only" onChange={readFile} />
             <button type="button" className="btn-secondary" onClick={() => load(NOTLINKEDIN_SAMPLE)}>
               Use sample
             </button>
@@ -337,32 +339,34 @@ export default function DesignTools() {
             {summary.passing} pass, {summary.failing} fail, {summary.notChecked} not checked.
           </strong>
         </p>
-        <div className="overflow-x-auto">
-          <table className={`w-full border-collapse text-left ${CONTRAST_STACK}`}>
+        {/* Focusable, named scroll region: see the matching note in CostEstimator.tsx (WCAG 2.1.1). */}
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Contrast results table">
+          {/* Explicit roles below: on a phone CONTRAST_STACK makes rows and cells `display: block`, which several browsers answer by dropping the table meaning (WCAG 1.3.1). */}
+          <table role="table" className={`w-full border-collapse text-left ${CONTRAST_STACK}`}>
             <caption className="sr-only">Contrast of text and marks on their backgrounds, in the {mode} mode</caption>
-            <thead>
-              <tr>
-                <th scope="col" className="border-b border-line p-2">What</th>
-                <th scope="col" className="border-b border-line p-2">Colour</th>
-                <th scope="col" className="border-b border-line p-2">On</th>
-                <th scope="col" className="border-b border-line p-2">Ratio</th>
-                <th scope="col" className="border-b border-line p-2">Result</th>
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader" className="border-b border-line p-2">What</th>
+                <th scope="col" role="columnheader" className="border-b border-line p-2">Colour</th>
+                <th scope="col" role="columnheader" className="border-b border-line p-2">On</th>
+                <th scope="col" role="columnheader" className="border-b border-line p-2">Ratio</th>
+                <th scope="col" role="columnheader" className="border-b border-line p-2">Result</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {pairs.map((pair) => (
-                <tr key={pair.id}>
-                  <th scope="row" className="border-b border-line p-2 font-normal">
+                <tr role="row" key={pair.id}>
+                  <th scope="row" role="rowheader" className="border-b border-line p-2 font-normal">
                     {pair.label}
                   </th>
-                  <td data-label="Colour" className="border-b border-line p-2">
+                  <td role="cell" data-label="Colour" className="border-b border-line p-2">
                     <Swatch value={pair.textValue} />
                   </td>
-                  <td data-label="On" className="border-b border-line p-2">
+                  <td role="cell" data-label="On" className="border-b border-line p-2">
                     <Swatch value={pair.backgroundValue} />
                   </td>
-                  <td data-label="Ratio" className="border-b border-line p-2 font-mono">{pair.ratio === null ? "-" : `${pair.ratio.toFixed(2)}:1`}</td>
-                  <td data-label="Result" className="border-b border-line p-2 font-bold">
+                  <td role="cell" data-label="Ratio" className="border-b border-line p-2 font-mono">{pair.ratio === null ? "-" : `${pair.ratio.toFixed(2)}:1`}</td>
+                  <td role="cell" data-label="Result" className="border-b border-line p-2 font-bold">
                     {pair.verdict !== null ? pair.verdict.label : <span className="font-normal text-muted">{PAIR_STATUS_TEXT[pair.status]}</span>}
                     {pair.verdict !== null && pair.size === "large" ? <span className="font-normal text-muted"> (as a mark)</span> : null}
                   </td>
@@ -393,7 +397,8 @@ export default function DesignTools() {
               Copy
             </button>
             {/* Phones (owner, Dec 18 2026): the button says only the file type ("Download .CSS"); the full file name made it too wide. From `sm` up it shows the whole name, and the name is always in the accessible label and the status line. */}
-            <button type="button" className="btn-secondary" aria-label={`Download ${filename}`} onClick={download}>
+            {/* No aria-label: the button's own visible text is its name ("Download .CSS" on a phone, the whole file name from `sm` up). An aria-label that did not contain the visible words broke speech-control users, who say what they see (WCAG 2.5.3). The file name is also announced by the status line after the download. */}
+            <button type="button" className="btn-secondary" onClick={download}>
               <span className="sm:hidden">Download {filename.slice(filename.lastIndexOf(".")).toUpperCase()}</span>
               <span className="hidden sm:inline">Download {filename}</span>
             </button>

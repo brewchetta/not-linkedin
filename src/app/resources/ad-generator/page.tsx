@@ -13,8 +13,9 @@ import { perAccountBudget } from "@/lib/api-limits";
 import { AD_TEMPORARY_NOTE } from "@/lib/ad-formats";
 import { UNSPLASH_LICENSE_URL, UNSPLASH_NOTE } from "@/lib/ad-photo";
 import { loadSavedKits } from "@/lib/saved-kits";
+import { Breadcrumb } from "../../_components/Breadcrumb";
 
-export const metadata = { title: "Social ad generator | NotLinkedIn" };
+export const metadata = { title: "Social ad generator" };
 
 // The hourly limit, read from the same place the server enforces it (the id is irrelevant: only the number is used),
 // so this note can never say a different number than the limit.
@@ -27,9 +28,7 @@ export default async function AdGeneratorPage() {
   return (
     // `.ad-generator` (globals.css) gives this page, and only this page, sans-serif text at 16px, like the design tools page.
     <div className="ad-generator">
-      <p className="eyebrow m-0 text-muted">
-        <Link href="/resources">Resources</Link> / Ad generator
-      </p>
+      <Breadcrumb className="eyebrow m-0 text-muted" items={[{ label: "Resources", href: "/resources" }, { label: "Ad generator" }]} />
       <h1>Social ad generator</h1>
       <p>
         Tell us what you want to advertise, pick a size, and get three different ads (a headline and a button each), drawn in

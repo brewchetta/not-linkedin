@@ -24,6 +24,9 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { boardTime } from "../happy-hour/shared";
 
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Admin: overview" };
+
 // ---------- Small building blocks (plain functions, all server-rendered) ----------
 
 // A number tile. `href` makes the whole tile a link (for the queues); the big number uses the numeral face.

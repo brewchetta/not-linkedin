@@ -24,7 +24,7 @@
 // Tailwind note: the worker side zeroes `rounded-xs ... rounded-4xl` in globals.css (the zine is
 // square), so rounded corners here are written as arbitrary values like `rounded-[16px]`;
 // `rounded-full` still works because it is not zeroed.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { clearChat, loadChatHistory, sendChatMessage } from "../chat-actions";
 import ReportBugLink from "./ReportBugLink";
@@ -105,7 +105,7 @@ function AssistantRow({ expanded, children }: { expanded: boolean; children: Rea
       <PirateAvatar size={28} />
       <div className="min-w-0">
         {/* aria-hidden: screen readers already hear "First Mate:" from the hidden prefix in the bubble. */}
-        <p aria-hidden="true" className="mb-1 ml-1 mt-0 font-mono text-[13px] font-bold uppercase tracking-[0.08em] text-muted">
+        <p aria-hidden="true" className="mb-1 ml-1 mt-0 font-mono text-sm font-bold uppercase tracking-[0.08em] text-muted">
           First Mate
         </p>
         <div
@@ -120,6 +120,11 @@ function AssistantRow({ expanded, children }: { expanded: boolean; children: Rea
       </div>
     </div>
   );
+}
+
+/** True when the visitor's system asks for less motion, so scrolling should jump instead of glide (WCAG 2.3.3). */
+function prefersReducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 export default function ChatWidget() {
@@ -139,6 +144,10 @@ export default function ChatWidget() {
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // A unique id for the message box. It used to be the fixed "chat-input", which the Happy Hour live chat (BoardChat)
+  // also used: with both on one page the First Mate label pointed at the other chat's box and this one had no
+  // accessible name (WCAG 1.3.1 / 4.1.2). `useId` gives every instance its own.
+  const inputId = useId();
   const openButtonRef = useRef<HTMLButtonElement>(null);
   // The fixed container that holds the panel and the button (see the footer effect below).
   const dockRef = useRef<HTMLDivElement>(null);
@@ -162,7 +171,8 @@ export default function ChatWidget() {
   // appear above/below the message list and make it shorter, which would otherwise push the newest
   // message (or the "thinking" bubble) out of sight.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    // Smooth scrolling is skipped for people who asked their system for less motion (WCAG 2.3.3).
+    bottomRef.current?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "end" });
   }, [messages, pending, open, error, confirmingClear]);
   useEffect(() => {
     if (open) textareaRef.current?.focus();
@@ -246,6 +256,13 @@ export default function ChatWidget() {
       setError("Something went wrong. Please try again.");
     } finally {
       setPending(false);
+      // Sending clears the box, which disables the Send button; if that button (or the box) had keyboard focus,
+      // the browser drops focus to <body> and a keyboard user has to tab all the way back in after every reply
+      // (WCAG 2.4.3). Once the screen has updated, put focus back in the message box, but only if it was lost: we
+      // never pull focus away from somewhere the user moved on purpose.
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) textareaRef.current?.focus();
+      });
     }
   }
 
@@ -266,22 +283,23 @@ export default function ChatWidget() {
           aria-label="Chat with First Mate, the pirate assistant"
           // The window: a dark panel (`on-inverse`) with 20px corners, a hairline light edge
           // (`border-fg/15`: the light text colour at 15% opacity) and a layered soft shadow.
-          // The calc() parts keep the window inside the screen: 100vw/100vh is the whole window,
-          // minus room for the page margin and the round button underneath. Expanded gets a fixed
+          // The calc() parts keep the window inside the screen: 100vw/100dvh is the whole window,
+          // (`dvh` = the visible height: unlike `vh` it shrinks when a phone's on-screen keyboard or toolbar appears, so the
+          // typing box is never hidden under the keyboard, WCAG 1.4.10) minus room for the page margin and the round button underneath. Expanded gets a fixed
           // height (not just a maximum) so it really is bigger even when the chat is short.
           className={
             "on-inverse flex flex-col rounded-[20px] border border-fg/15 " +
             "shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_2px_4px_rgba(0,0,0,0.35),0_14px_30px_rgba(0,0,0,0.45),0_34px_70px_rgba(0,0,0,0.4)] " +
             (expanded
-              ? "h-[min(46rem,calc(100vh-7rem))] w-[min(48rem,calc(100vw-2rem))]"
-              : "max-h-[min(36rem,calc(100vh-7rem))] w-[min(24rem,calc(100vw-2rem))]")
+              ? "h-[min(46rem,calc(100dvh-7rem))] w-[min(48rem,calc(100vw-2rem))]"
+              : "max-h-[min(36rem,calc(100dvh-7rem))] w-[min(24rem,calc(100vw-2rem))]")
           }
         >
           <header className="flex h-16 flex-none items-center gap-3 border-b border-fg/10 pl-4 pr-2.5">
             <PirateAvatar size={36} />
             <div className="min-w-0 flex-1">
               <h2 className="m-0 text-[22px] leading-none text-fg">First Mate</h2>
-              <p className="mb-0 mt-[5px] font-mono text-[13px] font-bold uppercase leading-none tracking-[0.08em] text-muted">
+              <p className="mb-0 mt-[5px] font-mono text-sm font-bold uppercase leading-none tracking-[0.08em] text-muted">
                 AI pirate assistant
               </p>
             </div>
@@ -418,14 +436,14 @@ export default function ChatWidget() {
           )}
 
           <form onSubmit={send} className="flex flex-none flex-col gap-2 border-t border-fg/10 p-3">
-            <label htmlFor="chat-input" className="sr-only">
+            <label htmlFor={inputId} className="sr-only">
               Your message to First Mate
             </label>
             <div className="flex items-end gap-2">
               {/* The global textarea style is a square field with a rule underneath; these classes
                   round it and swap the border for a soft inner shadow. */}
               <textarea
-                id="chat-input"
+                id={inputId}
                 ref={textareaRef}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
@@ -435,7 +453,9 @@ export default function ChatWidget() {
                 }}
                 maxLength={MAX_MESSAGE_LENGTH}
                 rows={2}
-                disabled={pending}
+                // `readOnly`, not `disabled`, while a reply is on its way: a disabled field cannot keep focus, so
+                // focus fell to <body> on every send. A read-only one keeps it, and send() ignores input meanwhile.
+                readOnly={pending}
                 placeholder="Ask about companies or jobs…"
                 className="min-w-0 flex-1 resize-none rounded-[16px] border-0 px-3.5 py-2.5 text-sm shadow-[inset_0_2px_4px_rgba(0,0,0,0.18)]"
               />

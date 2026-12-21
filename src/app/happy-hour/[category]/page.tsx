@@ -24,11 +24,25 @@ import {
   type ThreadRow,
 } from "@/lib/board";
 import { CHAT_HISTORY_LIMIT, isChatRoom, parseChatMessage, type ChatMessage } from "@/lib/board-chat";
+import { createClient } from "@/lib/supabase/server";
 import BoardChat from "../../_components/BoardChat";
 import BoardSearchForm from "../../_components/BoardSearchForm";
 import HappyHourColumns from "../../_components/HappyHourColumns";
 import { clampPage, pageRange, parsePage, totalPages } from "@/lib/pagination";
 import { boardTime, firstParam, getViewer } from "../shared";
+import { BackLink } from "../../_components/Breadcrumb";
+
+// The tab title is the category's name (WCAG 2.4.2), looked up from the same list the page uses.
+export async function generateMetadata({ params }: PageProps<"/happy-hour/[category]">) {
+  const { category: rawSlug } = await params;
+  const slug = parseCategorySlug(rawSlug);
+  if (!slug) return { title: "Happy Hour" };
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("get_board_categories");
+  const category = ((data ?? []) as CategoryRow[]).find((c) => c.slug === slug);
+  return { title: category?.name ?? "Happy Hour" };
+}
+
 
 export default async function CategoryPage({ params, searchParams }: PageProps<"/happy-hour/[category]">) {
   const { category: rawSlug } = await params;
@@ -89,7 +103,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
   const header = (
     <div className="mb-6">
       <p className="relative z-10 m-0">
-        <Link href={BOARD_HOME}>← Happy Hour</Link>
+        <BackLink href={BOARD_HOME}>Happy Hour</BackLink>
       </p>
       {/* Phones (owner, Dec 18 2026): a smaller heading so long names such as "Announcements" fit the screen; `!` beats the per-side h1 size. */}
       <h1 className="mt-4 max-sm:!text-[1.75rem]">{category.name}</h1>
@@ -156,9 +170,11 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
             });
             return (
               <li key={t.thread_id} className="card p-5">
-                <h2 className="m-0 text-2xl">
+                {/* h3, not h2: the thread titles sit UNDER the "Threads" / "Trending threads" h2 above, so a screen reader's
+                    heading outline reads as a tree instead of a flat run of equals (WCAG 1.3.1). */}
+                <h3 className="m-0 text-2xl">
                   <Link href={threadHref(t.thread_id)}>{t.title}</Link>
-                </h2>
+                </h3>
                 <p className="eyebrow mb-0 mt-2 text-muted">
                   {archived && <span className="tag mr-2">{ARCHIVED_TAG}</span>}
                   {t.story_id ? (

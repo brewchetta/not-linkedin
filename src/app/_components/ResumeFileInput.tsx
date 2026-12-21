@@ -15,6 +15,8 @@ export default function ResumeFileInput() {
       type="file"
       // `name` is how the file arrives in the Server Action's FormData.
       name="resume"
+      // No <label> wraps this input, so it needs a name of its own for screen readers (WCAG 1.3.1, 4.1.2).
+      aria-label="Resume file (PDF)"
       // Only filters what the file dialog shows; it doesn't stop a determined user.
       accept={RESUME_MIME_TYPE}
       required

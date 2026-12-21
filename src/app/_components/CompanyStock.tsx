@@ -56,7 +56,7 @@ function LoadingCard({ ticker }: { ticker: string }) {
   return (
     <div className={CARD} role="status">
       <p className="text-muted">Loading {ticker} stock data…</p>
-      <div className="animate-pulse space-y-3">
+      <div className="motion-safe:animate-pulse space-y-3">
         <div className="h-10 w-48 bg-fg/5" />
         <div className="h-4 w-full bg-fg/5" />
         <div className="h-4 w-2/3 bg-fg/5" />
@@ -237,14 +237,18 @@ function NewsList({
           // a narrow screen, so there is always a hint that more is to the right), `shrink-0` stops the
           // row squeezing it, and `snap-start` makes it stop at the left edge when scrolling.
           // On phones the cards are not in a row at all: they stack (see NewsCarousel.tsx), each one the full
-          // width and as tall as its own text (`w-full`, no fixed height); the fixed 500px size is `sm:` and up.
-          <li key={n.url} className="flex w-full shrink-0 snap-start flex-col overflow-hidden bg-raised rounded-2xl sm:h-[500px] sm:w-[min(500px,calc(100%-2rem))]">
+          // width and as tall as its own text (`w-full`, no fixed height). From `sm` up the cards are AT LEAST 500px
+          // tall (`min-h`, not `h`) and the row stretches them to the tallest one, so they still line up but a long
+          // headline or summary, or a reader's own larger text or wider letter and line spacing, makes the card grow
+          // instead of cutting the text off (WCAG 1.4.4 and 1.4.12: no loss of content). That is also why the
+          // headline, the summary and the source line are no longer clamped to a number of lines.
+          <li key={n.url} className="flex w-full shrink-0 snap-start flex-col overflow-hidden bg-raised rounded-2xl sm:min-h-[500px] sm:w-[min(500px,calc(100%-2rem))]">
             <StoryPicture image={n.image} source={n.source} />
             <div className="flex flex-1 flex-col px-5 pb-5 pt-4">
               {/* target="_blank" opens the article in a new tab; rel="noopener noreferrer"
                   stops that outside page from controlling or seeing our tab. The URL is
                   always https (checked by the scraper), so it can't run script. */}
-              <a href={n.url} target="_blank" rel="noopener noreferrer" className="line-clamp-3 font-heading text-xl leading-snug">
+              <a href={n.url} target="_blank" rel="noopener noreferrer" className="font-heading text-xl leading-snug">
                 {n.title}
               </a>
               {/* A paywalled story says so right above its summary, in words (not only a colour), so
@@ -259,20 +263,15 @@ function NewsList({
               {/* CNBC's own short summary (plain text; React escapes it). Four lines at most,
                   so every card keeps the same shape. It is not the article. */}
               {n.summary && (
-                // Three lines instead of four when the card also carries the paywall notice, so the
-                // longest case (three-line headline + notice + summary + source line) still fits
-                // the card's fixed 500px height. (A headline is cut at three lines for the same reason.)
-                <p className={`m-0 mt-3 text-base leading-normal ${n.premium ? "line-clamp-3" : "line-clamp-4"}`}>{n.summary}</p>
+                // The whole summary is shown: the card grows to fit it (see the card's `min-h` above).
+                <p className="m-0 mt-3 text-base leading-normal">{n.summary}</p>
               )}
-              {/* The bottom row: the source and date on the left, the discussion link on the right. They share
-                  ONE row (a second row would push the tightest cards past their fixed 500px height). `mt-auto`
-                  pins the row to the card's bottom edge; the source text is cut with an ellipsis (`truncate`)
-                  instead of wrapping, so a long source name can never make the row two lines tall.
-                  That is for the fixed-height cards from `sm` up. On phones the cards are as tall as their text,
-                  so the row may wrap (`flex-wrap`) and the source line is not cut: if the source and the discuss
-                  link do not fit side by side, the link drops to its own line. */}
-              <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pt-3 text-base sm:flex-nowrap">
-                <p className="m-0 min-w-0 text-muted sm:truncate">
+              {/* The bottom row: the source and date on the left, the discussion link on the right. `mt-auto` pins the
+                  row to the card's bottom edge. The row may wrap (`flex-wrap`): if the source and the discuss link
+                  do not fit side by side, the link drops to its own line, and a long source name is never cut off
+                  with an ellipsis (it used to be, from `sm` up, to keep the old fixed-height cards one line). */}
+              <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pt-3 text-base">
+                <p className="m-0 min-w-0 break-words text-muted">
                   {n.source}
                   {n.publishedAt && <> · {formatWith(newsDate, n.publishedAt)}</>}
                 </p>

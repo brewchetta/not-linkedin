@@ -17,6 +17,16 @@ import { describeStudy, describeYears } from "@/lib/education";
 const FACT_ROW = "flex items-baseline justify-between gap-4 border-b border-line/20 pb-3 sm:block sm:border-0 sm:pb-0";
 const FACT_VALUE = "m-0 min-w-0 break-words text-right text-xl font-bold sm:text-left";
 
+// The tab title is the profile's display name (WCAG 2.4.2), so many open profile tabs can be told apart.
+// Only the display name is read, which every signed-in visitor can already see on the page.
+export async function generateMetadata({ params }: PageProps<"/p/[handle]">) {
+  const { handle } = await params;
+  const supabase = await createClient();
+  const { data } = await supabase.from("accounts").select("display_name").eq("handle", handle.toLowerCase()).maybeSingle();
+  return { title: data?.display_name ?? "Profile" };
+}
+
+
 export default async function ProfilePage({ params, searchParams }: PageProps<"/p/[handle]">) {
   const { handle } = await params;
   // `reviewed` is added to the URL by the review form's Server Action after a save.

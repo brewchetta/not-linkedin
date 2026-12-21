@@ -64,7 +64,7 @@ export default function PitchDesigner({ savedKits }: { savedKits: SavedKit[] }) 
       <form action={generate} className="card mt-8 grid max-w-5xl gap-6 p-5" aria-busy={pending}>
         <fieldset className="grid gap-3">
           <legend className="eyebrow max-sm:mx-auto max-sm:text-center">Look (colours and fonts)</legend>
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">Use this look</span>
             <select
               className="w-full min-w-0"
@@ -106,16 +106,16 @@ export default function PitchDesigner({ savedKits }: { savedKits: SavedKit[] }) 
 
         <fieldset className="grid gap-4">
           <legend className="eyebrow max-sm:mx-auto max-sm:text-center">The basics</legend>
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">Company name</span>
             <input name={PITCH_FIELDS.company} type="text" required maxLength={MAX_PITCH_COMPANY} value={company} onChange={(e) => setCompany(e.target.value)} />
           </label>
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">What does it do?</span>
             <textarea name={PITCH_FIELDS.what} required rows={2} maxLength={MAX_PITCH_WHAT} value={what} onChange={(e) => setWhat(e.target.value)} placeholder="For example: an app that helps small bakeries plan their weekly baking and cut waste" />
             <Count value={what} max={MAX_PITCH_WHAT} />
           </label>
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">What problem does it solve?</span>
             <textarea name={PITCH_FIELDS.problem} required rows={2} maxLength={MAX_PITCH_PROBLEM} value={problem} onChange={(e) => setProblem(e.target.value)} placeholder="For example: small bakeries throw away a fifth of what they bake because they guess demand" />
             <Count value={problem} max={MAX_PITCH_PROBLEM} />
@@ -127,27 +127,27 @@ export default function PitchDesigner({ savedKits }: { savedKits: SavedKit[] }) 
         <fieldset className="grid gap-4">
           <legend className="eyebrow max-sm:mx-auto max-sm:text-center">More detail (optional)</legend>
           <p className="m-0 text-fg-soft">The AI only uses what you write here and never makes up numbers. Leave a box empty rather than guess.</p>
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">How does it solve it?</span>
             <textarea name={PITCH_FIELDS.solution} rows={2} maxLength={MAX_PITCH_SOLUTION} value={solution} onChange={(e) => setSolution(e.target.value)} />
             <Count value={solution} max={MAX_PITCH_SOLUTION} />
           </label>
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">Customers and market</span>
             <textarea name={PITCH_FIELDS.market} rows={2} maxLength={MAX_PITCH_MARKET} value={market} onChange={(e) => setMarket(e.target.value)} />
             <Count value={market} max={MAX_PITCH_MARKET} />
           </label>
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">Traction so far (real facts only)</span>
             <textarea name={PITCH_FIELDS.traction} rows={2} maxLength={MAX_PITCH_TRACTION} value={traction} onChange={(e) => setTraction(e.target.value)} placeholder="For example: 12 bakeries in a six-month pilot" />
             <Count value={traction} max={MAX_PITCH_TRACTION} />
           </label>
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">What are you asking for?</span>
             <textarea name={PITCH_FIELDS.ask} rows={2} maxLength={MAX_PITCH_ASK} value={ask} onChange={(e) => setAsk(e.target.value)} />
             <Count value={ask} max={MAX_PITCH_ASK} />
           </label>
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">Tone</span>
             <input name={PITCH_FIELDS.tone} type="text" maxLength={MAX_PITCH_TONE} value={tone} onChange={(e) => setTone(e.target.value)} />
           </label>
