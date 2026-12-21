@@ -21,21 +21,16 @@ import { loadMyHostedEvents, loadMySignups } from "../signup-data";
 import MyEventsPanel from "./MyEventsPanel";
 import MyHostedPanel from "./MyHostedPanel";
 
-//
-// Two optional extras, used by Barter / Trade (owner, Dec 2026), whose map and card grids need the whole width:
-//   - `balanceGutter`: adds an empty 18rem gutter on the LEFT (from `lg` up) that mirrors the side panel on the
-//     right, so the content column is centred between the two;
+// One optional extra, used by Barter / Trade (owner, Dec 2026), whose map and card grids need the whole width:
 //   - `below`: content drawn UNDER the two columns, at 100% of the page width (the columns, and so the side
 //     panel, only cover the rows above it).
 export default async function HappyHourColumns({
   header,
   children,
-  balanceGutter = false,
   below,
 }: {
   header?: ReactNode;
   children: ReactNode;
-  balanceGutter?: boolean;
   below?: ReactNode;
 }) {
   // Two small queries, asked at the same time (and shared with the page through React cache()).
@@ -43,15 +38,7 @@ export default async function HappyHourColumns({
   return (
     <>
       {header}
-      {/* The class strings are written out in full (not built from pieces) so Tailwind can find them. */}
-      <div
-        className={
-          balanceGutter
-            ? "lg:grid lg:grid-cols-[18rem_minmax(0,1fr)_18rem] lg:items-start lg:gap-8"
-            : "lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-8"
-        }
-      >
-        {balanceGutter && <div aria-hidden="true" className="hidden lg:block" />}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-8">
         <div className="min-w-0">{children}</div>
         {/* The side column: "Your hosted events" (drawn only for people who host something) above "Your upcoming events". */}
         <div className="mt-10 space-y-8 lg:mt-0">

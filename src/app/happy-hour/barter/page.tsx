@@ -92,20 +92,22 @@ export default async function BarterPage({ searchParams }: Props) {
   );
 
   const settings = (
-    <section className="card mb-8 p-5" aria-labelledby="bt-settings">
+    // Centred text and a taller card (owner, Dec 2026): more padding and a minimum height, with the content
+    // centred in it (`justify-center`) so a short card does not look top-heavy.
+    <section className="card mb-8 flex min-h-96 flex-col justify-center p-8 text-center" aria-labelledby="bt-settings">
       <h2 id="bt-settings" className="mt-0 text-2xl">{optedIn ? "You're on Barter / Trade" : "Join Barter / Trade"}</h2>
-      <p className="max-w-2xl">
+      <p className="mx-auto max-w-2xl">
         {optedIn
           ? "People near you can find you and swipe on you. They see your name, photo, headline and skills, and a rough distance. Never your exact location."
           : "It's off until you switch it on. When it's on, other members who are on it can find you by skill and a rough distance, and see your name, photo, headline and skills. Your location is rounded to about 5 km and is never shown. Switching off deletes it."}
       </p>
-      <form action={saveBarterSettings} className="flex max-w-xl flex-col gap-4">
+      <form action={saveBarterSettings} className="mx-auto flex w-full max-w-xl flex-col items-center gap-5">
         {keep}
-        <label className="flex items-center gap-3">
+        <label className="flex items-center justify-center gap-3">
           <input type="checkbox" name="barter_opt_in" defaultChecked={optedIn} className="h-5 w-5" />
           <span>Let people near me find me for skill trades</span>
         </label>
-        <div>
+        <div className="w-full">
           <label htmlFor="bt-zip" className="block">Your ZIP code (US only)</label>
           <input
             id="bt-zip"
@@ -114,9 +116,9 @@ export default async function BarterPage({ searchParams }: Props) {
             autoComplete="postal-code"
             maxLength={10}
             placeholder={mine?.has_location ? "Saved. Type a new ZIP to change it" : "25301"}
-            className="w-full"
+            className="w-full text-center"
           />
-          <p className="mb-0 mt-1 text-sm text-muted">We turn it into a rough area on our own server. It isn&apos;t sent to any outside service. The map on this page is the one exception: your browser asks OpenStreetMap for map pictures, so they can see your IP and the rough area. You can switch the map off there.</p>
+          <p className="mb-0 mt-2 text-sm text-muted">We turn it into a rough area on our own server. It isn&apos;t sent to any outside service. The map on this page is the one exception: your browser asks OpenStreetMap for map pictures, so they can see your IP and the rough area. You can switch the map off there.</p>
         </div>
         <div>
           <button type="submit" className="btn">Save</button>
@@ -126,7 +128,7 @@ export default async function BarterPage({ searchParams }: Props) {
   );
 
   if (!optedIn) {
-    return <HappyHourColumns header={header} balanceGutter>{settings}</HappyHourColumns>;
+    return <HappyHourColumns header={header}>{settings}</HappyHourColumns>;
   }
 
   // ---------- opted in: wants, search, matches ----------
@@ -160,8 +162,8 @@ export default async function BarterPage({ searchParams }: Props) {
   const usingWants = searchSkills.length === 0;
   const lookingFor = usingWants ? wants.map((w) => w.name) : searchSkills;
 
-  // Layout (owner, Dec 2026): only the settings card sits in the two-column frame (centred between an empty
-  // gutter on the left and the "Your upcoming events" panel on the right). Everything else is drawn UNDER
+  // Layout (owner, Dec 2026): only the settings card sits in the two-column frame (on the left, beside the
+  // "Your upcoming events" panel on the right). Everything else is drawn UNDER
   // that row at 100% of the page width, so the map and the card grids have all the room.
   const rest = (
     <>
@@ -327,7 +329,7 @@ export default async function BarterPage({ searchParams }: Props) {
   );
 
   return (
-    <HappyHourColumns header={header} balanceGutter below={rest}>
+    <HappyHourColumns header={header} below={rest}>
       {settings}
     </HappyHourColumns>
   );
