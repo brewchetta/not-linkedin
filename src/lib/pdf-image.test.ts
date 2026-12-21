@@ -166,6 +166,16 @@ describe("what is refused", () => {
     assert.equal(refused([page(10, 10), page(10, 10), page(10, 10), page(10, 10)]), "too_many_pages");
   });
 
+  it("the page cap is a caller's choice: 6 pages are fine when asked for 6, 7 are not, and a bad cap falls back to 3", () => {
+    const six = Array.from({ length: 6 }, () => page(10, 10));
+    assert.equal(buildImagePdf(six, 6).ok, true);
+    assert.equal(buildImagePdf([...six, page(10, 10)], 6).ok, false);
+    assert.equal(refused(six), "too_many_pages"); // the default is still the ad generator's 3
+    // A cap that is not a whole number of at least 1 can never switch the limit off.
+    for (const bad of [0, -1, 2.5, Number.NaN, Number.POSITIVE_INFINITY]) assert.equal(buildImagePdf(six, bad).ok, false, String(bad));
+    assert.equal(buildImagePdf([page(10, 10)], 0).ok, true); // ... it falls back to 3, so one page is still fine
+  });
+
   it("a size that is not a whole number from 1 to 4000 (1 and 4000 are fine)", () => {
     assert.equal(MAX_SIDE_PX, 4000);
     assert.equal(buildImagePdf([page(1, 4000)]).ok, true);

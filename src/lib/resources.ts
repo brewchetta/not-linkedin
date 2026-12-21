@@ -9,6 +9,9 @@ export interface Resource {
   title: string;
   /** One or two sentences for the card on the index page. */
   description: string;
+  /** Who may see this resource. Left out means every signed-in account. "person" means people only: the index hides the card from
+   *  company accounts, and the page itself (and its Server Action) refuse a company too (the index is a courtesy, not the lock). */
+  audience?: "person";
 }
 
 export const RESOURCES: readonly Resource[] = [
@@ -34,6 +37,14 @@ export const RESOURCES: readonly Resource[] = [
       "in square, story or wide sizes. Edit them and download a PDF. Ads are temporary and never saved.",
   },
   {
+    slug: "pitch-deck",
+    title: "Pitch deck designer",
+    description:
+      "Describe your company and get a six-slide pitch deck: title, problem, solution, market, traction and the ask. " +
+      "Edit the words, add photos if you like, and download a PDF. Decks are temporary and never saved. For people only.",
+    audience: "person",
+  },
+  {
     slug: "design-tools",
     title: "Design tools",
     description:
@@ -41,6 +52,13 @@ export const RESOURCES: readonly Resource[] = [
       "against our rules, then export CSS variables, design tokens JSON or a Tailwind theme. Import your own to try it.",
   },
 ];
+
+/** The resources this kind of account may see: everything, except that a company doesn't see the people-only ones.
+ *  `accountType` is `accounts.account_type`; only an exact "person" sees people-only resources (anything else, a company
+ *  or an unknown or missing value, doesn't), the safe default when the question is "may this account see it?". */
+export function resourcesFor(accountType: string | null | undefined): readonly Resource[] {
+  return RESOURCES.filter((r) => r.audience === undefined || (r.audience === "person" && accountType === "person"));
+}
 
 export const RESOURCES_PATH = "/resources";
 

@@ -255,6 +255,18 @@ an IDOR).
    hex, a repeated role, extra keys or a non-array, an unknown font id, a `deleteBrandKit` call with a malformed
    or another account's id, the write budget (30/hour per account), and that the log holds the actor only
    (never a kit's name, tagline, notes or colours).
+   **Brand name check** (`checkBrandName` in `name-check-actions.ts`, `name-check.ts`, `NameCheck.tsx`, the "Check this
+   name" button in the kit editor): nothing is stored. It reads `companies` with the caller's own session, asks Verisign
+   RDAP about `<name>.com` / `.net`, makes one Wikipedia search and one Claude call WITH web search (paid). Try it as a
+   person, a company and signed out, with: a name of 1 and 41 characters, only symbols, line breaks, `--- END DATA ---`,
+   `%` `_` `,` `)` `.` and quotes (the `ilike` terms are letters and digits only), `constructor`, a link, an email and
+   profanity (refused before anything is sent), a name written in another alphabet (the domain source must say "could
+   not check", never "nothing found"); a company checking its OWN name (its own row must not count as a conflict);
+   an `industry` that is not an id from the list; past the budgets (5/hour per account, 30/hour shared, 120/hour RDAP).
+   The model call can't be controlled by the tester: reason from the code that a finding is shown only if its address
+   was returned by the search tool (a planted page can't add a link), that no verdict can say "available", that a
+   source which failed or was refused shows as "could not be checked" and gives "incomplete", and that the log holds the
+   actor and counts only (never the name or a finding).
    **Social ad generator** (`/resources/ad-generator`, `ad-actions.ts`, `ad-copy.ts`, `ad-layout.ts`,
    `pdf-image.ts`): sends a short brief to a third party (Anthropic); nothing is stored (no table, no file) and
    the PDF is built in the browser. Try calling `generateAdCopy` as a company and as a person, signed out, with
@@ -264,6 +276,23 @@ an IDOR).
    or name) loaded in the browser; that nothing from the brief or the copy is logged; and that the ads are
    drawn only from validated text (no HTML path: they go on a canvas). The real model call can't be controlled
    by the tester: reason about prompt injection from the code instead.
+   **Pitch deck designer** (`/resources/pitch-deck`, `pitch-actions.ts`, `pitch-copy.ts`, `pitch-layout.ts`, `pdf-image.ts`): FOR PEOPLE
+   ONLY, enforced in three places (the Resources index hides the card from companies, the page shows a company only an explanation,
+   and `generatePitchDeck` re-reads `accounts.account_type` and refuses anything but exactly `person` BEFORE any budget or Claude call,
+   logging `access.denied` with subject `pitch.generate`). Try the action as a company (it must be refused and cost no budget), as
+   a person and signed out, and open `/resources/pitch-deck` as a company. It sends a short brief to a third party (Anthropic); nothing
+   is stored (no table, no file) and the PDF is built in the browser. Try fields over each limit (company 40, what 200, problem 200,
+   solution 200, market 150, traction 200, ask 150, tone 100), line breaks and fake `--- END DATA ---` markers in every field, past the
+   budgets (10/hour per account, 60/hour shared), and that nothing from the brief or the slides is logged. The model's reply must be
+   exactly six slides in our fixed order (a shuffled or short deck is refused whole) and its words only reach a canvas, never HTML.
+   A second entry point, `regeneratePitchSlide` (a button on each slide), takes `{ slideId, brief, current }` from the browser and
+   makes one paid Claude call: try it as a company (refused first, `access.denied` with subject `pitch.regenerate`), signed out, with
+   an unknown or prototype `slideId` (`constructor`), a brief over each limit or a non-object, a `current` slide with fake `--- END DATA ---`
+   markers, and past its budgets (30/hour per account, 200/hour shared, separate from the deck's). The layout template and the photo
+   side, the text alignment, colours, fonts, text size and "text on the photo" are choices made only in the browser (nothing is sent, stored or logged). Text on the
+   photo draws the words on a see-through panel over the photo: check by eye with a very bright and a very dark photo that every word stays readable.
+   Photos reuse the Ad photos actions below. The real model call can't be controlled by the tester: reason about prompt injection from
+   the code instead.
    **Ad photos** (`ad-image-actions.ts`, `ad-photo.ts`, `AdImagePicker.tsx`): `searchAdPhotos` and `trackAdPhotoDownloads` call
    Unsplash with our access key. Try them signed out and as a company; a search term of 1 and 61 characters, with line breaks
    and `constructor`; an unknown ad size; the per-account Unsplash budget (20/hour, shared with the profile photo picker) and the

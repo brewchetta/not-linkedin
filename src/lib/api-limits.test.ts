@@ -173,6 +173,10 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
       ["review-synthesis-calls", 20, 3600],
       ["creative-calls", 60, 3600],
       ["ad-generate-calls", 60, 3600],
+      ["pitch-generate-calls", 60, 3600],
+      ["pitch-regenerate-calls", 200, 3600],
+      ["name-check-calls", 30, 3600],
+      ["rdap-requests", 120, 3600],
       ["contact-messages", 60, 3600],
     ]);
   });
@@ -211,6 +215,9 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
     assert.deepEqual(own(perAccountBudget.resumeImport), [5, 3600]); // resume imports (a Claude call each) per hour
     assert.deepEqual(own(perAccountBudget.creativeGenerate), [10, 3600]); // brand kits generated (a Claude call each) per hour
     assert.deepEqual(own(perAccountBudget.adGenerate), [10, 3600]); // social ad sets written (a Claude call each) per hour
+    assert.deepEqual(own(perAccountBudget.pitchGenerate), [10, 3600]); // pitch decks written (a Claude call each) per hour
+    assert.deepEqual(own(perAccountBudget.pitchRegenerate), [30, 3600]); // single pitch slides written again (a Claude call each) per hour
+    assert.deepEqual(own(perAccountBudget.nameCheck), [5, 3600]); // "Check this name" presses (a Claude call with web search each) per hour
     assert.deepEqual(own(perAccountBudget.brandKitWrite), [30, 3600]); // saved brand kits added or deleted per hour (the database also caps an account at 3)
   });
 
@@ -255,6 +262,11 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
     assert.ok(perAccountBudget.resumeImport("x").limit < SHARED_BUDGETS.resumeImportCalls.limit);
     assert.ok(perAccountBudget.creativeGenerate("x").limit < SHARED_BUDGETS.creativeCalls.limit);
     assert.ok(perAccountBudget.adGenerate("x").limit < SHARED_BUDGETS.adGenerateCalls.limit);
+    assert.ok(perAccountBudget.pitchGenerate("x").limit < SHARED_BUDGETS.pitchGenerateCalls.limit);
+    assert.ok(perAccountBudget.pitchRegenerate("x").limit < SHARED_BUDGETS.pitchRegenerateCalls.limit);
+    assert.ok(perAccountBudget.nameCheck("x").limit < SHARED_BUDGETS.nameCheckCalls.limit);
+    // Each check costs 2 RDAP look-ups, so the shared check cap alone can never use up the RDAP allowance.
+    assert.ok(SHARED_BUDGETS.nameCheckCalls.limit * 2 <= SHARED_BUDGETS.rdapRequests.limit);
   });
 
   it("per-account budgets are keyed by account, so accounts can't share or reset each other's", () => {

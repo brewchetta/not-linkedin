@@ -21,6 +21,9 @@ import {
   DEFAULT_TIMEOUT_MS,
   MAX_TIMEOUT_MS,
   parseChatReply,
+  readSearchUrls,
+  webSearchTool,
+  WEB_SEARCH_TOOL_TYPE,
   imageBlock,
   pdfDocumentBlock,
   SCREENING_MODEL,
@@ -379,5 +382,130 @@ describe("timeoutFor and the timeout actually used", () => {
     await callClaude("k", request);
     await callClaude("k", { ...request, timeoutMs: 90_000 });
     assert.deepEqual(spy.mock.calls.map((c) => c.arguments[0]), [45_000, 90_000]);
+  });
+});
+
+// ---------- The web search server tool (used by "Check this name") ----------
+
+describe("webSearchTool", () => {
+  it("is the API's own tool shape, with the number of searches it is allowed", () => {
+    // The literal string is pinned here on purpose: it is what the API recognises (checked live, Dec 2026).
+    assert.equal(WEB_SEARCH_TOOL_TYPE, "web_search_20250305");
+    assert.deepEqual(webSearchTool(3), { type: "web_search_20250305", name: "web_search", max_uses: 3 });
+  });
+
+  it("a request with only a server tool still sends tools, and one with neither sends none", () => {
+    assert.deepEqual(buildChatRequestBody({ ...request, serverTools: [webSearchTool(1)] }).tools, [{ type: "web_search_20250305", name: "web_search", max_uses: 1 }]);
+    assert.equal("tools" in buildChatRequestBody({ ...request, serverTools: [], tools: [] }), false);
+    assert.equal("tool_choice" in buildChatRequestBody({ ...request, serverTools: [] }), false);
+  });
+
+  it("never turns the cap off: a bad number becomes 1", () => {
+    for (const bad of [0, -2, 1.5, NaN, Infinity, "3" as unknown as number]) {
+      assert.equal(webSearchTool(bad).max_uses, 1, `${String(bad)} must give 1`);
+    }
+    assert.equal(webSearchTool(1).max_uses, 1);
+  });
+
+  it("is sent in the request body next to a normal tool, with the tool choice left on auto", () => {
+    const body = buildChatRequestBody({
+      ...request,
+      serverTools: [webSearchTool(2)],
+      tools: [{ name: "submit_x", description: "d", input_schema: { type: "object" } }],
+    });
+    assert.deepEqual(body.tools, [
+      { type: "web_search_20250305", name: "web_search", max_uses: 2 },
+      { name: "submit_x", description: "d", input_schema: { type: "object" } },
+    ]);
+    assert.deepEqual(body.tool_choice, { type: "auto" });
+  });
+});
+
+describe("readSearchUrls and parseChatReply with web search", () => {
+  const result = (urls: unknown[]) => ({
+    type: "web_search_tool_result",
+    tool_use_id: "srvtoolu_1",
+    content: urls.map((url) => ({ type: "web_search_result", url, title: "t" })),
+  });
+
+  it("collects the https addresses the search returned, once each, in order", () => {
+    const content = [
+      { type: "server_tool_use", id: "srvtoolu_1", name: "web_search", input: { query: "x" } },
+      result(["https://a.example/1", "https://b.example/2", "https://a.example/1"]),
+      result(["https://c.example/3"]),
+    ];
+    assert.deepEqual(readSearchUrls(content), ["https://a.example/1", "https://b.example/2", "https://c.example/3"]);
+  });
+
+  it("drops addresses that are not https, not text, or inside something that is not a search result", () => {
+    const content = [
+      result(["http://plain.example/", "javascript:alert(1)", 42, null, "https://ok.example/"]),
+      { type: "text", text: "see https://in-text.example/ ", content: [{ url: "https://sneaky.example/" }] },
+      { type: "tool_use", id: "t", name: "n", input: { url: "https://input.example/" } },
+    ];
+    assert.deepEqual(readSearchUrls(content), ["https://ok.example/"]);
+  });
+
+  it("an error result (an object, not a list) yields nothing, and so do non-block entries", () => {
+    const content = [
+      { type: "web_search_tool_result", tool_use_id: "s", content: { type: "web_search_tool_result_error", error_code: "unavailable" } },
+      null,
+      "text",
+      7,
+    ];
+    assert.deepEqual(readSearchUrls(content), []);
+  });
+
+  it("parseChatReply adds searchUrls only when the search returned something, and ignores the server blocks otherwise", () => {
+    const searched = parseChatReply({
+      stop_reason: "end_turn",
+      content: [
+        { type: "server_tool_use", id: "srvtoolu_1", name: "web_search", input: { query: "x" } },
+        result(["https://a.example/1"]),
+        { type: "text", text: "Found one." },
+        { type: "tool_use", id: "toolu_9", name: "submit_x", input: { ok: true } },
+      ],
+    });
+    assert.deepEqual(searched?.searchUrls, ["https://a.example/1"]);
+    assert.equal(searched?.searchCount, 1);
+    // The server_tool_use block is NOT one of our tool calls: we must never try to answer it.
+    assert.deepEqual(searched?.toolCalls, [{ id: "toolu_9", name: "submit_x", input: { ok: true } }]);
+    assert.equal(searched?.text, "Found one.");
+
+    const plain = parseChatReply({ stop_reason: "end_turn", content: [{ type: "text", text: "Hi" }] });
+    assert.equal(plain !== null && "searchUrls" in plain, false);
+    assert.equal(plain !== null && "searchCount" in plain, false);
+  });
+
+  it("counts searches that found nothing: searchCount is set but searchUrls is not", () => {
+    const reply = parseChatReply({
+      stop_reason: "end_turn",
+      content: [
+        { type: "server_tool_use", id: "s1", name: "web_search", input: { query: "x" } },
+        { type: "web_search_tool_result", tool_use_id: "s1", content: [] },
+        { type: "server_tool_use", id: "s2", name: "web_search", input: { query: "y" } },
+        { type: "web_search_tool_result", tool_use_id: "s2", content: [] },
+      ],
+    });
+    assert.equal(reply?.searchCount, 2);
+    assert.equal(reply !== null && "searchUrls" in reply, false);
+  });
+
+  it("only a server_tool_use block for web_search counts as a search", () => {
+    const reply = parseChatReply({
+      stop_reason: "end_turn",
+      content: [
+        { type: "server_tool_use", id: "s1", name: "code_execution", input: {} },
+        { type: "tool_use", id: "t1", name: "web_search", input: {} },
+        null,
+        "server_tool_use",
+      ],
+    });
+    assert.equal(reply !== null && "searchCount" in reply, false);
+  });
+
+  it("keeps the stop reason pause_turn, so a caller can tell the answer is unfinished", () => {
+    const reply = parseChatReply({ stop_reason: "pause_turn", content: [{ type: "text", text: "Searching" }] });
+    assert.equal(reply?.stopReason, "pause_turn");
   });
 });

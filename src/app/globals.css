@@ -1785,9 +1785,9 @@ body {
 }
 
 /*
-  The Social ad generator page (/resources/ad-generator) and the Brand kit page (/resources/brand-kit) ONLY (owner,
+  The Social ad generator page (/resources/ad-generator), the Brand kit page (/resources/brand-kit) and the Pitch deck page (/resources/pitch-deck) ONLY (owner,
   Dec 17 2026): the same plain sans-serif text at 16px as the design tools page, so the resource tools read alike. It
-  applies only inside the `.ad-generator` / `.brand-kit` wrapper that each page.tsx puts around the page, so no other
+  applies only inside the `.ad-generator` / `.brand-kit` / `.pitch-deck` wrapper that each page.tsx puts around the page, so no other
   page is affected. It sits OUTSIDE every `@layer` on purpose: unlayered rules beat layered ones whatever the
   specificity, so it also wins over Tailwind utilities such as `text-sm` and `font-mono` on the elements inside.
   Headings (h1-h3) keep their own look.
@@ -1798,7 +1798,7 @@ body {
   (The design tools page has the same declarations under `.design-tools`, just below; the two rules could share one
   selector list. They are kept separate so the design tools page is untouched.)
 */
-:is(.ad-generator, .brand-kit) *:not(h1, h2, h3):not(.keep-font, .keep-font *) {
+:is(.ad-generator, .brand-kit, .pitch-deck) *:not(h1, h2, h3):not(.keep-font, .keep-font *) {
   font-family: var(--font-archivo), Arial, system-ui, sans-serif;
   font-size: 16px;
 }
@@ -1871,12 +1871,12 @@ body {
   per-side field rules above. Checkboxes, radios, the colour picker and buttons are left alone, and so are search bars (`.search-field`): they are the
   site's black fields with white text, and a light background under their white text made it unreadable.
 */
-[data-side] :is(.brand-kit, .ad-generator, .tint-fields) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):not([type="file"]):not([type="submit"]):not([type="button"]):not(.search-field), textarea, select) {
+[data-side] :is(.brand-kit, .ad-generator, .pitch-deck, .tint-fields) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):not([type="file"]):not([type="submit"]):not([type="button"]):not(.search-field), textarea, select) {
   background-color: color-mix(in srgb, var(--color-ink) 8%, var(--color-raised));
 }
 /* Placeholder text on those darker fields: ink mixed 72% into the raised colour (about 6:1 on the field), because the
    usual muted placeholder fell to 4.2:1 there and small text needs 4.5:1. */
-[data-side] :is(.brand-kit, .ad-generator, .tint-fields) :is(input:not(.search-field), textarea)::placeholder {
+[data-side] :is(.brand-kit, .ad-generator, .pitch-deck, .tint-fields) :is(input:not(.search-field), textarea)::placeholder {
   color: color-mix(in srgb, var(--color-ink) 72%, var(--color-raised));
   opacity: 1;
 }
