@@ -45,6 +45,16 @@ export type ChatContentBlock = TextBlock | ToolUseBlock | ToolResultBlock | Docu
 export type ChatMessage = { role: "user" | "assistant"; content: string | ChatContentBlock[] };
 // A tool the model may "call" (really: fill in). `input_schema` is a JSON Schema.
 export type ChatTool = { name: string; description: string; input_schema: Record<string, unknown> };
+// Anthropic's own WEB SEARCH tool. Unlike a `ChatTool` it is a "server tool": the API itself runs the searches (we
+// never run anything and never answer a tool_use for it), and the reply carries the pages it found. `max_uses` caps
+// how many (paid) searches one request may make. The org must have web search enabled in the Anthropic console; if
+// not, the API answers with an HTTP error and `callClaude` reports `{ ok: false, reason: "http", status }`.
+export const WEB_SEARCH_TOOL_TYPE = "web_search_20250305";
+export type WebSearchTool = { type: typeof WEB_SEARCH_TOOL_TYPE; name: "web_search"; max_uses: number };
+export function webSearchTool(maxUses: number): WebSearchTool {
+  // A bad number must not turn the cap off: whole numbers from 1 up, nothing else.
+  return { type: WEB_SEARCH_TOOL_TYPE, name: "web_search", max_uses: Number.isInteger(maxUses) && maxUses >= 1 ? maxUses : 1 };
+}
 // auto = the model chooses; tool = the model MUST call that tool (used to force a final answer);
 // none = the model may NOT call tools (the site chatbot uses it for its last allowed round, so the
 // reply is text. The tools are still listed because the API needs them while the conversation
@@ -57,6 +67,9 @@ export type ChatRequest = {
   messages: ChatMessage[];
   maxTokens: number;
   tools?: ChatTool[];
+  // Server tools (the API runs them, see WebSearchTool). A separate list so `tools` keeps meaning "tools WE run or fill in",
+  // which is what every caller reads `input_schema` from. They are sent first, then `tools`.
+  serverTools?: WebSearchTool[];
   toolChoice?: ToolChoice;
   // How long to wait before giving up, in milliseconds (see `timeoutFor`). Leave out for the default.
   timeoutMs?: number;
@@ -73,6 +86,12 @@ export type ChatReply = {
   // conversation we send this back as the assistant turn, followed by our tool_result blocks.
   blocks: (TextBlock | ToolUseBlock)[];
   stopReason: string | null;
+  // The https web addresses that the web search tool actually returned (only present when it searched). The model's
+  // own text can say anything, so a caller that shows a link the model "found" must check it is in this list.
+  searchUrls?: string[];
+  // How many web searches the API ran for this reply (only present when at least one ran). Tells "searched and found
+  // nothing" (searchCount 1, no searchUrls) apart from "never searched" (neither present).
+  searchCount?: number;
 };
 
 // Why a call failed. `reason` is safe to log; it contains no conversation text.
@@ -89,8 +108,9 @@ export function buildChatRequestBody(req: ChatRequest): Record<string, unknown> 
     system: req.system,
     messages: req.messages,
   };
-  if (req.tools && req.tools.length > 0) {
-    body.tools = req.tools;
+  const tools = [...(req.serverTools ?? []), ...(req.tools ?? [])];
+  if (tools.length > 0) {
+    body.tools = tools;
     body.tool_choice = req.toolChoice ?? { type: "auto" };
   }
   return body;
@@ -139,12 +159,42 @@ export function parseChatReply(body: unknown): ChatReply | null {
       blocks.push({ type: "tool_use", id, name: b.name, input: b.input });
     }
   }
+  const searchUrls = readSearchUrls(content);
+  const searchCount = content.filter((b) => isWebSearchCall(b)).length;
   return {
     text: texts.join("\n").trim(),
     toolCalls,
     blocks,
     stopReason: typeof stop_reason === "string" ? stop_reason : null,
+    // Only added when there is something, so replies from requests without web search keep their old shape.
+    ...(searchUrls.length > 0 ? { searchUrls } : {}),
+    ...(searchCount > 0 ? { searchCount } : {}),
   };
+}
+
+// A search the API ran for us: a `server_tool_use` block for the web search tool. (It is NOT a `tool_use`, so it never
+// lands in `toolCalls`: we must never try to answer it.)
+function isWebSearchCall(block: unknown): boolean {
+  if (typeof block !== "object" || block === null) return false;
+  const b = block as { type?: unknown; name?: unknown };
+  return b.type === "server_tool_use" && b.name === "web_search";
+}
+
+// The addresses inside `web_search_tool_result` blocks: content is a list of { type: "web_search_result", url, ... }.
+// An error result has an object (not a list) as its content and yields nothing. Only https addresses are kept, no
+// repeats. Pure, so it is tested without the network.
+export function readSearchUrls(content: unknown[]): string[] {
+  const urls: string[] = [];
+  for (const block of content) {
+    if (typeof block !== "object" || block === null) continue;
+    const b = block as { type?: unknown; content?: unknown };
+    if (b.type !== "web_search_tool_result" || !Array.isArray(b.content)) continue;
+    for (const item of b.content) {
+      const url = typeof item === "object" && item !== null ? (item as { url?: unknown }).url : null;
+      if (typeof url === "string" && url.startsWith("https://") && !urls.includes(url)) urls.push(url);
+    }
+  }
+  return urls;
 }
 
 // ---------- 3. The network call ----------

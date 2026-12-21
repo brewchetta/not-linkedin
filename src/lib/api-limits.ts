@@ -86,6 +86,15 @@ export const SHARED_BUDGETS = {
   // and screening, so a burst here can't switch those off. 60 an hour is far above real use (people try a few
   // briefs), and the per-account limit below keeps one account from using up everyone's share.
   adGenerateCalls: { key: "ad-generate-calls", limit: 60, windowSeconds: HOUR },
+  // Claude calls for "Check this name" (Resources > Brand kit): one call per button press, and each one may run up to
+  // NAME_CHECK_MAX_SEARCHES paid web searches on top of the model's own cost, so this is the dearest button on the
+  // site. Its own counter so a burst here can't switch off the other creative tools. 30 an hour is far above real use
+  // (people check a handful of names); the per-account limit below keeps one account from using it all.
+  nameCheckCalls: { key: "name-check-calls", limit: 30, windowSeconds: HOUR },
+  // Individual RDAP (domain registration) look-ups made by "Check this name": 2 per check (.com and .net). RDAP is a
+  // free public service with no key; this is only a courtesy cap (and a stop for a runaway loop), set above what
+  // `nameCheckCalls` alone can cause (30 checks x 2 = 60).
+  rdapRequests: { key: "rdap-requests", limit: 120, windowSeconds: HOUR },
   // Messages from the "Contact us" form on the login page (migration 0046). The whole-app cap on top of the
   // per-IP and per-email limits in src/lib/login-limits.ts (contactBudgets): the visitor is signed OUT, so
   // those two can be dodged with many addresses, and this is what stops the admins' inbox being flooded.
@@ -149,6 +158,9 @@ export const perAccountBudget = {
   // Social ad copy written for one person (a Claude call each, see adGenerateCalls). Trying a few briefs and
   // rewriting a few times is normal; 10 an hour is well under the shared 60.
   adGenerate: (id: string): BudgetSpec => ({ key: `ad-generate:${id}`, limit: 10, windowSeconds: HOUR }),
+  // "Check this name" presses by one person (a Claude call with web search each, see nameCheckCalls). Trying a few
+  // candidate names is normal; 5 an hour is well under the shared 30, so one account can't use up everyone's share.
+  nameCheck: (id: string): BudgetSpec => ({ key: `name-check:${id}`, limit: 5, windowSeconds: HOUR }),
   // Saving and deleting saved brand kits (migration 0048). Nothing outside is called, and the database already
   // caps an account at 3 kits; this only slows a script that saves and deletes in a loop. A person saves a kit
   // now and then.
