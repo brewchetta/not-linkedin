@@ -15,7 +15,7 @@
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { adminClient, anonClient } from "./helpers/clients.ts";
-import { cleanupUsers, createCompany, createPerson, type TestUser } from "./helpers/users.ts";
+import { cleanupUsers, createCompany, createPerson, createTargetCompanies, type TestUser } from "./helpers/users.ts";
 import { assertDbError, assertNoPrivilege, assertOk, assertRlsRejected } from "./helpers/expect.ts";
 
 after(cleanupUsers);
@@ -151,20 +151,18 @@ describe("the note", () => {
 describe("the cap", () => {
   it("allows 100 entries per account and refuses the 101st (54000)", async () => {
     const me = await createPerson();
-    // 100 distinct companies (an account can watch each only once). Made in parallel batches to stay quick.
-    const companies: TestUser[] = [];
-    for (let batch = 0; batch < 10; batch++) {
-      companies.push(...(await Promise.all(Array.from({ length: 10 }, () => createCompany()))));
-    }
-    const rows = companies.map((c) => ({ account_id: me.id, company_id: c.id }));
+    // 101 distinct companies (an account can watch each only once). They are only watched, never act, so they are
+    // made without signing in (`createTargetCompanies`): half the cost of a full test user each.
+    const [extraId, ...companyIds] = await createTargetCompanies(101);
+    const rows = companyIds.map((id) => ({ account_id: me.id, company_id: id }));
     // The trigger runs per row, so one bulk insert of exactly 100 still has to pass...
     assertOk(await me.client.from("watchlist_entries").insert(rows), "100 entries");
     // ...and one more is refused.
-    const extra = await createCompany();
-    assertDbError(await watch(me, extra), "54000", "the 101st entry");
+    const extra = { account_id: me.id, company_id: extraId };
+    assertDbError(await me.client.from("watchlist_entries").insert(extra), "54000", "the 101st entry");
     // Removing one makes room again.
-    assertOk(await me.client.from("watchlist_entries").delete().eq("company_id", companies[0].id), "remove one");
-    assertOk(await watch(me, extra), "watch after removing one");
+    assertOk(await me.client.from("watchlist_entries").delete().eq("company_id", companyIds[0]), "remove one");
+    assertOk(await me.client.from("watchlist_entries").insert(extra), "watch after removing one");
   });
 });
 

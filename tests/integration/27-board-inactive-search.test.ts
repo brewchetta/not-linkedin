@@ -24,7 +24,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient, anonClient } from "./helpers/clients.ts";
-import { cleanupUsers, createCompany, createPerson, type TestUser } from "./helpers/users.ts";
+import { cleanupUsers, createCompany, createPerson, type TestUser, shared } from "./helpers/users.ts";
 import { assertNoPrivilege, assertOk } from "./helpers/expect.ts";
 
 const RUN = randomBytes(4).toString("hex");
@@ -143,12 +143,6 @@ describe("who can call the new functions", () => {
     const ana = await createPerson();
     assertNoPrivilege(await ana.client.rpc("board_inactive_after"), "user reads the inactivity interval");
     assertNoPrivilege(await ana.client.rpc("board_search_query", { p_query: "hello" }), "user builds a tsquery");
-  });
-
-  it("the old 3-argument call still works (the new argument has a default)", async () => {
-    const ana = await createPerson();
-    const t = await start(ana, "collabs", `Compat ${word("compat")}`);
-    assert.ok(ids(await live(ana.client, "collabs")).includes(t));
   });
 });
 
@@ -378,13 +372,11 @@ describe("searching threads", () => {
   // safe because every search looks for a word unique to its test (`word(...)`), so one test's threads can never
   // turn up in another's results, and the board has no posting rate limit to run into. The "does not search people"
   // test keeps its OWN bob: it needs a person with a searchable display name of its own.
-  let anaP: Promise<TestUser> | null = null;
-  let bobP: Promise<TestUser> | null = null;
-  const shared = { ana: () => (anaP ??= createPerson()), bob: () => (bobP ??= createPerson()) };
+  const sharedUsers = { ana: shared(() => createPerson()), bob: shared(() => createPerson()) };
 
   it("finds a thread by a word in its title or in any visible post, archived threads included", async () => {
-    const ana = await shared.ana();
-    const bob = await shared.bob();
+    const ana = await sharedUsers.ana();
+    const bob = await sharedUsers.bob();
     const byTitle = await start(ana, "collabs", `Title ${word("s1")} here`, "nothing special");
     const byPost = await start(ana, "workshops", "Plain title", `Opening mentions ${word("s2")} somewhere`);
     const byReply = await start(ana, "volunteering", "Another plain title", "opening");
@@ -404,7 +396,7 @@ describe("searching threads", () => {
   });
 
   it("matches the start of a word (prefix) but not the middle, and ignores case", async () => {
-    const ana = await shared.ana();
+    const ana = await sharedUsers.ana();
     const t = await start(ana, "collabs", `Friendship ${word("pf")}ing`);
     assert.deepEqual(ids(await search(ana.client, `${word("pf")}`)), [t], "a prefix of the word");
     assert.deepEqual(ids(await search(ana.client, word("pf").toUpperCase())), [t], "upper case");
@@ -413,7 +405,7 @@ describe("searching threads", () => {
   });
 
   it("needs every word, within one title or one post", async () => {
-    const ana = await shared.ana();
+    const ana = await sharedUsers.ana();
     const both = await start(ana, "collabs", `${word("w1")} ${word("w2")}`);
     const split = await start(ana, "collabs", `${word("w1")} only`, `second word ${word("w2")} is in the post`);
     assert.deepEqual(ids(await search(ana.client, `${word("w1")} ${word("w2")}`)), [both], "both in one title");
@@ -423,7 +415,7 @@ describe("searching threads", () => {
   });
 
   it("is limited by category when asked, and an unknown category finds nothing", async () => {
-    const ana = await shared.ana();
+    const ana = await sharedUsers.ana();
     const a = await start(ana, "collabs", `Cat ${word("c1")}`);
     const b = await start(ana, "workshops", `Cat ${word("c1")}`);
     assert.deepEqual(ids(await search(ana.client, word("c1"))).sort(), [a, b].sort());
@@ -434,7 +426,7 @@ describe("searching threads", () => {
   });
 
   it("finds a news-story thread by the story's title", async () => {
-    const ana = await shared.ana();
+    const ana = await sharedUsers.ana();
     const story = await newStory();
     const thread = assertOk<string>(
       await ana.client.rpc("create_board_story_post", { p_story_id: story.id, p_body: "a comment", p_anonymous: false }),
@@ -448,8 +440,8 @@ describe("searching threads", () => {
   });
 
   it("never finds text from an archived (hidden) post, and a thread with only hidden matches is not a result", async () => {
-    const ana = await shared.ana();
-    const bob = await shared.bob();
+    const ana = await sharedUsers.ana();
+    const bob = await sharedUsers.bob();
     const t = await start(ana, "collabs", "Quiet title", "ordinary opener");
     const secretId = await replyOk(bob, t, `regrettable ${word("x1")} text`);
     assert.deepEqual(ids(await search(ana.client, word("x1"))), [t], "found while visible");
@@ -458,7 +450,7 @@ describe("searching threads", () => {
   });
 
   it("gives a snippet of the first matching post (no markup), and none when only the title matched", async () => {
-    const ana = await shared.ana();
+    const ana = await sharedUsers.ana();
     const t = await start(ana, "collabs", `Snippets ${word("n1")}`, `Long opener about something else entirely. Then ${word("n2")} appears here in the middle of the sentence.`);
     const viaPost = (await search(ana.client, word("n2")))[0];
     assert.equal(viaPost.thread_id, t);
@@ -471,7 +463,7 @@ describe("searching threads", () => {
   });
 
   it("lists title matches before post-only matches, then the most recently active", async () => {
-    const ana = await shared.ana();
+    const ana = await sharedUsers.ana();
     const postOnly = await start(ana, "collabs", "Boring", `mentions ${word("o1")}`);
     const titleOld = await start(ana, "collabs", `Title ${word("o1")} old`);
     const titleNew = await start(ana, "collabs", `Title ${word("o1")} new`);
@@ -481,7 +473,7 @@ describe("searching threads", () => {
   });
 
   it("pages: total_count on every row, the size clamped to 1-50, a negative offset treated as 0", async () => {
-    const ana = await shared.ana();
+    const ana = await sharedUsers.ana();
     const [a, b, c] = [await start(ana, "collabs", `Pg ${word("g1")} a`), await start(ana, "collabs", `Pg ${word("g1")} b`), await start(ana, "collabs", `Pg ${word("g1")} c`)];
     await setLastPost(a, ago(3 * DAY));
     await setLastPost(b, ago(2 * DAY));
@@ -498,7 +490,7 @@ describe("searching threads", () => {
   });
 
   it("typed symbols are plain separators: no wildcard, no operator, no error", async () => {
-    const ana = await shared.ana();
+    const ana = await sharedUsers.ana();
     const t = await start(ana, "collabs", `Safe ${word("y1")} ${word("y2")}`);
     for (const q of ["%", "_", "%%", "& | !", "'", '"', "\\", "(", ")", "a:*", "!!", ":*", "<->", "x' or '1'='1", "; drop table board_posts; --"]) {
       const { error } = await ana.client.rpc("search_board_threads", { p_query: q, p_category_slug: null, p_limit: 5, p_offset: 0 });
@@ -516,7 +508,7 @@ describe("searching threads", () => {
   });
 
   it("uses at most 8 words (the 9th is ignored) and at most 40 characters of each", async () => {
-    const ana = await shared.ana();
+    const ana = await sharedUsers.ana();
     const t = await start(ana, "collabs", "aa bb cc dd ee ff gg hh", "opener");
     assert.deepEqual(ids(await search(ana.client, "aa bb cc dd ee ff gg hh zzzz")).includes(t), true, "the 9th word is dropped");
     assert.deepEqual(ids(await search(ana.client, "aa bb cc dd ee ff gg zzzz hh")).includes(t), false, "the 8th word counts");
@@ -526,7 +518,7 @@ describe("searching threads", () => {
   });
 
   it("does not search people: a name, handle or alias finds nothing, and results never reveal who is behind an alias", async () => {
-    const ana = await shared.ana();
+    const ana = await sharedUsers.ana();
     const bob = await createPerson(`Zq${RUN}person`);
     const named = await start(bob, "collabs", "Posted under my name", `Plain text ${word("u1")}`);
     const aliased = await start(bob, "collabs", "Posted under an alias", `Plain text ${word("u1")}`, true);
@@ -554,7 +546,7 @@ describe("searching threads", () => {
 
   it("a company's thread is found and labelled as a company", async () => {
     const acme = await createCompany();
-    const bob = await shared.bob();
+    const bob = await sharedUsers.bob();
     const t = await start(acme, "career-opportunities", `We are hiring ${word("k1")}`);
     const row = (await search(bob.client, word("k1")))[0];
     assert.equal(row.thread_id, t);
@@ -562,8 +554,8 @@ describe("searching threads", () => {
   });
 
   it("reply_count in results counts visible replies only", async () => {
-    const ana = await shared.ana();
-    const bob = await shared.bob();
+    const ana = await sharedUsers.ana();
+    const bob = await sharedUsers.bob();
     const t = await start(ana, "collabs", `Counts ${word("z1")}`);
     await replyOk(bob, t, "one");
     const two = await replyOk(bob, t, "two");

@@ -22,7 +22,7 @@ import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient, anonClient } from "./helpers/clients.ts";
-import { cleanupUsers, createCompany, createPerson, type TestUser } from "./helpers/users.ts";
+import { cleanupUsers, createCompany, createPerson, type TestUser, shared } from "./helpers/users.ts";
 import { assertDbError, assertNoPrivilege, assertOk } from "./helpers/expect.ts";
 
 const openClients: SupabaseClient[] = [];
@@ -47,6 +47,15 @@ const history = async (client: SupabaseClient, room: string, limit = 100) =>
 async function makeStaff(who: TestUser) {
   assertOk(await adminClient().from("site_admins").insert({ account_id: who.id }), "make staff");
 }
+
+// ONE staff account shared by the tests that only need "a staff member" (see `shared` in helpers/users.ts): a new
+// user per test is the slowest fixture there is, and these tests check what staff can do, not who the staff member
+// is. A test that deletes, disables or compares staff accounts makes its own.
+const sharedStaff = shared(async () => {
+  const who = await createPerson();
+  await makeStaff(who);
+  return who;
+});
 const report = (who: TestUser, id: number, reason = "spam", details: string | null = null) =>
   who.client.rpc("report_chat_message", { p_message_id: id, p_reason: reason, p_details: details });
 
@@ -278,8 +287,7 @@ describe("reports and the admin queue", () => {
   it("only staff see the queue, with the REAL author of an alias message; hiding removes the message from history", async () => {
     const ana = await createPerson("Ana Hidden");
     const ben = await createPerson();
-    const boss = await createPerson();
-    await makeStaff(boss);
+    const boss = await sharedStaff();
     const id = await sendOk(ana, "collabs", "spam spam spam", true);
     assertOk(await report(ben, id, "spam"), "report");
 
@@ -311,8 +319,7 @@ describe("reports and the admin queue", () => {
   it("dismiss leaves the message up", async () => {
     const ana = await createPerson();
     const ben = await createPerson();
-    const boss = await createPerson();
-    await makeStaff(boss);
+    const boss = await sharedStaff();
     const id = await sendOk(ana, "venting", "borderline");
     assertOk(await report(ben, id, "inappropriate"), "report");
     assertOk(await boss.client.rpc("admin_resolve_chat_reports", { p_message_id: id, p_action: "dismiss", p_note: null }), "dismiss");
@@ -348,8 +355,7 @@ describe("real time delivery", () => {
   it("a member receives a sanitised broadcast; an alias message carries no author; a hide event follows", async () => {
     const ana = await createPerson("Ana Wire");
     const ben = await createPerson();
-    const boss = await createPerson();
-    await makeStaff(boss);
+    const boss = await sharedStaff();
     const room = "coworking";
     const { events, status } = await listen(ben, room);
     assert.equal(status, "SUBSCRIBED", "a member can listen on the private channel");

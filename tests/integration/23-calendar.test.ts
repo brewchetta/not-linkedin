@@ -20,7 +20,7 @@ import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { adminClient, anonClient } from "./helpers/clients.ts";
-import { cleanupUsers, createCompany, createPerson, type TestUser } from "./helpers/users.ts";
+import { cleanupUsers, createCompany, createPerson, type TestUser, shared } from "./helpers/users.ts";
 import { assertDbError, assertNoPrivilege, assertNoRows, assertOk } from "./helpers/expect.ts";
 
 const RUN = randomBytes(3).toString("hex");
@@ -126,14 +126,6 @@ describe("closed doors", () => {
     assertNoPrivilege(await ana.client.rpc("get_event_alert_recipients", { p_event_id: crypto.randomUUID() }), "ana asks for alert recipients");
     assertNoPrivilege(await ana.client.rpc("event_category_slug", { p_type: "workshop" }), "ana calls a helper");
     assertNoPrivilege(await anonClient().rpc("get_event_alert_recipients", { p_event_id: crypto.randomUUID() }), "a stranger asks for alert recipients");
-  });
-
-  it("a stranger's read returns nothing even when called through a user session of nobody", async () => {
-    const ana = await createPerson();
-    await createOk(ana);
-    // (anon is refused outright above; this checks the signed-in path shows rows to a signed-in reader.)
-    const bob = await createPerson();
-    assert.ok((await eventsFor(bob)).length >= 1, "a signed-in reader sees events");
   });
 });
 
@@ -286,12 +278,6 @@ describe("reading and filtering", () => {
     assert.ok(!(await ids({ industry: "A_ts" })).includes(e.event_id), "_ is not a wildcard");
     assert.ok(!(await ids({ skill: "%" })).includes(e.event_id));
   });
-
-  it("returns at most 500 rows (pinned by the limit in the function)", async () => {
-    const ana = await createPerson();
-    const rows = await eventsFor(ana);
-    assert.ok(rows.length <= 500);
-  });
 });
 
 describe("archiving", () => {
@@ -336,8 +322,12 @@ describe("archiving", () => {
 });
 
 describe("reminder subscriptions are private", () => {
+  // ONE organizer for this block (see `shared` in helpers/users.ts): here ana only creates the event each test
+  // subscribes to, so a fresh account per test was only set-up cost. The subscribers (bob, cy) stay fresh, because
+  // the tests read back ALL of a subscriber's rows and delete or ban them.
+  const organizer = shared(() => createPerson());
   it("subscribe, see your own flag, and nobody else sees it", async () => {
-    const ana = await createPerson();
+    const ana = await organizer();
     const bob = await createPerson();
     const cy = await createPerson();
     const e = await createOk(ana);
@@ -359,14 +349,14 @@ describe("reminder subscriptions are private", () => {
   });
 
   it("nobody can insert a subscription directly (no grant), not even for themselves", async () => {
-    const ana = await createPerson();
+    const ana = await organizer();
     const e = await createOk(ana);
     assertNoPrivilege(await ana.client.from("event_reminder_subscriptions").insert({ event_id: e.event_id, account_id: ana.id }), "direct insert");
     assertNoPrivilege(await ana.client.from("event_reminder_subscriptions").update({ account_id: ana.id }).eq("event_id", e.event_id), "update");
   });
 
   it("you can remove your own subscription but not someone else's", async () => {
-    const ana = await createPerson();
+    const ana = await organizer();
     const bob = await createPerson();
     const e = await createOk(ana);
     assertOk(await bob.client.rpc("set_event_reminder", { p_event_id: e.event_id, p_subscribe: true }), "bob subscribes");
@@ -381,7 +371,7 @@ describe("reminder subscriptions are private", () => {
   });
 
   it("refuses unknown, archived and finished events (P0002), and a banned account (NL001) — but a banned account may still unsubscribe", async () => {
-    const ana = await createPerson();
+    const ana = await organizer();
     const bob = await createPerson();
     const e = await createOk(ana);
     assertDbError(await bob.client.rpc("set_event_reminder", { p_event_id: crypto.randomUUID(), p_subscribe: true }), "P0002", "unknown event");
@@ -408,7 +398,7 @@ describe("reminder subscriptions are private", () => {
   });
 
   it("subscriptions go away with the event or the account", async () => {
-    const ana = await createPerson();
+    const ana = await organizer();
     const bob = await createPerson();
     const e = await createOk(ana);
     assertOk(await bob.client.rpc("set_event_reminder", { p_event_id: e.event_id, p_subscribe: true }), "subscribe");

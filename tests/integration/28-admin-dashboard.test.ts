@@ -10,7 +10,7 @@
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { adminClient, anonClient } from "./helpers/clients.ts";
-import { cleanupUsers, createCompany, createPerson, type TestUser } from "./helpers/users.ts";
+import { cleanupUsers, createCompany, createPerson, type TestUser, shared } from "./helpers/users.ts";
 import { assertNoPrivilege, assertOk } from "./helpers/expect.ts";
 import { parseDashboard } from "../../src/lib/admin-dashboard.ts";
 
@@ -28,6 +28,15 @@ after(async () => {
 async function makeStaff(who: TestUser) {
   assertOk(await adminClient().from("site_admins").insert({ account_id: who.id }), "make staff");
 }
+
+// ONE staff account shared by the tests that only need "a staff member" (see `shared` in helpers/users.ts): a new
+// user per test is the slowest fixture there is, and these tests check what staff can do, not who the staff member
+// is. A test that deletes, disables or compares staff accounts makes its own.
+const sharedStaff = shared(async () => {
+  const who = await createPerson();
+  await makeStaff(who);
+  return who;
+});
 
 const dashboard = async (who: TestUser) => {
   const raw = assertOk<unknown>(await who.client.rpc("admin_get_dashboard"), `${who.handle} reads the dashboard`);
@@ -47,8 +56,7 @@ describe("who can read the dashboard", () => {
   });
 
   it("staff get a document the page's parser accepts, with a 14-day oldest-first series", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const { raw, parsed } = await dashboard(staff);
     assert.ok(parsed, `the parser must accept the document: ${JSON.stringify(raw).slice(0, 200)}`);
     assert.equal(parsed.daily.length, 14);
@@ -61,8 +69,7 @@ describe("who can read the dashboard", () => {
 
 describe("what is in the document", () => {
   it("is counts only: no id, handle, name or email of a member appears anywhere in it", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const other = await createPerson();
     const { raw } = await dashboard(staff);
     const json = JSON.stringify(raw);
@@ -72,8 +79,7 @@ describe("what is in the document", () => {
   });
 
   it("follows the data: new accounts, posts and open reports change the numbers", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const before = (await dashboard(staff)).parsed;
     assert.ok(before);
 
@@ -117,8 +123,7 @@ describe("what is in the document", () => {
   });
 
   it("a disabled account counts once, and enabling it takes it off", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const target = await createPerson();
     const before = (await dashboard(staff)).parsed;
     assert.ok(before);

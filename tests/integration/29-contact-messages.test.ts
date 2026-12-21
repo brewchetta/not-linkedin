@@ -14,7 +14,7 @@
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { adminClient, anonClient } from "./helpers/clients.ts";
-import { cleanupUsers, createCompany, createPerson, type TestUser } from "./helpers/users.ts";
+import { cleanupUsers, createCompany, createPerson, type TestUser, shared } from "./helpers/users.ts";
 import { assertDbError, assertNoPrivilege, assertOk } from "./helpers/expect.ts";
 
 type Row = {
@@ -43,6 +43,15 @@ async function makeStaff(who: TestUser) {
   assertOk(await adminClient().from("site_admins").insert({ account_id: who.id }), "make staff");
 }
 
+// ONE staff account shared by the tests that only need "a staff member" (see `shared` in helpers/users.ts): a new
+// user per test is the slowest fixture there is, and these tests check what staff can do, not who the staff member
+// is. A test that deletes, disables or compares staff accounts makes its own.
+const sharedStaff = shared(async () => {
+  const who = await createPerson();
+  await makeStaff(who);
+  return who;
+});
+
 // What the service role sees in the table for one message (the truth, to check what the functions did).
 async function truth(id: string) {
   const { data, error } = await adminClient().from("contact_messages").select("id, status, status_changed_at, status_changed_by").eq("id", id).maybeSingle();
@@ -52,8 +61,7 @@ async function truth(id: string) {
 
 describe("the table is closed to every API caller", () => {
   it("anon, a person, a company and even staff have no privilege on it (select, insert, update, delete)", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const id = await makeMessage();
     const callers: [string, ReturnType<typeof anonClient>][] = [
       ["anon", anonClient()],
@@ -113,8 +121,7 @@ describe("the admin functions check the staff list inside Postgres", () => {
 
 describe("what staff can read", () => {
   it("lists newest first with the listed columns only (never who changed it) and a total_count", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const tag = `list-${Date.now()}`;
     const oldest = await makeMessage({ message: `${tag} oldest`, created_at: "2026-01-01T00:00:00Z", status: "archived" });
     const middle = await makeMessage({ message: `${tag} middle`, created_at: "2026-01-02T00:00:00Z", status: "archived" });
@@ -131,8 +138,7 @@ describe("what staff can read", () => {
   });
 
   it("filters by state (null = every state) and refuses an unknown state with 22023", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const tag = `filter-${Date.now()}`;
     const a = await makeMessage({ message: `${tag} a`, status: "new" });
     const b = await makeMessage({ message: `${tag} b`, status: "read" });
@@ -149,8 +155,7 @@ describe("what staff can read", () => {
   });
 
   it("clamps the page size to 1-100 and a negative offset to 0, and pages with the offset", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     // 105 messages in the 'read' state, so the 100 cap can be seen (other rows in that state only add to it).
     const tag = `clamp-${Date.now()}`;
     const rows = Array.from({ length: 105 }, (_, i) => ({ email: "bulk@example.com", topic: "other", message: `${tag} ${i}`, status: "read" }));
@@ -174,8 +179,7 @@ describe("what staff can read", () => {
   });
 
   it("counts follow the data: a new message raises 'new' by one, moving it changes both counts", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const read = async () => {
       const row = assertOk<{ new_count: number | string; read_count: number | string; archived_count: number | string }[]>(await staff.client.rpc("admin_get_contact_counts"), "counts")[0];
       return { n: Number(row.new_count), r: Number(row.read_count), a: Number(row.archived_count) };
@@ -192,8 +196,7 @@ describe("what staff can read", () => {
 
 describe("what staff can change", () => {
   it("read and archived record who and when; 'new' clears both; the row is never deleted", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const id = await makeMessage();
 
     assertOk(await staff.client.rpc("admin_set_contact_status", { p_id: id, p_status: "read" }), "mark read");
@@ -215,16 +218,14 @@ describe("what staff can change", () => {
   });
 
   it("moving a message to the state it is already in is harmless (a double click)", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const id = await makeMessage();
     for (let i = 0; i < 2; i++) assertOk(await staff.client.rpc("admin_set_contact_status", { p_id: id, p_status: "archived" }), `archive ${i}`);
     assert.equal((await truth(id))?.status, "archived");
   });
 
   it("an unknown or empty state is 22023, an unknown message is P0002, and neither changes anything", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const id = await makeMessage();
     for (const bad of ["unread", "", "READ", "delete"]) {
       assertDbError(await staff.client.rpc("admin_set_contact_status", { p_id: id, p_status: bad }), "22023", `state ${JSON.stringify(bad)}`);

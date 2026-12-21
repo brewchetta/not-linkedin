@@ -21,7 +21,7 @@ import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { adminClient, anonClient } from "./helpers/clients.ts";
-import { cleanupUsers, createPerson, type TestUser } from "./helpers/users.ts";
+import { cleanupUsers, createPerson, shared, type TestUser } from "./helpers/users.ts";
 import { assertDbError, assertNoPrivilege, assertOk } from "./helpers/expect.ts";
 
 const threadIds: string[] = [];
@@ -38,11 +38,14 @@ after(async () => {
 });
 
 // A throw-away staff account (the admin_* functions check `site_admins` inside Postgres).
-async function makeStaff(): Promise<TestUser> {
+// ONE staff account for the whole file (see `shared` in helpers/users.ts): every test only uses it to call the
+// staff functions, and nothing here counts rows by who made them, so a fresh account per test (15 of them) bought
+// nothing but run time.
+const makeStaff = shared(async (): Promise<TestUser> => {
   const who = await createPerson();
   assertOk(await adminClient().from("site_admins").insert({ account_id: who.id }), "make staff");
   return who;
-}
+});
 
 // What the screen says about a text, through the staff-only `admin_check_text`.
 async function check(staff: TestUser, text: string): Promise<{ category: string | null; normalized: string }> {
@@ -334,14 +337,21 @@ describe("admins manage the blocked list", () => {
     assert.equal(negative.length, 3, "a negative offset counts as 0");
   });
 
-  it("nothing is hard-deleted by the admin functions, and every stored pattern still equals the one the function computes", async () => {
+  it("the list still holds the seeded terms, and every stored pattern still equals the one the function computes", async () => {
     const admin = adminClient();
     const { count } = await admin.from("blocked_terms").select("id", { count: "exact", head: true });
     assert.ok((count ?? 0) >= 190, `the list holds ${count} terms`);
     const { data: terms } = await admin.from("blocked_terms").select("term, pattern");
-    for (const t of terms ?? []) {
-      const recomputed = assertOk<string>(await admin.rpc("screen_term_pattern", { p_term: t.term }), `pattern of ${t.term}`);
-      assert.equal(recomputed, t.pattern, `stored pattern of "${t.term}" follows the function (0042 must not change the regex of an old term)`);
+    // One call per term (190+), so they go 25 at a time in parallel rather than one after another: the same check
+    // on every term, in a fraction of the time.
+    const all = terms ?? [];
+    for (let i = 0; i < all.length; i += 25) {
+      const group = all.slice(i, i + 25);
+      const results = await Promise.all(group.map((t) => admin.rpc("screen_term_pattern", { p_term: t.term })));
+      group.forEach((t, j) => {
+        const recomputed = assertOk<string>(results[j], `pattern of ${t.term}`);
+        assert.equal(recomputed, t.pattern, `stored pattern of "${t.term}" follows the function (0042 must not change the regex of an old term)`);
+      });
     }
   });
 

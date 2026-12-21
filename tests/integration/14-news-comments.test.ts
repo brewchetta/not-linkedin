@@ -20,8 +20,15 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient, anonClient } from "./helpers/clients.ts";
-import { cleanupUsers, createCompany, createPerson, type TestUser } from "./helpers/users.ts";
+import { cleanupUsers, createCompany, createPerson, type TestUser, shared } from "./helpers/users.ts";
 import { assertDbError, assertNoPrivilege, assertNoRows, assertOk } from "./helpers/expect.ts";
+
+// Plain users SHARED by the tests that only need "a person" (see `shared` in helpers/users.ts): making a user is
+// the slowest fixture an integration test has. Every test still makes its own threads, stories or events, so one
+// test's rows never land in another's assertions. Tests that ban, delete, rename or make staff of a user, or count
+// rows across all of a user's activity, keep their own.
+const sharedAna = shared(() => createPerson());
+const sharedBob = shared(() => createPerson());
 
 // Clean up users FIRST (their comments, aliases, likes and reports cascade away), THEN the stories and tickers they
 // pointed at (stories are protected from deletion while a comment points at them).
@@ -82,7 +89,7 @@ async function read(client: SupabaseClient, stories: string[]): Promise<CommentR
 
 describe("who can touch the tables", () => {
   it("a signed-in user has NO privilege on any of the six tables, or on the moderation view", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const tables = ["news_stories", "news_comments", "news_comment_aliases", "news_comment_likes", "news_comment_reports", "news_comment_bans", "news_comment_report_queue"];
     for (const table of tables) {
       assertNoPrivilege(await ana.client.from(table).select("*").limit(1), `ana reads ${table}`);
@@ -104,7 +111,7 @@ describe("who can touch the tables", () => {
   });
 
   it("users can't run the server-only or internal functions", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const { id } = await oneStory();
     assertNoPrivilege(await ana.client.rpc("sync_news_stories", { p_ticker: "X", p_items: [] }), "user syncs stories");
     assertNoPrivilege(await ana.client.rpc("get_or_create_news_alias", { p_story_id: id, p_account_id: ana.id }), "user makes an alias for anyone");
@@ -141,7 +148,7 @@ describe("sync_news_stories: archive, never delete", () => {
   });
 
   it("archives a story that drops off the list, keeps its row and its comments, and un-archives it if it returns", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const ticker = await newTicker();
     const [a, b] = ["https://news.example/a", "https://news.example/b"];
     await syncStories(ticker, [a, b]);
@@ -257,17 +264,12 @@ describe("story picture and summary (migration 0023)", () => {
     assertDbError(await adminClient().from("news_stories").insert({ ...base, summary: "a".repeat(301) }), "23514", "301-character summary");
     assertDbError(await adminClient().from("news_stories").insert({ ...base, summary: "" }), "23514", "empty summary");
   });
-
-  it("the two new columns are as closed to users as the rest of the table", async () => {
-    const ana = await createPerson();
-    assertNoPrivilege(await ana.client.from("news_stories").select("image_url, summary").limit(1), "ana reads the new columns");
-  });
 });
 
 describe("writing and reading comments", () => {
   it("an attributed comment shows the author's public details", async () => {
     const ana = await createPerson("Ana Attributed");
-    const bob = await createPerson();
+    const bob = await sharedBob();
     const { id } = await oneStory();
     const commentId = await postOk(ana, id, "  Looks promising  ");
     const [row] = await read(bob.client, [id]);
@@ -283,8 +285,8 @@ describe("writing and reading comments", () => {
   });
 
   it("an anonymous comment shows an alias and NOTHING that points at the author", async () => {
-    const ana = await createPerson();
-    const bob = await createPerson();
+    const ana = await sharedAna();
+    const bob = await sharedBob();
     const { id } = await oneStory();
     await postOk(ana, id, "psst", true);
     const [row] = await read(bob.client, [id]);
@@ -327,8 +329,8 @@ describe("writing and reading comments", () => {
   });
 
   it("is_mine is true only for the reader's own comments, even anonymous ones", async () => {
-    const ana = await createPerson();
-    const bob = await createPerson();
+    const ana = await sharedAna();
+    const bob = await sharedBob();
     const { id } = await oneStory();
     await postOk(ana, id, "mine, anonymously", true);
     assert.equal((await read(ana.client, [id]))[0].is_mine, true);
@@ -350,7 +352,7 @@ describe("writing and reading comments", () => {
   });
 
   it("refuses an unknown story and an archived story (P0002)", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     assertDbError(await post(ana, crypto.randomUUID(), "x"), "P0002", "unknown story");
     const ticker = await newTicker();
     await syncStories(ticker, ["https://news.example/a"]);
@@ -360,7 +362,7 @@ describe("writing and reading comments", () => {
   });
 
   it("enforces the text rules in the database: 1 to 2000 characters, not only spaces", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const { id } = await oneStory();
     assertOk(await post(ana, id, "a".repeat(2000)), "exactly 2000 characters");
     assertDbError(await post(ana, id, "a".repeat(2001)), "23514", "2001 characters");
@@ -374,7 +376,7 @@ describe("writing and reading comments", () => {
   });
 
   it("returns comments oldest first, and nothing for a story id nobody commented on", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const { id } = await oneStory();
     const empty = await oneStory();
     await postOk(ana, id, "one");
@@ -387,8 +389,8 @@ describe("writing and reading comments", () => {
 
 describe("deleting your own comment hides it", () => {
   it("hides it from readers but keeps the row, and a second delete fails", async () => {
-    const ana = await createPerson();
-    const bob = await createPerson();
+    const ana = await sharedAna();
+    const bob = await sharedBob();
     const { id } = await oneStory();
     const commentId = await postOk(ana, id, "regret");
     assertOk(await ana.client.rpc("delete_my_news_comment", { p_comment_id: commentId }), "ana deletes hers");
@@ -401,8 +403,8 @@ describe("deleting your own comment hides it", () => {
   });
 
   it("someone else's comment can't be deleted (P0002), and it stays visible", async () => {
-    const ana = await createPerson();
-    const bob = await createPerson();
+    const ana = await sharedAna();
+    const bob = await sharedBob();
     const { id } = await oneStory();
     const commentId = await postOk(ana, id, "ana's");
     assertDbError(await bob.client.rpc("delete_my_news_comment", { p_comment_id: commentId }), "P0002", "bob deletes ana's");
@@ -410,7 +412,7 @@ describe("deleting your own comment hides it", () => {
   });
 
   it("the total shrinks when a comment is deleted", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const { id } = await oneStory();
     const first = await postOk(ana, id, "one");
     await postOk(ana, id, "two");
@@ -423,8 +425,8 @@ describe("deleting your own comment hides it", () => {
 
 describe("likes", () => {
   it("count one per person, show the reader's own like, and are idempotent", async () => {
-    const ana = await createPerson();
-    const bob = await createPerson();
+    const ana = await sharedAna();
+    const bob = await sharedBob();
     const cyd = await createCompany();
     const { id } = await oneStory();
     const commentId = await postOk(ana, id, "like me");
@@ -447,7 +449,7 @@ describe("likes", () => {
   });
 
   it("you can't like your own comment, even an anonymous one (42501)", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const { id } = await oneStory();
     const own = await postOk(ana, id, "mine", true);
     assertDbError(await ana.client.rpc("set_my_comment_like", { p_comment_id: own, p_liked: true }), "42501", "self-like");
@@ -456,29 +458,20 @@ describe("likes", () => {
   });
 
   it("a hidden comment, or an unknown one, can't be liked (P0002)", async () => {
-    const ana = await createPerson();
-    const bob = await createPerson();
+    const ana = await sharedAna();
+    const bob = await sharedBob();
     const { id } = await oneStory();
     const commentId = await postOk(ana, id, "gone soon");
     assertOk(await ana.client.rpc("delete_my_news_comment", { p_comment_id: commentId }), "delete");
     assertDbError(await bob.client.rpc("set_my_comment_like", { p_comment_id: commentId, p_liked: true }), "P0002", "like a hidden comment");
     assertDbError(await bob.client.rpc("set_my_comment_like", { p_comment_id: crypto.randomUUID(), p_liked: true }), "P0002", "like an unknown comment");
   });
-
-  it("nobody can see WHO liked a comment (the likes table is closed)", async () => {
-    const ana = await createPerson();
-    const bob = await createPerson();
-    const { id } = await oneStory();
-    const commentId = await postOk(ana, id, "x");
-    assertOk(await bob.client.rpc("set_my_comment_like", { p_comment_id: commentId, p_liked: true }), "like");
-    assertNoPrivilege(await ana.client.from("news_comment_likes").select("account_id"), "ana lists likers");
-  });
 });
 
 describe("reports", () => {
   it("are stored with the reporter, once per person per comment", async () => {
-    const ana = await createPerson();
-    const bob = await createPerson();
+    const ana = await sharedAna();
+    const bob = await sharedBob();
     const { id } = await oneStory();
     const commentId = await postOk(ana, id, "buy my shoes");
     assertOk(await bob.client.rpc("report_news_comment", { p_comment_id: commentId, p_reason: "spam", p_details: "  an ad  " }), "bob reports");
@@ -488,8 +481,8 @@ describe("reports", () => {
   });
 
   it("can't be about your own comment, an unknown or hidden comment, or use another reason", async () => {
-    const ana = await createPerson();
-    const bob = await createPerson();
+    const ana = await sharedAna();
+    const bob = await sharedBob();
     const { id } = await oneStory();
     const commentId = await postOk(ana, id, "x");
     const report = (who: TestUser, comment: string, reason: string, details: string | null = null) =>
@@ -505,7 +498,7 @@ describe("reports", () => {
 
   it("the moderation view shows who REALLY wrote an anonymous comment, and only the service role can read it", async () => {
     const ana = await createPerson("Ana Real Name");
-    const bob = await createPerson();
+    const bob = await sharedBob();
     const { id } = await oneStory();
     const commentId = await postOk(ana, id, "rude words", true);
     assertOk(await bob.client.rpc("report_news_comment", { p_comment_id: commentId, p_reason: "offensive", p_details: null }), "report");
@@ -560,7 +553,7 @@ describe("bans", () => {
 
 describe("caps and limits", () => {
   it("returns only the newest 100 comments of a story, oldest first, with the true total", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const { id } = await oneStory();
     // 105 comments, one second apart, written with the service role (the fixture the app can't make quickly).
     const base = Date.now() - 200_000;
@@ -576,7 +569,7 @@ describe("caps and limits", () => {
   });
 
   it("looks at no more than 50 stories per call", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const ticker = await newTicker();
     const urls = Array.from({ length: 51 }, (_, i) => `https://news.example/${ticker}/${i}`);
     await syncStories(ticker, urls);
@@ -588,7 +581,7 @@ describe("caps and limits", () => {
   });
 
   it("the table's own rules: an alias goes with is_anonymous, and hidden_at goes with hidden_reason", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const { id } = await oneStory();
     const base = { story_id: id, author_id: ana.id, body: "x" };
     assertDbError(await adminClient().from("news_comments").insert({ ...base, is_anonymous: true }), "23514", "anonymous without alias");

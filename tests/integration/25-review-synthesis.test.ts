@@ -17,7 +17,7 @@
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { adminClient, anonClient } from "./helpers/clients.ts";
-import { cleanupUsers, createCompany, createPerson, type TestUser } from "./helpers/users.ts";
+import { cleanupUsers, createCompany, createPerson, type TestUser, shared } from "./helpers/users.ts";
 import { assertDbError, assertNoPrivilege, assertOk } from "./helpers/expect.ts";
 
 after(cleanupUsers);
@@ -54,8 +54,7 @@ async function addReview(company: TestUser, reviewer: TestUser, headline: string
 // one. Making a user is the slowest fixture an integration test has (an auth call, a sign-in and the signup
 // trigger); a fresh person per review cost about 50 of them in this file. The anonymity test still searches the
 // reader's JSON for every reviewer of ITS company, which are these same 10 people.
-let pool: Promise<TestUser[]> | null = null;
-const reviewerPool = () => (pool ??= Promise.all(Array.from({ length: 10 }, () => createPerson())));
+const reviewerPool = shared(() => Promise.all(Array.from({ length: 10 }, () => createPerson())));
 
 // A company with `count` reviews (at most 10), each by a different person from the pool. Returns those people too
 // (to search the JSON for them).

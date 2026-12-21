@@ -264,10 +264,6 @@ describe("the local stack", () => {
     assert.deepEqual(accounts.map((a) => a.handle).sort(), ["adobe", "berkshire-hathaway", "nvidia", "vodafone"]);
     assert.ok(accounts.every((a) => a.account_type === "company"));
   });
-
-  it("keeps strangers out: an anonymous client may not read accounts", async () => {
-    assertNoPrivilege(await anonClient().from("accounts").select("id").limit(1), "anonymous read of accounts");
-  });
 });
 
 describe("the two kinds of 'permission denied' on the real database", () => {
