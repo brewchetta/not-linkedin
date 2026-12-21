@@ -191,19 +191,19 @@ export default function AdImagePicker({
   const chosen = value.choice;
 
   return (
-    <div className="grid min-w-0 gap-3 md:col-span-2">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 md:col-span-2">
       <h4 className="m-0">Picture (optional)</h4>
       <div className="flex flex-wrap items-center gap-3">
         {modal ? (
-          <button type="button" className="btn-secondary" onClick={() => setOpen(true)} aria-haspopup="dialog">
+          <button type="button" className="btn-secondary max-w-full text-center max-sm:!h-auto max-sm:!whitespace-normal max-sm:py-3" onClick={() => setOpen(true)} aria-haspopup="dialog">
             Find a photo on Unsplash
           </button>
         ) : (
-          <button type="button" className="btn-secondary" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+          <button type="button" className="btn-secondary max-w-full text-center max-sm:!h-auto max-sm:!whitespace-normal max-sm:py-3" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
             {open ? "Hide Unsplash photos" : "Find a photo on Unsplash"}
           </button>
         )}
-        <label className="btn-secondary cursor-pointer">
+        <label className="btn-secondary max-w-full cursor-pointer text-center max-sm:!h-auto max-sm:!whitespace-normal max-sm:py-3">
           Add a picture from my computer
           <input
             type="file"
@@ -268,9 +268,10 @@ export default function AdImagePicker({
               void search();
             }}
           >
-            <label className="grid min-w-0 flex-1 gap-1">
+            <label className="grid min-w-0 flex-1 basis-48 gap-1">
               <span className="eyebrow">Search for photos</span>
-              <input type="text" value={term} maxLength={60} onChange={(e) => setTerm(e.target.value)} placeholder="For example: fresh bread" />
+              {/* `w-full min-w-0`: without it the box keeps its default width and runs underneath the Search button on a phone. */}
+              <input type="text" className="w-full min-w-0" value={term} maxLength={60} onChange={(e) => setTerm(e.target.value)} placeholder="For example: fresh bread" />
             </label>
             <button type="submit" className="btn" disabled={searching || term.trim().length === 0}>
               {searching ? "Searching…" : "Search"}

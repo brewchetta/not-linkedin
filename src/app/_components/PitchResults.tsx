@@ -43,7 +43,9 @@ type Edit = { headline: string; bullets: string[] };
 // person switches tabs (the slide beside it stays put). `tabIndex` 0 lets a keyboard user scroll a panel that has no control in view.
 // 38rem is the room the tallest panel needs (the Text tab of a slide with four lines, measured at 600 px), so only a very long photo finder or a
 // large-text setting on a phone ever scrolls.
-const PANEL = "grid h-[38rem] content-start gap-3 overflow-y-auto pr-2";
+// `grid-cols-[minmax(0,1fr)]` pins the one column to the panel's width: without it a grid column grows to fit its widest content (a long font
+// name in a select, a button that does not wrap) and pushes the panel off the side of a phone.
+const PANEL = "grid h-[38rem] min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-y-auto pr-2";
 
 // The sets of options a slide's tab bar switches between: one is shown at a time, next to the slide itself.
 const TABS = [
@@ -249,8 +251,8 @@ export default function PitchResults({ kit, slides, company, brief }: { kit: Bra
           const result = checked[i];
           const def = PITCH_SLIDES[i];
           return (
-            <li key={s.id} className="card grid gap-4 p-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-              <div className="grid content-start gap-3">
+            <li key={s.id} className="card grid grid-cols-[minmax(0,1fr)] gap-4 p-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+              <div className="grid min-w-0 content-start gap-3">
                 <p className="eyebrow m-0">
                   Slide {i + 1}: {def.label}
                 </p>
@@ -296,11 +298,11 @@ export default function PitchResults({ kit, slides, company, brief }: { kit: Bra
                   ))}
                   <div className="grid gap-2">
                     <div className="flex flex-wrap items-center gap-3">
-                      <button type="button" className="btn" onClick={() => regenerate(i)} disabled={regenBusy[i]}>
+                      <button type="button" className="btn max-w-full text-center max-sm:!h-auto max-sm:!whitespace-normal max-sm:py-3" onClick={() => regenerate(i)} disabled={regenBusy[i]}>
                         {regenBusy[i] ? "Writing…" : "Write this slide again"}
                       </button>
                       {previous[i] !== null && !regenBusy[i] && (
-                        <button type="button" className="btn" onClick={() => goBack(i)}>
+                        <button type="button" className="btn max-w-full text-center max-sm:!h-auto max-sm:!whitespace-normal max-sm:py-3" onClick={() => goBack(i)}>
                           Go back to the previous version
                         </button>
                       )}
@@ -349,9 +351,10 @@ export default function PitchResults({ kit, slides, company, brief }: { kit: Bra
                     <span>Headline in capital letters</span>
                   </label>
                   <div>
+                    {/* `max-sm:!whitespace-normal` (the codebase's pattern, as in DesignTools): the shared button style never wraps its text, so on a phone a long label would push past the edge. */}
                     <button
                       type="button"
-                      className="btn-secondary"
+                      className="btn-secondary max-w-full text-center max-sm:!h-auto max-sm:!whitespace-normal max-sm:py-3"
                       onClick={() => {
                         setFontIds((all) => all.map((x, n) => (n === i ? KIT_FONTS_ID : x)));
                         setStyles((all) => all.map((x, n) => (n === i ? DEFAULT_TEXT_STYLE : x)));
@@ -470,7 +473,8 @@ export default function PitchResults({ kit, slides, company, brief }: { kit: Bra
               </div>
               {/* The slide sits beside the options and scrolls with the page (it is not sticky). Only a valid slide is drawn: the canvas always
                   shows a version that could go in the PDF. */}
-              <div className="md:self-start">
+              {/* On a phone the slide comes FIRST (above its options), on wider screens it sits beside them. */}
+              <div className="min-w-0 max-md:order-first md:self-start">
                 {result.ok ? (
                   <SlideCanvas kit={slideKits[i]} slide={result.slide} company={company} number={i + 1} total={PITCH_SLIDE_COUNT} layout={layouts[i]} photoSide={sides[i]} align={aligns[i]} photoOverlay={overlays[i]} scheme={schemes[i]} textStyle={styles[i]} picture={pictures[i]} />
                 ) : (
