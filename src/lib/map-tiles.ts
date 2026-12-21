@@ -54,18 +54,19 @@ export function zoomForRadius(radiusMiles: number, lat: number, sizePx: number, 
 
 export type Tile = { x: number; y: number; z: number; left: number; top: number };
 
-// The tiles that cover a `size` pixel square centred on the point, each with the pixel position of
-// its top-left corner INSIDE that square (can be negative: the edge tiles stick out and are clipped).
+// The tiles that cover a `width` x `height` pixel picture (a square when `height` is left out)
+// centred on the point, each with the pixel position of its top-left corner INSIDE the picture
+// (can be negative: the edge tiles stick out and are clipped).
 // Columns wrap around the date line (x modulo 2^z); rows past the poles are skipped.
-export function tilesFor(lat: number, lng: number, zoom: number, size: number): Tile[] {
+export function tilesFor(lat: number, lng: number, zoom: number, width: number, height = width): Tile[] {
   const centre = worldPixel(lat, lng, zoom);
-  const originX = centre.x - size / 2; // world pixel at the picture's left edge
-  const originY = centre.y - size / 2;
+  const originX = centre.x - width / 2; // world pixel at the picture's left edge
+  const originY = centre.y - height / 2; // ... and its top edge
   const count = 2 ** zoom;
   const tiles: Tile[] = [];
-  for (let ty = Math.floor(originY / TILE_SIZE); ty <= Math.floor((originY + size - 1) / TILE_SIZE); ty++) {
+  for (let ty = Math.floor(originY / TILE_SIZE); ty <= Math.floor((originY + height - 1) / TILE_SIZE); ty++) {
     if (ty < 0 || ty >= count) continue;
-    for (let tx = Math.floor(originX / TILE_SIZE); tx <= Math.floor((originX + size - 1) / TILE_SIZE); tx++) {
+    for (let tx = Math.floor(originX / TILE_SIZE); tx <= Math.floor((originX + width - 1) / TILE_SIZE); tx++) {
       tiles.push({
         x: ((tx % count) + count) % count,
         y: ty,

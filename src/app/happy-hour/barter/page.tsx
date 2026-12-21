@@ -116,7 +116,7 @@ export default async function BarterPage({ searchParams }: Props) {
             placeholder={mine?.has_location ? "Saved. Type a new ZIP to change it" : "25301"}
             className="w-full"
           />
-          <p className="mb-0 mt-1 text-sm text-muted">We turn it into a rough area on our own server. It isn&apos;t sent to any outside service. (If you choose to show the map later, your browser asks OpenStreetMap for map pictures, and only then.)</p>
+          <p className="mb-0 mt-1 text-sm text-muted">We turn it into a rough area on our own server. It isn&apos;t sent to any outside service. The map on this page is the one exception: your browser asks OpenStreetMap for map pictures, so they can see your IP and the rough area. You can switch the map off there.</p>
         </div>
         <div>
           <button type="submit" className="btn">Save</button>
@@ -231,8 +231,9 @@ export default async function BarterPage({ searchParams }: Props) {
               {lookingFor.length > 0 ? <>Looking for {joinSkills(lookingFor)}. </> : <>No skills chosen, so this shows everyone nearby. </>}
               {people.length === 1 ? "1 person" : `${people.length} people`} within {radius} miles.
             </p>
-            <div className="mb-6 grid gap-8 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
-              <BarterMap people={people} radius={radius} center={center} />
+            {/* The map: full width and centred, above the names (owner, Dec 2026). */}
+            <BarterMap people={people} radius={radius} center={center} />
+            <div className="mb-6">
               <div>
                 <p className="mb-4 flex gap-2" role="group" aria-label="How to look at the results">
                   <Link

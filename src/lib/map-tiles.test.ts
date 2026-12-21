@@ -101,6 +101,18 @@ describe("tilesFor", () => {
     assert.ok(pole.every((t) => t.y >= 0 && t.y < 4));
   });
 
+  it("a wide picture needs more columns than rows, and a missing height means a square", () => {
+    // Zoom 3 at 0,0: world pixel 1024,1024. A 700 x 300 picture starts at world 674,874:
+    // columns floor(674/256)=2 .. floor(1373/256)=5 (4), rows floor(874/256)=3 .. floor(1173/256)=4 (2).
+    const wide = tilesFor(0, 0, 3, 700, 300);
+    assert.equal(new Set(wide.map((t) => t.x)).size, 4);
+    assert.equal(new Set(wide.map((t) => t.y)).size, 2);
+    assert.equal(wide.length, 8);
+    // The first tile (column 2, row 3) has its corner at 2*256-674 = -162 and 3*256-874 = -106.
+    assert.deepEqual(wide[0], { x: 2, y: 3, z: 3, left: -162, top: -106 });
+    assert.deepEqual(tilesFor(0, 0, 3, 300), tilesFor(0, 0, 3, 300, 300));
+  });
+
   it("every tile touches the picture", () => {
     for (const t of tilesFor(40.75, -74, 10, 320)) {
       assert.ok(t.left < 320 && t.left + 256 > 0 && t.top < 320 && t.top + 256 > 0);

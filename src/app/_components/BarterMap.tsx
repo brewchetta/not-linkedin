@@ -1,27 +1,60 @@
 "use client";
-// The distance picture on the Barter / Trade dashboard: concentric rings for the distance bands,
-// and, if the viewer asks for it, a real map underneath them with the rings at TRUE SCALE.
+// The distance picture on the Barter / Trade dashboard: a real map, as wide as the page, with a
+// circle for each distance band edge drawn at TRUE SCALE around the viewer's own rounded point.
 //
-// WHY A BUTTON: real map tiles come from OpenStreetMap's servers. Asking for a tile tells that
-// server the area being viewed and the viewer's IP address, which would break the page's promise
-// that your location isn't sent to an outside service. So nothing is requested until the person
-// presses "Show map" (and the choice is not remembered: it asks again next visit). Before that,
-// the same numbers are drawn as plain rings (BarterRadar.tsx), with no outside request.
+// DEFAULT AND OPT-OUT (owner, Dec 2026): the map shows by default. Map tiles come from
+// OpenStreetMap's servers, and asking for a tile tells that server the area being viewed and the
+// viewer's IP address. So the dashboard says so next to the map and offers "Use plain rings",
+// which switches to the same numbers drawn as rings with NO outside request (BarterRadar.tsx).
+// That choice is remembered in this browser only (localStorage, a per-viewer convenience: if
+// storage is blocked the map simply shows again). It is not saved on the server.
 //
-// WHAT THE MAP SHOWS: the viewer's own ROUNDED point (a 5 km grid, see migration 0051) at the
-// centre and one circle per distance band edge up to the search radius, with the counts in the
-// list underneath. It does NOT show people: the database only says which band someone is in, so
-// no individual position exists to draw, and nobody can be pinpointed.
+// WHAT THE MAP SHOWS: the viewer's ROUNDED point (a 5 km grid, see migration 0051) in the centre
+// and one circle per band edge up to the search radius, with the counts in the list underneath.
+// It does NOT show people: the database only says which band someone is in, so no individual
+// position exists to draw, and nobody can be pinpointed.
 //
-// HOW IT IS DRAWN: a still picture (no panning or zooming). src/lib/map-tiles.ts does the
-// arithmetic: which tiles cover the picture and how many pixels a mile is at that zoom. The tiles
-// and circles live in one SVG, so they scale together.
-import { useState } from "react";
+// HOW IT IS DRAWN: a still picture (no panning or zooming) at the container's real pixel width,
+// so tiles stay sharp and the text keeps its true size (never scaled below 14px). The arithmetic
+// (which tiles, how many pixels a mile is) is in src/lib/map-tiles.ts. The tiles and circles live
+// in one SVG so they line up exactly.
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BANDS } from "@/lib/geo";
 import { TILE_SIZE, milesToPixels, tileUrl, tilesFor, zoomForRadius } from "@/lib/map-tiles";
 import { BandLegend, RadarDrawing } from "./BarterRadar";
 
-const SIZE = 320; // the picture is SIZE x SIZE "units"; the SVG scales to fit the column
+const STORAGE_KEY = "barter-map"; // "off" = the viewer chose plain rings
+const CHANGE_EVENT = "barter-map-change"; // fired in this tab when the choice changes (the browser's own `storage` event only fires in OTHER tabs)
+
+// If storage is blocked the choice is kept here instead, so the buttons still work until the page is left.
+let memoryChoice: boolean | null = null;
+
+function readChoice(): boolean {
+  if (memoryChoice !== null) return memoryChoice;
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) !== "off";
+  } catch {
+    return true; // storage unavailable: the default is the map
+  }
+}
+function subscribeChoice(onChange: () => void): () => void {
+  window.addEventListener(CHANGE_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(CHANGE_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+function choose(map: boolean) {
+  memoryChoice = map;
+  try {
+    if (map) window.localStorage.removeItem(STORAGE_KEY);
+    else window.localStorage.setItem(STORAGE_KEY, "off");
+  } catch {
+    /* storage unavailable: memoryChoice above carries the choice */
+  }
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+}
 
 export default function BarterMap({
   people,
@@ -33,109 +66,136 @@ export default function BarterMap({
   // The viewer's rounded point, or null when it could not be loaded (then only the rings show).
   center: { lat: number; lng: number } | null;
 }) {
-  const [showMap, setShowMap] = useState(false);
+  // The saved choice, read from browser storage the React way (useSyncExternalStore): the server
+  // and the first browser render both say "map", then the real value takes over.
+  const useMap = useSyncExternalStore(subscribeChoice, readChoice, () => true);
+  // The width of the container in pixels; 0 until measured (nothing is drawn, and so no tile is
+  // requested, before then).
+  const [width, setWidth] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+
+  // Keep `width` equal to the container's width, including when the window is resized.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => setWidth(Math.floor(el.getBoundingClientRect().width));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const note = "Distances are rounded to a band on purpose, so nobody's exact location is ever shown. The dot is you.";
+  const mapOn = useMap && center !== null;
 
-  if (!showMap || !center) {
-    return (
-      <figure className="m-0">
-        <RadarDrawing people={people} radius={radius} />
-        <figcaption className="mt-3">
-          <BandLegend people={people} radius={radius} note={note} />
-          {center && (
-            <div className="mt-4">
-              <button type="button" className="btn btn-secondary" onClick={() => setShowMap(true)}>
+  return (
+    <figure className="m-0 mb-8 w-full">
+      {/* Measured box: always rendered, so the width is known before the first tile is asked for. */}
+      <div ref={box} className="w-full">
+        {mapOn && center && width > 0 && <MapPicture radius={radius} center={center} width={width} />}
+        {!mapOn && <RadarDrawing people={people} radius={radius} />}
+      </div>
+      <figcaption className="mx-auto mt-3 max-w-md text-center sm:text-left">
+        <BandLegend people={people} radius={radius} note={note} />
+        {mapOn ? (
+          <>
+            <p className="mb-0 mt-2 text-xs text-muted">
+              Map ©{" "}
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
+                OpenStreetMap contributors
+              </a>
+              . Circles are drawn to scale around the rounded centre point. The map pictures come from OpenStreetMap&apos;s servers,
+              which can see your IP address and roughly which area you are looking at.
+            </p>
+            <p className="mb-0 mt-3">
+              <button type="button" className="btn btn-secondary" onClick={() => choose(false)}>
+                Use plain rings (no outside requests)
+              </button>
+            </p>
+          </>
+        ) : (
+          center && (
+            <p className="mb-0 mt-3">
+              <button type="button" className="btn btn-secondary" onClick={() => choose(true)}>
                 Show map
               </button>
-              <p className="mb-0 mt-2 text-xs text-muted">
-                Loading the map asks OpenStreetMap&apos;s servers for map pictures, so they can see your IP address and roughly
-                which area you are looking at. Nothing is sent until you press the button.
-              </p>
-            </div>
-          )}
-        </figcaption>
-      </figure>
-    );
-  }
+            </p>
+          )
+        )}
+      </figcaption>
+    </figure>
+  );
+}
 
-  const zoom = zoomForRadius(radius, center.lat, SIZE);
-  const tiles = tilesFor(center.lat, center.lng, zoom, SIZE);
+// The map itself: tiles plus circles, in an SVG exactly `width` pixels wide.
+// It takes no people at all: the counts are in the list beneath, and the map draws only circles.
+function MapPicture({ radius, center, width }: { radius: number; center: { lat: number; lng: number }; width: number }) {
+  // Wide and not too tall: about 55% of the width, kept between 240 and 440 pixels.
+  const height = Math.min(440, Math.max(240, Math.round(width * 0.55)));
+  // The circle must fit the SHORTER side, so zoom is chosen from that.
+  const zoom = zoomForRadius(radius, center.lat, Math.min(width, height));
+  const tiles = tilesFor(center.lat, center.lng, zoom, width, height);
   // One circle per band edge up to the search radius (5, 10, 25, 50, 100 miles that are <= it).
   const edges = BANDS.map((b) => b.max).filter((m) => Number.isFinite(m) && m <= radius);
   if (!edges.includes(radius)) edges.push(radius);
   const rings = edges.map((miles) => ({ miles, r: milesToPixels(miles, center.lat, zoom) }));
-  const c = SIZE / 2;
+  const cx = width / 2;
+  const cy = height / 2;
 
   return (
-    <figure className="m-0">
-      <svg
-        viewBox={`0 0 ${SIZE} ${SIZE}`}
-        role="img"
-        aria-label={`Map with circles for ${edges.join(", ")} miles around your rounded location`}
-        className="mx-auto block h-auto w-full max-w-xs border-2 border-line bg-raised"
-      >
-        {tiles.map((t) => (
-          <image key={`${t.z}/${t.x}/${t.y}`} href={tileUrl(t)} x={t.left} y={t.top} width={TILE_SIZE} height={TILE_SIZE} />
-        ))}
-        {rings.map(({ miles, r }, i) => {
-          const last = i === rings.length - 1;
-          return (
-            <g key={miles}>
-              {/* A light halo under each ring so the dark line stays visible on dark parts of the map. */}
-              <circle cx={c} cy={c} r={r} fill="none" stroke="#ffffff" strokeOpacity={0.85} strokeWidth={6} />
-              <circle
-                cx={c}
-                cy={c}
-                r={r}
-                fill={last ? "var(--color-fg)" : "none"}
-                fillOpacity={last ? 0.08 : 0}
-                stroke="var(--color-fg)"
-                strokeWidth={2.5}
-                // Pattern as well as size tells the rings apart (never colour alone).
-                strokeDasharray={i === 0 ? undefined : i === 1 ? "10 4" : "3 5"}
-              />
-            </g>
-          );
-        })}
-        {rings.map(({ miles, r }, i) => {
-          // Label a ring only when there is room above its neighbour, so labels never pile up.
-          const gap = r - (i === 0 ? 0 : rings[i - 1].r);
-          if (gap < 22 && i !== rings.length - 1) return null;
-          return (
-            <text
-              key={miles}
-              x={c}
-              y={c - r + 18}
-              textAnchor="middle"
-              fontSize={16}
-              fontWeight={700}
-              fill="#111111"
-              stroke="#ffffff"
-              strokeWidth={4}
-              paintOrder="stroke"
-            >
-              {miles} mi
-            </text>
-          );
-        })}
-        <circle cx={c} cy={c} r={7} fill="var(--color-accent)" stroke="var(--color-fg)" strokeWidth={2.5} />
-      </svg>
-      <figcaption className="mt-3">
-        <BandLegend people={people} radius={radius} note={note} />
-        <p className="mb-0 mt-2 text-xs text-muted">
-          Map ©{" "}
-          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
-            OpenStreetMap contributors
-          </a>
-          . Circles are drawn to scale around the rounded centre point.
-        </p>
-        <p className="mb-0 mt-2">
-          <button type="button" className="btn btn-secondary" onClick={() => setShowMap(false)}>
-            Hide map
-          </button>
-        </p>
-      </figcaption>
-    </figure>
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      role="img"
+      aria-label={`Map with circles for ${edges.join(", ")} miles around your rounded location`}
+      className="block border-2 border-line bg-raised"
+    >
+      {tiles.map((t) => (
+        <image key={`${t.z}/${t.x}/${t.y}`} href={tileUrl(t)} x={t.left} y={t.top} width={TILE_SIZE} height={TILE_SIZE} />
+      ))}
+      {rings.map(({ miles, r }, i) => {
+        const last = i === rings.length - 1;
+        return (
+          <g key={miles}>
+            {/* A light halo under each ring so the dark line stays visible on dark parts of the map. */}
+            <circle cx={cx} cy={cy} r={r} fill="none" stroke="#ffffff" strokeOpacity={0.85} strokeWidth={6} />
+            <circle
+              cx={cx}
+              cy={cy}
+              r={r}
+              fill={last ? "var(--color-fg)" : "none"}
+              fillOpacity={last ? 0.08 : 0}
+              stroke="var(--color-fg)"
+              strokeWidth={2.5}
+              // Pattern as well as size tells the rings apart (never colour alone).
+              strokeDasharray={i === 0 ? undefined : i === 1 ? "10 4" : "3 5"}
+            />
+          </g>
+        );
+      })}
+      {rings.map(({ miles, r }, i) => {
+        // Label a ring only when there is room above its neighbour, so labels never pile up.
+        const gap = r - (i === 0 ? 0 : rings[i - 1].r);
+        if (gap < 22 && i !== rings.length - 1) return null;
+        return (
+          <text
+            key={miles}
+            x={cx}
+            y={cy - r + 18}
+            textAnchor="middle"
+            fontSize={16}
+            fontWeight={700}
+            fill="#111111"
+            stroke="#ffffff"
+            strokeWidth={4}
+            paintOrder="stroke"
+          >
+            {miles} mi
+          </text>
+        );
+      })}
+      <circle cx={cx} cy={cy} r={7} fill="var(--color-accent)" stroke="var(--color-fg)" strokeWidth={2.5} />
+    </svg>
   );
 }
