@@ -126,7 +126,7 @@ export default async function BarterPage({ searchParams }: Props) {
   );
 
   if (!optedIn) {
-    return <HappyHourColumns header={header}>{settings}</HappyHourColumns>;
+    return <HappyHourColumns header={header} balanceGutter>{settings}</HappyHourColumns>;
   }
 
   // ---------- opted in: wants, search, matches ----------
@@ -160,10 +160,11 @@ export default async function BarterPage({ searchParams }: Props) {
   const usingWants = searchSkills.length === 0;
   const lookingFor = usingWants ? wants.map((w) => w.name) : searchSkills;
 
-  return (
-    <HappyHourColumns header={header}>
-      {settings}
-
+  // Layout (owner, Dec 2026): only the settings card sits in the two-column frame (centred between an empty
+  // gutter on the left and the "Your upcoming events" panel on the right). Everything else is drawn UNDER
+  // that row at 100% of the page width, so the map and the card grids have all the room.
+  const rest = (
+    <>
       <section className="card mb-8 p-5" aria-labelledby="bt-wants">
         <h2 id="bt-wants" className="mt-0 text-2xl">Skills I&apos;m looking for</h2>
         {wants.length === 0 ? (
@@ -322,6 +323,12 @@ export default async function BarterPage({ searchParams }: Props) {
           </ul>
         )}
       </section>
+    </>
+  );
+
+  return (
+    <HappyHourColumns header={header} balanceGutter below={rest}>
+      {settings}
     </HappyHourColumns>
   );
 }
