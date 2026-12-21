@@ -299,6 +299,24 @@ async function wikiGet(url: string, agent: string): Promise<GetResult> {
   }
 }
 
+// Article titles that match a NAME, for "Check this name" on the brand kit (src/lib/name-check.ts). ONE request (the
+// search), no summaries and no Wikidata: the caller only needs to know whether an article with this (or a very close)
+// name exists, so it charges the budgets 1 request, not WIKI_MAX_REQUESTS. The name is searched on its own (no
+// "company" added, unlike fetchWikipedia) so an article titled exactly like it ranks first. At most MAX_CANDIDATES
+// titles come back. Never throws; a failed request is { ok: false } with a fixed reason word.
+export async function searchWikipediaTitles(
+  name: string,
+  contact?: string | null,
+): Promise<{ ok: true; titles: string[] } | { ok: false; error: string }> {
+  const query = cleanLine(name).slice(0, MAX_NAME_QUERY_LENGTH);
+  if (!query) return { ok: true, titles: [] };
+  const url =
+    `${WIKI_ORIGIN}/w/api.php?action=query&list=search&format=json&formatversion=2&srnamespace=0` +
+    `&srlimit=${MAX_CANDIDATES}&srprop=&srsearch=${encodeURIComponent(query)}`;
+  const search = await wikiGet(url, userAgent(contact));
+  return search.ok ? { ok: true, titles: parseSearchTitles(search.json) } : { ok: false, error: search.error };
+}
+
 // Looks up one company. Returns { ok: true, data: null } for "looked, no confident match" and
 // { ok: false, error } when Wikipedia could not be asked or answered badly (the caller keeps any
 // older data and tries again tomorrow). One request at a time, never more than WIKI_MAX_REQUESTS.

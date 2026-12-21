@@ -295,8 +295,16 @@ describe("buildEventRecord", () => {
     assert.deepEqual(rec.details, { anonymous: true, category: "venting" });
   });
 
+  it("the name-check event is info level, has no subject, and keeps only the counts it is given", () => {
+    assert.equal(SECURITY_EVENT_TYPES["namecheck.run"], "info");
+    const rec = buildEventRecord({ type: "namecheck.run", actorId: USER, details: { incomplete: 1, findings: 2 } }, production);
+    assert.equal(rec.actor_id, USER);
+    assert.equal(rec.subject, null);
+    assert.deepEqual(rec.details, { incomplete: 1, findings: 2 });
+  });
+
   it("board budgets belong to an account, so a refusal is logged with the actor", () => {
-    for (const family of ["board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "ad-generate", "brand-kit-write", "bug-report"]) {
+    for (const family of ["board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "ad-generate", "name-check", "brand-kit-write", "bug-report"]) {
       assert.equal(describeBudgetKey(`${family}:${USER}`).accountId, USER, family);
     }
   });

@@ -21,6 +21,7 @@ import {
   type PaletteColor,
 } from "@/lib/creative-brief";
 import BrandPreview from "./BrandPreview";
+import NameCheck from "./NameCheck";
 import { regeneratePalette } from "../creative-actions";
 import { saveBrandKit } from "../brand-kit-actions";
 import { addFontLink } from "./useKitFonts";
@@ -96,6 +97,8 @@ export default function KitEditor({ kit, brief, savedCount }: { kit: BrandKit; b
           <span className="eyebrow">Name</span>
           <input type="text" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
         </label>
+        {/* "Check this name": does a business with this name already exist? Paid and slow, so only on a button press. */}
+        <NameCheck name={draft.name} industry={brief.industry} />
         <label className="grid gap-1">
           <span className="eyebrow">Tagline</span>
           <input type="text" value={draft.tagline} onChange={(e) => setDraft({ ...draft, tagline: e.target.value })} />

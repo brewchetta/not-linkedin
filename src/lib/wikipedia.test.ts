@@ -17,6 +17,7 @@ import {
   parseSummary,
   parseWikidataFacts,
   readStoredWikipedia,
+  searchWikipediaTitles,
   sameSite,
   sameTicker,
   userAgent,
@@ -502,5 +503,54 @@ describe("readStoredWikipedia", () => {
     for (const bad of [null, "x", [], 5, { ...stored, title: 5 }, { ...stored, extract: undefined }, { ...stored, url: undefined }]) {
       assert.equal(readStoredWikipedia(bad), null);
     }
+  });
+});
+
+// "Check this name" asks Wikipedia for titles only: ONE request, no summaries, no Wikidata.
+describe("searchWikipediaTitles", () => {
+  it("makes exactly one search request for the bare name (no 'company' added) and returns the titles", async (t) => {
+    const stub = stubFetch(t, async () => jsonResponse(searchJson("Blue Heron", "Great blue heron", "Heron (company)", "A fourth")));
+    const result = await searchWikipediaTitles("Blue Heron");
+    // At most MAX_CANDIDATES (3) titles are kept, however many come back.
+    assert.deepEqual(result, { ok: true, titles: ["Blue Heron", "Great blue heron", "Heron (company)"] });
+    assert.equal(stub.mock.calls.length, 1);
+    const { url, init } = fetchCall(stub);
+    const parsed = new URL(url);
+    assert.equal(parsed.origin + parsed.pathname, "https://en.wikipedia.org/w/api.php");
+    assert.equal(parsed.searchParams.get("srsearch"), "Blue Heron");
+    assert.equal(parsed.searchParams.get("list"), "search");
+    assert.equal(parsed.searchParams.get("srlimit"), String(MAX_CANDIDATES));
+    // The required descriptive User-Agent is sent, with the contact when one is given.
+    assert.equal((init.headers as Record<string, string>)["User-Agent"], userAgent());
+  });
+
+  it("puts the contact into the User-Agent when given", async (t) => {
+    const stub = stubFetch(t, async () => jsonResponse(searchJson()));
+    await searchWikipediaTitles("Acme", "ops@example.org");
+    assert.equal((fetchCall(stub).init.headers as Record<string, string>)["User-Agent"], userAgent("ops@example.org"));
+  });
+
+  it("encodes the name, so a name with & or # cannot add parameters", async (t) => {
+    const stub = stubFetch(t, async () => jsonResponse(searchJson()));
+    await searchWikipediaTitles("A&B #1");
+    const parsed = new URL(fetchCall(stub).url);
+    assert.equal(parsed.searchParams.get("srsearch"), "A&B #1");
+    assert.equal(parsed.searchParams.has("B #1"), false);
+  });
+
+  it("an empty name makes no request at all", async (t) => {
+    const stub = stubFetch(t, async () => jsonResponse(searchJson("x")));
+    assert.deepEqual(await searchWikipediaTitles("  \n "), { ok: true, titles: [] });
+    assert.equal(stub.mock.calls.length, 0);
+  });
+
+  it("HTTP 429 is the fixed reason rate_limited, never the body", async (t) => {
+    stubFetch(t, async () => new Response("secret details", { status: 429 }));
+    assert.deepEqual(await searchWikipediaTitles("Acme"), { ok: false, error: "rate_limited" });
+  });
+
+  it("any other HTTP error is status_<code>", async (t) => {
+    stubFetch(t, async () => new Response("x", { status: 503 }));
+    assert.deepEqual(await searchWikipediaTitles("Acme"), { ok: false, error: "status_503" });
   });
 });
