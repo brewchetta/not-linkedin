@@ -276,7 +276,7 @@ export default async function BarterPage({ searchParams }: Props) {
                         <p className="mb-0 mt-5 text-sm">
                           {bandLabel(p.band)} away{p.offers.length > 0 && <> · offers {joinSkills(p.offers)}</>}
                         </p>
-                        <form action={swipeFromList} className="mt-5 flex flex-wrap justify-center gap-3">
+                        <form action={swipeFromList} className="mt-5 flex flex-wrap justify-center gap-3 pb-3">
                           {keep}
                           <input type="hidden" name="handle" value={p.handle} />
                           <button type="submit" name="choice" value="pass" className="btn btn-secondary">Pass</button>
