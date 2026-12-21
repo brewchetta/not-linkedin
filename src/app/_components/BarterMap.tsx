@@ -142,15 +142,6 @@ function Figure({ people, radius, center }: Props) {
               pinch; the target button puts the map back. With the map selected, the arrow keys move it, + and - zoom, and Home
               re-centres.
             </p>
-            <p className="mb-0 mt-2 text-xs text-muted">
-              Map ©{" "}
-              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
-                OpenStreetMap contributors
-              </a>
-              . Circles are drawn to scale around the rounded centre point. The map pictures come from OpenStreetMap&apos;s servers,
-              which can see your IP address and roughly which area you are looking at, including after you move the map. Hide the
-              map to stop those requests.
-            </p>
             <p className="mb-0 mt-3">
               <button type="button" className="btn btn-secondary" onClick={() => choose(false)}>
                 Hide map
@@ -182,6 +173,19 @@ function Figure({ people, radius, center }: Props) {
           />
         )}
         {!mapOn && <RadarDrawing people={people} radius={radius} />}
+        {/* Credit and privacy note sit directly UNDER the map (owner, Dec 2026). The OpenStreetMap credit is
+            required wherever its tiles are shown, so it stays with the picture. */}
+        {mapOn && (
+          <p className="mb-0 mt-2 text-xs text-muted">
+            Map ©{" "}
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
+              OpenStreetMap contributors
+            </a>
+            . Circles are drawn to scale around the rounded centre point. The map pictures come from OpenStreetMap&apos;s servers,
+            which can see your IP address and roughly which area you are looking at, including after you move the map. Hide the
+            map to stop those requests.
+          </p>
+        )}
       </div>
     </figure>
   );
