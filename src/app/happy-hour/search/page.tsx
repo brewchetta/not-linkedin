@@ -32,6 +32,10 @@ import BoardSearchForm from "../../_components/BoardSearchForm";
 import { LiveResults, LiveSearch } from "../../_components/LiveSearch";
 import { boardTime, firstParam, getViewer } from "../shared";
 import HappyHourColumns from "@/app/_components/HappyHourColumns";
+import { BackLink } from "../../_components/Breadcrumb";
+
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Search threads" };
 
 export default async function BoardSearchPage({ searchParams }: PageProps<"/happy-hour/search">) {
   const query = await searchParams;
@@ -78,7 +82,7 @@ export default async function BoardSearchPage({ searchParams }: PageProps<"/happ
   return (
     <HappyHourColumns>
       <p className="relative z-10 m-0">
-        <Link href={BOARD_HOME}>← Happy Hour</Link>
+        <BackLink href={BOARD_HOME}>Happy Hour</BackLink>
         {scope && (
           <>
             {" / "}
@@ -101,7 +105,8 @@ export default async function BoardSearchPage({ searchParams }: PageProps<"/happ
         </p>
       )}
 
-      <LiveResults>
+      {/* `summary` is read out by screen readers when the results change in place (see LiveResults). */}
+      <LiveResults summary={parsed.ok ? searchResultCountLabel(total) : undefined}>
       {problem && <p role="alert" className="alert mt-4">{problem}</p>}
 
       {parsed.ok && (
@@ -120,9 +125,9 @@ export default async function BoardSearchPage({ searchParams }: PageProps<"/happ
                 });
                 return (
                   <li key={t.thread_id} className="card p-5">
-                    <h2 className="m-0 text-2xl">
+                    <h3 className="m-0 text-2xl">
                       <Link href={threadHref(t.thread_id)}>{t.title}</Link>
-                    </h2>
+                    </h3>
                     {t.snippet && <p className="mb-0 mt-2 text-base">…{t.snippet}…</p>}
                     <p className="eyebrow mb-0 mt-2 text-muted">
                       {/* Archived is said in words, never only by colour or position. */}

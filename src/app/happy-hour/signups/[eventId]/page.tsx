@@ -11,6 +11,9 @@ import { parseEventId } from "@/lib/signups";
 import Avatar from "@/app/_components/Avatar";
 import HappyHourColumns from "@/app/_components/HappyHourColumns";
 
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Who signed up" };
+
 type Person = { handle: string; display_name: string; avatar_url: string | null; account_type: string; signed_up_at: string };
 
 export default async function RosterPage({ params }: PageProps<"/happy-hour/signups/[eventId]">) {

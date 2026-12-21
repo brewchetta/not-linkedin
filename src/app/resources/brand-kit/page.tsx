@@ -7,14 +7,14 @@
 // account's saved kits on the server (`loadSavedKits`, limited to the owner by row level security).
 //
 // Signed-out visitors never get here: `src/proxy.ts` redirects every page except login to /login.
-import Link from "next/link";
 import BrandKitForm from "../../_components/BrandKitForm";
 import SavedKitList from "../../_components/SavedKitList";
 import { perAccountBudget } from "@/lib/api-limits";
 import { MAX_SAVED_KITS } from "@/lib/brand-kit-store";
 import { loadSavedKits } from "@/lib/saved-kits";
+import { Breadcrumb } from "../../_components/Breadcrumb";
 
-export const metadata = { title: "Brand identity starter kit | NotLinkedIn" };
+export const metadata = { title: "Brand identity starter kit" };
 
 // The hourly limit, read from the same place the server enforces it (the id is irrelevant: only the number is used),
 // so this note can never say a different number than the limit.
@@ -28,9 +28,7 @@ export default async function BrandKitPage() {
     // `.brand-kit` (globals.css) gives this page, and only this page, sans-serif text at 16px, like the design tools page.
     // The preview and the font samples opt out with `.keep-font`, because they show the kit's own fonts.
     <div className="brand-kit">
-      <p className="eyebrow m-0 text-muted">
-        <Link href="/resources">Resources</Link> / Brand kit
-      </p>
+      <Breadcrumb className="eyebrow m-0 text-muted" items={[{ label: "Resources", href: "/resources" }, { label: "Brand kit" }]} />
       <h1>Brand identity starter kit</h1>
       <p className="max-w-3xl">
         Describe a business in a sentence, then (if you like) click a few choices for its mood, personality and colours,

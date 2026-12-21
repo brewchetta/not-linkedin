@@ -15,9 +15,14 @@
 
   Accessibility: the button is a real <button> with `aria-expanded` and `aria-controls`, Escape closes the
   panel and gives focus back to the button, and the icon is hidden from screen readers because the
-  button's `aria-label` is its name.
+  button's `aria-label` is its name. The label stays "Menu" while `aria-expanded` flips: if the label
+  also changed ("Open menu" / "Close menu") a screen reader would announce the new state twice.
+
+  While the panel is open the rest of the page is made `inert` (see the effect below). The panel is
+  full-screen, so without that Tab would walk out of the menu into links and fields hidden behind it, and
+  Escape (which used to be heard only from inside the menu) would stop working. Both are WCAG 2.4.3 / 2.4.11.
 */
-import { useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
 export default function NavMenu({ children }: { children: ReactNode }) {
@@ -29,18 +34,49 @@ export default function NavMenu({ children }: { children: ReactNode }) {
   const open = openedOn === pathname;
   const panelId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   function close() {
     setOpenedOn(null);
   }
 
-  // Escape closes the panel and returns focus to the button, so keyboard users are not left behind.
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape" && open) {
-      close();
-      buttonRef.current?.focus();
+  // While the menu is open: (1) make everything outside it inert, (2) listen for Escape on the whole
+  // document. `inert` takes an element out of the tab order, away from screen readers and out of reach
+  // of clicks, which is exactly what a full-screen overlay should do to the page under it.
+  //
+  // We walk UP from the menu to <body> and mark every SIBLING along the way (the logo and issue line in the
+  // header, <main>, the footer, the chat bubble) as inert, but never the menu itself or its ancestors.
+  // We remember which elements WE changed, so cleanup never removes an `inert` that someone else set.
+  //
+  // The Escape listener is on `document`, not on the menu's own wrapper: with the page inert, focus
+  // always stays inside the menu, but listening on the document also works if focus was lost to <body>.
+  useEffect(() => {
+    if (!open) return;
+    const changed: Element[] = [];
+    let node: Element | null = rootRef.current;
+    while (node && node !== document.body) {
+      const parent: Element | null = node.parentElement;
+      if (!parent) break;
+      for (const sibling of Array.from(parent.children)) {
+        // Skip the branch that holds the menu, scripts (not focusable anyway) and anything already inert.
+        if (sibling === node || sibling.tagName === "SCRIPT" || sibling.hasAttribute("inert")) continue;
+        sibling.setAttribute("inert", "");
+        changed.push(sibling);
+      }
+      node = parent;
     }
-  }
+    function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpenedOn(null);
+        buttonRef.current?.focus();
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      for (const el of changed) el.removeAttribute("inert");
+    };
+  }, [open]);
 
   // Choosing the link for the page you are already on does not change `pathname`, so close on any
   // click that lands on a link. (The Clock out button submits a form, which signs out and redirects.)
@@ -49,14 +85,14 @@ export default function NavMenu({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="site-menu" onKeyDown={onKeyDown}>
+    <div className="site-menu" ref={rootRef}>
       <button
         ref={buttonRef}
         type="button"
         className="site-menu-button"
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={open ? "Close menu" : "Open menu"}
+        aria-label="Menu"
         onClick={() => setOpenedOn(open ? null : pathname)}
       >
         {/* Three bars that turn into an X while open. Drawn with currentColor so the button's own

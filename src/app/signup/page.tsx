@@ -1,5 +1,8 @@
 import { signUp } from "../actions";
 
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Create an account" };
+
 // Sign-up page. Same form as before (it posts to the `signUp` Server Action); only the look
 // changed: a big poster-style headline and a card, matching the login page.
 export default async function SignupPage({ searchParams }: PageProps<"/signup">) {
@@ -21,6 +24,8 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
           </p>
         )}
         <form action={signUp} className="space-y-6">
+          {/* Every field below is required, so one sentence says so up front (WCAG 3.3.2 Labels or Instructions). */}
+          <p className="m-0 text-lg">All fields are required.</p>
           {/* A fieldset + legend groups the two radio buttons for screen readers ("I am a… Person / Company"). */}
           <fieldset className="border-0 p-0">
             <legend className="eyebrow mb-3 px-0">I am a…</legend>
@@ -35,11 +40,18 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
           </fieldset>
           <label className="eyebrow block">
             Name (your name or company name)
-            <input name="display_name" required className={field} />
+            <input name="display_name" required autoComplete="name" className={field} />
           </label>
           <label className="eyebrow block">
             Handle (used in your profile URL)
-            <input name="handle" required pattern="[a-zA-Z0-9][a-zA-Z0-9\-]{1,38}" className={field} />
+            {/* The rules are written out and tied to the field with aria-describedby: the `pattern` alone only gets the
+                browser's vague "match the requested format" message (WCAG 3.3.2, 3.3.3). `title` is what that message
+                quotes. `autoComplete="nickname"` is the closest standard token (1.3.5) and keeps password managers from
+                mistaking the handle for the sign-in username. */}
+            <input name="handle" required pattern="[a-zA-Z0-9][a-zA-Z0-9\-]{1,38}" title="2 to 39 letters, digits or hyphens, starting with a letter or digit" autoComplete="nickname" aria-describedby="handle-hint" className={field} />
+            <span id="handle-hint" className="mt-1 block text-sm normal-case tracking-normal text-fg-soft">
+              2 to 39 letters, digits or hyphens, starting with a letter or digit.
+            </span>
           </label>
           <label className="eyebrow block">
             Email
@@ -47,7 +59,10 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
           </label>
           <label className="eyebrow block">
             Password
-            <input name="password" type="password" minLength={8} required autoComplete="new-password" className={field} />
+            <input name="password" type="password" minLength={8} required autoComplete="new-password" aria-describedby="password-hint" className={field} />
+            <span id="password-hint" className="mt-1 block text-sm normal-case tracking-normal text-fg-soft">
+              At least 8 characters.
+            </span>
           </label>
           <button type="submit" className="btn min-h-14 w-full text-2xl">
             Create account

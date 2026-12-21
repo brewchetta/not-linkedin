@@ -7,6 +7,9 @@ import Scoreboard from "../_components/Scoreboard";
 import { contactErrorMessage, contactNoticeMessage } from "@/lib/contact";
 import { firstParam } from "../happy-hour/shared";
 
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Sign in" };
+
 // Login page. This is also the de facto front page: the proxy
 // (src/lib/supabase/proxy.ts) redirects every signed-out visitor here, so it
 // carries the welcome message and the album-cover artwork.

@@ -25,6 +25,17 @@ type Candidate = {
   skills: string[];
 };
 
+// The tab title is the posting's own title (WCAG 2.4.2). It is one tiny extra query (id and title only, the same
+// row the page reads), and an unknown or malformed id falls back to a generic title: the page itself still 404s.
+export async function generateMetadata({ params }: PageProps<"/jobs/[id]">) {
+  const { id } = await params;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return { title: "Job posting" };
+  const supabase = await createClient();
+  const { data } = await supabase.from("job_listings").select("title").eq("id", id).maybeSingle();
+  return { title: data?.title ?? "Job posting" };
+}
+
+
 export default async function JobListingPage({ params }: PageProps<"/jobs/[id]">) {
   // In Next.js 16, params is a Promise, so we `await` it.
   const { id } = await params;

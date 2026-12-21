@@ -288,7 +288,7 @@ export default function PitchResults({ kit, slides, company, brief }: { kit: Bra
                 {/* Every panel stays on the page and the others are just hidden, so nothing a person has typed or searched for (a photo
                     search, say) is lost when they switch tabs. */}
                 <div role="tabpanel" id={`slide-${i}-panel-text`} aria-labelledby={`slide-${i}-tab-text`} tabIndex={0} className={panelClass(tabs[i] === "text")}>
-                  <label className="grid gap-1">
+                  <label className="grid grid-cols-1 gap-1">
                     <span className="eyebrow">Headline</span>
                     <input type="text" value={edits[i].headline} onChange={(e) => setHeadline(i, e.target.value)} aria-describedby={`slide-${i}-problem`} />
                     <span className="text-sm text-fg-soft">
@@ -324,7 +324,7 @@ export default function PitchResults({ kit, slides, company, brief }: { kit: Bra
                 <div role="tabpanel" id={`slide-${i}-panel-font`} aria-labelledby={`slide-${i}-tab-font`} tabIndex={0} className={panelClass(tabs[i] === "font")}>
                   {/* The fonts are always one of the six pairings a brand kit may use (a fixed list of real fonts), or the kit's own. The size is a scale
                       on the sizes the layout would use: text that does not fit is still shrunk, so no choice can make a slide overflow. */}
-                  <label className="grid gap-1">
+                  <label className="grid grid-cols-1 gap-1">
                     <span className="eyebrow">Fonts</span>
                     <select className="w-full min-w-0" value={fontIds[i]} onChange={(e) => setFontIds((all) => all.map((x, n) => (n === i ? e.target.value : x)))}>
                       <option value={KIT_FONTS_ID}>
@@ -337,7 +337,7 @@ export default function PitchResults({ kit, slides, company, brief }: { kit: Bra
                       ))}
                     </select>
                   </label>
-                  <label className="grid gap-1">
+                  <label className="grid grid-cols-1 gap-1">
                     <span className="eyebrow">Text size: {Math.round(styles[i].scale * 100)}%</span>
                     <input
                       type="range"

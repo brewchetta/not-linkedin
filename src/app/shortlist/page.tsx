@@ -9,6 +9,9 @@ import { createClient } from "@/lib/supabase/server";
 import Avatar from "../_components/Avatar";
 import { setShortlistStatus } from "../screening-actions";
 
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Shortlist" };
+
 export default async function ShortlistPage() {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
@@ -81,6 +84,7 @@ export default async function ShortlistPage() {
                 className={status === "dismissed" ? "btn-secondary min-h-11 text-lg" : "btn min-h-11 text-lg"}
               >
                 {status === "shortlisted" ? "Shortlist" : "Dismiss"}
+                <span className="sr-only"> {person?.display_name ?? "candidate"}</span>
               </button>
             </form>
           ))}

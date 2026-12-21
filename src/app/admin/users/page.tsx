@@ -7,6 +7,9 @@ import { createClient } from "@/lib/supabase/server";
 import { firstParam } from "../../happy-hour/shared";
 import { LiveResults, LiveSearch, LiveSearchForm } from "../../_components/LiveSearch";
 
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Admin: users" };
+
 export default async function AdminUsersPage({ searchParams }: PageProps<"/admin/users">) {
   const query = await searchParams;
   const q = parseAdminSearch(firstParam(query.q));
@@ -34,7 +37,8 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
         </button>
       </LiveSearchForm>
 
-      <LiveResults>
+      {/* `summary` is read out by screen readers when the results change in place (see LiveResults). */}
+      <LiveResults summary={q ? (results.length === 0 ? "No accounts found" : `${results.length} ${results.length === 1 ? "account" : "accounts"}`) : undefined}>
       {q && results.length === 0 && <p className="mt-6">No accounts match “{q}”.</p>}
       {results.length > 0 && (
         <ul className="m-0 mt-6 list-none space-y-3 p-0">

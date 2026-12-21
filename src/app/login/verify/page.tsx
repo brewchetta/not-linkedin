@@ -3,6 +3,9 @@ import { redirect } from "next/navigation";
 import { startOverLoginCode, verifyLoginCode } from "../../otp-actions";
 import { OTP_CODE_LENGTH, OTP_EMAIL_COOKIE, maskEmail, normalizeOtpEmail } from "@/lib/otp";
 
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Enter your code" };
+
 // Step 2 of "Email me a code": the visitor types the code from the email.
 //
 // It is public (signed-out visitors need it): listed in PUBLIC_PATHS in src/lib/supabase/proxy.ts.

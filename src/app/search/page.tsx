@@ -13,6 +13,9 @@ import { canSearchPeople, effectiveSearchType } from "@/lib/search-scope";
 import Avatar from "../_components/Avatar";
 import { LiveResults, LiveSearch, LiveSearchForm } from "../_components/LiveSearch";
 
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Search" };
+
 // The embedded `companies` row comes back as an object (or null for people). Take the industry text
 // out of it defensively, since a blank industry is stored as null or an empty string.
 function industryOf(company: unknown): string {
@@ -151,7 +154,8 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
           Search
         </button>
       </LiveSearchForm>
-      <LiveResults>
+      {/* `summary` is read out by screen readers when the results change in place (see LiveResults). */}
+      <LiveResults summary={total === 0 ? "No results" : total === 1 ? "1 result" : `${total} results`}>
       {/* One row per result: photo, big name, and a tag saying person or company. Hovering a row
           lifts it a little. */}
       {/* Equal-size cards: grid items already stretch to the tallest one in their row, and the <li> is a
@@ -177,16 +181,20 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
                 <Avatar url={r.avatar_url} name={r.display_name} size="fill" />
               </span>
               <span className="min-w-0 max-w-full sm:self-center">
-                <span className="block break-words font-heading text-xl uppercase leading-tight sm:truncate sm:text-2xl sm:leading-none">{r.display_name}</span>
+                <span className="block break-words font-heading text-xl uppercase leading-tight sm:text-2xl sm:leading-none">{r.display_name}</span>
                 <span className="mt-2 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
                   <span className="tag">{r.account_type}</span>
-                  <span className="eyebrow min-w-0 max-w-full truncate text-muted">@{r.handle}</span>
+                  {/* Names, handles and industries WRAP instead of being cut off with an ellipsis ("DEERE & ...", "@DEERE-AND-COMPA"):
+                      a cut-off name hides the one thing the card is for, and with two columns on a tablet it happened
+                      on most cards (WCAG 1.4.10 and 1.4.4: no loss of information). `[overflow-wrap:anywhere]`
+                      breaks a long handle at any letter if it must. */}
+                  <span className="eyebrow min-w-0 max-w-full text-muted [overflow-wrap:anywhere]">@{r.handle}</span>
                 </span>
                 {/* Companies show their industry (the thing the list is sorted by) on its own line, under
-                    the tag and handle. `block` puts it on a new line; `truncate` keeps one long industry
-                    from stretching the card. */}
+                    the tag and handle. `block` puts it on a new line; `break-words` wraps a long industry
+                    inside the card instead of stretching it or cutting it off. */}
                 {industryOf(r.companies) && (
-                  <span className="eyebrow mt-2 block break-words text-muted sm:truncate">{industryOf(r.companies)}</span>
+                  <span className="eyebrow mt-2 block break-words text-muted">{industryOf(r.companies)}</span>
                 )}
               </span>
             </Link>

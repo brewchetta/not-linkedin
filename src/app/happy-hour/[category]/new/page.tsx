@@ -11,6 +11,10 @@ import BoardComposer from "../../../_components/BoardComposer";
 import { startThread } from "../../../board-actions";
 import { firstParam, getViewer } from "../../shared";
 import HappyHourColumns from "@/app/_components/HappyHourColumns";
+import { BackLink } from "../../../_components/Breadcrumb";
+
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Start a thread" };
 
 export default async function NewThreadPage({ params, searchParams }: PageProps<"/happy-hour/[category]/new">) {
   const { category: rawSlug } = await params;
@@ -27,7 +31,7 @@ export default async function NewThreadPage({ params, searchParams }: PageProps<
   return (
     <HappyHourColumns>
       <p className="relative z-10 m-0">
-        <Link href={categoryHref(slug)}>← {category.name}</Link>
+        <BackLink href={categoryHref(slug)}>{category.name}</BackLink>
       </p>
       <h1 className="mt-4">Start a thread</h1>
       {/* A per-category note (today only Venting: it points at the alias checkbox). */}

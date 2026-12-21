@@ -14,6 +14,9 @@ import { takeBudget } from "@/lib/api-budget";
 import { perAccountBudget } from "@/lib/api-limits";
 import { LiveResults, LiveSearch, LiveSearchForm } from "../_components/LiveSearch";
 
+// Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
+export const metadata = { title: "Job matches" };
+
 // A job together with its match details. `score` is copied out as a plain number
 // (MatchResult.score can be null, but we only keep jobs that have a real score here).
 type Scored = { job: JobWithDescription; match: MatchResult; score: number };
@@ -153,7 +156,8 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
             </button>
           </LiveSearchForm>
 
-          <LiveResults>
+          {/* `summary` is read out by screen readers when the postings change in place (see LiveResults). */}
+          <LiveResults summary={jobs ? (scored.length + unscored.length === 0 ? "No postings found" : `${scored.length + unscored.length} postings`) : undefined}>
           {searchedTooOften && (
             <p role="alert">You&apos;ve searched a lot in the last hour. Please wait a little and try again.</p>
           )}
@@ -212,7 +216,8 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
                       rel="noopener noreferrer"
                       className="eyebrow text-current underline decoration-2 underline-offset-4 hover:text-current"
                     >
-                      Apply →
+                      Apply <span aria-hidden="true">→</span>
+                      <span className="sr-only"> for {job.title} (opens in a new tab)</span>
                     </a>
                   )}
                 </div>

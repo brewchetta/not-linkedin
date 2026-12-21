@@ -9,6 +9,8 @@ import type { Metadata } from "next";
 import { Archivo, Archivo_Black, Courier_Prime, Permanent_Marker, Rubik_Dirt } from "next/font/google";
 import { createClient } from "@/lib/supabase/server";
 import { sideFor, SIGNED_OUT_SIDE } from "@/lib/side";
+import { Suspense } from "react";
+import AlertFocus from "./_components/AlertFocus";
 import ChatWidget from "./_components/ChatWidget";
 import SiteFooter from "./_components/SiteFooter";
 import SiteNav from "./_components/SiteNav";
@@ -33,7 +35,10 @@ function issueMonth(now: Date): string {
 }
 
 export const metadata: Metadata = {
-  title: "NotLinkedIn",
+  // A page that exports its own `title: "Search"` becomes "Search | NotLinkedIn"; a page without one
+  // gets the default. Every page has its own title so a screen reader announces where you are and
+  // several open tabs can be told apart (WCAG 2.4.2).
+  title: { template: "%s | NotLinkedIn", default: "NotLinkedIn" },
   description: "Find work. Know the company. Owned by the people who use it.",
 };
 
@@ -79,6 +84,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       {/* `overflow-x-clip` hides anything that pokes past the page's sides (tilted cards, the
           marquee), which would otherwise add a horizontal scrollbar. */}
       <body className="min-h-screen overflow-x-clip">
+        {/* "Skip to main content": the first thing a keyboard user reaches with Tab, hidden until it has focus (see
+            `.skip-link` in globals.css). Without it, every page makes keyboard and screen-reader users tab
+            through the whole navigation bar again before the content (WCAG 2.4.1 Bypass Blocks). */}
+        <a href="#main-content" className="skip-link">
+          Skip to main content
+        </a>
         <SiteNav
           side={side}
           issueMonth={issueMonth(new Date())}
@@ -90,7 +101,14 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         {/* Page content: full width with side gutters. `overflow-x-clip` is here as well as on <body>:
             on a phone, tilted pieces poke past the screen edge, and body's clip alone doesn't stop
             the browser from adding a sideways scrollbar. */}
-        <main className="w-full overflow-x-clip px-4 pb-24 pt-8 sm:px-12 sm:pb-16">{children}</main>
+        {/* `id` is the skip link's target. `tabIndex={-1}` lets the browser move keyboard focus here when the link is
+            followed (so the next Tab starts inside the content) without adding <main> to the normal tab order. */}
+        <main id="main-content" tabIndex={-1} className="w-full overflow-x-clip px-4 pb-24 pt-8 sm:px-12 sm:pb-16">{children}</main>
+        {/* Moves focus to a server-rendered error message so screen readers announce it (see AlertFocus.tsx). The Suspense
+            boundary is required because the component reads the address's query string. */}
+        <Suspense fallback={null}>
+          <AlertFocus />
+        </Suspense>
         {/* "Report a bug" and "My bug reports": signed-in only (the report form needs an account). */}
         {data.user && <SiteFooter />}
         {/* The pirate chat bubble: only for signed-in users. The Server Actions behind it check
