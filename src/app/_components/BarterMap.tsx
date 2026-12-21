@@ -137,22 +137,10 @@ function Figure({ people, radius, center }: Props) {
         <BandLegend people={people} radius={radius} note={note} />
         {mapOn ? (
           <>
-            {view && (
-              <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Map controls">
-                <button type="button" className="btn btn-secondary" disabled={view.zoom >= MAX_ZOOM} onClick={() => zoomBy(1)}>
-                  Zoom in
-                </button>
-                <button type="button" className="btn btn-secondary" disabled={view.zoom <= MIN_ZOOM} onClick={() => zoomBy(-1)}>
-                  Zoom out
-                </button>
-                <button type="button" className="btn btn-secondary" disabled={moved === null} onClick={() => setMoved(null)}>
-                  Re-centre
-                </button>
-              </div>
-            )}
             <p className="mb-0 mt-2 text-xs text-muted">
-              Drag the map to move it. Zoom with the buttons, a double-click, Ctrl + scroll, or a two-finger pinch. With the map
-              selected, the arrow keys move it, + and - zoom, and Home re-centres.
+              Drag the map to move it. Zoom with the + and − buttons on the map, a double-click, Ctrl + scroll, or a two-finger
+              pinch; the target button puts the map back. With the map selected, the arrow keys move it, + and - zoom, and Home
+              re-centres.
             </p>
             <p className="mb-0 mt-2 text-xs text-muted">
               Map ©{" "}
@@ -196,6 +184,34 @@ function Figure({ people, radius, center }: Props) {
         {!mapOn && <RadarDrawing people={people} radius={radius} />}
       </div>
     </figure>
+  );
+}
+
+// One square control button on the map. Plain styling from the shared tokens (it is NOT a `.btn`:
+// those are big, tilted worker-side buttons, far too large to sit on a map). A dimmed look plus
+// `disabled` shows when it can't be used, so it isn't colour alone.
+function MapButton({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="flex h-11 w-11 cursor-pointer items-center justify-center border-2 border-line bg-raised text-fg shadow-sm hover:bg-page disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      {children}
+    </button>
   );
 }
 
@@ -300,7 +316,9 @@ function MapPicture({
   const rings = edges.map((miles) => ({ miles, r: milesToPixels(miles, center.lat, view.zoom) }));
 
   return (
+    // `relative`: the controls below are positioned against this box, on top of the map.
     <div
+      className="relative"
       role="group"
       tabIndex={0}
       onKeyDown={onKeyDown}
@@ -367,6 +385,28 @@ function MapPicture({
         })}
         <circle cx={at.x} cy={at.y} r={7} fill="var(--color-accent)" stroke="var(--color-fg)" strokeWidth={2.5} />
       </svg>
+      {/* The controls sit ON the map, top right. They are siblings of the <svg> (not inside it), so
+          pressing one never starts a drag. Each is a 44px square, the comfortable touch size, with
+          its job in `aria-label` because the face is only a symbol. */}
+      <div className="absolute right-2 top-2 flex flex-col gap-2" role="group" aria-label="Map controls">
+        <MapButton label="Zoom in" disabled={view.zoom >= MAX_ZOOM} onClick={() => onZoom(1)}>
+          <span aria-hidden="true" className="text-2xl font-bold leading-none">+</span>
+        </MapButton>
+        <MapButton label="Zoom out" disabled={view.zoom <= MIN_ZOOM} onClick={() => onZoom(-1)}>
+          {/* A true minus sign (U+2212): the same width as the plus. */}
+          <span aria-hidden="true" className="text-2xl font-bold leading-none">−</span>
+        </MapButton>
+        {/* Always enabled: a dimmed icon was nearly invisible, and pressing it at the start view simply changes nothing. */}
+        <MapButton label="Re-centre the map on your location" disabled={false} onClick={onReset}>
+          {/* A target: a ring with four ticks, the usual "back to my location" symbol. */}
+          {/* `shrink-0` and an explicit size: inside the flex button the icon was squeezed to 2px wide. */}
+          <svg viewBox="0 0 24 24" width="22" height="22" className="block h-[22px] w-[22px] shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="6" />
+            <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+            <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+          </svg>
+        </MapButton>
+      </div>
     </div>
   );
 }
