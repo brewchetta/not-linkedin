@@ -86,6 +86,14 @@ export const SHARED_BUDGETS = {
   // and screening, so a burst here can't switch those off. 60 an hour is far above real use (people try a few
   // briefs), and the per-account limit below keeps one account from using up everyone's share.
   adGenerateCalls: { key: "ad-generate-calls", limit: 60, windowSeconds: HOUR },
+  // Claude calls that write a pitch deck (Resources > Pitch deck): one call per "Write my deck" press, a short brief in and six
+  // slides of short text out. Its own counter, separate from the ad generator's, the brand kit's, chat and screening, so a burst
+  // here can't switch those off. 60 an hour is far above real use, and the per-account limit below keeps one account from using
+  // up everyone's share.
+  pitchGenerateCalls: { key: "pitch-generate-calls", limit: 60, windowSeconds: HOUR },
+  // Claude calls that write ONE pitch slide again ("regenerate"). A smaller call than a whole deck, but a person may press it for several
+  // slides of a deck, so it has its own, larger counter (and cannot use up the deck counter above or the ad generator's).
+  pitchRegenerateCalls: { key: "pitch-regenerate-calls", limit: 200, windowSeconds: HOUR },
   // Claude calls for "Check this name" (Resources > Brand kit): one call per button press, and each one may run up to
   // NAME_CHECK_MAX_SEARCHES paid web searches on top of the model's own cost, so this is the dearest button on the
   // site. Its own counter so a burst here can't switch off the other creative tools. 30 an hour is far above real use
@@ -158,6 +166,12 @@ export const perAccountBudget = {
   // Social ad copy written for one person (a Claude call each, see adGenerateCalls). Trying a few briefs and
   // rewriting a few times is normal; 10 an hour is well under the shared 60.
   adGenerate: (id: string): BudgetSpec => ({ key: `ad-generate:${id}`, limit: 10, windowSeconds: HOUR }),
+  // Pitch decks written for one person (a Claude call each, see pitchGenerateCalls). Trying a few briefs and rewriting a few times
+  // is normal; 10 an hour is well under the shared 60.
+  pitchGenerate: (id: string): BudgetSpec => ({ key: `pitch-generate:${id}`, limit: 10, windowSeconds: HOUR }),
+  // One slide written again (a Claude call each, see pitchRegenerateCalls). Six slides, a couple of tries each, is 12 or so: 30 an hour
+  // leaves room, and is well under the shared 200.
+  pitchRegenerate: (id: string): BudgetSpec => ({ key: `pitch-regenerate:${id}`, limit: 30, windowSeconds: HOUR }),
   // "Check this name" presses by one person (a Claude call with web search each, see nameCheckCalls). Trying a few
   // candidate names is normal; 5 an hour is well under the shared 30, so one account can't use up everyone's share.
   nameCheck: (id: string): BudgetSpec => ({ key: `name-check:${id}`, limit: 5, windowSeconds: HOUR }),

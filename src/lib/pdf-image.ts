@@ -40,9 +40,13 @@ function num(n: number): string {
 
 const ascii = (text: string): Uint8Array => Uint8Array.from(text, (ch) => ch.charCodeAt(0) & 0xff);
 
-export function buildImagePdf(pages: readonly PdfPage[]): PdfResult {
+// `maxPages` is how many pages this document may have: the ad generator's 3 by default, and the pitch deck designer passes its own 6.
+// It is a CALLER's choice of a cap, never a way to switch the cap off: anything that is not a whole number of at least 1 falls
+// back to the default.
+export function buildImagePdf(pages: readonly PdfPage[], maxPages: number = MAX_PDF_PAGES): PdfResult {
+  const cap = Number.isInteger(maxPages) && maxPages >= 1 ? maxPages : MAX_PDF_PAGES;
   if (pages.length === 0) return { ok: false, error: "no_pages" };
-  if (pages.length > MAX_PDF_PAGES) return { ok: false, error: "too_many_pages" };
+  if (pages.length > cap) return { ok: false, error: "too_many_pages" };
   for (const p of pages) {
     const okSide = (n: number) => Number.isInteger(n) && n >= 1 && n <= MAX_SIDE_PX;
     if (!okSide(p.width) || !okSide(p.height)) return { ok: false, error: "bad_size" };

@@ -113,7 +113,8 @@ Check in this app:
   writer is the `security definer` function, which takes no owner argument and checks `auth.uid()` inside Postgres;
   the cap of 3 is a trigger with a per-account advisory lock (parallel saves can't exceed it); the CHECKs match
   `parseBrandKit` (a drift test reads the SQL); the actions use the user's session (no admin client); logs hold the
-  actor only, never kit text. The Social ad generator (`src/app/ad-actions.ts`) stores nothing: confirm no write.
+  actor only, never kit text. The Social ad generator (`src/app/ad-actions.ts`) and the Pitch deck designer (`src/app/pitch-actions.ts`) store nothing: confirm no write (the pitch action's only database call is one read of the caller's own `accounts` row).
+- **Account-type gate** (Pitch deck designer, people only): BOTH actions in `pitch-actions.ts` and `resources/pitch-deck/page.tsx` must refuse anything but exactly `person`, read from the session's own `accounts` row (never from the form), before any budget is taken or Claude is called; the index (`resourcesFor` in `src/lib/resources.ts`) only hides the card.
 - Brand name check (`src/app/name-check-actions.ts`, `src/lib/name-check.ts`): stores nothing. Four sources, each of
   which may fail alone: own `companies` rows via the caller's session (never the admin client; the caller's own row is
   excluded; `ilike` terms are `[a-z0-9]` only), RDAP (FIXED host `rdap.verisign.com`, label `[a-z0-9]{2,63}`, ending
@@ -213,6 +214,13 @@ Check in this app:
   be one cleaned line inside the DATA block (`escapeData`, never in the system prompt); the reply is validated
   strictly (exactly 3 variants, length limits, distinct headlines, extra fields ignored), then `screenAll`; the model
   never chooses a colour, font or layout, and its words only reach a canvas, never HTML.
+- **Prompt injection** into the pitch deck designer (`src/lib/pitch-copy.ts`, `src/app/pitch-actions.ts`): the same defences (one
+  cleaned line per field inside the DATA block, never in the system prompt; strict reply: exactly 6 slides in our order with their ids,
+  length and line-count limits per slide, extra fields ignored; then `screenAll`), plus the honesty rule that forbids invented numbers.
+  The slide rewrite (`regeneratePitchSlide`) takes slide id, brief AND the current slide text from the browser: all re-validated
+  (`parsePitchSlideRequest`, own-property reads only) and only ever placed inside the DATA block with `escapeData`.
+  The "text on the photo" layout (`scrimAlpha` in `src/lib/pitch-layout.ts`) is an accessibility rule rather than an attack surface: confirm its
+  tests still check every photo grey (0 to 255) for 4.5:1.
 - **Pasted design tokens turned into CSS / JSON / PDF** (`/resources/design-tools`, `src/lib/design-tokens*.ts`, `pdf-doc.ts`,
   `design-tokens-report.ts`, `src/app/_components/Design*.tsx`): untrusted text from an import must never become executable or
   structural output. Check `parseTokenSet` is the only gate (character allow-lists per type, no `url(` / `var(` / `;` / braces,
@@ -262,6 +270,9 @@ Check in this app (think like an attacker abusing *intended* features):
 - Missing rate/frequency limits (CWE-799) on sign-up, reviews, uploads, search, anything that
   triggers outbound calls or paid API usage (CNBC scrape claims, FEC fetches, Anthropic calls):
   cost amplification, resource exhaustion, enumeration of users/companies/candidates.
+- Pitch deck designer: `perAccountBudget.pitchGenerate` and `SHARED_BUDGETS.pitchGenerateCalls` before the Claude call, after the
+  person check, the key check and the brief check.
+  The slide rewrite has its own pair (`pitchRegenerate`, `pitchRegenerateCalls`), taken in the same place.
 - Social ad generator: `perAccountBudget.adGenerate` and `SHARED_BUDGETS.adGenerateCalls` before the Claude call
   (taken after the key check and the brief check, so a bad form costs nothing); saved kits: `brandKitWrite` per
   account on every save and delete.
