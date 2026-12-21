@@ -6,12 +6,20 @@ import { describe, it } from "node:test";
 import {
   MAX_ZOOM,
   MIN_ZOOM,
+  clampZoom,
+  mapKeyAction,
   metersPerPixel,
   milesToPixels,
+  panView,
+  pinchStep,
+  pointOnView,
   tileUrl,
+  tilesAround,
   tilesFor,
+  viewAt,
   worldPixel,
   zoomForRadius,
+  zoomView,
 } from "./map-tiles.ts";
 import { assertClose } from "./test-helpers.ts";
 
@@ -117,6 +125,130 @@ describe("tilesFor", () => {
     for (const t of tilesFor(40.75, -74, 10, 320)) {
       assert.ok(t.left < 320 && t.left + 256 > 0 && t.top < 320 && t.top + 256 > 0);
     }
+  });
+});
+
+describe("clampZoom and viewAt", () => {
+  it("rounds to a whole level and stays inside the allowed range", () => {
+    assert.equal(clampZoom(9.4), 9);
+    assert.equal(clampZoom(9.6), 10);
+    assert.equal(clampZoom(-5), MIN_ZOOM);
+    assert.equal(clampZoom(99), MAX_ZOOM);
+  });
+
+  it("a view centred on 0,0 at zoom 3 has its centre at world pixel 1024,1024", () => {
+    assert.deepEqual(viewAt(0, 0, 3), { zoom: 3, cx: 1024, cy: 1024 });
+  });
+});
+
+describe("panView", () => {
+  it("dragging the picture right moves the centre left, and down moves it up", () => {
+    assert.deepEqual(panView({ zoom: 3, cx: 1000, cy: 1000 }, 30, -20), { zoom: 3, cx: 970, cy: 1020 });
+  });
+
+  it("never scrolls past the poles, but wraps freely sideways", () => {
+    // Zoom 3 world is 2048 px tall.
+    assert.equal(panView({ zoom: 3, cx: 0, cy: 10 }, 0, 500).cy, 0);
+    assert.equal(panView({ zoom: 3, cx: 0, cy: 2040 }, 0, -500).cy, 2048);
+    assert.equal(panView({ zoom: 3, cx: 10, cy: 1000 }, 500, 0).cx, -490);
+  });
+});
+
+describe("zoomView", () => {
+  const view = { zoom: 5, cx: 5000, cy: 3000 };
+
+  it("keeps the world point under the anchor where it was (hand-worked)", () => {
+    // Picture 400 x 300, anchor at (300, 100). World point under it: x = 5000 - 200 + 300 = 5100,
+    // y = 3000 - 150 + 100 = 2950. One level closer doubles them: 10200, 5900.
+    // The new centre puts that point back under the anchor: cx = 10200 - (300 - 200) = 10100,
+    // cy = 5900 - (100 - 150) = 5950.
+    assert.deepEqual(zoomView(view, 6, 300, 100, 400, 300), { zoom: 6, cx: 10100, cy: 5950 });
+  });
+
+  it("zooming at the exact centre just doubles the centre", () => {
+    assert.deepEqual(zoomView(view, 6, 200, 150, 400, 300), { zoom: 6, cx: 10000, cy: 6000 });
+  });
+
+  it("zooming out halves, and the anchor stays put", () => {
+    assert.deepEqual(zoomView(view, 4, 200, 150, 400, 300), { zoom: 4, cx: 2500, cy: 1500 });
+  });
+
+  it("answers the same view when the zoom does not change or is already at a limit", () => {
+    assert.equal(zoomView(view, 5, 10, 10, 400, 300), view);
+    const top = { zoom: MAX_ZOOM, cx: 1, cy: 1 };
+    assert.equal(zoomView(top, MAX_ZOOM + 3, 0, 0, 400, 300), top);
+  });
+});
+
+describe("pointOnView", () => {
+  it("a view centred on a point puts it in the middle of the picture", () => {
+    const v = viewAt(40.75, -74, 9);
+    const p = pointOnView(v, 40.75, -74, 400, 300);
+    assertClose(p.x, 200, "x", 1e-6);
+    assertClose(p.y, 150, "y", 1e-6);
+  });
+
+  it("follows a pan: dragging right by 50 moves the point right by 50", () => {
+    const v = panView(viewAt(10, 20, 6), 50, -30);
+    const p = pointOnView(v, 10, 20, 400, 300);
+    assertClose(p.x, 250, "x", 1e-6);
+    assertClose(p.y, 120, "y", 1e-6);
+  });
+
+  it("stays under the anchor through a zoom", () => {
+    const v = viewAt(10, 20, 6);
+    // The point is at the centre (200,150); zoom around the point itself: it must not move.
+    const z = zoomView(v, 7, 200, 150, 400, 300);
+    const p = pointOnView(z, 10, 20, 400, 300);
+    assertClose(p.x, 200, "x", 1e-6);
+    assertClose(p.y, 150, "y", 1e-6);
+  });
+});
+
+describe("pinchStep", () => {
+  it("zooms in at 1.4x or more, out at 0.7x or less, otherwise nothing (edges included)", () => {
+    assert.equal(pinchStep(100, 140), 1);
+    assert.equal(pinchStep(100, 139), 0);
+    assert.equal(pinchStep(100, 300), 1);
+    assert.equal(pinchStep(100, 70), -1);
+    assert.equal(pinchStep(100, 71), 0);
+    assert.equal(pinchStep(100, 0), -1);
+    assert.equal(pinchStep(100, 100), 0);
+  });
+
+  it("ignores a start distance that is zero or not a number", () => {
+    assert.equal(pinchStep(0, 100), 0);
+    assert.equal(pinchStep(Number.NaN, 100), 0);
+    assert.equal(pinchStep(100, Number.NaN), 0);
+  });
+});
+
+describe("mapKeyAction", () => {
+  it("arrows pan 100 px, with the sign panView expects", () => {
+    assert.deepEqual(mapKeyAction("ArrowRight"), { kind: "pan", dx: -100, dy: 0 });
+    assert.deepEqual(mapKeyAction("ArrowLeft"), { kind: "pan", dx: 100, dy: 0 });
+    assert.deepEqual(mapKeyAction("ArrowUp"), { kind: "pan", dx: 0, dy: 100 });
+    assert.deepEqual(mapKeyAction("ArrowDown"), { kind: "pan", dx: 0, dy: -100 });
+  });
+
+  it("plus and minus zoom, Home or 0 reset, anything else is not ours", () => {
+    for (const k of ["+", "="]) assert.deepEqual(mapKeyAction(k), { kind: "zoom", step: 1 }, k);
+    for (const k of ["-", "_"]) assert.deepEqual(mapKeyAction(k), { kind: "zoom", step: -1 }, k);
+    for (const k of ["Home", "0"]) assert.deepEqual(mapKeyAction(k), { kind: "reset" }, k);
+    for (const k of ["Enter", "Tab", " ", "a", "PageUp"]) assert.equal(mapKeyAction(k), null, k);
+  });
+
+  it("pressing right then panning by the result shows what is to the right (the centre moves right)", () => {
+    const action = mapKeyAction("ArrowRight");
+    assert.ok(action && action.kind === "pan");
+    assert.ok(panView({ zoom: 5, cx: 1000, cy: 1000 }, action.dx, action.dy).cx > 1000);
+  });
+});
+
+describe("tilesAround", () => {
+  it("is what tilesFor uses: the same tiles for the same centre", () => {
+    const c = worldPixel(40.75, -74, 9);
+    assert.deepEqual(tilesAround(c.x, c.y, 9, 500, 300), tilesFor(40.75, -74, 9, 500, 300));
   });
 });
 

@@ -143,7 +143,8 @@ one breaks a promise made to users:
   the viewed area and the IP) unless the viewer chose "plain rings" (kept in localStorage only) and is centred on
   the caller's OWN rounded point (the function answers for `auth.uid()` alone): check that no function returns
   anyone else's point, that the page says tiles are requested, that "plain rings" makes no tile request, and
-  that no person is drawn on the map.
+  that no person is drawn on the map. The map can be dragged and zoomed, which only asks for more tiles (the same
+  outside host); it must never pass anything from the page or a person into a tile address except three integers.
 - Admin panel (`/admin`, `/admin/users`, `board_post_reports`, `account_disables`, `admin_*` functions, migration 0028):
   only accounts in `site_admins` may use it. As a normal account try: `/admin` and its sub-pages (must be a 404), calling
   every `admin_*` function over the API (reads must return nothing, writes must raise 42501), selecting the two tables
