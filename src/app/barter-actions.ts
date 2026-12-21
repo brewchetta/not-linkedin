@@ -28,6 +28,8 @@ import {
   wantResultError,
   type BarterErrorCode,
 } from "@/lib/barter";
+import { barterChatErrorFromDb, parseBarterInput, type BarterSendResult } from "@/lib/barter-chat";
+import { logSecurityEvent } from "@/lib/security-events";
 
 async function requireUser() {
   const supabase = await createClient();
@@ -140,4 +142,35 @@ export async function resetBarterPasses(formData: FormData) {
   const { error } = await supabase.rpc("reset_my_barter_passes");
   revalidatePath("/happy-hour/barter");
   backTo(formData, error ? { error: "failed" } : {});
+}
+
+// ---------- Match chat (migration 0052) ----------
+// Sends one chat message to a person you matched with. Called from the chat drawer (a Client Component),
+// so it RETURNS a result instead of redirecting. The database decides everything that matters: you must
+// be matched with that person and both still opted in, the ban check, the 20-a-minute / 300-an-hour
+// limit, and the language screen. It also pushes the saved message to the match's private channel, so
+// this action never touches Realtime. `handle` comes from the browser, so it gets the same shape check
+// as swipeBarter; it is only a lookup key, and the database refuses anyone who isn't a match.
+export async function sendBarterMessage(handle: string, body: string): Promise<BarterSendResult> {
+  const { supabase, user } = await requireUser();
+  if (typeof handle !== "string" || !/^[A-Za-z0-9_.-]{1,60}$/.test(handle)) return { ok: false, error: "not_allowed" };
+  const parsed = parseBarterInput(body);
+  if (!parsed.ok) return parsed;
+  if (!(await takeBudget(perAccountBudget.barterMessage(user.id)))) return { ok: false, error: "rate_limited" };
+
+  const { data: id, error } = await supabase.rpc("send_barter_message", { p_handle: handle, p_body: parsed.value });
+  if (error) {
+    const code = barterChatErrorFromDb(error.code);
+    // The database already logs `access.denied` for a refusal inside its own function; a ban is logged here.
+    if (code === "banned") await logSecurityEvent({ type: "access.denied", actorId: user.id, subject: "send_barter_message", details: { code: error.code } });
+    return { ok: false, error: code };
+  }
+  // 0 = not allowed (not opted in, or not matched with that person); the database already logged `access.denied`.
+  if (id === 0) return { ok: false, error: "not_allowed" };
+  // No error and no id: the language screen refused it (nothing was saved, the attempt is recorded).
+  if (typeof id !== "number") {
+    await logSecurityEvent({ type: "board.post_blocked", actorId: user.id, details: { kind: "chat" } });
+    return { ok: false, error: "blocked" };
+  }
+  return { ok: true, id };
 }

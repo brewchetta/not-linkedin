@@ -139,6 +139,10 @@ Check in this app:
   readable and a one-sided yes reveals nothing.
   `get_my_barter_center` returns only the caller's own rounded point. The map loads OpenStreetMap tiles by default (an outside
   host that sees the viewed area and the IP; "plain rings" opts out, no request), via a fixed URL built from three integers.
+  Match chat (0052): `get_barter_chat` / `send_barter_message` must answer only the two people of a `barter_matches` row, both
+  still opted in and enabled (refusals: null / 0 plus `access.denied`); `barter_messages` has RLS and no grants; the private
+  Realtime topic is `barter-chat:<random chat_id>` (never an account id) and only `barter_may_listen` lets a member receive it;
+  no browser can broadcast; rate limit 20/min, 300/hour; text goes through `screen_text`; the log never holds message text.
 
 ## A02: Security Misconfiguration
 

@@ -308,7 +308,7 @@ describe("buildEventRecord", () => {
   });
 
   it("barter events are all info level (the database writes them) and keep only the small facts given", () => {
-    for (const t of ["barter.opted_in", "barter.opted_out", "barter.searched", "barter.swiped", "barter.matched"] as const) {
+    for (const t of ["barter.opted_in", "barter.opted_out", "barter.searched", "barter.swiped", "barter.matched", "barter.message_sent"] as const) {
       assert.equal(SECURITY_EVENT_TYPES[t], "info", t);
     }
     const rec = buildEventRecord({ type: "barter.searched", actorId: USER, details: { count: 4, radius: 25 } }, production);

@@ -26,6 +26,7 @@ import {
   type BarterPerson,
 } from "@/lib/barter";
 import { RADIUS_OPTIONS, bandLabel, parseRadius } from "@/lib/geo";
+import BarterChat from "../../_components/BarterChat";
 import Avatar from "../../_components/Avatar";
 import { Breadcrumb } from "../../_components/Breadcrumb";
 import BarterMap from "../../_components/BarterMap";
@@ -323,6 +324,10 @@ export default async function BarterPage({ searchParams }: Props) {
                 </div>
                 <p className="mb-0 mt-5">{matchSummary(m)}</p>
                 <p className="mb-0 mt-3 text-sm text-muted">Matched {boardTime(m.matched_at)}</p>
+                {/* Opens the chat drawer (migration 0052); nothing is loaded until it is opened. */}
+                <div className="mt-5 pb-3">
+                  <BarterChat handle={m.handle} name={m.display_name} avatarUrl={m.avatar_url} />
+                </div>
               </li>
             ))}
           </ul>

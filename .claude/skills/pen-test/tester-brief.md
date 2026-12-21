@@ -139,6 +139,11 @@ one breaks a promise made to users:
   forged `radius`, `skills`, `view`, `handle` and `choice` on `src/app/barter-actions.ts`; ZIP values that are not
   five digits; very long or control-character skill names; and whether a match or search result joins to anything
   that points at an anonymous board alias.
+  Match chat (migration 0052, `BarterChat.tsx`): try `send_barter_message` / `get_barter_chat` for someone you did not
+  match with, after a one-sided yes, as a company, as an opted-out person (all must give 0 / null and log `access.denied`);
+  read `barter_messages` or `barter_matches.chat_id` directly; join another pair's `barter-chat:<id>` Realtime channel
+  or broadcast on your own; flood past 20/minute; send markup, 501 characters or blocked language; check no payload or log
+  row contains an account id or message text.
   The map (`BarterMap.tsx`, `get_my_barter_center`) loads OpenStreetMap tiles by default (an outside host that sees
   the viewed area and the IP) unless the viewer chose "plain rings" (kept in localStorage only) and is centred on
   the caller's OWN rounded point (the function answers for `auth.uid()` alone): check that no function returns
