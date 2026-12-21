@@ -259,10 +259,13 @@ export default async function BarterPage({ searchParams }: Props) {
                     Nobody to show within {radius} miles. Try a bigger radius or different skills.
                   </p>
                 ) : (
-                  <ul className="m-0 grid list-none gap-4 p-0">
+                  // 1 column on phones, 2 on tablets (md, 768px), 3 on desktop (lg, 1024px). Each card is its own
+                  // `@container`, so its avatar and name stack when the card is narrow (3 columns) and sit side by
+                  // side when it is wide enough (one column on a phone).
+                  <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-2 lg:grid-cols-3">
                     {people.map((p) => (
-                      <li key={p.handle} className="card p-4">
-                        <div className="flex items-center gap-4">
+                      <li key={p.handle} className="card @container p-4">
+                        <div className="flex flex-col items-start gap-3 @2xs:flex-row @2xs:items-center @2xs:gap-4">
                           <Avatar url={p.avatar_url} name={p.display_name} size="md" />
                           <div className="min-w-0">
                             <h3 className="m-0 break-words text-xl">
@@ -274,7 +277,7 @@ export default async function BarterPage({ searchParams }: Props) {
                         <p className="mb-0 mt-3 text-sm">
                           {bandLabel(p.band)} away{p.offers.length > 0 && <> · offers {joinSkills(p.offers)}</>}
                         </p>
-                        <form action={swipeFromList} className="mt-3 flex gap-3">
+                        <form action={swipeFromList} className="mt-3 flex flex-wrap gap-3">
                           {keep}
                           <input type="hidden" name="handle" value={p.handle} />
                           <button type="submit" name="choice" value="pass" className="btn btn-secondary">Pass</button>
@@ -295,15 +298,16 @@ export default async function BarterPage({ searchParams }: Props) {
         )}
       </section>
 
-      <section id="matches" className="card p-5" aria-labelledby="bt-matches">
+      {/* No outer box: each match is a card of its own, in the same 1 / 2 / 3 column grid as the people above. */}
+      <section id="matches" aria-labelledby="bt-matches">
         <h2 id="bt-matches" className="mt-0 text-2xl">Your matches</h2>
         {matches.length === 0 ? (
-          <p className="mb-0">No matches yet. A match appears when you and someone else both say yes.</p>
+          <p className="card mb-0 p-5">No matches yet. A match appears when you and someone else both say yes.</p>
         ) : (
-          <ul className="m-0 grid list-none gap-4 p-0">
+          <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-2 lg:grid-cols-3">
             {matches.map((m) => (
-              <li key={m.handle} className="border-t border-line pt-4 first:border-t-0 first:pt-0">
-                <div className="flex items-center gap-4">
+              <li key={m.handle} className="card @container p-4">
+                <div className="flex flex-col items-start gap-3 @2xs:flex-row @2xs:items-center @2xs:gap-4">
                   <Avatar url={m.avatar_url} name={m.display_name} size="md" />
                   <div className="min-w-0">
                     <h3 className="m-0 break-words text-xl">
