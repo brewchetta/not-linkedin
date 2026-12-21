@@ -164,14 +164,21 @@ describe("who can NOT write directly", () => {
 });
 
 describe("the table's own rules (CHECK, 23514): both sides of every limit", () => {
-  // Each case saves with one thing changed. A passing case is deleted again so one account can run them all.
+  // Each case saves with one thing changed. A passing case is deleted again so ONE account can run them all:
+  // making a user is the slowest thing an integration test does (an auth call, a sign-in and the signup trigger),
+  // and this block has about 50 cases. Because every case starts and ends with the account holding no kits,
+  // "nothing stored" after a refusal still means exactly that, and the cap of 3 is never reached by accident.
+  let shared: Awaited<ReturnType<typeof createPerson>> | null = null;
+  const one = async () => (shared ??= await createPerson());
   async function accepted(over: Record<string, unknown>, what: string) {
-    const person = await createPerson();
-    assertOk(await save(person.client, over), what);
+    const person = await one();
+    const id = assertOk<string>(await save(person.client, over), what);
     assert.equal((await kitsOf(person.id)).length, 1, what);
+    // Clean up with the admin client: this is fixture housekeeping, not a test of who may delete.
+    assertOk(await adminClient().from("brand_kits").delete().eq("id", id), `${what}: tidy up`);
   }
   async function refused(over: Record<string, unknown>, what: string) {
-    const person = await createPerson();
+    const person = await one();
     assertDbError(await save(person.client, over), "23514", what);
     assert.equal((await kitsOf(person.id)).length, 0, `${what}: nothing stored`);
   }

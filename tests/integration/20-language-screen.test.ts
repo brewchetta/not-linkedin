@@ -231,13 +231,19 @@ describe("what the matcher allows and blocks", () => {
       ["Heil Hitler", "hate"], ["go back to your country", "hate"],
       ["what a slut", "sexual"], ["blowjob", "sexual"],
     ];
-    for (const [text, category] of cases) {
-      const who = await createPerson();
+    // ONE writer for all 22 cases (a new user per case was most of this block's run time). Each case must add
+    // exactly one attempt, and the newest one (attempts are read in id order) must be THIS text with ITS category,
+    // so a case can't pass on an earlier case's row. The writer's repeated attempts also open a language flag,
+    // which only records them and blocks nothing, so it doesn't change what the later cases see.
+    const who = await createPerson();
+    for (const [i, [text, category]] of cases.entries()) {
       const res = await reply(who, thread, text);
       assert.equal(res.error, null, text);
       assert.equal(res.data, null, `blocked: ${text}`);
-      const [attempt] = await attemptsOf(who);
-      assert.equal(attempt?.category, category, `category of: ${text}`);
+      const attempts = await attemptsOf(who);
+      assert.equal(attempts.length, i + 1, `one attempt recorded for: ${text}`);
+      assert.equal(attempts.at(-1)?.body, text, `the newest attempt is: ${text}`);
+      assert.equal(attempts.at(-1)?.category, category, `category of: ${text}`);
     }
   });
 

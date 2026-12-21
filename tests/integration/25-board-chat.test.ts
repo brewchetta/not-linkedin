@@ -375,12 +375,19 @@ describe("real time delivery", () => {
     assert.deepEqual(events.find((e) => e.event === "hidden")?.payload, { id: aliased }, "only the id travels");
   });
 
-  it("a stranger can't join the private channel, and a member can't broadcast on it", async () => {
+  // The three refusals below share ONE test so their waits overlap. The realtime server takes about 5 seconds to
+  // send a refusal (CHANNEL_ERROR "Unauthorized"), while a permitted join answers in milliseconds. Run one after
+  // another, the two refused joins cost about 12 seconds; started together, the whole test takes about 5. We still
+  // wait for the server's real answer rather than shortening the timeout, so "not SUBSCRIBED" means the server said
+  // no, not just that we stopped waiting.
+  it("a stranger can't join the private channel, a room outside the three can't be listened to, and a member can't broadcast", async () => {
     const ben = await createPerson();
+    const dan = await createPerson();
     const anon = anonClient();
     openClients.push(anon);
     const ch = anon.channel("board-chat:venting", { config: { private: true } });
-    const anonStatus = await new Promise<string>((resolve) => {
+    // Started now, awaited at the end: both refusals run while the forged broadcast is tried.
+    const anonRefused = new Promise<string>((resolve) => {
       const timer = setTimeout(() => resolve("TIMEOUT"), 8000);
       ch.subscribe((s) => {
         if (s === "SUBSCRIBED" || s === "CHANNEL_ERROR" || s === "TIMED_OUT" || s === "CLOSED") {
@@ -389,7 +396,7 @@ describe("real time delivery", () => {
         }
       });
     });
-    assert.notEqual(anonStatus, "SUBSCRIBED", "anon must not be allowed to listen");
+    const outsideRefused = listen(dan, "announcements");
 
     // Another member listens; ben tries to broadcast a fake message on the channel.
     const cy = await createPerson();
@@ -410,12 +417,9 @@ describe("real time delivery", () => {
     await sender.send({ type: "broadcast", event: "message", payload: { id: 1, body: "forged", created_at: new Date().toISOString(), is_anonymous: true, alias: "Fake Fox 11" } });
     await new Promise((r) => setTimeout(r, 1500));
     assert.equal(events.filter((e) => e.event === "message").length, 0, "a forged client broadcast must not reach listeners");
-  });
 
-  it("a room outside the three can't be listened to", async () => {
-    const ben = await createPerson();
-    const { status } = await listen(ben, "announcements");
-    assert.notEqual(status, "SUBSCRIBED");
+    assert.notEqual(await anonRefused, "SUBSCRIBED", "anon must not be allowed to listen");
+    assert.notEqual((await outsideRefused).status, "SUBSCRIBED", "a room outside the three can't be listened to");
   });
 });
 
