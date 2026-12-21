@@ -1,0 +1,316 @@
+// Barter / Trade dashboard (Happy Hour, migration 0051): switch it on, say which skills you are
+// looking for, search for opted-in people within a radius, then swipe or browse to say yes or pass.
+// A mutual yes shows each other's profile and which of your skills would help the other person.
+//
+// Server Component. Everything private goes through `security definer` database functions that
+// check the caller (people only, opted in), so this page only draws what they return. The search
+// is submit-only (a normal GET form, not LiveSearch): it takes a budget, and a budgeted search
+// must not fire on every keystroke.
+import Link from "next/link";
+import { takeBudget } from "@/lib/api-budget";
+import { perAccountBudget } from "@/lib/api-limits";
+import { COMMON_SKILLS } from "@/lib/common-skills";
+import {
+  BARTER_HOME,
+  CARDS_PER_SEARCH,
+  MAX_SKILL_LENGTH,
+  MAX_WANTS,
+  barterError,
+  barterHref,
+  barterNotice,
+  joinSkills,
+  matchSummary,
+  parseSkillList,
+  parseView,
+  type BarterMatch,
+  type BarterPerson,
+} from "@/lib/barter";
+import { RADIUS_OPTIONS, bandLabel, parseRadius } from "@/lib/geo";
+import Avatar from "../../_components/Avatar";
+import BarterRadar from "../../_components/BarterRadar";
+import HappyHourColumns from "../../_components/HappyHourColumns";
+import SwipeDeck from "../../_components/SwipeDeck";
+import {
+  addBarterWant,
+  removeBarterWant,
+  resetBarterPasses,
+  saveBarterSettings,
+  swipeFromList,
+} from "../../barter-actions";
+import { boardTime, firstParam, getViewer } from "../shared";
+
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+export default async function BarterPage({ searchParams }: Props) {
+  const sp = await searchParams;
+  const { supabase, user, isCompany } = await getViewer();
+  const radius = parseRadius(sp.radius);
+  const searchSkills = parseSkillList(sp.skills);
+  const view = parseView(sp.view);
+  const error = barterError(firstParam(sp.error));
+  const notice = barterNotice(firstParam(sp.notice));
+
+  // Companies can't take part (people only): say so and stop. The database refuses them too.
+  const header = (
+    <div className="mb-8">
+      <p className="mb-2 text-sm">
+        <Link href="/happy-hour">&larr; Happy Hour</Link>
+      </p>
+      <h1>Barter / Trade</h1>
+      <p className="max-w-2xl">
+        Find people near you who have a skill you want, and see if they&apos;d like to swap. You trade what you do for what they do, no money.
+        Switch it on, list what you&apos;re looking for, then browse or swipe.
+      </p>
+      {error && <p role="alert" className="alert max-w-2xl">{error}</p>}
+      {notice && <p role="status" className="alert max-w-2xl">{notice}</p>}
+    </div>
+  );
+
+  if (isCompany) {
+    return (
+      <HappyHourColumns header={header}>
+        <p className="card p-5">Barter / Trade is for people. Companies can read the Barter / Swap threads, but can&apos;t be searched or swipe.</p>
+      </HappyHourColumns>
+    );
+  }
+
+  // The caller's own settings (an owner-only function, like get_my_open_to_matches).
+  const { data: mineRows } = await supabase.rpc("get_my_barter");
+  const mine = (Array.isArray(mineRows) ? mineRows[0] : mineRows) as { opted_in: boolean; has_location: boolean } | undefined;
+  const optedIn = !!mine?.opted_in;
+
+  // What is carried through every form so a button press keeps the search (re-parsed in the actions).
+  const keep = (
+    <>
+      <input type="hidden" name="radius" value={radius} />
+      <input type="hidden" name="skills" value={searchSkills.join(",")} />
+      <input type="hidden" name="view" value={view} />
+    </>
+  );
+
+  const settings = (
+    <section className="card mb-8 p-5" aria-labelledby="bt-settings">
+      <h2 id="bt-settings" className="mt-0 text-2xl">{optedIn ? "You're on Barter / Trade" : "Join Barter / Trade"}</h2>
+      <p className="max-w-2xl">
+        {optedIn
+          ? "People near you can find you and swipe on you. They see your name, photo, headline and skills, and a rough distance. Never your exact location."
+          : "It's off until you switch it on. When it's on, other members who are on it can find you by skill and a rough distance, and see your name, photo, headline and skills. Your location is rounded to about 5 km and is never shown. Switching off deletes it."}
+      </p>
+      <form action={saveBarterSettings} className="flex max-w-xl flex-col gap-4">
+        {keep}
+        <label className="flex items-center gap-3">
+          <input type="checkbox" name="barter_opt_in" defaultChecked={optedIn} className="h-5 w-5" />
+          <span>Let people near me find me for skill trades</span>
+        </label>
+        <div>
+          <label htmlFor="bt-zip" className="block">Your ZIP code (US only)</label>
+          <input
+            id="bt-zip"
+            name="zip"
+            inputMode="numeric"
+            autoComplete="postal-code"
+            maxLength={10}
+            placeholder={mine?.has_location ? "Saved. Type a new ZIP to change it" : "25301"}
+            className="w-full"
+          />
+          <p className="mb-0 mt-1 text-sm text-muted">We turn it into a rough area on our own server. It isn&apos;t sent to any outside service.</p>
+        </div>
+        <div>
+          <button type="submit" className="btn">Save</button>
+        </div>
+      </form>
+    </section>
+  );
+
+  if (!optedIn) {
+    return <HappyHourColumns header={header}>{settings}</HappyHourColumns>;
+  }
+
+  // ---------- opted in: wants, search, matches ----------
+  const [{ data: wantRows }, { data: matchRows }] = await Promise.all([
+    supabase.rpc("get_my_barter_wants"),
+    supabase.rpc("get_my_barter_matches"),
+  ]);
+  const wants = (wantRows ?? []) as { skill_id: string; name: string }[];
+  const matches = (matchRows ?? []) as BarterMatch[];
+
+  // The search: budget first (fail closed, shown as the usual "too many requests" notice).
+  let people: BarterPerson[] = [];
+  let searchError: string | null = null;
+  if (!(await takeBudget(perAccountBudget.barterSearch(user.id)))) {
+    searchError = barterError("rate_limited");
+  } else {
+    const { data, error: rpcError } = await supabase.rpc("barter_search", {
+      radius_mi: radius,
+      skill_names: searchSkills,
+      max_rows: CARDS_PER_SEARCH,
+      skip_rows: 0,
+    });
+    if (rpcError) searchError = barterError("failed");
+    else people = (data ?? []) as BarterPerson[];
+  }
+
+  const usingWants = searchSkills.length === 0;
+  const lookingFor = usingWants ? wants.map((w) => w.name) : searchSkills;
+
+  return (
+    <HappyHourColumns header={header}>
+      {settings}
+
+      <section className="card mb-8 p-5" aria-labelledby="bt-wants">
+        <h2 id="bt-wants" className="mt-0 text-2xl">Skills I&apos;m looking for</h2>
+        {wants.length === 0 ? (
+          <p>Add up to {MAX_WANTS} skills. Searches use this list unless you type other skills below.</p>
+        ) : (
+          <ul className="m-0 mb-4 grid max-w-xl list-none gap-2 p-0">
+            {wants.map((w) => (
+              <li key={w.skill_id} className="flex items-center justify-between gap-3 border-b border-line pb-2">
+                <span className="min-w-0 break-words">{w.name}</span>
+                <form action={removeBarterWant} className="m-0">
+                  {keep}
+                  <input type="hidden" name="skill_id" value={w.skill_id} />
+                  <button type="submit" className="btn btn-secondary" aria-label={`Remove ${w.name}`}>Remove</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form action={addBarterWant} className="flex max-w-xl flex-wrap items-end gap-3">
+          {keep}
+          <div className="min-w-0 flex-1">
+            <label htmlFor="bt-want" className="block">Add a skill</label>
+            <input id="bt-want" name="name" list="bt-skills" maxLength={MAX_SKILL_LENGTH} autoComplete="off" required className="w-full" />
+            <datalist id="bt-skills">
+              {COMMON_SKILLS.map((s) => (
+                <option key={s} value={s} />
+              ))}
+            </datalist>
+          </div>
+          <button type="submit" className="btn">Add</button>
+        </form>
+      </section>
+
+      <section className="mb-8" aria-labelledby="bt-find">
+        <h2 id="bt-find" className="text-2xl">People near you</h2>
+        {/* A plain GET form: the search lives in the address, so it can be bookmarked and the back button works. */}
+        <form method="get" action={BARTER_HOME} className="card mb-6 flex flex-wrap items-end gap-3 p-5">
+          <input type="hidden" name="view" value={view} />
+          <div>
+            <label htmlFor="bt-radius" className="block">Within</label>
+            <select id="bt-radius" name="radius" defaultValue={String(radius)}>
+              {RADIUS_OPTIONS.map((r) => (
+                <option key={r} value={r}>{r} miles</option>
+              ))}
+            </select>
+          </div>
+          <div className="min-w-0 flex-1 basis-56">
+            <label htmlFor="bt-skills-q" className="block">Skills (comma separated)</label>
+            <input
+              id="bt-skills-q"
+              name="skills"
+              defaultValue={searchSkills.join(", ")}
+              placeholder={wants.length ? "Leave blank to use my list" : "Photography, editing"}
+              className="w-full"
+            />
+          </div>
+          <button type="submit" className="btn">Search</button>
+        </form>
+
+        {searchError && <p role="alert" className="alert">{searchError}</p>}
+
+        {!searchError && (
+          <>
+            <p className="text-sm text-muted">
+              {lookingFor.length > 0 ? <>Looking for {joinSkills(lookingFor)}. </> : <>No skills chosen, so this shows everyone nearby. </>}
+              {people.length === 1 ? "1 person" : `${people.length} people`} within {radius} miles.
+            </p>
+            <div className="mb-6 grid gap-8 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
+              <BarterRadar people={people} radius={radius} />
+              <div>
+                <p className="mb-4 flex gap-2" role="group" aria-label="How to look at the results">
+                  <Link
+                    href={barterHref({ radius, skills: searchSkills, view: "list" })}
+                    className={view === "list" ? "btn" : "btn btn-secondary"}
+                    aria-current={view === "list" ? "page" : undefined}
+                  >
+                    List
+                  </Link>
+                  <Link
+                    href={barterHref({ radius, skills: searchSkills, view: "swipe" })}
+                    className={view === "swipe" ? "btn" : "btn btn-secondary"}
+                    aria-current={view === "swipe" ? "page" : undefined}
+                  >
+                    Swipe
+                  </Link>
+                </p>
+
+                {view === "swipe" ? (
+                  <SwipeDeck people={people} />
+                ) : people.length === 0 ? (
+                  <p className="card p-5">
+                    Nobody to show within {radius} miles. Try a bigger radius or different skills.
+                  </p>
+                ) : (
+                  <ul className="m-0 grid list-none gap-4 p-0">
+                    {people.map((p) => (
+                      <li key={p.handle} className="card p-4">
+                        <div className="flex items-center gap-4">
+                          <Avatar url={p.avatar_url} name={p.display_name} size="md" />
+                          <div className="min-w-0">
+                            <h3 className="m-0 break-words text-xl">
+                              <Link href={`/p/${p.handle}`}>{p.display_name}</Link>
+                            </h3>
+                            {p.headline && <p className="m-0 break-words text-sm text-muted">{p.headline}</p>}
+                          </div>
+                        </div>
+                        <p className="mb-0 mt-3 text-sm">
+                          {bandLabel(p.band)} away{p.offers.length > 0 && <> · offers {joinSkills(p.offers)}</>}
+                        </p>
+                        <form action={swipeFromList} className="mt-3 flex gap-3">
+                          {keep}
+                          <input type="hidden" name="handle" value={p.handle} />
+                          <button type="submit" name="choice" value="pass" className="btn btn-secondary">Pass</button>
+                          <button type="submit" name="choice" value="yes" className="btn">Yes</button>
+                        </form>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <form action={resetBarterPasses} className="mt-4">
+                  {keep}
+                  <button type="submit" className="btn btn-secondary">Show people I passed on again</button>
+                </form>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
+
+      <section id="matches" className="card p-5" aria-labelledby="bt-matches">
+        <h2 id="bt-matches" className="mt-0 text-2xl">Your matches</h2>
+        {matches.length === 0 ? (
+          <p className="mb-0">No matches yet. A match appears when you and someone else both say yes.</p>
+        ) : (
+          <ul className="m-0 grid list-none gap-4 p-0">
+            {matches.map((m) => (
+              <li key={m.handle} className="border-t border-line pt-4 first:border-t-0 first:pt-0">
+                <div className="flex items-center gap-4">
+                  <Avatar url={m.avatar_url} name={m.display_name} size="md" />
+                  <div className="min-w-0">
+                    <h3 className="m-0 break-words text-xl">
+                      <Link href={`/p/${m.handle}`}>{m.display_name}</Link>
+                    </h3>
+                    {m.headline && <p className="m-0 break-words text-sm text-muted">{m.headline}</p>}
+                  </div>
+                </div>
+                <p className="mb-0 mt-3">{matchSummary(m)}</p>
+                <p className="mb-0 mt-1 text-sm text-muted">Matched {boardTime(m.matched_at)}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </HappyHourColumns>
+  );
+}

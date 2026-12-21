@@ -133,6 +133,10 @@ Check in this app:
   the RDAP address in `name-check.ts`), redirects followed.
 - CSRF: Server Action origin checks (`next.config.ts` `serverActions.allowedOrigins`), any GET that
   changes state, cookie `SameSite`.
+- Barter / Trade (migration 0051, `src/app/barter-actions.ts`): every `barter_*` / `*_my_barter*` function must check
+  `auth.uid()`, a person account and (except the opt-in setter) `people.barter_opt_in` inside Postgres, never
+  executable by anon; the four tables have RLS and no grants; `barter_opt_in` has no column grant; a swipe is never
+  readable and a one-sided yes reveals nothing.
 
 ## A02: Security Misconfiguration
 
@@ -287,6 +291,9 @@ Check in this app (think like an attacker abusing *intended* features):
   content-type, where files live.
 - Trust boundaries (CWE-501): data from scraped/third-party sources stored then shown as trusted;
   client-supplied values trusted by the server; cache tables shared across users.
+- Barter / Trade inference: can repeated `barter_search` calls (different radii, skills, fake positions) narrow a
+  person's location below the 0.05 degree grid and the distance band? Can the swipe answers or the match list reveal
+  who is opted in, or who swiped on whom? Is the per-hour budget plus the 50-row cap enough against harvesting?
 - Missing security controls entirely: no CSRF/Origin story, no MFA/recovery design, no audit trail,
   no abuse reporting, no account deletion/data export path, no secure defaults for new tables.
 
@@ -390,6 +397,8 @@ Check in this app:
   bursts, budget draining and candidate harvesting? Can the log be flooded cheaply? The `screening.*`
   and `shortlist.updated` events must carry ids and counts only, never chat text, ratings or skills. The same
   holds for `chat.message` / `chat.cleared` (round counts and tool names only, never messages or tool output).
+  The `barter.*` events (written inside the database) carry the actor and at most a count, radius or yes/pass word,
+  never a location, ZIP, skill name or target.
 
 ## A10: Mishandling of Exceptional Conditions
 

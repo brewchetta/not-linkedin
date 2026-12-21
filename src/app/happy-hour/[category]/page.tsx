@@ -94,6 +94,12 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
       {/* Phones (owner, Dec 18 2026): a smaller heading so long names such as "Announcements" fit the screen; `!` beats the per-side h1 size. */}
       <h1 className="mt-4 max-sm:!text-[1.75rem]">{category.name}</h1>
       <p>{category.description}</p>
+      {/* Barter / Trade (migration 0051): the matching dashboard that goes with this category's threads. */}
+      {slug === "barter-swap" && (
+        <p className="max-w-2xl">
+          Want to find someone near you with a skill you need? <Link href="/happy-hour/barter">Open Barter / Trade</Link> to search by distance and swipe.
+        </p>
+      )}
 
       {error && <p role="alert" className="alert">{error}</p>}
       {notice && <p role="status" className="tag">{notice}</p>}
