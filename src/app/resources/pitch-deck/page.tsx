@@ -35,7 +35,7 @@ export default async function PitchDeckPage() {
   if (account?.account_type !== "person") {
     return (
       <div className="pitch-deck">
-        <p className="eyebrow m-0 text-muted">
+        <p className="eyebrow mb-4 mt-0 text-muted">
           <Link href="/resources">Resources</Link> / Pitch deck
         </p>
         <h1>Pitch deck designer</h1>
@@ -48,7 +48,7 @@ export default async function PitchDeckPage() {
   return (
     // `.pitch-deck` (globals.css) gives this page, and only this page, sans-serif text at 16px, like the ad generator.
     <div className="pitch-deck">
-      <p className="eyebrow m-0 text-muted">
+      <p className="eyebrow mb-4 mt-0 text-muted">
         <Link href="/resources">Resources</Link> / Pitch deck
       </p>
       <h1>Pitch deck designer</h1>
