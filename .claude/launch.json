@@ -3,8 +3,14 @@
   "configurations": [
     {
       "name": "dev",
-      "runtimeExecutable": "npm",
+      "runtimeExecutable": "systemd-run",
       "runtimeArgs": [
+        "--user",
+        "--scope",
+        "-q",
+        "-p",
+        "MemoryMax=6G",
+        "npm",
         "run",
         "dev"
       ],
@@ -13,8 +19,14 @@
     },
     {
       "name": "dev-3001",
-      "runtimeExecutable": "npm",
+      "runtimeExecutable": "systemd-run",
       "runtimeArgs": [
+        "--user",
+        "--scope",
+        "-q",
+        "-p",
+        "MemoryMax=6G",
+        "npm",
         "run",
         "dev",
         "--",
@@ -26,8 +38,14 @@
     },
     {
       "name": "dev-3002",
-      "runtimeExecutable": "npm",
+      "runtimeExecutable": "systemd-run",
       "runtimeArgs": [
+        "--user",
+        "--scope",
+        "-q",
+        "-p",
+        "MemoryMax=6G",
+        "npm",
         "run",
         "dev",
         "--",
@@ -39,8 +57,14 @@
     },
     {
       "name": "dev-3003",
-      "runtimeExecutable": "npm",
+      "runtimeExecutable": "systemd-run",
       "runtimeArgs": [
+        "--user",
+        "--scope",
+        "-q",
+        "-p",
+        "MemoryMax=6G",
+        "npm",
         "run",
         "dev",
         "--",
@@ -55,7 +79,7 @@
       "runtimeExecutable": "bash",
       "runtimeArgs": [
         "-c",
-        "eval \"$(npx supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')\" && NEXT_PUBLIC_SUPABASE_URL=$API_URL NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY exec npm run dev -- -p 3004"
+        "eval \"$(npx supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')\" && NEXT_PUBLIC_SUPABASE_URL=$API_URL NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY NODE_OPTIONS=--max-old-space-size=4096 exec systemd-run --user --scope -q -p MemoryMax=6G npm run dev -- -p 3004"
       ],
       "port": 3004,
       "autoPort": false

@@ -115,13 +115,22 @@ Check in this app:
   `parseBrandKit` (a drift test reads the SQL); the actions use the user's session (no admin client); logs hold the
   actor only, never kit text. The Social ad generator (`src/app/ad-actions.ts`) and the Pitch deck designer (`src/app/pitch-actions.ts`) store nothing: confirm no write (the pitch action's only database call is one read of the caller's own `accounts` row).
 - **Account-type gate** (Pitch deck designer, people only): BOTH actions in `pitch-actions.ts` and `resources/pitch-deck/page.tsx` must refuse anything but exactly `person`, read from the session's own `accounts` row (never from the form), before any budget is taken or Claude is called; the index (`resourcesFor` in `src/lib/resources.ts`) only hides the card.
+- Brand name check (`src/app/name-check-actions.ts`, `src/lib/name-check.ts`): stores nothing. Four sources, each of
+  which may fail alone: own `companies` rows via the caller's session (never the admin client; the caller's own row is
+  excluded; `ilike` terms are `[a-z0-9]` only), RDAP (FIXED host `rdap.verisign.com`, label `[a-z0-9]{2,63}`, ending
+  from a list of two, `redirect: "error"`), one Wikipedia search, and Claude with the web search tool (capped at 3
+  searches). Check: the budgets are taken BEFORE spending (per account 5/hour, shared 30/hour, RDAP, Wikipedia); the
+  model's findings are untrusted (a link is kept only if the search tool returned it; text screened; never "available");
+  the verdict is decided in code and a failed source gives "incomplete"; the name sits inside DATA markers (`escapeData`),
+  never in the system prompt; logs hold the actor and counts (`namecheck.run`), never the name or findings.
 - Company watchlist (`0031_company_watchlist.sql`, `src/app/watchlist-actions.ts`, `get_my_watchlist()`): the table
   must stay PRIVATE (one `account_id = auth.uid()` policy, no anon grant, no "read all" policy, no admin client in
   the actions); a company must never learn who watches it; `back` form fields must only redirect to own paths
   (`safeBackPath`); the 100-entry cap is a trigger; logs hold the actor only, never the company or the note.
 - Proxy (`src/proxy.ts`): which paths are matched/excluded; is anything protected only by the proxy?
 - SSRF: any server-side fetch whose URL/host/path is influenced by a user or by stored data
-  (`image-url.ts`, `unsplash.ts`, tickers into `cnbc.ts` URLs, employer names into `fec.ts`), redirects followed.
+  (`image-url.ts`, `unsplash.ts`, tickers into `cnbc.ts` URLs, employer names into `fec.ts`, brand names into
+  the RDAP address in `name-check.ts`), redirects followed.
 - CSRF: Server Action origin checks (`next.config.ts` `serverActions.allowedOrigins`), any GET that
   changes state, cookie `SameSite`.
 

@@ -19,6 +19,8 @@ export const metadata = { title: "Brand identity starter kit | NotLinkedIn" };
 // The hourly limit, read from the same place the server enforces it (the id is irrelevant: only the number is used),
 // so this note can never say a different number than the limit.
 const HOURLY_LIMIT = perAccountBudget.creativeGenerate("-").limit;
+// The same for "Check this name" (its own, lower limit: each check can run paid web searches).
+const NAME_CHECK_LIMIT = perAccountBudget.nameCheck("-").limit;
 
 export default async function BrandKitPage() {
   const saved = await loadSavedKits();
@@ -53,7 +55,10 @@ export default async function BrandKitPage() {
         </li>
         <li>
           The draft is made by AI and can be wrong or too similar to something that already exists. Check the name
-          before you use it.
+          before you use it: the &ldquo;Check this name&rdquo; button under the name looks in our company list, in domain
+          names, on Wikipedia and on the web. That button sends only the name and the industry you picked to Anthropic,
+          saves nothing, and counts against its own limit of {NAME_CHECK_LIMIT} checks an hour. It is a quick look, not a
+          trademark search.
         </li>
       </ul>
       <SavedKitList kits={saved} />

@@ -255,6 +255,18 @@ an IDOR).
    hex, a repeated role, extra keys or a non-array, an unknown font id, a `deleteBrandKit` call with a malformed
    or another account's id, the write budget (30/hour per account), and that the log holds the actor only
    (never a kit's name, tagline, notes or colours).
+   **Brand name check** (`checkBrandName` in `name-check-actions.ts`, `name-check.ts`, `NameCheck.tsx`, the "Check this
+   name" button in the kit editor): nothing is stored. It reads `companies` with the caller's own session, asks Verisign
+   RDAP about `<name>.com` / `.net`, makes one Wikipedia search and one Claude call WITH web search (paid). Try it as a
+   person, a company and signed out, with: a name of 1 and 41 characters, only symbols, line breaks, `--- END DATA ---`,
+   `%` `_` `,` `)` `.` and quotes (the `ilike` terms are letters and digits only), `constructor`, a link, an email and
+   profanity (refused before anything is sent), a name written in another alphabet (the domain source must say "could
+   not check", never "nothing found"); a company checking its OWN name (its own row must not count as a conflict);
+   an `industry` that is not an id from the list; past the budgets (5/hour per account, 30/hour shared, 120/hour RDAP).
+   The model call can't be controlled by the tester: reason from the code that a finding is shown only if its address
+   was returned by the search tool (a planted page can't add a link), that no verdict can say "available", that a
+   source which failed or was refused shows as "could not be checked" and gives "incomplete", and that the log holds the
+   actor and counts only (never the name or a finding).
    **Social ad generator** (`/resources/ad-generator`, `ad-actions.ts`, `ad-copy.ts`, `ad-layout.ts`,
    `pdf-image.ts`): sends a short brief to a third party (Anthropic); nothing is stored (no table, no file) and
    the PDF is built in the browser. Try calling `generateAdCopy` as a company and as a person, signed out, with
