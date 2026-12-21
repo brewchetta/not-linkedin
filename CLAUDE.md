@@ -2,7 +2,7 @@
 
 A LinkedIn-style app with a different vision: transparency about companies and skill-based matching. Features that don't fit (e.g. a post feed) are left out on purpose: ask before adding LinkedIn-style features. Exception: the Happy Hour board.
 
-> **Hard limit: 1300 words (about two pages)**, enforced by the commit hook. Detail belongs in code comments, migration headers and tests; add at most one index line per feature. Long version: `git show 454ab85:CLAUDE.md`.
+> **Keep it to about 1300 words (two pages)**; no hook enforces this, so check `wc -w CLAUDE.md` when editing. Detail belongs in code comments, migration headers and tests; add at most one index line per feature. Long version: `git show 454ab85:CLAUDE.md`.
 
 ## Stack
 - Next.js 16 (App Router, TypeScript): **read `node_modules/next/dist/docs/` before using APIs.** Middleware is `src/proxy.ts`; `params` / `searchParams` are Promises.
@@ -56,5 +56,5 @@ A LinkedIn-style app with a different vision: transparency about companies and s
 - **Not started (ask first):** pay data, stability, reported skills, social recommendations, work-environment info.
 
 ## Tooling
-- `.claude/settings.json`: new sessions start in plan mode; a hook updates `main` and asks about a branch; a hook (`claude-md-check.mjs`) pauses `git commit` until this file is reviewed and refuses it over 1300 words.
+- `.claude/settings.json`: new sessions start in plan mode; a hook updates `main` and asks about a branch; there is no commit hook, so keep this file current yourself.
 - Skills `/pen-test`, `/owasp-full-audit`, `/critique`; their reports are git-ignored, never commit them.

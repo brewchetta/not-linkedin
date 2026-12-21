@@ -10,9 +10,8 @@
 //     2. Tells Claude to ask you, before any work begins, whether the work
 //        should happen on a NEW branch cut from `main` (the default answer).
 //
-// HOW THIS DIFFERS FROM claude-md-check.mjs (the commit hook)
-//   - That one runs on "PreToolUse" and can block a tool call. This one runs on
-//     "SessionStart", which fires once when a session begins. A SessionStart
+// HOW THIS HOOK WORKS
+//   - It runs on "SessionStart", which fires once when a session begins. A SessionStart
 //     hook CANNOT ask you a question itself (it is just a script with no
 //     screen). What it CAN do is print "additionalContext": extra text that is
 //     slipped into Claude's context at the start of the session. So the script
