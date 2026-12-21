@@ -21,7 +21,18 @@ import { loadMyHostedEvents, loadMySignups } from "../signup-data";
 import MyEventsPanel from "./MyEventsPanel";
 import MyHostedPanel from "./MyHostedPanel";
 
-export default async function HappyHourColumns({ header, children }: { header?: ReactNode; children: ReactNode }) {
+// One optional extra, used by Barter / Trade (owner, Dec 2026), whose map and card grids need the whole width:
+//   - `below`: content drawn UNDER the two columns, at 100% of the page width (the columns, and so the side
+//     panel, only cover the rows above it).
+export default async function HappyHourColumns({
+  header,
+  children,
+  below,
+}: {
+  header?: ReactNode;
+  children: ReactNode;
+  below?: ReactNode;
+}) {
   // Two small queries, asked at the same time (and shared with the page through React cache()).
   const [rows, hosted] = await Promise.all([loadMySignups(), loadMyHostedEvents()]);
   return (
@@ -35,6 +46,7 @@ export default async function HappyHourColumns({ header, children }: { header?: 
           <MyEventsPanel rows={rows} />
         </div>
       </div>
+      {below && <div className="mt-8">{below}</div>}
     </>
   );
 }

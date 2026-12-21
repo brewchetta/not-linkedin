@@ -192,6 +192,13 @@ export const perAccountBudget = {
   // Company perks (see "Company perks" in CLAUDE.md). Nothing outside is called; this only slows a script that
   // adds and removes perks in a loop. A company sets up its list once and edits it now and then.
   perkChange: (id: string): BudgetSpec => ({ key: `perk-change:${id}`, limit: 30, windowSeconds: HOUR }),
+  // Barter / Trade (migration 0051). Nothing outside is called; these slow a script that searches or swipes
+  // in a loop to map who is opted in and where (a harvest). A real person searches a few times and swipes
+  // through a couple of dozen cards in a sitting. Opt-in, location and wants changes share one small counter.
+  barterSearch: (id: string): BudgetSpec => ({ key: `barter-search:${id}`, limit: 60, windowSeconds: HOUR }),
+  barterSwipe: (id: string): BudgetSpec => ({ key: `barter-swipe:${id}`, limit: 200, windowSeconds: HOUR }),
+  barterProfile: (id: string): BudgetSpec => ({ key: `barter-profile:${id}`, limit: 30, windowSeconds: HOUR }),
+  barterMessage: (id: string): BudgetSpec => ({ key: `barter-message:${id}`, limit: 300, windowSeconds: HOUR }),
   // Bug reports (migration 0045, see "Bug reports" in CLAUDE.md). Nothing outside is called. The database
   // enforces the same 5 an hour (and 15 a day) itself, because anyone with the API key can call it; this one
   // answers first so a script costs one cheap counter, not a database transaction. Staff updates use `adminAction`.

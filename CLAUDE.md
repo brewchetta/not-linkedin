@@ -47,12 +47,12 @@ A LinkedIn-style app with a different vision: transparency about companies and s
 - Dev and production share ONE hosted project, so integration tests never touch it. Apply a migration to hosted BEFORE or with merging code that calls it (a missing function once blanked every board page): use the Supabase MCP with SQL comments stripped, then verify RLS, grants and function access with SQL.
 - Seeds (`supabase/seed*.sql`) are fictional; never show them on a public site. Server-only keys are in `.env.local.example`; a missing key means "unavailable", never a fake success.
 
-## Feature index (the code and its migration hold the detail)
+## Feature index
 - **Core:** profiles, skills, search (people search companies only), avatars (0004), resumes (0025), education (0026), watchlist (0031), resume import, saved brand kits (0048: max 3, owner-only, written only by `save_brand_kit`), brand name check (`name-check.ts`).
 - **Match and jobs:** `/matches` (`match.ts`, JobYap), job listings with markdown descriptions (0006), top candidates for the owning company.
 - **Company data:** CNBC stock/news, once per ticker per day (0008, 0010); reviews (0009, 0013); score (`company-score.ts`); scoreboard (0024); AI review summary (0040); perks (0041); Wikipedia card (0036).
 - **AI:** screening chatbot (0016), "First Mate" chatbot (0017), knowledge base (0020, `knowledge/`, `npm run knowledge:sync`), brand kit, ad generator (copy only; drawn in the browser, PDF, never stored), pitch deck designer (same engine; **people only**, checked in the page and both actions) and cost estimator (`/resources`).
-- **Happy Hour:** board (0027, 0038, Barter / Swap 0047), reports and admin panel (0028, 0044), language screen (0029, 0042, 0050), live chat (0039), inactive archive and search (0043), calendar (0032), signups (0033, 0037).
+- **Happy Hour:** board (0027, 0038, Barter / Swap 0047), Barter / Trade (0051, `barter.ts`; own opt-in, distance bands only; match chat 0052), reports and admin panel (0028, 0044), language screen (0029, 0042, 0050), live chat (0039), inactive archive and search (0043), calendar (0032), signups (0033, 0037).
 - **Live search:** search forms use `LiveSearch.tsx` (client router, no page reload; pages stay Server Components). Budgeted or cross-page searches are submit-only (`typing` off).
 - **Other:** design tools `/resources/design-tools` (browser only; `design-tokens*.ts`, `pdf-doc.ts`), bug reports (0045), contact form (0046), email sign-in codes (0018, 0019), daily job email on Vercel Schedules (0030, 0035), security log (0015), budgets (0014). News comments (0022) are off the UI but their functions are still callable.
 - **Not started (ask first):** pay data, stability, reported skills, social recommendations, work-environment info.

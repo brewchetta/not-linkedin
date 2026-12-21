@@ -307,6 +307,14 @@ describe("buildEventRecord", () => {
     assert.deepEqual(rec.details, { anonymous: true, category: "venting" });
   });
 
+  it("barter events are all info level (the database writes them) and keep only the small facts given", () => {
+    for (const t of ["barter.opted_in", "barter.opted_out", "barter.searched", "barter.swiped", "barter.matched", "barter.message_sent"] as const) {
+      assert.equal(SECURITY_EVENT_TYPES[t], "info", t);
+    }
+    const rec = buildEventRecord({ type: "barter.searched", actorId: USER, details: { count: 4, radius: 25 } }, production);
+    assert.deepEqual(rec.details, { count: 4, radius: 25 });
+  });
+
   it("the name-check event is info level, has no subject, and keeps only the counts it is given", () => {
     assert.equal(SECURITY_EVENT_TYPES["namecheck.run"], "info");
     const rec = buildEventRecord({ type: "namecheck.run", actorId: USER, details: { incomplete: 1, findings: 2 } }, production);

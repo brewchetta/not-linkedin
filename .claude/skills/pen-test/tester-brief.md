@@ -127,6 +127,29 @@ one breaks a promise made to users:
   `src/app/board-actions.ts`, error-message oracles, HTML/script in titles and posts, creating a thread for an
   archived story, and de-anonymising by timing (`created_at`, `last_post_at`), by the alias, or through the
   thread list / story-thread lookup.
+- Barter / Trade (`/happy-hour/barter`, `barter_*` tables, `people.barter_opt_in`, migration 0051): people only and
+  opted in only; a company, a signed-out caller or a person who has not switched it on must get nothing from
+  `barter_search`, `barter_swipe`, `get_my_barter_matches` and the want functions (and be logged as
+  `access.denied`). The four tables and the helpers (`barter_log`, `barter_caller_ok`, `barter_miles`) must be
+  closed to users, and `barter_opt_in` must not be readable. A one-sided yes must reveal nothing; a pass must never
+  count as a yes; swipes must never be readable. Locations are stored on a 0.05 degree grid and results show a
+  distance BAND only. Try: calling every function directly as anon, company, non-opted-in person; reading or
+  writing the tables and the opt-in column; searching repeatedly from many fake positions or with a 5 mile radius
+  to triangulate someone (bands, budget, row cap); probing handles with `barter_swipe` to learn who is opted in;
+  forged `radius`, `skills`, `view`, `handle` and `choice` on `src/app/barter-actions.ts`; ZIP values that are not
+  five digits; very long or control-character skill names; and whether a match or search result joins to anything
+  that points at an anonymous board alias.
+  Match chat (migration 0052, `BarterChat.tsx`): try `send_barter_message` / `get_barter_chat` for someone you did not
+  match with, after a one-sided yes, as a company, as an opted-out person (all must give 0 / null and log `access.denied`);
+  read `barter_messages` or `barter_matches.chat_id` directly; join another pair's `barter-chat:<id>` Realtime channel
+  or broadcast on your own; flood past 20/minute; send markup, 501 characters or blocked language; check no payload or log
+  row contains an account id or message text.
+  The map (`BarterMap.tsx`, `get_my_barter_center`) loads OpenStreetMap tiles by default (an outside host that sees
+  the viewed area and the IP) unless the viewer chose "plain rings" (kept in localStorage only) and is centred on
+  the caller's OWN rounded point (the function answers for `auth.uid()` alone): check that no function returns
+  anyone else's point, that the page says tiles are requested, that "plain rings" makes no tile request, and
+  that no person is drawn on the map. The map can be dragged and zoomed, which only asks for more tiles (the same
+  outside host); it must never pass anything from the page or a person into a tile address except three integers.
 - Admin panel (`/admin`, `/admin/users`, `board_post_reports`, `account_disables`, `admin_*` functions, migration 0028):
   only accounts in `site_admins` may use it. As a normal account try: `/admin` and its sub-pages (must be a 404), calling
   every `admin_*` function over the API (reads must return nothing, writes must raise 42501), selecting the two tables

@@ -27,8 +27,10 @@ export default async function HappyHourPage() {
         own name or, if you are a person, under a random alias.
       </p>
       {/* Phones (owner, Dec 18 2026): extra room above the button so it sits evenly between the intro and the search. */}
-      <p className="max-w-2xl max-sm:!mt-10">
+      <p className="flex max-w-2xl flex-wrap gap-3 max-sm:!mt-10">
         <Link href="/happy-hour/calendar" className="btn">Community calendar</Link>
+        {/* Barter / Trade (migration 0051): find people near you by skill, then swipe. People only; the page explains the opt-in. */}
+        <Link href="/happy-hour/barter" className="btn btn-secondary">Barter / Trade near you</Link>
       </p>
       {/* Search every thread, archived ones included (migration 0043). */}
       {/* More room above the search on phones (owner, Dec 18 2026): `mt-10` there, the old `mt-6` from `sm` up. */}
