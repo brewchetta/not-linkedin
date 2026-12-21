@@ -27,6 +27,7 @@ import {
 } from "@/lib/barter";
 import { RADIUS_OPTIONS, bandLabel, parseRadius } from "@/lib/geo";
 import Avatar from "../../_components/Avatar";
+import { Breadcrumb } from "../../_components/Breadcrumb";
 import BarterRadar from "../../_components/BarterRadar";
 import HappyHourColumns from "../../_components/HappyHourColumns";
 import SwipeDeck from "../../_components/SwipeDeck";
@@ -38,6 +39,9 @@ import {
   swipeFromList,
 } from "../../barter-actions";
 import { boardTime, firstParam, getViewer } from "../shared";
+
+// Page title for the browser tab and screen readers (WCAG 2.4.2); the root layout adds " | NotLinkedIn".
+export const metadata = { title: "Barter / Trade" };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -53,10 +57,9 @@ export default async function BarterPage({ searchParams }: Props) {
   // Companies can't take part (people only): say so and stop. The database refuses them too.
   const header = (
     <div className="mb-8">
-      <p className="mb-2 text-sm">
-        <Link href="/happy-hour">&larr; Happy Hour</Link>
-      </p>
-      <h1>Barter / Trade</h1>
+      {/* The trail every other Happy Hour page uses (a named landmark with 44px links, see Breadcrumb.tsx). */}
+      <Breadcrumb className="relative z-10 m-0" items={[{ label: "Happy Hour", href: "/happy-hour" }, { label: "Barter / Trade" }]} />
+      <h1 className="mt-4">Barter / Trade</h1>
       <p className="max-w-2xl">
         Find people near you who have a skill you want, and see if they&apos;d like to swap. You trade what you do for what they do, no money.
         Switch it on, list what you&apos;re looking for, then browse or swipe.
