@@ -4,7 +4,7 @@
 //
 // DEFAULT AND OPT-OUT (owner, Dec 2026): the map shows by default. Map tiles come from
 // OpenStreetMap's servers, and asking for a tile tells that server the area being viewed and the
-// viewer's IP address. So the dashboard says so next to the map and offers "Use plain rings",
+// viewer's IP address. So the dashboard says so next to the map and offers "Hide map",
 // which switches to the same numbers drawn as rings with NO outside request (BarterRadar.tsx).
 // That choice is remembered in this browser only (localStorage, a per-viewer convenience: if
 // storage is blocked the map simply shows again). It is not saved on the server.
@@ -92,7 +92,7 @@ export default function BarterMap({
     // Layout (owner, Dec 2026): the map text (counts, notes, button) sits to the LEFT of the map from
     // `md` up. The text comes first in the markup, and below `md` the column is reversed so the map
     // still shows on top with its text underneath on a phone.
-    <figure className="m-0 mb-8 flex w-full flex-col-reverse gap-6 md:flex-row md:items-start">
+    <figure className="m-0 mb-8 flex w-full flex-col-reverse gap-6 md:flex-row md:items-start md:gap-12">
       <figcaption className="text-left md:w-64 md:shrink-0">
         <BandLegend people={people} radius={radius} note={note} />
         {mapOn ? (
@@ -103,11 +103,11 @@ export default function BarterMap({
                 OpenStreetMap contributors
               </a>
               . Circles are drawn to scale around the rounded centre point. The map pictures come from OpenStreetMap&apos;s servers,
-              which can see your IP address and roughly which area you are looking at.
+              which can see your IP address and roughly which area you are looking at. Hide the map to stop those requests.
             </p>
             <p className="mb-0 mt-3">
               <button type="button" className="btn btn-secondary" onClick={() => choose(false)}>
-                Use plain rings (no outside requests)
+                Hide map
               </button>
             </p>
           </>
