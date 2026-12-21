@@ -215,6 +215,18 @@ describe("buildEventRecord", () => {
     assert.deepEqual(rec.details, {});
   });
 
+  it("pitch deck events are info and keep only the actor and a count or category (never a brief or any slide text)", () => {
+    for (const type of ["pitch.generated", "pitch.blocked", "pitch.regenerated"] as const) assert.equal(SECURITY_EVENT_TYPES[type], "info", type);
+    const made = buildEventRecord({ type: "pitch.generated", actorId: USER, details: { slides: 6 } }, production);
+    assert.equal(made.actor_id, USER);
+    assert.deepEqual(made.details, { slides: 6 });
+    const blocked = buildEventRecord({ type: "pitch.blocked", actorId: USER, details: { category: "markup" } }, production);
+    assert.deepEqual(blocked.details, { category: "markup" });
+    const again = buildEventRecord({ type: "pitch.regenerated", actorId: USER }, production);
+    assert.equal(again.actor_id, USER);
+    assert.deepEqual(again.details, {});
+  });
+
   it("ad generator and saved-kit events are info and keep only the actor and a count or category (never a brief, copy or kit text)", () => {
     for (const type of ["ad.generated", "ad.blocked", "brand_kit.saved", "brand_kit.deleted"] as const) {
       assert.equal(SECURITY_EVENT_TYPES[type], "info", type);
@@ -296,7 +308,7 @@ describe("buildEventRecord", () => {
   });
 
   it("board budgets belong to an account, so a refusal is logged with the actor", () => {
-    for (const family of ["board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "ad-generate", "brand-kit-write", "bug-report"]) {
+    for (const family of ["board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "ad-generate", "pitch-generate", "pitch-regenerate", "brand-kit-write", "bug-report"]) {
       assert.equal(describeBudgetKey(`${family}:${USER}`).accountId, USER, family);
     }
   });

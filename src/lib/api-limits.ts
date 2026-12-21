@@ -86,6 +86,14 @@ export const SHARED_BUDGETS = {
   // and screening, so a burst here can't switch those off. 60 an hour is far above real use (people try a few
   // briefs), and the per-account limit below keeps one account from using up everyone's share.
   adGenerateCalls: { key: "ad-generate-calls", limit: 60, windowSeconds: HOUR },
+  // Claude calls that write a pitch deck (Resources > Pitch deck): one call per "Write my deck" press, a short brief in and six
+  // slides of short text out. Its own counter, separate from the ad generator's, the brand kit's, chat and screening, so a burst
+  // here can't switch those off. 60 an hour is far above real use, and the per-account limit below keeps one account from using
+  // up everyone's share.
+  pitchGenerateCalls: { key: "pitch-generate-calls", limit: 60, windowSeconds: HOUR },
+  // Claude calls that write ONE pitch slide again ("regenerate"). A smaller call than a whole deck, but a person may press it for several
+  // slides of a deck, so it has its own, larger counter (and cannot use up the deck counter above or the ad generator's).
+  pitchRegenerateCalls: { key: "pitch-regenerate-calls", limit: 200, windowSeconds: HOUR },
   // Messages from the "Contact us" form on the login page (migration 0046). The whole-app cap on top of the
   // per-IP and per-email limits in src/lib/login-limits.ts (contactBudgets): the visitor is signed OUT, so
   // those two can be dodged with many addresses, and this is what stops the admins' inbox being flooded.
@@ -149,6 +157,12 @@ export const perAccountBudget = {
   // Social ad copy written for one person (a Claude call each, see adGenerateCalls). Trying a few briefs and
   // rewriting a few times is normal; 10 an hour is well under the shared 60.
   adGenerate: (id: string): BudgetSpec => ({ key: `ad-generate:${id}`, limit: 10, windowSeconds: HOUR }),
+  // Pitch decks written for one person (a Claude call each, see pitchGenerateCalls). Trying a few briefs and rewriting a few times
+  // is normal; 10 an hour is well under the shared 60.
+  pitchGenerate: (id: string): BudgetSpec => ({ key: `pitch-generate:${id}`, limit: 10, windowSeconds: HOUR }),
+  // One slide written again (a Claude call each, see pitchRegenerateCalls). Six slides, a couple of tries each, is 12 or so: 30 an hour
+  // leaves room, and is well under the shared 200.
+  pitchRegenerate: (id: string): BudgetSpec => ({ key: `pitch-regenerate:${id}`, limit: 30, windowSeconds: HOUR }),
   // Saving and deleting saved brand kits (migration 0048). Nothing outside is called, and the database already
   // caps an account at 3 kits; this only slows a script that saves and deletes in a loop. A person saves a kit
   // now and then.

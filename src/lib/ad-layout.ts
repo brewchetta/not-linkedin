@@ -37,7 +37,9 @@ export type FontRole = "heading" | "body";
 // Measures `text` in pixels at this size and font role. The canvas supplies the real thing; tests supply a stand-in.
 export type Measure = (text: string, size: number, font: FontRole, bold: boolean) => number;
 
-export type SceneRect = { kind: "rect"; x: number; y: number; width: number; height: number; fill: string };
+// `alpha` (0 to 1, absent means fully solid) is used only by the pitch deck's "text on the photo" layout, whose panel is a see-through
+// scrim over a photo (pitch-layout.ts explains how its readability is still guaranteed).
+export type SceneRect = { kind: "rect"; x: number; y: number; width: number; height: number; fill: string; alpha?: number };
 // `y` is the vertical CENTRE of the line (the canvas draws with textBaseline "middle"), `x` the left edge.
 export type SceneText = { kind: "text"; text: string; x: number; y: number; size: number; font: FontRole; bold: boolean; fill: string };
 // Where a PHOTO goes (the canvas draws the picture's pixels there, cropped to fill it: coverCrop in ad-photo.ts). The
@@ -155,7 +157,7 @@ export function fitHeadline(opts: {
 }
 
 // One line of text shrunk (down to `min`) until it fits `maxWidth`, then cut with "…" if it still doesn't.
-function fitOneLine(text: string, maxWidth: number, base: number, min: number, font: FontRole, bold: boolean, measure: Measure): { size: number; text: string } {
+export function fitOneLine(text: string, maxWidth: number, base: number, min: number, font: FontRole, bold: boolean, measure: Measure): { size: number; text: string } {
   // Start no lower than `min` (a very small ad can have a base below it), so text that fits at `min` is never cut.
   for (let size = Math.max(base, min); size >= min; size -= 1) {
     if (measure(text, size, font, bold) <= maxWidth) return { size, text };
@@ -345,7 +347,7 @@ export function buildAdScene(input: SceneInput): AdScene {
 }
 
 // The credit shrunk (down to 12 px, never below) until it fits `maxWidth`, then cut with "…" if it still doesn't.
-function fitCreditLine(text: string, maxWidth: number, base: number, measure: Measure): { size: number; text: string } {
+export function fitCreditLine(text: string, maxWidth: number, base: number, measure: Measure): { size: number; text: string } {
   const min = 12;
   for (let size = Math.max(base, min); size >= min; size -= 1) {
     if (measure(text, size, "body", false) <= maxWidth) return { size, text };
