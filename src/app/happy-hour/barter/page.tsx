@@ -96,18 +96,20 @@ export default async function BarterPage({ searchParams }: Props) {
     // centred in it (`justify-center`) so a short card does not look top-heavy.
     <section className="card mb-8 flex min-h-96 flex-col justify-center p-8 text-center" aria-labelledby="bt-settings">
       <h2 id="bt-settings" className="mt-0 text-2xl">{optedIn ? "You're on Barter / Trade" : "Join Barter / Trade"}</h2>
-      <p className="mx-auto max-w-2xl">
+      <p className="mx-auto max-w-5xl">
         {optedIn
           ? "People near you can find you and swipe on you. They see your name, photo, headline and skills, and a rough distance. Never your exact location."
           : "It's off until you switch it on. When it's on, other members who are on it can find you by skill and a rough distance, and see your name, photo, headline and skills. Your location is rounded to about 5 km and is never shown. Switching off deletes it."}
       </p>
-      <form action={saveBarterSettings} className="mx-auto flex w-full max-w-xl flex-col items-center gap-5">
+      <form action={saveBarterSettings} className="mx-auto flex w-full max-w-5xl flex-col items-center gap-5">
         {keep}
         <label className="flex items-center justify-center gap-3">
           <input type="checkbox" name="barter_opt_in" defaultChecked={optedIn} className="h-5 w-5" />
           <span>Let people near me find me for skill trades</span>
         </label>
         <div className="w-full">
+          {/* The ZIP field stays a sensible width; the explanation under it uses the card's full width. */}
+          <div className="mx-auto w-full max-w-md">
           <label htmlFor="bt-zip" className="block">Your ZIP code (US only)</label>
           <input
             id="bt-zip"
@@ -118,7 +120,8 @@ export default async function BarterPage({ searchParams }: Props) {
             placeholder={mine?.has_location ? "Saved. Type a new ZIP to change it" : "25301"}
             className="w-full text-center"
           />
-          <p className="mb-0 mt-2 text-sm text-muted">We turn it into a rough area on our own server. It isn&apos;t sent to any outside service. The map on this page is the one exception: your browser asks OpenStreetMap for map pictures, so they can see your IP and the rough area. You can switch the map off there.</p>
+          </div>
+          <p className="mx-auto mb-0 mt-3 text-sm text-muted">We turn it into a rough area on our own server. It isn&apos;t sent to any outside service. The map on this page is the one exception: your browser asks OpenStreetMap for map pictures, so they can see your IP and the rough area. You can switch the map off there.</p>
         </div>
         <div>
           <button type="submit" className="btn">Save</button>
