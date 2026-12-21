@@ -139,6 +139,9 @@ one breaks a promise made to users:
   forged `radius`, `skills`, `view`, `handle` and `choice` on `src/app/barter-actions.ts`; ZIP values that are not
   five digits; very long or control-character skill names; and whether a match or search result joins to anything
   that points at an anonymous board alias.
+  The optional map (`BarterMap.tsx`, `get_my_barter_center`) loads OpenStreetMap tiles only after a click and is
+  centred on the caller's OWN rounded point (the function answers for `auth.uid()` alone): check that no function
+  returns anyone else's point, that no tile is requested before the click, and that no person is drawn on it.
 - Admin panel (`/admin`, `/admin/users`, `board_post_reports`, `account_disables`, `admin_*` functions, migration 0028):
   only accounts in `site_admins` may use it. As a normal account try: `/admin` and its sub-pages (must be a 404), calling
   every `admin_*` function over the API (reads must return nothing, writes must raise 42501), selecting the two tables

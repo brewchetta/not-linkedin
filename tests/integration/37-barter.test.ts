@@ -86,6 +86,7 @@ describe("closed to everyone but the owner functions", () => {
     const anon = anonClient();
     const calls: [string, Record<string, unknown>][] = [
       ["get_my_barter", {}],
+      ["get_my_barter_center", {}],
       ["set_my_barter", { opt_in: true, p_lat: 1, p_lng: 1 }],
       ["get_my_barter_wants", {}],
       ["add_my_barter_want", { p_name: "x" }],
@@ -142,6 +143,21 @@ describe("location privacy", () => {
     // Compared with a tiny tolerance, not rounded first: rounding here would hide a missing grid step.
     assert.ok(Math.abs(Number(data!.lat) - 64.85) < 1e-6, `lat ${data!.lat}`);
     assert.ok(Math.abs(Number(data!.lng) - -147.7) < 1e-6, `lng ${data!.lng}`);
+  });
+
+  it("the map centre is the caller's own rounded point, only while opted in, and nobody else's", async () => {
+    const mia = await createPerson();
+    const ned = await createPerson();
+    const centre = async (who: TestUser) => assertOk<{ lat: number; lng: number }[]>(await who.client.rpc("get_my_barter_center"), "centre");
+    assert.deepEqual(await centre(mia), [], "not opted in: nothing");
+    await join(mia, 64.8512, -147.7234);
+    await join(ned, POS.band3);
+    const [mine] = await centre(mia);
+    assert.ok(Math.abs(mine.lat - 64.85) < 1e-6 && Math.abs(mine.lng - -147.7) < 1e-6, "the grid point, not what was typed");
+    const [his] = await centre(ned);
+    assert.ok(Math.abs(his.lat - POS.band3) < 1e-6, "each person only ever gets their own");
+    await mia.client.rpc("set_my_barter", { opt_in: false, p_lat: null, p_lng: null });
+    assert.deepEqual(await centre(mia), [], "opted out: gone");
   });
 
   it("search results carry a band and never a coordinate or an exact distance", async () => {

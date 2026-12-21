@@ -137,6 +137,8 @@ Check in this app:
   `auth.uid()`, a person account and (except the opt-in setter) `people.barter_opt_in` inside Postgres, never
   executable by anon; the four tables have RLS and no grants; `barter_opt_in` has no column grant; a swipe is never
   readable and a one-sided yes reveals nothing.
+  `get_my_barter_center` returns only the caller's own rounded point. The map loads OpenStreetMap tiles (an outside
+  host that sees the viewed area and the IP) only after a click, via a fixed URL built from three integers.
 
 ## A02: Security Misconfiguration
 

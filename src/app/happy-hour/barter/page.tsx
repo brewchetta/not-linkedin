@@ -28,7 +28,7 @@ import {
 import { RADIUS_OPTIONS, bandLabel, parseRadius } from "@/lib/geo";
 import Avatar from "../../_components/Avatar";
 import { Breadcrumb } from "../../_components/Breadcrumb";
-import BarterRadar from "../../_components/BarterRadar";
+import BarterMap from "../../_components/BarterMap";
 import HappyHourColumns from "../../_components/HappyHourColumns";
 import SwipeDeck from "../../_components/SwipeDeck";
 import {
@@ -116,7 +116,7 @@ export default async function BarterPage({ searchParams }: Props) {
             placeholder={mine?.has_location ? "Saved. Type a new ZIP to change it" : "25301"}
             className="w-full"
           />
-          <p className="mb-0 mt-1 text-sm text-muted">We turn it into a rough area on our own server. It isn&apos;t sent to any outside service.</p>
+          <p className="mb-0 mt-1 text-sm text-muted">We turn it into a rough area on our own server. It isn&apos;t sent to any outside service. (If you choose to show the map later, your browser asks OpenStreetMap for map pictures, and only then.)</p>
         </div>
         <div>
           <button type="submit" className="btn">Save</button>
@@ -130,10 +130,14 @@ export default async function BarterPage({ searchParams }: Props) {
   }
 
   // ---------- opted in: wants, search, matches ----------
-  const [{ data: wantRows }, { data: matchRows }] = await Promise.all([
+  const [{ data: wantRows }, { data: matchRows }, { data: centerRows }] = await Promise.all([
     supabase.rpc("get_my_barter_wants"),
     supabase.rpc("get_my_barter_matches"),
+    // The caller's OWN rounded point (owner-only function), used only to centre the optional map.
+    supabase.rpc("get_my_barter_center"),
   ]);
+  const centerRow = (Array.isArray(centerRows) ? centerRows[0] : centerRows) as { lat: number; lng: number } | undefined;
+  const center = centerRow ? { lat: Number(centerRow.lat), lng: Number(centerRow.lng) } : null;
   const wants = (wantRows ?? []) as { skill_id: string; name: string }[];
   const matches = (matchRows ?? []) as BarterMatch[];
 
@@ -228,7 +232,7 @@ export default async function BarterPage({ searchParams }: Props) {
               {people.length === 1 ? "1 person" : `${people.length} people`} within {radius} miles.
             </p>
             <div className="mb-6 grid gap-8 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
-              <BarterRadar people={people} radius={radius} />
+              <BarterMap people={people} radius={radius} center={center} />
               <div>
                 <p className="mb-4 flex gap-2" role="group" aria-label="How to look at the results">
                   <Link

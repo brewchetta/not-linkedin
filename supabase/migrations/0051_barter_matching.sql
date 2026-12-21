@@ -117,6 +117,17 @@ language sql stable security definer set search_path = public as $$
   from people p where p.account_id = auth.uid()
 $$;
 
+-- The caller's OWN rounded point, for the map on the dashboard (centre of the radius circles).
+-- Owner only: it answers for auth.uid() alone, and only while opted in. It is the grid point,
+-- never what was typed, and nobody else's location is reachable from any function.
+create function get_my_barter_center()
+returns table (lat double precision, lng double precision)
+language sql stable security definer set search_path = public as $$
+  select b.lat, b.lng from barter_profiles b
+  join people p on p.account_id = b.account_id and p.barter_opt_in
+  where b.account_id = auth.uid()
+$$;
+
 -- Turns barter on or off. Turning it on needs a location; the grid rounding happens here so a
 -- caller cannot store a precise point. Mirrored by roundToGrid() in src/lib/geo.ts.
 create function set_my_barter(opt_in boolean, p_lat double precision, p_lng double precision)
@@ -335,6 +346,8 @@ $$;
 
 -- ---------- 8. Permissions: signed-in users may call the public functions, nobody else ----------
 revoke execute on function get_my_barter() from public, anon;
+revoke execute on function get_my_barter_center() from public, anon;
+grant execute on function get_my_barter_center() to authenticated;
 revoke execute on function set_my_barter(boolean, double precision, double precision) from public, anon;
 revoke execute on function get_my_barter_wants() from public, anon;
 revoke execute on function add_my_barter_want(text) from public, anon;
