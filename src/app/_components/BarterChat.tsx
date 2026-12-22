@@ -24,7 +24,7 @@
 //     read with isOtherTyping, which looks at nothing but `typing === true`: no text from it is shown.
 //     Our presence key is a random id made each time the drawer opens, never an account id or handle.
 // React escapes every string we render, so message text can't inject markup.
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { sendBarterMessage } from "@/app/barter-actions";
@@ -40,10 +40,14 @@ import {
   parseBarterMessage,
   type BarterChatMessage,
 } from "@/lib/barter-chat";
+import { growHeight, lineHeightPx } from "@/lib/auto-grow";
 import Avatar from "./Avatar";
 import TypingShip from "./TypingShip";
 
 type Props = { handle: string; name: string; avatarUrl: string | null };
+
+// The message box grows with the text up to this many lines, then scrolls inside.
+const COMPOSER_MAX_LINES = 5;
 
 // "live" = subscribed; "connecting" = starting or retrying; "offline" = the channel failed.
 type Connection = "connecting" | "live" | "offline";
@@ -184,6 +188,29 @@ export default function BarterChat({ handle, name, avatarUrl }: Props) {
     const el = logRef.current;
     if (el && stickToBottom.current) el.scrollTop = el.scrollHeight;
   }, [messages, loaded]);
+
+  // The message box starts one line tall and grows with what is typed, up to COMPOSER_MAX_LINES, then
+  // scrolls inside. A layout effect (not a plain effect) so the new height is set before the browser
+  // paints, and the box never flickers at the wrong size. It reruns on every change of the text, which
+  // also shrinks it back to one line after a send clears the box. The arithmetic is in src/lib/auto-grow.ts.
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    const cs = getComputedStyle(el);
+    const padding = Number.parseFloat(cs.paddingTop) + Number.parseFloat(cs.paddingBottom);
+    const border = Number.parseFloat(cs.borderTopWidth) + Number.parseFloat(cs.borderBottomWidth);
+    // Shrink to one row first, so scrollHeight measures the text, not the box's current size.
+    el.style.height = "auto";
+    const { height, scrolls } = growHeight({
+      contentHeight: el.scrollHeight - padding,
+      lineHeight: lineHeightPx(cs.lineHeight, cs.fontSize),
+      padding,
+      border,
+      maxLines: COMPOSER_MAX_LINES,
+    });
+    el.style.height = `${height}px`;
+    el.style.overflowY = scrolls ? "auto" : "hidden";
+  }, [text, loaded]);
 
   // Put the cursor in the message box once the history is there.
   useEffect(() => {
@@ -345,10 +372,12 @@ export default function BarterChat({ handle, name, avatarUrl }: Props) {
                   void send();
                 }
               }}
-              rows={2}
+              // Starts one line tall; the layout effect above grows it up to COMPOSER_MAX_LINES as people type.
+              // `resize-none`: the height follows the text, so a drag handle would only fight it.
+              rows={1}
               maxLength={MAX_BARTER_MESSAGE_LENGTH}
               disabled={loadFailed}
-              className="w-full"
+              className="w-full resize-none"
             />
             <div className="flex items-center gap-4">
               <button type="submit" disabled={sending || loadFailed || text.trim() === ""} className="btn">
