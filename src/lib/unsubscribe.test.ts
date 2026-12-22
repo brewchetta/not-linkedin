@@ -24,12 +24,14 @@ const SECRET = "0123456789abcdef-secret";
 const ID = "5eed0000-0000-4000-9000-000000000001";
 const OTHER_ID = "5eed0000-0000-4000-9000-000000000002";
 const sql = readFileSync(new URL("../../supabase/migrations/0035_email_preferences.sql", import.meta.url), "utf8");
+// Migration 0056 widened the topic CHECK (one more word); the latest list is the one that counts.
+const sql0056 = readFileSync(new URL("../../supabase/migrations/0056_collab_calendar.sql", import.meta.url), "utf8");
 
 describe("policy numbers and topics (pinned)", () => {
   it("are what we agreed", () => {
     assert.equal(MIN_UNSUBSCRIBE_SECRET_LENGTH, 16);
     assert.equal(MAX_POSTAL_ADDRESS_LENGTH, 300);
-    assert.deepEqual([...EMAIL_TOPICS], ["daily_digest", "event_reminders", "signup_confirmations"]);
+    assert.deepEqual([...EMAIL_TOPICS], ["daily_digest", "event_reminders", "signup_confirmations", "collab_reminders"]);
   });
   it("isEmailTopic accepts only the exact words", () => {
     assert.ok(isEmailTopic("daily_digest"));
@@ -122,11 +124,15 @@ describe("cleanPostalAddress", () => {
 });
 
 describe("drift against migration 0035", () => {
-  it("the SQL topic list equals EMAIL_TOPICS", () => {
-    const m = /topic in \(([^)]*)\)/.exec(sql);
-    assert.ok(m, "CHECK not found");
-    const topics = [...m[1].matchAll(/'([a-z_]+)'/g)].map((x) => x[1]);
-    assert.deepEqual(topics, [...EMAIL_TOPICS]);
+  it("the SQL topic list (as widened by 0056) equals EMAIL_TOPICS", () => {
+    const original = /topic in \(([^)]*)\)/.exec(sql);
+    assert.ok(original, "0035 CHECK not found");
+    const latest = /check \(topic in \(([^)]*)\)\)/.exec(sql0056);
+    assert.ok(latest, "0056 CHECK not found");
+    const words = (m: RegExpExecArray) => [...m[1].matchAll(/'([a-z_]+)'/g)].map((x) => x[1]);
+    assert.deepEqual(words(latest), [...EMAIL_TOPICS]);
+    // 0056 only ADDED a word: the original three are still there, in order.
+    assert.deepEqual(words(original), [...EMAIL_TOPICS].slice(0, 3));
   });
   it("the table is closed to users, and the owner functions are for signed-in users only", () => {
     assert.ok(sql.includes("alter table email_preferences enable row level security;"));

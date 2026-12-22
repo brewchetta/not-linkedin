@@ -12,6 +12,12 @@
       "timezone": "America/New_York",
       "path": "/api/cron/job-match-digest-test",
       "requestMethod": "POST"
+    },
+    "collab-event-reminders": {
+      "schedule": "0 7 * * *",
+      "timezone": "America/New_York",
+      "path": "/api/cron/collab-event-reminders",
+      "requestMethod": "POST"
     }
   }
 }

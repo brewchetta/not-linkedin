@@ -23,6 +23,7 @@ import {
   type CategoryRow,
   type ThreadRow,
 } from "@/lib/board";
+import { COLLABS_ON_CATEGORY_PAGE, MY_COLLABS_HREF, NEW_COLLAB_HREF, collabHref, memberCountLabel, type CollabListRow } from "@/lib/collab";
 import { CHAT_HISTORY_LIMIT, isChatRoom, parseChatMessage, type ChatMessage } from "@/lib/board-chat";
 import { createClient } from "@/lib/supabase/server";
 import BoardChat from "../../_components/BoardChat";
@@ -95,6 +96,14 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
   const { trending, rest } = showTrending ? splitTrending(threads, new Date()) : { trending: [], rest: threads };
   const listed = showTrending ? rest : threads;
 
+  // Collabs also lists its open collab PROJECTS (migration 0055): a project has members, wanted skills and
+  // its own thread here. Only on the live list, not the Archived one.
+  let collabs: CollabListRow[] = [];
+  if (slug === "collabs" && !archived) {
+    const { data } = await supabase.rpc("list_collabs", { p_skill: null, p_limit: COLLABS_ON_CATEGORY_PAGE, p_offset: 0 });
+    collabs = (data ?? []) as CollabListRow[];
+  }
+
   const error = boardErrorMessage(firstParam(query.error));
   const notice = boardNoticeMessage(firstParam(query.notice));
 
@@ -117,6 +126,8 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
 
       {error && <p role="alert" className="alert">{error}</p>}
       {notice && <p role="status" className="tag">{notice}</p>}
+
+      {slug === "collabs" && !archived && <CollabProjects collabs={collabs} canStart={!isCompany} />}
 
       <div className="mt-6 space-y-4">
         <BoardSearchForm category={slug} categoryName={category.name} />
@@ -238,6 +249,48 @@ function TrendingThreads({ threads }: { threads: ThreadRow[] }) {
             </li>
           ))}
         </ol>
+      )}
+    </section>
+  );
+}
+
+/**
+ * The "Collab projects" card on the Collabs category page (migration 0055): start one, open your inbox, and the
+ * newest open projects with the skills they want. Companies can read projects but not start or join them (people
+ * only; the database refuses them too), so they get no Start button.
+ */
+function CollabProjects({ collabs, canStart }: { collabs: CollabListRow[]; canStart: boolean }) {
+  return (
+    <section aria-labelledby="collab-projects-heading" className="card mt-6 p-4 sm:p-5">
+      <h2 id="collab-projects-heading" className="m-0 text-2xl">Collab projects</h2>
+      <p className="m-0 mt-2 max-w-2xl">
+        Start a project, say which skills it needs, then scout for people who have them and invite them to join.
+      </p>
+      {canStart && (
+        <p className="m-0 mt-4 flex flex-wrap gap-3">
+          <Link href={NEW_COLLAB_HREF} className="btn">Start a collab project</Link>
+          <Link href={MY_COLLABS_HREF} className="btn-secondary">My collabs and invites</Link>
+        </p>
+      )}
+      {collabs.length === 0 ? (
+        <p className="mb-0 mt-4">No open collab projects yet.</p>
+      ) : (
+        <ul className="m-0 mt-4 list-none space-y-3 p-0">
+          {collabs.map((c) => (
+            <li key={c.id} className="m-0 border-t-2 border-line/30 pt-3 first:border-t-0 first:pt-0">
+              <Link href={collabHref(c.id)} className="font-bold">{c.title}</Link>
+              <p className="eyebrow m-0 mt-1 text-muted">
+                {c.owner_name} · {memberCountLabel(Number(c.member_count))}
+              </p>
+              {c.skills.length > 0 && (
+                <p className="m-0 mt-2 flex flex-wrap gap-2">
+                  <span className="sr-only">Looking for:</span>
+                  {c.skills.map((s) => <span key={s} className="tag">{s}</span>)}
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );

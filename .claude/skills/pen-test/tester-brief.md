@@ -154,6 +154,28 @@ one breaks a promise made to users:
   anyone else's point, that the page says tiles are requested, that "plain rings" makes no tile request, and
   that no person is drawn on the map. The map can be dragged and zoomed, which only asks for more tiles (the same
   outside host); it must never pass anything from the page or a person into a tile address except three integers.
+- Collab projects (`/happy-hour/collab/*`, `collab_*` tables, `people.collab_invites_off`, migration 0055,
+  `src/app/collab-actions.ts`): people only. Anyone signed in may READ a project (members are listed by name), but only
+  a member of an OPEN project may scout (`collab_scout`) or invite (`send_collab_invite`), only the owner may edit,
+  close or remove members, and only the invitee may answer an invite. The four tables, the helpers (`collab_log`,
+  `collab_caller_ok`, `collab_is_member`, `collab_clean_skills`, `collab_new_skill_text`, `collab_store_skills`,
+  `collab_thread_body`) and the `collab_invites_off` column must be closed to users. Try: calling every function
+  directly as anon, a company, a non-member, a removed member and a member of a CLOSED project; answering, withdrawing
+  or listing someone else's invite by id; reading the inbox of another person; using `send_collab_invite` to learn who
+  has invites off (opted-out, missing, disabled and company handles must all answer `unknown`); scouting in a loop to
+  harvest everyone's skills (budget 60/hour, 50-row cap, no ids returned); re-inviting inside the 30-day decline
+  cooldown or past 25 waiting invites; blocked language, markup or 301+ characters in the title, description (rich
+  text: HTML, images, `javascript:` / http links), a new skill name (`%`, `_`, `\`) or the invite note; forged
+  `project_id`, `invite_id`, `handle`, `status`, `answer` and `skills` on the actions; and whether a project's named
+  member list can be joined with an anonymous alias reply in the project's own thread (the page warns about this).
+  Collab calendar (migration 0056, `collab_events`, `collab_reminder_sends`, `/api/cron/collab-event-reminders`):
+  only MEMBERS may add or read events (`get_collab_events` returns nothing to anyone else, including companies);
+  only the person who added an event (while still a member) or the owner may change or delete it. Try: reading,
+  editing or deleting another project's event by id; editing after leaving or being removed; a 101st upcoming event;
+  windows over 100 days; past or 15-day events; blocked language in title, place or details; calling
+  `collab_reminders_due` or touching `collab_reminder_sends` as a user; POSTing the cron route without or with a wrong
+  `CRON_SECRET`; and whether a reminder email could reach anyone outside the allowlist or a person who never opted
+  in to the `collab_reminders` topic (`collab-reminders-run.ts`).
 - Admin panel (`/admin`, `/admin/users`, `board_post_reports`, `account_disables`, `admin_*` functions, migration 0028):
   only accounts in `site_admins` may use it. As a normal account try: `/admin` and its sub-pages (must be a 404), calling
   every `admin_*` function over the API (reads must return nothing, writes must raise 42501), selecting the two tables

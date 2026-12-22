@@ -17,7 +17,8 @@
 // the content; from `lg` up it becomes two columns (content | 18rem panel). `minmax(0, 1fr)` lets the
 // content column shrink (without it a wide calendar grid would push the panel off the screen).
 import type { ReactNode } from "react";
-import { loadMyHostedEvents, loadMySignups } from "../signup-data";
+import { loadMyCollabEvents, loadMyHostedEvents, loadMySignups } from "../signup-data";
+import MyCollabEventsPanel from "./MyCollabEventsPanel";
 import MyEventsPanel from "./MyEventsPanel";
 import MyHostedPanel from "./MyHostedPanel";
 
@@ -33,15 +34,17 @@ export default async function HappyHourColumns({
   children: ReactNode;
   below?: ReactNode;
 }) {
-  // Two small queries, asked at the same time (and shared with the page through React cache()).
-  const [rows, hosted] = await Promise.all([loadMySignups(), loadMyHostedEvents()]);
+  // Three small queries, asked at the same time (and shared with the page through React cache()).
+  const [rows, hosted, collabEvents] = await Promise.all([loadMySignups(), loadMyHostedEvents(), loadMyCollabEvents()]);
   return (
     <>
       {header}
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-8">
         <div className="min-w-0">{children}</div>
-        {/* The side column: "Your hosted events" (drawn only for people who host something) above "Your upcoming events". */}
+        {/* The side column: "Your collab events" (the in-app reminder, drawn only when a collab has something in the next
+            week) and "Your hosted events" (only for hosts) above "Your upcoming events". */}
         <div className="mt-10 space-y-8 lg:mt-0">
+          <MyCollabEventsPanel rows={collabEvents} />
           <MyHostedPanel rows={hosted} />
           <MyEventsPanel rows={rows} />
         </div>

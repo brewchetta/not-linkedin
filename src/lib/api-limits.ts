@@ -199,6 +199,17 @@ export const perAccountBudget = {
   barterSwipe: (id: string): BudgetSpec => ({ key: `barter-swipe:${id}`, limit: 200, windowSeconds: HOUR }),
   barterProfile: (id: string): BudgetSpec => ({ key: `barter-profile:${id}`, limit: 30, windowSeconds: HOUR }),
   barterMessage: (id: string): BudgetSpec => ({ key: `barter-message:${id}`, limit: 300, windowSeconds: HOUR }),
+  // Collab projects (migration 0055). Nothing outside is called. `collabWrite` covers starting, editing,
+  // closing, answering invites, leaving and the invite setting (starting one also makes a board thread, and
+  // the board's own thread limit is 6 an hour, so a person can't flood Collabs either way). `collabScout`
+  // slows a script that scouts in a loop to list everyone's skills; `collabInvite` slows invite spam (the
+  // database also caps a project at 25 waiting invites).
+  collabWrite: (id: string): BudgetSpec => ({ key: `collab-write:${id}`, limit: 20, windowSeconds: HOUR }),
+  collabScout: (id: string): BudgetSpec => ({ key: `collab-scout:${id}`, limit: 60, windowSeconds: HOUR }),
+  collabInvite: (id: string): BudgetSpec => ({ key: `collab-invite:${id}`, limit: 40, windowSeconds: HOUR }),
+  // The collab calendar (migration 0056): adding, editing and deleting events and the reminder-email switch. A
+  // team planning a month adds a dozen events in a sitting; 60 an hour leaves room and stops a script.
+  collabEvent: (id: string): BudgetSpec => ({ key: `collab-event:${id}`, limit: 60, windowSeconds: HOUR }),
   // Bug reports (migration 0045, see "Bug reports" in CLAUDE.md). Nothing outside is called. The database
   // enforces the same 5 an hour (and 15 a day) itself, because anyone with the API key can call it; this one
   // answers first so a script costs one cheap counter, not a database transaction. Staff updates use `adminAction`.

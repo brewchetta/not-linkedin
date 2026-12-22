@@ -146,6 +146,16 @@ Check in this app:
   Typing indicator (0053): the only browser-writable thing on that channel is PRESENCE (`extension = 'presence'`
   insert + select policies via `barter_may_listen`); broadcast must stay closed. The drawer reads presence only through
   `isOtherTyping` (`typing === true`), never prints anything from it, and uses a random per-visit presence key (no id).
+- Collab projects (migration 0055, `src/app/collab-actions.ts`): every public `collab` function must check `auth.uid()` inside
+  Postgres (people only via `collab_caller_ok`; members only for `collab_scout` / `send_collab_invite`; owner only for
+  `update_collab`, `set_collab_status`, `remove_collab_member`; invitee only for `respond_collab_invite`), never executable by
+  anon; the four tables have RLS and no grants; `collab_invites_off` has no column grant; scouting returns no account ids and
+  skips opted-out, disabled and company accounts; an opted-out handle answers `unknown` like a missing one; title,
+  description, invite note and new skill names go through `screen_text`; `collab.*` log rows carry no text.
+  Calendar (0056): `get_collab_events` / `add_collab_event` for members only; update / delete / the edit read for the
+  adder-while-member or the owner (one rule, three places); `collab_events` and `collab_reminder_sends` have RLS and no
+  user grants; `collab_reminders_due` is service-role only; the daily cron route checks `CRON_SECRET`; the reminder run
+  mails only the allowlist (`DIGEST_RECIPIENT_ALLOWLIST`), only opted-in people, once per event, with a signed unsubscribe.
 
 ## A02: Security Misconfiguration
 
@@ -303,6 +313,10 @@ Check in this app (think like an attacker abusing *intended* features):
 - Barter / Trade inference: can repeated `barter_search` calls (different radii, skills, fake positions) narrow a
   person's location below the 0.05 degree grid and the distance band? Can the swipe answers or the match list reveal
   who is opted in, or who swiped on whom? Is the per-hour budget plus the 50-row cap enough against harvesting?
+- Collab scouting by skill (0055): anyone with a skill can be found unless they turn invites off (the owner chose this
+  default). Can a member harvest every person's skills by creating throwaway projects and scouting, past the 60/hour
+  budget and 50-row cap? Can the `invited` flag, the members list and the project thread's anonymous replies be combined
+  to point at one person?
 - Missing security controls entirely: no CSRF/Origin story, no MFA/recovery design, no audit trail,
   no abuse reporting, no account deletion/data export path, no secure defaults for new tables.
 

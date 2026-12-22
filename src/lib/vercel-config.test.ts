@@ -26,17 +26,19 @@ function dailyMinuteOfDay(cron: string): number | null {
 }
 
 describe("vercel.json schedules", () => {
-  it("has exactly the two job-match schedules (names are pinned: renaming one resets its history on Vercel)", () => {
-    assert.deepEqual(Object.keys(schedules).sort(), ["job-match-digest", "job-match-digest-test"]);
+  it("has exactly the two job-match schedules and the collab reminders (names are pinned: renaming one resets its history on Vercel)", () => {
+    assert.deepEqual(Object.keys(schedules).sort(), ["collab-event-reminders", "job-match-digest", "job-match-digest-test"]);
   });
 
   it("has no legacy `crons` entry: with both, the route would run twice for every occurrence", () => {
     assert.equal("crons" in config, false);
   });
 
-  it("pins the times: 1:00 PM and 1:30 PM, in the digest's own time zone (America/New_York)", () => {
+  it("pins the times: 1:00 PM and 1:30 PM for the digest, 7:00 AM for collab reminders, all in America/New_York", () => {
     assert.equal(schedules["job-match-digest"].schedule, "0 13 * * *");
     assert.equal(schedules["job-match-digest-test"].schedule, "30 13 * * *");
+    // Collab reminders (migration 0056): every morning at 7:00, with a 36-hour look-ahead (collab-calendar.ts).
+    assert.equal(schedules["collab-event-reminders"].schedule, "0 7 * * *");
     for (const [name, entry] of Object.entries(schedules)) {
       assert.equal(entry.timezone, "America/New_York", `${name}: timezone`);
       assert.equal(entry.timezone, DIGEST_TIME_ZONE, `${name}: must equal DIGEST_TIME_ZONE, which decides what 'once a day' means`);
