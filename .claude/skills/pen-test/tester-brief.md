@@ -176,6 +176,22 @@ one breaks a promise made to users:
   `collab_reminders_due` or touching `collab_reminder_sends` as a user; POSTing the cron route without or with a wrong
   `CRON_SECRET`; and whether a reminder email could reach anyone outside the allowlist or a person who never opted
   in to the `collab_reminders` topic (`collab-reminders-run.ts`).
+- Same-day jobs (`/same-day`, `/same-day/[id]`, `same_day_*` tables, migration 0058, `src/app/same-day-actions.ts`):
+  COMPANIES post, close, scout and bid; PEOPLE set availability (`same_day_workers`, a separate opt-in with a minimum
+  rate) and accept or decline. Only the owning company reads, scouts, bids on or closes its job; only the bid's worker
+  answers it. The four tables and the helpers (`same_day_log`, `same_day_caller`, `same_day_filled`,
+  `same_day_job_state`, `same_day_bid_state`, `same_day_overlaps`, `same_day_skill_names`) must be closed to users.
+  Bids are open by design: a scouting company sees the top pending bid on a worker as a number, never which company
+  placed it or how many did. Try: calling every function as anon, a person (post, bid) and a company (answer, settings);
+  reading, closing, scouting or bidding on another company's job by id; answering or withdrawing someone else's bid;
+  using `place_same_day_bid` to learn who is available (unavailable, skill-less, missing, disabled and company handles
+  must all answer `unknown`); learning another company's identity from bids, the scout list or timing; bidding below
+  max(job rate, worker minimum), lowering a bid, re-bidding after a decline, bidding past `expires_at` (backdate it),
+  accepting after expiry, after the slots fill or on an overlapping shift (and racing two accepts for the last slot);
+  harvesting availability and minimum rates by posting throwaway jobs and scouting (budgets 20 posts, 120 scouts, 120
+  bids an hour; 50-row cap); a start outside the next 24 hours, a shift over 16 hours or a rate outside $7.25-$500;
+  blocked language in the title, description or a new skill name; forged `job_id`, `bid_id`, `handle`, `rate` and
+  `answer` (only `accept` / `decline`) on the actions.
 - Admin panel (`/admin`, `/admin/users`, `board_post_reports`, `account_disables`, `admin_*` functions, migration 0028):
   only accounts in `site_admins` may use it. As a normal account try: `/admin` and its sub-pages (must be a 404), calling
   every `admin_*` function over the API (reads must return nothing, writes must raise 42501), selecting the two tables

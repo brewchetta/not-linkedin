@@ -210,6 +210,14 @@ export const perAccountBudget = {
   // The collab calendar (migration 0056): adding, editing and deleting events and the reminder-email switch. A
   // team planning a month adds a dozen events in a sitting; 60 an hour leaves room and stops a script.
   collabEvent: (id: string): BudgetSpec => ({ key: `collab-event:${id}`, limit: 60, windowSeconds: HOUR }),
+  // Same-day jobs (migration 0058). Nothing outside is called. `sameDayPost` covers posting and closing a job
+  // (a company posts a handful a day). `sameDayScout` slows a script that scouts in a loop to list who is
+  // available and their minimum rates; every bid comes back to the list, so it matches `sameDayBid`, which
+  // covers bids, raises and withdrawals. `sameDayRespond` covers a worker's answers and settings.
+  sameDayPost: (id: string): BudgetSpec => ({ key: `same-day-post:${id}`, limit: 20, windowSeconds: HOUR }),
+  sameDayScout: (id: string): BudgetSpec => ({ key: `same-day-scout:${id}`, limit: 120, windowSeconds: HOUR }),
+  sameDayBid: (id: string): BudgetSpec => ({ key: `same-day-bid:${id}`, limit: 120, windowSeconds: HOUR }),
+  sameDayRespond: (id: string): BudgetSpec => ({ key: `same-day-respond:${id}`, limit: 60, windowSeconds: HOUR }),
   // Bug reports (migration 0045, see "Bug reports" in CLAUDE.md). Nothing outside is called. The database
   // enforces the same 5 an hour (and 15 a day) itself, because anyone with the API key can call it; this one
   // answers first so a script costs one cheap counter, not a database transaction. Staff updates use `adminAction`.

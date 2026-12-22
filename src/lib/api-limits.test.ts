@@ -217,6 +217,10 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
     assert.deepEqual(own(perAccountBudget.collabScout), [60, 3600]); // collab scout searches per hour
     assert.deepEqual(own(perAccountBudget.collabInvite), [40, 3600]); // collab invites sent per hour
     assert.deepEqual(own(perAccountBudget.collabEvent), [60, 3600]); // collab calendar changes per hour
+    assert.deepEqual(own(perAccountBudget.sameDayPost), [20, 3600]); // same-day jobs posted or closed per hour
+    assert.deepEqual(own(perAccountBudget.sameDayScout), [120, 3600]); // same-day candidate searches per hour
+    assert.deepEqual(own(perAccountBudget.sameDayBid), [120, 3600]); // same-day bids, raises, withdrawals per hour
+    assert.deepEqual(own(perAccountBudget.sameDayRespond), [60, 3600]); // same-day answers and settings per hour
     assert.deepEqual(own(perAccountBudget.bugReport), [5, 3600]); // bug reports filed per hour (the database also enforces 5/hour and 15/day)
     assert.deepEqual(own(perAccountBudget.signupChange), [60, 3600]); // event signups and cancellations per hour
     assert.deepEqual(own(perAccountBudget.signupOrganizer), [30, 3600]); // organizer open/close signups per hour
