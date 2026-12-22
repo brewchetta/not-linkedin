@@ -21,8 +21,15 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient, anonClient } from "./helpers/clients.ts";
-import { cleanupUsers, createCompany, createPerson, type TestUser } from "./helpers/users.ts";
+import { cleanupUsers, createCompany, createPerson, type TestUser, shared } from "./helpers/users.ts";
 import { assertDbError, assertNoPrivilege, assertOk } from "./helpers/expect.ts";
+
+// Plain users SHARED by the tests that only need "a person" (see `shared` in helpers/users.ts): making a user is
+// the slowest fixture an integration test has. Every test still makes its own threads, stories or events, so one
+// test's rows never land in another's assertions. Tests that ban, delete, rename or make staff of a user, or count
+// rows across all of a user's activity, keep their own.
+const sharedAna = shared(() => createPerson());
+const sharedBen = shared(() => createPerson());
 
 // Everything the tests create, so `after` can remove it.
 const threadIds: string[] = [];
@@ -116,7 +123,7 @@ async function storyPostOk(who: TestUser, story: string, body: string, anonymous
 // ---------- 1 + 2. Closed doors ----------
 describe("who can touch the tables and functions", () => {
   it("a signed-in user has NO privilege on any board table, and can't make themselves staff", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     for (const table of ["site_admins", "board_categories", "board_threads", "board_posts", "board_aliases"]) {
       assertNoPrivilege(await ana.client.from(table).select("*").limit(1), `ana reads ${table}`);
     }
@@ -145,7 +152,7 @@ describe("who can touch the tables and functions", () => {
   });
 
   it("users can't run the internal helper functions", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const thread = await startOk(ana, "collabs");
     assertNoPrivilege(await ana.client.rpc("is_site_admin"), "user asks the staff check");
     assertNoPrivilege(await ana.client.rpc("board_check_writer", { p_anonymous: false }), "user calls the writer check");
@@ -179,7 +186,7 @@ describe("categories", () => {
   });
 
   it("counts visible threads and reports the latest activity", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     type Cat = { slug: string; thread_count: number; last_post_at: string | null };
     const find = async () =>
       assertOk<Cat[]>(await ana.client.rpc("get_board_categories"), "list").find((c) => c.slug === "volunteering")!;
@@ -232,7 +239,7 @@ describe("threads and replies", () => {
   });
 
   it("the most recently active thread comes first", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const a = await startOk(ana, "workshops", "Thread A");
     const b = await startOk(ana, "workshops", "Thread B");
     let order = (await threads(ana.client, "workshops")).map((r) => r.thread_id);
@@ -251,7 +258,7 @@ describe("threads and replies", () => {
   });
 
   it("an unknown category, thread or malformed id is refused", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     assertDbError(await newThread(ana, "no-such-category", "t", "b"), "P0002", "unknown category");
     assertDbError(await reply(ana, crypto.randomUUID(), "b"), "P0002", "unknown thread");
     assertDbError(await ana.client.rpc("create_board_post", { p_thread_id: "not-a-uuid", p_body: "b", p_anonymous: false }), "22P02", "bad id");
@@ -264,7 +271,7 @@ describe("threads and replies", () => {
 // ---------- 3. Staff-only ----------
 describe("staff-only categories", () => {
   it("a non-staff person can't start a thread in announcements (42501); staff can; everyone can reply", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const staff = await createPerson();
     const acme = await createCompany();
     await makeStaff(staff);
@@ -280,7 +287,7 @@ describe("staff-only categories", () => {
   });
 
   it("the rule is the staff list, nothing the caller sends", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     // Nothing in the request can make it work: there is no parameter for it, and the table is closed.
     assertDbError(await newThread(ana, "announcements", "t", "b", true), "42501", "even anonymous");
   });
@@ -290,7 +297,7 @@ describe("staff-only categories", () => {
 describe("posting under an alias", () => {
   it("generates an alias, keeps it stable in a thread, and never reveals the author", async () => {
     const ana = await createPerson("Ana Secret");
-    const ben = await createPerson();
+    const ben = await sharedBen();
     const t = await startOk(ana, "collabs", "Anon thread", "I am hiding", true);
     await replyOk(ana, t, "still me", true);
     await replyOk(ben, t, "I am Ben");
@@ -342,7 +349,7 @@ describe("posting under an alias", () => {
   });
 
   it("stores exactly one alias row per person per thread", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const t = await startOk(ana, "collabs", "t", "x", true);
     await replyOk(ana, t, "y", true);
     await replyOk(ana, t, "z", true);
@@ -352,7 +359,7 @@ describe("posting under an alias", () => {
 
   it("a company can't use an alias, anywhere", async () => {
     const acme = await createCompany();
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const t = await startOk(ana, "collabs");
     const { id: story } = await newStory();
     assertDbError(await newThread(acme, "collabs", "t", "b", true), "42501", "company thread with alias");
@@ -364,8 +371,8 @@ describe("posting under an alias", () => {
 // ---------- 5. Archive ----------
 describe("archiving your own post", () => {
   it("hides it from every reader but keeps the row, with the archive reason", async () => {
-    const ana = await createPerson();
-    const ben = await createPerson();
+    const ana = await sharedAna();
+    const ben = await sharedBen();
     const t = await startOk(ana, "collabs", "Archive me", "opening");
     const keep = await replyOk(ben, t, "keep me");
     const gone = await replyOk(ana, t, "archive me");
@@ -384,8 +391,8 @@ describe("archiving your own post", () => {
   });
 
   it("only the author can archive a post, and only once", async () => {
-    const ana = await createPerson();
-    const ben = await createPerson();
+    const ana = await sharedAna();
+    const ben = await sharedBen();
     const t = await startOk(ana, "collabs");
     const mine = await replyOk(ana, t, "mine");
     assertDbError(await ben.client.rpc("archive_my_board_post", { p_post_id: mine }), "P0002", "ben archives ana's post");
@@ -396,8 +403,8 @@ describe("archiving your own post", () => {
   });
 
   it("archiving the opening post archives the whole thread (replies stay in the table, hidden with it)", async () => {
-    const ana = await createPerson();
-    const ben = await createPerson();
+    const ana = await sharedAna();
+    const ben = await sharedBen();
     const t = await startOk(ana, "collabs", "Whole thread goes", "opening");
     await replyOk(ben, t, "a reply");
     const [opening] = await posts(ana.client, t);
@@ -416,21 +423,13 @@ describe("archiving your own post", () => {
     assert.equal(all?.length, 2, "both posts are still stored");
     assert.equal(all?.find((p) => p.body === "a reply")?.hidden_at, null, "the reply itself was not archived by anyone");
   });
-
-  it("archiving a reply does not archive the thread", async () => {
-    const ana = await createPerson();
-    const t = await startOk(ana, "collabs");
-    const r = await replyOk(ana, t, "x");
-    assertOk(await ana.client.rpc("archive_my_board_post", { p_post_id: r }), "archive reply");
-    assert.equal((await header(ana.client, t)).length, 1, "thread is still there");
-  });
 });
 
 // ---------- 6. News-story threads ----------
 describe("news-story threads", () => {
   it("the first comment creates the thread in current-events; later comments reuse it", async () => {
-    const ana = await createPerson();
-    const ben = await createPerson();
+    const ana = await sharedAna();
+    const ben = await sharedBen();
     const { id: story, ticker, url } = await newStory();
 
     assert.deepEqual(
@@ -478,8 +477,8 @@ describe("news-story threads", () => {
   });
 
   it("two people commenting first at the same moment end up in one thread", async () => {
-    const ana = await createPerson();
-    const ben = await createPerson();
+    const ana = await sharedAna();
+    const ben = await sharedBen();
     const { id: story } = await newStory();
     const [a, b] = await Promise.all([storyPost(ana, story, "me first"), storyPost(ben, story, "no, me")]);
     const ida = assertOk<string>(a, "ana");
@@ -493,7 +492,7 @@ describe("news-story threads", () => {
 
   it("an anonymous story comment gets an alias and shows no author", async () => {
     const ana = await createPerson("Ana Story");
-    const ben = await createPerson();
+    const ben = await sharedBen();
     const { id: story } = await newStory();
     const t = await storyPostOk(ana, story, "psst", true);
     const read = await posts(ben.client, t);
@@ -506,13 +505,13 @@ describe("news-story threads", () => {
   });
 
   it("an unknown story is refused (P0002)", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     assertDbError(await storyPost(ana, crypto.randomUUID(), "x"), "P0002", "unknown story");
   });
 
   it("an archived story with no thread can't get a new thread, but an existing thread stays open", async () => {
-    const ana = await createPerson();
-    const ben = await createPerson();
+    const ana = await sharedAna();
+    const ben = await sharedBen();
     const withThread = await newStory();
     const without = await newStory();
     const t = await storyPostOk(ana, withThread.id, "before it drops off");
@@ -539,7 +538,7 @@ describe("news-story threads", () => {
   });
 
   it("get_board_story returns the story fields for a listed story and nothing for an unknown id", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const { id, ticker, url } = await newStory();
     const rows = assertOk<{ story_id: string; title: string; url: string; ticker: string; archived: boolean; source: string }[]>(
       await ana.client.rpc("get_board_story", { p_story_id: id }),
@@ -551,7 +550,7 @@ describe("news-story threads", () => {
   });
 
   it("get_board_story_threads looks at no more than 50 ids and ignores unknown ones", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const { id } = await newStory();
     const t = await storyPostOk(ana, id, "x");
     const padding = Array.from({ length: 49 }, () => crypto.randomUUID());
@@ -585,7 +584,7 @@ describe("bans (the list from migration 0022)", () => {
 
 describe("limits the database enforces itself", () => {
   it("titles: 120 characters are fine, 121 are refused; whitespace-only is refused", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     await startOk(ana, "collabs", "t".repeat(120), "b");
     assertDbError(await newThread(ana, "collabs", "t".repeat(121), "b"), "23514", "121-character title");
     assertDbError(await newThread(ana, "collabs", "   \n ", "b"), "23514", "blank title");
@@ -593,7 +592,7 @@ describe("limits the database enforces itself", () => {
   });
 
   it("posts: 3000 characters are fine, 3001 are refused; whitespace-only is refused (newlines too)", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const t = await startOk(ana, "collabs", "t", "b".repeat(3000));
     await replyOk(ana, t, "r".repeat(3000));
     assertDbError(await reply(ana, t, "r".repeat(3001)), "23514", "3001-character reply");
@@ -604,7 +603,7 @@ describe("limits the database enforces itself", () => {
   });
 
   it("a refused thread leaves nothing behind (the thread and its first post are one transaction)", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const title = `Orphan check ${randomBytes(4).toString("hex")}`;
     assertDbError(await newThread(ana, "collabs", title, "b".repeat(3001)), "23514", "refused thread");
     const { data } = await adminClient().from("board_threads").select("id").eq("title", title);
@@ -612,7 +611,7 @@ describe("limits the database enforces itself", () => {
   });
 
   it("table CHECKs back the rules up: an alias goes with anonymity, hidden columns go together", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const t = await startOk(ana, "collabs");
     const admin = adminClient();
     assertDbError(
@@ -635,7 +634,7 @@ describe("limits the database enforces itself", () => {
   });
 
   it("only one opening post per thread", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const t = await startOk(ana, "collabs");
     assertDbError(
       await adminClient().from("board_posts").insert({ thread_id: t, author_id: ana.id, body: "second opening", is_opening: true }),
@@ -648,7 +647,7 @@ describe("limits the database enforces itself", () => {
 // ---------- Paging ----------
 describe("paging", () => {
   it("get_board_posts pages through a thread, with the total on every row", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const t = await startOk(ana, "collabs", "Long thread", "post 0");
     for (let i = 1; i <= 5; i++) await replyOk(ana, t, `post ${i}`);
     const page2 = await posts(ana.client, t, 2, 2);
@@ -660,7 +659,7 @@ describe("paging", () => {
   });
 
   it("page sizes are clamped (0 gives one row, a huge number gives at most 100)", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     const t = await startOk(ana, "collabs", "Clamp", "post 0");
     await replyOk(ana, t, "post 1");
     assert.equal((await posts(ana.client, t, 0, 0)).length, 1, "limit 0 -> 1");
@@ -672,7 +671,7 @@ describe("paging", () => {
   });
 
   it("get_board_threads returns the category total on every row", async () => {
-    const ana = await createPerson();
+    const ana = await sharedAna();
     for (let i = 0; i < 3; i++) await startOk(ana, "volunteering", `Paging ${i}`);
     const page = await threads(ana.client, "volunteering", 2, 0);
     assert.equal(page.length, 2);

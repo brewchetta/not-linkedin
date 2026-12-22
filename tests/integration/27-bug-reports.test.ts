@@ -20,7 +20,7 @@
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { adminClient, anonClient } from "./helpers/clients.ts";
-import { cleanupUsers, createCompany, createPerson, type TestUser } from "./helpers/users.ts";
+import { cleanupUsers, createCompany, createPerson, type TestUser, shared } from "./helpers/users.ts";
 import { assertDbError, assertNoPrivilege, assertOk } from "./helpers/expect.ts";
 
 after(cleanupUsers);
@@ -58,6 +58,15 @@ async function truth(id: number): Promise<Row> {
 async function makeStaff(who: TestUser) {
   assertOk(await adminClient().from("site_admins").insert({ account_id: who.id }), "make staff");
 }
+
+// ONE staff account shared by the tests that only need "a staff member" (see `shared` in helpers/users.ts): a new
+// user per test is the slowest fixture there is, and these tests check what staff can do, not who the staff member
+// is. A test that deletes, disables or compares staff accounts makes its own.
+const sharedStaff = shared(async () => {
+  const who = await createPerson();
+  await makeStaff(who);
+  return who;
+});
 const update = (who: TestUser, id: number, status: string, o: Partial<{ severity: string | null; note: string | null; message: string | null; dup: number | null; url: string | null }> = {}) =>
   who.client.rpc("admin_update_bug_report", {
     p_id: id, p_status: status, p_severity: o.severity ?? null, p_note: o.note ?? null,
@@ -237,8 +246,7 @@ describe("a reporter reads only their own reports", () => {
   it("lists and opens their own, never another person's, and never the staff columns", async () => {
     const a = await createPerson();
     const b = await createPerson();
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const idA = await fileOk(a, { title: "A's report" });
     const idB = await fileOk(b, { title: "B's report" });
     assertOk(await update(staff, idA, "triaged", { severity: "high", note: "SECRET-NOTE", message: "We see it", url: "https://github.com/o/r/issues/5" }), "staff update");
@@ -287,8 +295,7 @@ describe("staff only", () => {
   });
 
   it("staff see the queue, the real reporter, the counts and similar reports on the same page; no email anywhere", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const r = await createPerson();
     const route = `/test-route-${Date.now()}`;
     const first = await fileOk(r, { route });
@@ -313,8 +320,7 @@ describe("staff only", () => {
   });
 
   it("the open queue puts security first, then staff severity, then the reporter's, then the oldest; tabs split the lists", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const r = await createPerson();
     // Fixtures with exact times and fields, so the order is fully determined.
     const base = { reporter_id: r.id, actual: "x", site_look: "worker", environment: "test" };
@@ -343,8 +349,7 @@ describe("staff only", () => {
 
 describe("the staff writer", () => {
   it("closing sets the closing time and the closer, keeps it while closed, and clears it on reopening", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const r = await createPerson();
     const id = await fileOk(r);
     assertOk(await update(staff, id, "fixed", { message: "Fixed today", note: "private", severity: "low" }), "fix");
@@ -368,8 +373,7 @@ describe("the staff writer", () => {
   });
 
   it("refuses bad input (23514) and unknown reports (P0002)", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const r = await createPerson();
     const id = await fileOk(r);
     assertDbError(await update(staff, id, "open"), "23514", "unknown status");
@@ -386,8 +390,7 @@ describe("the staff writer", () => {
   });
 
   it("duplicates point at the ROOT, never at each other, and a duplicate's reporter sees the root's outcome", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const [ra, rb, rc] = [await createPerson(), await createPerson(), await createPerson()];
     const root = await fileOk(ra);
     const dup1 = await fileOk(rb);
@@ -423,8 +426,7 @@ describe("the staff writer", () => {
   });
 
   it("refuses a duplicate of itself, of nothing, of a missing report and of spam; leaving 'duplicate' clears the link", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const r = await createPerson();
     const a = await fileOk(r);
     const b = await fileOk(r);
@@ -468,8 +470,7 @@ describe("retention", () => {
   it("a report goes with its account, and a duplicate whose root vanished stays (no link)", async () => {
     const r = await createPerson();
     const d = await createPerson();
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const root = await fileOk(r);
     const dup = await fileOk(d);
     assertOk(await update(staff, dup, "duplicate", { dup: root }), "link");

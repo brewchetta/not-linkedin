@@ -17,7 +17,7 @@
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { adminClient, anonClient } from "./helpers/clients.ts";
-import { cleanupUsers, createCompany, createPerson, type TestUser } from "./helpers/users.ts";
+import { cleanupUsers, createCompany, createPerson, type TestUser, shared } from "./helpers/users.ts";
 import { assertDbError, assertNoPrivilege, assertOk } from "./helpers/expect.ts";
 
 after(cleanupUsers);
@@ -49,15 +49,19 @@ async function addReview(company: TestUser, reviewer: TestUser, headline: string
   );
 }
 
-// A company with `count` reviews, each by its own new person. Returns the people too (to search the JSON for them).
+// ONE pool of 10 reviewers for the whole file, made on first use (in parallel). A review is unique per
+// (reviewer, company) (migration 0009), and every test makes a NEW company, so the same 10 people can review each
+// one. Making a user is the slowest fixture an integration test has (an auth call, a sign-in and the signup
+// trigger); a fresh person per review cost about 50 of them in this file. The anonymity test still searches the
+// reader's JSON for every reviewer of ITS company, which are these same 10 people.
+const reviewerPool = shared(() => Promise.all(Array.from({ length: 10 }, () => createPerson())));
+
+// A company with `count` reviews (at most 10), each by a different person from the pool. Returns those people too
+// (to search the JSON for them).
 async function companyWithReviews(count: number) {
   const company = await createCompany();
-  const reviewers: TestUser[] = [];
-  for (let i = 0; i < count; i++) {
-    const p = await createPerson();
-    reviewers.push(p);
-    await addReview(company, p, `h${i}`);
-  }
+  const reviewers = (await reviewerPool()).slice(0, count);
+  for (const [i, p] of reviewers.entries()) await addReview(company, p, `h${i}`);
   return { company, reviewers };
 }
 
@@ -114,7 +118,7 @@ describe("get_review_synthesis_inputs: the 10-review floor and anonymity", () =>
   it("returns nothing with 9 reviews and every review with 10 (the floor is exactly 10)", async () => {
     const { company } = await companyWithReviews(9);
     assert.deepEqual(assertOk(await inputs(company.id), "9 reviews"), []);
-    await addReview(company, await createPerson(), "h9");
+    await addReview(company, (await reviewerPool())[9], "h9"); // the 10th pool member, who has not reviewed it yet
     const rows = assertOk<{ headline: string }[]>(await inputs(company.id), "10 reviews");
     assert.equal(rows.length, 10);
     assert.deepEqual(rows.map((r) => r.headline).sort(), Array.from({ length: 10 }, (_, i) => `h${i}`).sort());

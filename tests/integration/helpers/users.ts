@@ -77,6 +77,44 @@ export function createCompany(displayName?: string): Promise<TestUser> {
   return createUser("company", displayName);
 }
 
+// `count` company accounts that are only ever TARGETS (watched, reviewed, pointed at) and never act, so they get no
+// signed-in client. Each is a real sign-up (the same metadata, so the `handle_new_user` trigger makes the accounts
+// and companies rows) but skips the sign-in, which is a second password hash per user. Made `parallel` at a time.
+// Returns their ids; cleanup removes them like any other user.
+export async function createTargetCompanies(count: number, parallel = 25): Promise<string[]> {
+  const ids: string[] = [];
+  for (let start = 0; start < count; start += parallel) {
+    const batch = Array.from({ length: Math.min(parallel, count - start) }, async () => {
+      const handle = `it-company-${randomBytes(4).toString("hex")}`;
+      const { data, error } = await adminClient().auth.admin.createUser({
+        email: `${handle}@integration.test`,
+        password: randomBytes(16).toString("hex"),
+        email_confirm: true,
+        user_metadata: { account_type: "company", handle, display_name: `Target ${handle}` },
+      });
+      if (error || !data.user) throw new Error(`Could not create a target company: ${error?.message}`);
+      createdIds.push(data.user.id);
+      return data.user.id;
+    });
+    ids.push(...(await Promise.all(batch)));
+  }
+  return ids;
+}
+
+// A user (or any fixture) SHARED by several tests, made the first time a test asks for it and reused after that.
+//   const staff = shared(async () => makeStaff(await createPerson()));
+//   ... const boss = await staff();
+// WHY: making a user is the slowest thing an integration test does (an auth call, a sign-in with a password hash
+// and the signup trigger), and the integration suite is the slowest part of CI. Many tests only need "some person"
+// or "a staff account", not a fresh one, so they can share. Share a user ONLY when no test depends on it being
+// untouched: a test that counts the user's rows, deletes or bans the user, or needs its own name must keep its own.
+// Made lazily (not in a before()) so a test run filtered to one case doesn't pay for fixtures it never uses, and
+// the promise is stored, so two tests asking at the same moment still get the same user.
+export function shared<T>(make: () => Promise<T>): () => Promise<T> {
+  let made: Promise<T> | null = null;
+  return () => (made ??= make());
+}
+
 // Registers a value used to group security events that have no actor (an `ip_hash`, an `email_hash` or a `subject`),
 // so `cleanupUsers()` removes those events and the alerts they opened. Call it with the SAME value the test inserted.
 export function trackLogGroup(value: string): void {

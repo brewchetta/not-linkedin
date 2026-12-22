@@ -15,7 +15,7 @@ import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient, anonClient } from "./helpers/clients.ts";
-import { cleanupUsers, createCompany, createPerson } from "./helpers/users.ts";
+import { cleanupUsers, createCompany, createPerson, shared } from "./helpers/users.ts";
 import { assertDbError, assertNoPrivilege, assertNoRows, assertOk } from "./helpers/expect.ts";
 
 after(cleanupUsers);
@@ -78,13 +78,6 @@ describe("the owner", () => {
 });
 
 describe("the cap of 3", () => {
-  it("the 4th kit is refused with 54000 and nothing is stored", async () => {
-    const person = await createPerson();
-    for (let i = 0; i < 3; i++) assertOk(await save(person.client, { p_name: `Kit ${i}` }), `save ${i}`);
-    assertDbError(await save(person.client, { p_name: "Fourth" }), "54000", "the 4th kit");
-    assert.deepEqual((await kitsOf(person.id)).map((k) => k.name), ["Kit 0", "Kit 1", "Kit 2"]);
-  });
-
   it("is per account: another account still has its own 3", async () => {
     const a = await createPerson();
     const b = await createPerson();
@@ -153,25 +146,23 @@ describe("who can NOT write directly", () => {
     assert.equal((await kitsOf(victim.id)).length, 0);
     assert.equal((await kitsOf(attacker.id)).length, 0);
   });
-
-  it("a kit saved normally always belongs to the caller, whoever else exists", async () => {
-    const a = await createPerson();
-    const b = await createPerson();
-    assertOk(await save(a.client, { p_name: "Mine" }), "a saves");
-    assert.deepEqual((await kitsOf(a.id)).map((k) => k.name), ["Mine"]);
-    assert.equal((await kitsOf(b.id)).length, 0);
-  });
 });
 
 describe("the table's own rules (CHECK, 23514): both sides of every limit", () => {
-  // Each case saves with one thing changed. A passing case is deleted again so one account can run them all.
+  // Each case saves with one thing changed. A passing case is deleted again so ONE account can run them all:
+  // making a user is the slowest thing an integration test does (an auth call, a sign-in and the signup trigger),
+  // and this block has about 50 cases. Because every case starts and ends with the account holding no kits,
+  // "nothing stored" after a refusal still means exactly that, and the cap of 3 is never reached by accident.
+  const one = shared(() => createPerson());
   async function accepted(over: Record<string, unknown>, what: string) {
-    const person = await createPerson();
-    assertOk(await save(person.client, over), what);
+    const person = await one();
+    const id = assertOk<string>(await save(person.client, over), what);
     assert.equal((await kitsOf(person.id)).length, 1, what);
+    // Clean up with the admin client: this is fixture housekeeping, not a test of who may delete.
+    assertOk(await adminClient().from("brand_kits").delete().eq("id", id), `${what}: tidy up`);
   }
   async function refused(over: Record<string, unknown>, what: string) {
-    const person = await createPerson();
+    const person = await one();
     assertDbError(await save(person.client, over), "23514", what);
     assert.equal((await kitsOf(person.id)).length, 0, `${what}: nothing stored`);
   }

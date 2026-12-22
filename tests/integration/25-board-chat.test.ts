@@ -22,7 +22,7 @@ import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient, anonClient } from "./helpers/clients.ts";
-import { cleanupUsers, createCompany, createPerson, type TestUser } from "./helpers/users.ts";
+import { cleanupUsers, createCompany, createPerson, type TestUser, shared } from "./helpers/users.ts";
 import { assertDbError, assertNoPrivilege, assertOk } from "./helpers/expect.ts";
 
 const openClients: SupabaseClient[] = [];
@@ -47,6 +47,15 @@ const history = async (client: SupabaseClient, room: string, limit = 100) =>
 async function makeStaff(who: TestUser) {
   assertOk(await adminClient().from("site_admins").insert({ account_id: who.id }), "make staff");
 }
+
+// ONE staff account shared by the tests that only need "a staff member" (see `shared` in helpers/users.ts): a new
+// user per test is the slowest fixture there is, and these tests check what staff can do, not who the staff member
+// is. A test that deletes, disables or compares staff accounts makes its own.
+const sharedStaff = shared(async () => {
+  const who = await createPerson();
+  await makeStaff(who);
+  return who;
+});
 const report = (who: TestUser, id: number, reason = "spam", details: string | null = null) =>
   who.client.rpc("report_chat_message", { p_message_id: id, p_reason: reason, p_details: details });
 
@@ -278,8 +287,7 @@ describe("reports and the admin queue", () => {
   it("only staff see the queue, with the REAL author of an alias message; hiding removes the message from history", async () => {
     const ana = await createPerson("Ana Hidden");
     const ben = await createPerson();
-    const boss = await createPerson();
-    await makeStaff(boss);
+    const boss = await sharedStaff();
     const id = await sendOk(ana, "collabs", "spam spam spam", true);
     assertOk(await report(ben, id, "spam"), "report");
 
@@ -311,8 +319,7 @@ describe("reports and the admin queue", () => {
   it("dismiss leaves the message up", async () => {
     const ana = await createPerson();
     const ben = await createPerson();
-    const boss = await createPerson();
-    await makeStaff(boss);
+    const boss = await sharedStaff();
     const id = await sendOk(ana, "venting", "borderline");
     assertOk(await report(ben, id, "inappropriate"), "report");
     assertOk(await boss.client.rpc("admin_resolve_chat_reports", { p_message_id: id, p_action: "dismiss", p_note: null }), "dismiss");
@@ -344,15 +351,30 @@ describe("real time delivery", () => {
   const waitFor = async (cond: () => boolean) => {
     for (let i = 0; i < 80 && !cond(); i++) await new Promise((r) => setTimeout(r, 100));
   };
+  // WARM-UP. When the local realtime server has been idle, the first subscription makes it connect to the database
+  // and CREATE a new replication slot (its log says "Create replication slot ... Starting stream replication"). A slot
+  // only sees changes made after it exists, so a message sent in that moment is never broadcast, and the first live
+  // test in a file failed now and then with "got []". So before the real message we send warm-up messages until one
+  // arrives (up to 5 tries, 2 seconds each), then forget them: the test's own checks run unchanged, on a pipeline
+  // that is known to be live. Polling for a delivery is waiting for something to happen, not sleeping for a set time.
+  const warmUp = async (events: unknown[], sendOne: () => PromiseLike<unknown>) => {
+    for (let attempt = 0; attempt < 5 && events.length === 0; attempt++) {
+      await sendOne();
+      for (let i = 0; i < 20 && events.length === 0; i++) await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.ok(events.length > 0, "the realtime pipeline never delivered a warm-up message");
+    events.length = 0;
+  };
 
   it("a member receives a sanitised broadcast; an alias message carries no author; a hide event follows", async () => {
     const ana = await createPerson("Ana Wire");
     const ben = await createPerson();
-    const boss = await createPerson();
-    await makeStaff(boss);
+    const boss = await sharedStaff();
     const room = "coworking";
     const { events, status } = await listen(ben, room);
     assert.equal(status, "SUBSCRIBED", "a member can listen on the private channel");
+    // Warm-up messages come from boss, so ana's 10-a-minute limit is untouched.
+    await warmUp(events, () => sendOk(boss, room, "warm-up"));
 
     const named = await sendOk(ana, room, "named wire message");
     const aliased = await sendOk(ana, room, "aliased wire message", true);
@@ -375,12 +397,19 @@ describe("real time delivery", () => {
     assert.deepEqual(events.find((e) => e.event === "hidden")?.payload, { id: aliased }, "only the id travels");
   });
 
-  it("a stranger can't join the private channel, and a member can't broadcast on it", async () => {
+  // The three refusals below share ONE test so their waits overlap. The realtime server takes about 5 seconds to
+  // send a refusal (CHANNEL_ERROR "Unauthorized"), while a permitted join answers in milliseconds. Run one after
+  // another, the two refused joins cost about 12 seconds; started together, the whole test takes about 5. We still
+  // wait for the server's real answer rather than shortening the timeout, so "not SUBSCRIBED" means the server said
+  // no, not just that we stopped waiting.
+  it("a stranger can't join the private channel, a room outside the three can't be listened to, and a member can't broadcast", async () => {
     const ben = await createPerson();
+    const dan = await createPerson();
     const anon = anonClient();
     openClients.push(anon);
     const ch = anon.channel("board-chat:venting", { config: { private: true } });
-    const anonStatus = await new Promise<string>((resolve) => {
+    // Started now, awaited at the end: both refusals run while the forged broadcast is tried.
+    const anonRefused = new Promise<string>((resolve) => {
       const timer = setTimeout(() => resolve("TIMEOUT"), 8000);
       ch.subscribe((s) => {
         if (s === "SUBSCRIBED" || s === "CHANNEL_ERROR" || s === "TIMED_OUT" || s === "CLOSED") {
@@ -389,7 +418,7 @@ describe("real time delivery", () => {
         }
       });
     });
-    assert.notEqual(anonStatus, "SUBSCRIBED", "anon must not be allowed to listen");
+    const outsideRefused = listen(dan, "announcements");
 
     // Another member listens; ben tries to broadcast a fake message on the channel.
     const cy = await createPerson();
@@ -410,12 +439,9 @@ describe("real time delivery", () => {
     await sender.send({ type: "broadcast", event: "message", payload: { id: 1, body: "forged", created_at: new Date().toISOString(), is_anonymous: true, alias: "Fake Fox 11" } });
     await new Promise((r) => setTimeout(r, 1500));
     assert.equal(events.filter((e) => e.event === "message").length, 0, "a forged client broadcast must not reach listeners");
-  });
 
-  it("a room outside the three can't be listened to", async () => {
-    const ben = await createPerson();
-    const { status } = await listen(ben, "announcements");
-    assert.notEqual(status, "SUBSCRIBED");
+    assert.notEqual(await anonRefused, "SUBSCRIBED", "anon must not be allowed to listen");
+    assert.notEqual((await outsideRefused).status, "SUBSCRIBED", "a room outside the three can't be listened to");
   });
 });
 

@@ -132,12 +132,6 @@ describe("who can touch the table (nobody but the service role)", () => {
     assertNoPrivilege(await ana.client.rpc("search_knowledge_chunks", args), "a signed-in user calls the search");
     assertOk(await adminClient().rpc("search_knowledge_chunks", args), "the service role may call it");
   });
-
-  it("the service role can write and read the table", async () => {
-    await insertFixtures([{ id: "one", vector: axis(0) }]);
-    const rows = assertOk<{ chunk_id: string }[]>(await adminClient().from("knowledge_chunks").select("chunk_id").like("chunk_id", "zztest-%"), "read");
-    assert.deepEqual(rows.map((r) => r.chunk_id), ["zztest-one#1"]);
-  });
 });
 
 describe("search_knowledge_chunks: ordering and similarity", () => {

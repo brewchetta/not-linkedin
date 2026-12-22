@@ -18,7 +18,7 @@
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { adminClient, anonClient } from "./helpers/clients.ts";
-import { cleanupUsers, createCompany, createPerson, type TestUser } from "./helpers/users.ts";
+import { cleanupUsers, createCompany, createPerson, type TestUser, shared } from "./helpers/users.ts";
 import { assertDbError, assertNoPrivilege, assertNoRows, assertOk } from "./helpers/expect.ts";
 
 // Events made by these tests (so we can tidy their board threads afterwards; the events themselves
@@ -68,16 +68,21 @@ const info = async (who: TestUser, ids: string[]) =>
 const roster = (who: TestUser, eventId: string) => who.client.rpc("get_event_signups", { p_event_id: eventId });
 const setClosed = (who: TestUser, eventId: string, closed: boolean) =>
   who.client.rpc("set_event_signups_closed", { p_event_id: eventId, p_closed: closed });
-async function makeAdmin(): Promise<TestUser> {
+// ONE organizer company for the file. It only owns events (each test makes its own), and no test deletes, bans or
+// counts it, so a new company per test was pure set-up cost. Signing up, rosters and closing are all per event.
+const sharedOrg = shared(() => createCompany());
+
+// ONE staff account for the file (see `shared` in helpers/users.ts): the tests only check what staff may see.
+const makeAdmin = shared(async (): Promise<TestUser> => {
   const u = await createPerson();
   assertOk(await adminClient().from("site_admins").insert({ account_id: u.id }), "make staff");
   return u;
-}
+});
 
 describe("closed doors", () => {
   it("users can't touch either table directly, nor can a stranger", async () => {
     const me = await createPerson();
-    const org = await createCompany();
+    const org = await sharedOrg();
     const ev = await makeEvent(org);
     for (const table of ["event_signups", "event_signup_closures"]) {
       assertNoPrivilege(await me.client.from(table).select("*"), `select ${table}`);
@@ -143,7 +148,7 @@ describe("what the database refuses", () => {
   });
 
   it("an event that is over (NL004), at both sides of its end", async () => {
-    const org = await createCompany();
+    const org = await sharedOrg();
     const guest = await createPerson();
     const ev = await makeEvent(org);
     // Over: ended a minute ago.
@@ -160,7 +165,7 @@ describe("what the database refuses", () => {
   });
 
   it("a full event (NL003), at capacity - 1 and at capacity", async () => {
-    const org = await createCompany();
+    const org = await sharedOrg();
     const [a, b, c] = [await createPerson(), await createPerson(), await createPerson()];
     const ev = await makeEvent(org, { capacity: 2 });
     assert.equal(assertOk(await signUp(a, ev), "seat 1"), true);
@@ -180,7 +185,7 @@ describe("what the database refuses", () => {
   });
 
   it("closed signups (NL002) refuse newcomers but not people who are in; they can still cancel", async () => {
-    const org = await createCompany();
+    const org = await sharedOrg();
     const inside = await createPerson();
     const late = await createPerson();
     const ev = await makeEvent(org);
@@ -193,7 +198,7 @@ describe("what the database refuses", () => {
   });
 
   it("a banned account can't sign up (NL001) but can cancel its existing signup", async () => {
-    const org = await createCompany();
+    const org = await sharedOrg();
     const user = await createPerson();
     const ev = await makeEvent(org);
     assertOk(await signUp(user, ev), "signs up before the ban");
@@ -203,10 +208,11 @@ describe("what the database refuses", () => {
   });
 
   it("at most 50 upcoming signups per account (NL005); cancelling one frees a slot; past events don't count", async () => {
-    const org = await createCompany();
+    const org = await sharedOrg();
     const user = await createPerson();
     const events: string[] = [];
-    for (let i = 0; i < 51; i++) events.push(await makeEvent(org, { title: `Cap event ${i}` }));
+    // 51 events made in parallel (one round of 51 calls instead of 51 in a row); their order doesn't matter.
+    events.push(...(await Promise.all(Array.from({ length: 51 }, (_, i) => makeEvent(org, { title: `Cap event ${i}` })))));
     // Fill 50 slots with the service role (faster than 50 clicks); the 51st goes through the real function.
     assertOk(await adminClient().from("event_signups").insert(events.slice(0, 50).map((event_id) => ({ event_id, account_id: user.id }))), "fill 50");
     assertDbError(await signUp(user, events[50]), "NL005", "51st upcoming signup");
@@ -222,7 +228,7 @@ describe("what the database refuses", () => {
 
 describe("capacity under a race", () => {
   it("24 people clicking 3 seats at once get exactly 3 seats", async () => {
-    const org = await createCompany();
+    const org = await sharedOrg();
     const ev = await makeEvent(org, { capacity: 3 });
     const guests = await Promise.all(Array.from({ length: 24 }, () => createPerson()));
     const results = await Promise.all(guests.map((g) => signUp(g, ev)));
@@ -237,7 +243,7 @@ describe("capacity under a race", () => {
 
 describe("privacy: who signed up", () => {
   it("only the organizer and admins see the roster; the signer-up and everyone else get no rows", async () => {
-    const org = await createCompany();
+    const org = await sharedOrg();
     const alice = await createPerson();
     const bob = await createPerson();
     const stranger = await createPerson();
@@ -258,7 +264,7 @@ describe("privacy: who signed up", () => {
   });
 
   it("the count lookup shows a number and the viewer's own state, never anyone's id or handle", async () => {
-    const org = await createCompany();
+    const org = await sharedOrg();
     const alice = await createPerson();
     const stranger = await createPerson();
     const ev = await makeEvent(org);
@@ -276,7 +282,7 @@ describe("privacy: who signed up", () => {
   });
 
   it("get_my_signups returns only the caller's own upcoming, visible signups", async () => {
-    const org = await createCompany();
+    const org = await sharedOrg();
     const alice = await createPerson();
     const bob = await createPerson();
     const e1 = await makeEvent(org, { title: "Mine 1", startsInDays: 3 });
@@ -291,7 +297,7 @@ describe("privacy: who signed up", () => {
   });
 
   it("the count lookup leaves out hidden events and unknown ids", async () => {
-    const org = await createCompany();
+    const org = await sharedOrg();
     const me = await createPerson();
     const visible = await makeEvent(org);
     const hidden = await makeEvent(org);
@@ -303,7 +309,7 @@ describe("privacy: who signed up", () => {
 
 describe("opening and closing signups", () => {
   it("only the organizer or an admin may (42501 for anyone else), an unknown event is P0002, and reopening works", async () => {
-    const org = await createCompany();
+    const org = await sharedOrg();
     const stranger = await createPerson();
     const staff = await makeAdmin();
     const late = await createPerson();
@@ -325,7 +331,7 @@ describe("opening and closing signups", () => {
 
 describe("cleanup rules", () => {
   it("deleting an event removes its signups and closure", async () => {
-    const org = await createCompany();
+    const org = await sharedOrg();
     const guest = await createPerson();
     const ev = await makeEvent(org);
     assertOk(await signUp(guest, ev), "sign up");
@@ -336,7 +342,7 @@ describe("cleanup rules", () => {
   });
 
   it("deleting a person's account removes their signups, and leaves other people's alone", async () => {
-    const org = await createCompany();
+    const org = await sharedOrg();
     const leaver = await createPerson();
     const stayer = await createPerson();
     const ev = await makeEvent(org);

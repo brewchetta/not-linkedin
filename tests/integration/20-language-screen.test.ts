@@ -17,8 +17,14 @@ import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { adminClient, anonClient } from "./helpers/clients.ts";
-import { cleanupUsers, createPerson, type TestUser } from "./helpers/users.ts";
+import { cleanupUsers, createPerson, type TestUser, shared } from "./helpers/users.ts";
 import { assertDbError, assertNoPrivilege, assertOk } from "./helpers/expect.ts";
+
+// Plain users SHARED by the tests that only need "a person" (see `shared` in helpers/users.ts): making a user is
+// the slowest fixture an integration test has. Every test still makes its own threads, stories or events, so one
+// test's rows never land in another's assertions. Tests that ban, delete, rename or make staff of a user, or count
+// rows across all of a user's activity, keep their own.
+const sharedOwner = shared(() => createPerson());
 
 const threadIds: string[] = [];
 const tickers: string[] = [];
@@ -41,6 +47,15 @@ after(async () => {
 async function makeStaff(who: TestUser) {
   assertOk(await adminClient().from("site_admins").insert({ account_id: who.id }), "make staff");
 }
+
+// ONE staff account shared by the tests that only need "a staff member" (see `shared` in helpers/users.ts): a new
+// user per test is the slowest fixture there is, and these tests check what staff can do, not who the staff member
+// is. A test that deletes, disables or compares staff accounts makes its own.
+const sharedStaff = shared(async () => {
+  const who = await createPerson();
+  await makeStaff(who);
+  return who;
+});
 
 // A thread to reply to (clean text, so it is saved).
 async function aThread(owner: TestUser): Promise<string> {
@@ -127,7 +142,7 @@ describe("who can touch the screen's tables and functions", () => {
 // ---------- 2. Blocked posts are not saved ----------
 describe("a blocked post is not saved", () => {
   it("a blocked reply returns NULL, saves nothing, and is recorded with its category", async () => {
-    const owner = await createPerson();
+    const owner = await sharedOwner();
     const ana = await createPerson();
     const thread = await aThread(owner);
     const before = await postCount(thread);
@@ -171,7 +186,7 @@ describe("a blocked post is not saved", () => {
   });
 
   it("an alias doesn't hide the account: the attempt is recorded against the real account", async () => {
-    const owner = await createPerson();
+    const owner = await sharedOwner();
     const ana = await createPerson();
     const thread = await aThread(owner);
     const res = await reply(ana, thread, "kys", true);
@@ -196,7 +211,7 @@ describe("a blocked post is not saved", () => {
 // ---------- 3. What is allowed and what is caught ----------
 describe("what the matcher allows and blocks", () => {
   it("allows ordinary text, words that merely CONTAIN a blocked word, mild profanity and CV language", async () => {
-    const owner = await createPerson();
+    const owner = await sharedOwner();
     const ana = await createPerson();
     const thread = await aThread(owner);
     const fine = [
@@ -219,7 +234,7 @@ describe("what the matcher allows and blocks", () => {
   });
 
   it("blocks plain, shouted, stretched, accented, leet, dotted and spaced-out versions, and phrases", async () => {
-    const owner = await createPerson();
+    const owner = await sharedOwner();
     const thread = await aThread(owner);
     const cases: [string, string][] = [
       ["what the fuck", "profanity"], ["WHAT THE FUCK", "profanity"], ["fuuuuuuck", "profanity"],
@@ -231,18 +246,24 @@ describe("what the matcher allows and blocks", () => {
       ["Heil Hitler", "hate"], ["go back to your country", "hate"],
       ["what a slut", "sexual"], ["blowjob", "sexual"],
     ];
-    for (const [text, category] of cases) {
-      const who = await createPerson();
+    // ONE writer for all 22 cases (a new user per case was most of this block's run time). Each case must add
+    // exactly one attempt, and the newest one (attempts are read in id order) must be THIS text with ITS category,
+    // so a case can't pass on an earlier case's row. The writer's repeated attempts also open a language flag,
+    // which only records them and blocks nothing, so it doesn't change what the later cases see.
+    const who = await createPerson();
+    for (const [i, [text, category]] of cases.entries()) {
       const res = await reply(who, thread, text);
       assert.equal(res.error, null, text);
       assert.equal(res.data, null, `blocked: ${text}`);
-      const [attempt] = await attemptsOf(who);
-      assert.equal(attempt?.category, category, `category of: ${text}`);
+      const attempts = await attemptsOf(who);
+      assert.equal(attempts.length, i + 1, `one attempt recorded for: ${text}`);
+      assert.equal(attempts.at(-1)?.body, text, `the newest attempt is: ${text}`);
+      assert.equal(attempts.at(-1)?.category, category, `category of: ${text}`);
     }
   });
 
   it("the most serious category wins when a text has several", async () => {
-    const owner = await createPerson();
+    const owner = await sharedOwner();
     const ana = await createPerson();
     const thread = await aThread(owner);
     await blockedReply(ana, thread, "fuck you and kill yourself and nigger");
@@ -250,7 +271,7 @@ describe("what the matcher allows and blocks", () => {
   });
 
   it("a very long blocked text is kept cut to 3200 characters", async () => {
-    const owner = await createPerson();
+    const owner = await sharedOwner();
     const ana = await createPerson();
     const thread = await aThread(owner);
     await blockedReply(ana, thread, `fuck ${"x".repeat(5000)}`);
@@ -261,7 +282,7 @@ describe("what the matcher allows and blocks", () => {
 // ---------- 4. The automatic report ----------
 describe("the automatic language flag", () => {
   it("opens on the THIRD blocked attempt, and later attempts update the same flag", async () => {
-    const owner = await createPerson();
+    const owner = await sharedOwner();
     const ana = await createPerson();
     const thread = await aThread(owner);
     await blockedReply(ana, thread);
@@ -279,7 +300,7 @@ describe("the automatic language flag", () => {
   });
 
   it("attempts older than 24 hours don't count (and 23 hours do)", async () => {
-    const owner = await createPerson();
+    const owner = await sharedOwner();
     const old = await createPerson();
     const recent = await createPerson();
     const thread = await aThread(owner);
@@ -299,7 +320,7 @@ describe("the automatic language flag", () => {
   });
 
   it("different accounts don't add up", async () => {
-    const owner = await createPerson();
+    const owner = await sharedOwner();
     const a = await createPerson();
     const b = await createPerson();
     const c = await createPerson();
@@ -309,9 +330,8 @@ describe("the automatic language flag", () => {
   });
 
   it("after an admin closes a flag, counting starts again: two more attempts don't reopen it, a third does", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
-    const owner = await createPerson();
+    const staff = await sharedStaff();
+    const owner = await sharedOwner();
     const ana = await createPerson();
     const thread = await aThread(owner);
     for (let i = 0; i < 3; i++) await blockedReply(ana, thread);
@@ -337,9 +357,8 @@ describe("the automatic language flag", () => {
 // ---------- 5. Admin ----------
 describe("admins and the language flags", () => {
   it("lists open flags with the account and the latest attempts, newest first; closes each once", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
-    const owner = await createPerson();
+    const staff = await sharedStaff();
+    const owner = await sharedOwner();
     const ana = await createPerson();
     const thread = await aThread(owner);
     await blockedReply(ana, thread, "first fuck attempt");
@@ -369,9 +388,8 @@ describe("admins and the language flags", () => {
   });
 
   it("refuses an unknown action (22023), a note over 1000 characters (23514) and an unknown flag (P0002)", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
-    const owner = await createPerson();
+    const staff = await sharedStaff();
+    const owner = await sharedOwner();
     const ana = await createPerson();
     const thread = await aThread(owner);
     for (let i = 0; i < 3; i++) await blockedReply(ana, thread);
@@ -383,14 +401,13 @@ describe("admins and the language flags", () => {
   });
 
   it("page size is clamped to 1-50", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     assert.ok(assertOk<unknown[]>(await staff.client.rpc("admin_get_language_flags", { p_limit: 0, p_offset: 0 }), "limit 0").length <= 1);
     assert.ok(assertOk<unknown[]>(await staff.client.rpc("admin_get_language_flags", { p_limit: 9999, p_offset: 0 }), "limit 9999").length <= 50);
   });
 
   it("deleting an account removes its attempts and flags", async () => {
-    const owner = await createPerson();
+    const owner = await sharedOwner();
     const doomed = await createPerson();
     const thread = await aThread(owner);
     for (let i = 0; i < 3; i++) await blockedReply(doomed, thread);

@@ -16,8 +16,16 @@ import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient, anonClient } from "./helpers/clients.ts";
-import { cleanupUsers, createCompany, createPerson, type TestUser } from "./helpers/users.ts";
+import { cleanupUsers, createCompany, createPerson, type TestUser, shared } from "./helpers/users.ts";
 import { assertDbError, assertNoPrivilege, assertOk } from "./helpers/expect.ts";
+
+// Plain users SHARED by the tests that only need "a person" (see `shared` in helpers/users.ts): making a user is
+// the slowest fixture an integration test has. Every test still makes its own threads, stories or events, so one
+// test's rows never land in another's assertions. Tests that ban, delete, rename or make staff of a user, or count
+// rows across all of a user's activity, keep their own.
+const sharedAuthor = shared(() => createPerson());
+const sharedReporter = shared(() => createPerson());
+const sharedOther = shared(() => createPerson());
 
 const threadIds: string[] = [];
 after(async () => {
@@ -43,6 +51,15 @@ type QueueRow = {
 async function makeStaff(who: TestUser) {
   assertOk(await adminClient().from("site_admins").insert({ account_id: who.id }), "make staff");
 }
+
+// ONE staff account shared by the tests that only need "a staff member" (see `shared` in helpers/users.ts): a new
+// user per test is the slowest fixture there is, and these tests check what staff can do, not who the staff member
+// is. A test that deletes, disables or compares staff accounts makes its own.
+const sharedStaff = shared(async () => {
+  const who = await createPerson();
+  await makeStaff(who);
+  return who;
+});
 
 async function startThread(who: TestUser, title: string, body: string, anonymous = false): Promise<string> {
   const id = assertOk<string>(
@@ -120,8 +137,7 @@ describe("who can touch the tables and the admin functions", () => {
   });
 
   it("staff see true from am_i_site_admin", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     assert.equal(assertOk<boolean>(await staff.client.rpc("am_i_site_admin"), "am i staff"), true);
   });
 });
@@ -129,8 +145,8 @@ describe("who can touch the tables and the admin functions", () => {
 // ---------- 2. Reporting ----------
 describe("reporting a post", () => {
   it("a member can report someone else's post once; the reporter's identity stays out of the board", async () => {
-    const author = await createPerson();
-    const reporter = await createPerson();
+    const author = await sharedAuthor();
+    const reporter = await sharedReporter();
     const thread = await startThread(author, "Report round trip", "A post to report.");
     const post = (await visiblePosts(reporter.client, thread))[0].post_id;
 
@@ -148,7 +164,7 @@ describe("reporting a post", () => {
   });
 
   it("blank details are stored as null; a company can report too", async () => {
-    const author = await createPerson();
+    const author = await sharedAuthor();
     const company = await createCompany();
     const thread = await startThread(author, "Company reports", "Hello.");
     const post = (await visiblePosts(company.client, thread))[0].post_id;
@@ -158,8 +174,8 @@ describe("reporting a post", () => {
   });
 
   it("refuses: your own post, a post nobody can see, a made-up reason, 501-character details", async () => {
-    const author = await createPerson();
-    const other = await createPerson();
+    const author = await sharedAuthor();
+    const other = await sharedOther();
     const thread = await startThread(author, "Refusals", "Mine.");
     const post = (await visiblePosts(author.client, thread))[0].post_id;
     assertDbError(await report(author, post), "42501", "reporting your own post");
@@ -170,8 +186,8 @@ describe("reporting a post", () => {
   });
 
   it("an archived post can no longer be reported", async () => {
-    const author = await createPerson();
-    const other = await createPerson();
+    const author = await sharedAuthor();
+    const other = await sharedOther();
     const thread = await startThread(author, "Archived", "Opening.");
     const reply = await replyTo(author, thread, "Second post.");
     assertOk(await author.client.rpc("archive_my_board_post", { p_post_id: reply }), "author archives");
@@ -182,9 +198,8 @@ describe("reporting a post", () => {
 // ---------- 3. The queue ----------
 describe("the moderation queue", () => {
   it("groups reports by post and shows the real author of an alias post to staff only", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
-    const author = await createPerson();
+    const staff = await sharedStaff();
+    const author = await sharedAuthor();
     const r1 = await createPerson();
     const r2 = await createPerson();
     const thread = await startThread(author, "Alias queue", "Opening.");
@@ -213,8 +228,7 @@ describe("the moderation queue", () => {
   });
 
   it("pages are clamped to 1-50 and counted", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const rows = await queue(staff.client, "open", 1, 0);
     assert.ok(rows.length <= 1, "limit 1 returns at most one row");
     assert.ok((await queue(staff.client, "open", 0, 0)).length <= 1, "limit 0 is raised to 1");
@@ -225,10 +239,9 @@ describe("the moderation queue", () => {
 // ---------- 4. Resolving ----------
 describe("resolving reports", () => {
   it("dismiss closes the reports and leaves the post up", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
-    const author = await createPerson();
-    const reporter = await createPerson();
+    const staff = await sharedStaff();
+    const author = await sharedAuthor();
+    const reporter = await sharedReporter();
     const thread = await startThread(author, "Dismiss me", "Opening.");
     const post = await replyTo(author, thread, "Perfectly fine reply.");
     assertOk(await report(reporter, post, "spam"), "report");
@@ -252,10 +265,9 @@ describe("resolving reports", () => {
   });
 
   it("hide removes the post for every reader but keeps the row, with the moderator reason", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
-    const author = await createPerson();
-    const reporter = await createPerson();
+    const staff = await sharedStaff();
+    const author = await sharedAuthor();
+    const reporter = await sharedReporter();
     const thread = await startThread(author, "Hide a reply", "Opening.");
     const post = await replyTo(author, thread, "Buy my pills.");
     assertOk(await report(reporter, post, "spam"), "report");
@@ -272,10 +284,9 @@ describe("resolving reports", () => {
   });
 
   it("hiding an opening post takes the whole thread; an already-hidden post keeps its first reason", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
-    const author = await createPerson();
-    const reporter = await createPerson();
+    const staff = await sharedStaff();
+    const author = await sharedAuthor();
+    const reporter = await sharedReporter();
     const thread = await startThread(author, "Hide the opener", "Bad opening.");
     const opener = (await visiblePosts(reporter.client, thread))[0].post_id;
     assertOk(await report(reporter, opener, "harassment"), "report the opener");
@@ -296,10 +307,9 @@ describe("resolving reports", () => {
   });
 
   it("refuses an unknown action (22023) and a note over 1000 characters (23514)", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
-    const author = await createPerson();
-    const reporter = await createPerson();
+    const staff = await sharedStaff();
+    const author = await sharedAuthor();
+    const reporter = await sharedReporter();
     const thread = await startThread(author, "Bad inputs", "Opening.");
     const post = await replyTo(author, thread, "Reply.");
     assertOk(await report(reporter, post), "report");
@@ -312,8 +322,7 @@ describe("resolving reports", () => {
 // ---------- 5. Accounts ----------
 describe("disabling and enabling accounts", () => {
   it("disabling needs a reason, refuses staff, blocks posting and reporting at once, and enabling restores them", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const otherStaff = await createPerson();
     await makeStaff(otherStaff);
     const bad = await createPerson();
@@ -363,10 +372,9 @@ describe("disabling and enabling accounts", () => {
   });
 
   it("admin_get_account shows counts and no email; admin_get_account_posts shows hidden and alias posts", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const target = await createPerson();
-    const reporter = await createPerson();
+    const reporter = await sharedReporter();
     const thread = await startThread(target, "Account page", "Opening.");
     const aliased = await replyTo(target, thread, "Under an alias.", true);
     const archived = await replyTo(target, thread, "Soon archived.");
@@ -396,8 +404,7 @@ describe("disabling and enabling accounts", () => {
   });
 
   it("search finds an account by part of its handle, case-insensitively, and treats % as plain text", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const target = await createPerson();
     const found = assertOk<{ account_id: string }[]>(await staff.client.rpc("admin_search_accounts", { p_query: target.handle.toUpperCase() }), "search");
     assert.ok(found.some((a) => a.account_id === target.id));
@@ -407,10 +414,9 @@ describe("disabling and enabling accounts", () => {
   });
 
   it("deleting an account removes its disable history and its reports", async () => {
-    const staff = await createPerson();
-    await makeStaff(staff);
+    const staff = await sharedStaff();
     const doomed = await createPerson();
-    const author = await createPerson();
+    const author = await sharedAuthor();
     const thread = await startThread(author, "Cascade", "Opening.");
     const post = (await visiblePosts(doomed.client, thread))[0].post_id;
     assertOk(await report(doomed, post), "doomed reports");

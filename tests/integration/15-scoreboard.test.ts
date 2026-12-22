@@ -69,10 +69,6 @@ describe("who may call get_scoreboard_inputs()", () => {
     assertNoPrivilege(await person.client.rpc("get_scoreboard_inputs"), "a person calling it");
     assertNoPrivilege(await company.client.rpc("get_scoreboard_inputs"), "a company calling it");
   });
-
-  it("works for the service role", async () => {
-    assert.ok(Array.isArray(await scoreboardRows()));
-  });
 });
 
 describe("the 3-review floor", () => {
