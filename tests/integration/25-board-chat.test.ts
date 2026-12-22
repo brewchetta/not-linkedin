@@ -351,6 +351,20 @@ describe("real time delivery", () => {
   const waitFor = async (cond: () => boolean) => {
     for (let i = 0; i < 80 && !cond(); i++) await new Promise((r) => setTimeout(r, 100));
   };
+  // WARM-UP. When the local realtime server has been idle, the first subscription makes it connect to the database
+  // and CREATE a new replication slot (its log says "Create replication slot ... Starting stream replication"). A slot
+  // only sees changes made after it exists, so a message sent in that moment is never broadcast, and the first live
+  // test in a file failed now and then with "got []". So before the real message we send warm-up messages until one
+  // arrives (up to 5 tries, 2 seconds each), then forget them: the test's own checks run unchanged, on a pipeline
+  // that is known to be live. Polling for a delivery is waiting for something to happen, not sleeping for a set time.
+  const warmUp = async (events: unknown[], sendOne: () => PromiseLike<unknown>) => {
+    for (let attempt = 0; attempt < 5 && events.length === 0; attempt++) {
+      await sendOne();
+      for (let i = 0; i < 20 && events.length === 0; i++) await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.ok(events.length > 0, "the realtime pipeline never delivered a warm-up message");
+    events.length = 0;
+  };
 
   it("a member receives a sanitised broadcast; an alias message carries no author; a hide event follows", async () => {
     const ana = await createPerson("Ana Wire");
@@ -359,6 +373,8 @@ describe("real time delivery", () => {
     const room = "coworking";
     const { events, status } = await listen(ben, room);
     assert.equal(status, "SUBSCRIBED", "a member can listen on the private channel");
+    // Warm-up messages come from boss, so ana's 10-a-minute limit is untouched.
+    await warmUp(events, () => sendOk(boss, room, "warm-up"));
 
     const named = await sendOk(ana, room, "named wire message");
     const aliased = await sendOk(ana, room, "aliased wire message", true);

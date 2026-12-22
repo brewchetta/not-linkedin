@@ -196,6 +196,20 @@ describe("real time delivery", () => {
   const waitFor = async (cond: () => boolean) => {
     for (let i = 0; i < 80 && !cond(); i++) await new Promise((r) => setTimeout(r, 100));
   };
+  // WARM-UP. When the local realtime server has been idle, the first subscription makes it connect to the database
+  // and CREATE a new replication slot (its log says "Create replication slot ... Starting stream replication"). A slot
+  // only sees changes made after it exists, so a message sent in that moment is never broadcast, and the first live
+  // test in a file failed now and then with "got []". So before the real message we send warm-up messages until one
+  // arrives (up to 5 tries, 2 seconds each), then forget them: the test's own checks run unchanged, on a pipeline
+  // that is known to be live. Polling for a delivery is waiting for something to happen, not sleeping for a set time.
+  const warmUp = async (events: unknown[], sendOne: () => PromiseLike<unknown>) => {
+    for (let attempt = 0; attempt < 5 && events.length === 0; attempt++) {
+      await sendOne();
+      for (let i = 0; i < 20 && events.length === 0; i++) await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.ok(events.length > 0, "the realtime pipeline never delivered a warm-up message");
+    events.length = 0;
+  };
 
   it("the other person receives a sanitised broadcast, and an outsider cannot listen or forge one", async () => {
     const [a, b] = await matchedPair();
@@ -205,6 +219,26 @@ describe("real time delivery", () => {
 
     const mine = await listen(b, topic);
     assert.equal(mine.status, "SUBSCRIBED", "a match member can listen on the private channel");
+
+    // The two refusals below take the server about 5 seconds each to answer (a permitted join takes milliseconds).
+    // They are STARTED now and awaited at the end, so they run while the message and the forged broadcast are
+    // checked: one 5-second wait instead of two after everything else. We still wait for the server's real answer.
+    const outsiderRefused = listen(eve, topic);
+    const anon = anonClient();
+    openClients.push(anon);
+    const anonCh = anon.channel(topic, { config: { private: true } });
+    const anonRefused = new Promise<string>((resolve) => {
+      const timer = setTimeout(() => resolve("TIMEOUT"), 8000);
+      anonCh.subscribe((s) => {
+        if (s === "SUBSCRIBED" || s === "CHANNEL_ERROR" || s === "TIMED_OUT" || s === "CLOSED") {
+          clearTimeout(timer);
+          resolve(s);
+        }
+      });
+    });
+
+    // a sends the warm-up too (only a and b may message each other); 20 a minute leaves plenty of room.
+    await warmUp(mine.events, () => send(a, b, "warm-up"));
     const id = assertOk<number>(await send(a, b, "live hello"), "send");
     await waitFor(() => mine.events.length >= 1);
     const payload = mine.events.find((p) => p.id === id);
@@ -214,27 +248,14 @@ describe("real time delivery", () => {
     assert.deepEqual(Object.keys(payload).sort(), ["body", "created_at", "from_handle", "id"], "only these fields travel");
     assert.ok(!JSON.stringify(payload).includes(a.id), "no account id on the wire");
 
-    // Someone who is not in the match, and anon, are refused the channel.
-    const outsider = await listen(eve, topic);
-    assert.notEqual(outsider.status, "SUBSCRIBED", "an outsider must not be allowed to listen");
-    const anon = anonClient();
-    openClients.push(anon);
-    const anonCh = anon.channel(topic, { config: { private: true } });
-    const anonStatus = await new Promise<string>((resolve) => {
-      const timer = setTimeout(() => resolve("TIMEOUT"), 8000);
-      anonCh.subscribe((s) => {
-        if (s === "SUBSCRIBED" || s === "CHANNEL_ERROR" || s === "TIMED_OUT" || s === "CLOSED") {
-          clearTimeout(timer);
-          resolve(s);
-        }
-      });
-    });
-    assert.notEqual(anonStatus, "SUBSCRIBED", "anon must not be allowed to listen");
-
     // A member can't broadcast from a browser (no insert policy), so a forged message never arrives.
     await mine.channel.send({ type: "broadcast", event: "message", payload: { id: 99999999, body: "forged", created_at: new Date().toISOString(), from_handle: a.handle } });
     await new Promise((r) => setTimeout(r, 1500));
     assert.ok(!mine.events.some((p) => p.body === "forged"), "a forged broadcast is not delivered");
+
+    // Someone who is not in the match, and anon, are refused the channel (started above, answered by now or soon).
+    assert.notEqual((await outsiderRefused).status, "SUBSCRIBED", "an outsider must not be allowed to listen");
+    assert.notEqual(await anonRefused, "SUBSCRIBED", "anon must not be allowed to listen");
   });
 
   it("barter_may_listen is true for the two members and false for everyone else", async () => {
