@@ -222,10 +222,16 @@ export default function BarterChat({ handle, name, avatarUrl }: Props) {
                       <time dateTime={m.created_at} className="eyebrow text-muted">{messageStamp(m.created_at, now)}</time>
                     </span>
                     {/* Two colours: the other person's messages sit on a soft tint, yours on the dark inverse colour
-                        (both keep text contrast well above the 4.05:1 floor). */}
+                        (both keep text contrast well above the 4.05:1 floor).
+                        Rounded like chat bubbles, with one tighter corner (the "tail") at the bottom on the
+                        speaker's side: bottom-left for them, bottom-right for you. This matches the First Mate
+                        chat (ChatWidget.tsx). The worker look zeroes Tailwind's rounded-sm ... rounded-4xl scale
+                        (its zine style is square), so the corners are arbitrary values, which both looks keep. */}
                     <p
-                      className={`m-0 mt-1 max-w-[85%] whitespace-pre-wrap break-words border-2 border-line px-3 py-2 ${
-                        m.from_them ? "bg-highlight text-fg" : "on-inverse bg-inverse text-on-inverse"
+                      className={`m-0 mt-1 max-w-[85%] whitespace-pre-wrap break-words border-2 border-line px-3.5 py-2 ${
+                        m.from_them
+                          ? "rounded-[16px_16px_16px_4px] bg-highlight text-fg"
+                          : "rounded-[16px_16px_4px_16px] on-inverse bg-inverse text-on-inverse"
                       }`}
                     >
                       {m.body}
