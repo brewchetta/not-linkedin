@@ -36,7 +36,7 @@ import {
 import { threadHref } from "@/lib/board";
 import { monthWindow, parseMonthParam } from "@/lib/calendar";
 import { agendaWindow, eventError, eventNotice, type CollabEventRow } from "@/lib/collab-calendar";
-import CollabCalendar, { todayKeyNow } from "../../../_components/CollabCalendar";
+import CollabCalendar, { CollabAgenda, todayKeyNow } from "../../../_components/CollabCalendar";
 import Avatar from "../../../_components/Avatar";
 import { BackLink } from "../../../_components/Breadcrumb";
 import ConfirmAction from "../../../_components/ConfirmAction";
@@ -243,99 +243,109 @@ export default async function CollabPage({ params, searchParams }: PageProps<"/h
         />
       )}
 
-      {canScout && (
-        <section id="scout" aria-labelledby="scout-heading" className="card mt-10 p-5">
-          <h2 id="scout-heading" className="mt-0 text-2xl">Scout for skills</h2>
-          <p className="mt-0 max-w-2xl">
-            Find people who list these skills on their profile, then invite them. Leave the box empty to use the skills this
-            collab is looking for. People who turned collab invites off don&apos;t show up.
-          </p>
-          <LiveSearch>
-            <LiveSearchForm action={collabHref(id)} aria-label="Scout for skills" className="flex flex-wrap items-end gap-3">
-              <input type="hidden" name="scout" value="1" />
-              <label className="grid min-w-0 flex-1 grid-cols-1 gap-1">
-                <span className="font-bold">Skills (up to {MAX_COLLAB_SKILLS}, separated by commas)</span>
-                <input name="skills" defaultValue={typedSkills.join(", ")} placeholder={project.skills.join(", ")} />
-              </label>
-              <button type="submit" className="btn">Scout</button>
-            </LiveSearchForm>
+      {/* The bottom row (owner, Dec 22 2026): "Coming up", "Scout for skills" and the waiting invites side by side,
+          3 columns on desktops (xl), 2 on tablets (md), stacked on phones. Each is drawn only when it applies
+          (members; an open project; invites waiting), and the grid simply holds fewer boxes then. `items-start`
+          keeps a short box from stretching to the height of a tall neighbour; `min-w-0` lets a column shrink. */}
+      {project.is_member && (
+        <div className="mt-10 grid grid-cols-1 items-start gap-6 md:grid-cols-2 xl:grid-cols-3">
+          <CollabAgenda projectId={id} agenda={agenda} month={month} />
 
-            <LiveResults summary={scouted ? `${scouted.length} people found` : undefined}>
-              {inScout && error && <p role="alert" className="alert mt-4">{error}</p>}
-              {inScout && notice && <p role="status" className="tag mt-4">{notice}</p>}
-              {scoutError && <p role="alert" className="alert mt-4">{scoutError}</p>}
-              {scouted && (
-                <>
-                  <p className="mt-4">{scoutSummary(scoutSkills, typedSkills.length === 0)}</p>
-                  {scouted.length === 0 ? (
-                    <p>Nobody with those skills can be invited right now. Try other skills.</p>
-                  ) : (
-                    <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 2xl:grid-cols-2">
-                      {scouted.map((p) => (
-                        <li key={p.handle} className="card m-0 grid grid-cols-1 gap-3 p-4">
-                          <div className="flex items-center gap-3">
-                            <Avatar url={p.avatar_url} name={p.display_name} size="sm" />
-                            <span className="min-w-0">
-                              <Link href={`/p/${p.handle}`} className="font-bold">{p.display_name}</Link>
-                              {p.headline && <span className="block text-sm text-fg-soft">{p.headline}</span>}
-                            </span>
-                          </div>
-                          <p className="m-0 flex flex-wrap gap-2">
-                            <span className="sr-only">Matching skills:</span>
-                            {p.skills.map((s) => <span key={s} className="tag">{s}</span>)}
-                          </p>
-                          {p.invited ? (
-                            <p className="m-0 text-sm"><span className="tag-quiet px-1">Already invited</span></p>
-                          ) : (
-                            <form action={sendCollabInvite} className="grid grid-cols-1 gap-2">
-                              <input type="hidden" name="project_id" value={id} />
-                              <input type="hidden" name="handle" value={p.handle} />
-                              <input type="hidden" name="skills" value={typedSkills.join(",")} />
-                              <label className="grid grid-cols-1 gap-1">
-                                <span className="text-sm">Note to {p.display_name} (optional)</span>
-                                <input name="note" maxLength={MAX_INVITE_NOTE} />
-                              </label>
-                              <div>
-                                {/* Short visible word so the button fits a narrow card; the name is still in the
-                                    accessible name, so a screen reader hears "Invite Ada Lovelace", not five "Invite"s. */}
-                                <button type="submit" className="btn">
-                                  Invite<span className="sr-only"> {p.display_name}</span>
-                                </button>
+          {canScout && (
+            <section id="scout" aria-labelledby="scout-heading" className="card min-w-0 p-5">
+              <h2 id="scout-heading" className="mt-0 text-2xl">Scout for skills</h2>
+              <p className="mt-0 max-w-2xl">
+                Find people who list these skills on their profile, then invite them. Leave the box empty to use the skills this
+                collab is looking for. People who turned collab invites off don&apos;t show up.
+              </p>
+              <LiveSearch>
+                <LiveSearchForm action={collabHref(id)} aria-label="Scout for skills" className="flex flex-wrap items-end gap-3">
+                  <input type="hidden" name="scout" value="1" />
+                  <label className="grid min-w-0 flex-1 grid-cols-1 gap-1">
+                    <span className="font-bold">Skills (up to {MAX_COLLAB_SKILLS}, separated by commas)</span>
+                    <input name="skills" defaultValue={typedSkills.join(", ")} placeholder={project.skills.join(", ")} />
+                  </label>
+                  <button type="submit" className="btn">Scout</button>
+                </LiveSearchForm>
+
+                <LiveResults summary={scouted ? `${scouted.length} people found` : undefined}>
+                  {inScout && error && <p role="alert" className="alert mt-4">{error}</p>}
+                  {inScout && notice && <p role="status" className="tag mt-4">{notice}</p>}
+                  {scoutError && <p role="alert" className="alert mt-4">{scoutError}</p>}
+                  {scouted && (
+                    <>
+                      <p className="mt-4">{scoutSummary(scoutSkills, typedSkills.length === 0)}</p>
+                      {scouted.length === 0 ? (
+                        <p>Nobody with those skills can be invited right now. Try other skills.</p>
+                      ) : (
+                        <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0">
+                          {scouted.map((p) => (
+                            <li key={p.handle} className="card m-0 grid grid-cols-1 gap-3 p-4">
+                              <div className="flex items-center gap-3">
+                                <Avatar url={p.avatar_url} name={p.display_name} size="sm" />
+                                <span className="min-w-0">
+                                  <Link href={`/p/${p.handle}`} className="font-bold">{p.display_name}</Link>
+                                  {p.headline && <span className="block text-sm text-fg-soft">{p.headline}</span>}
+                                </span>
                               </div>
-                            </form>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
+                              <p className="m-0 flex flex-wrap gap-2">
+                                <span className="sr-only">Matching skills:</span>
+                                {p.skills.map((s) => <span key={s} className="tag">{s}</span>)}
+                              </p>
+                              {p.invited ? (
+                                <p className="m-0 text-sm"><span className="tag-quiet px-1">Already invited</span></p>
+                              ) : (
+                                <form action={sendCollabInvite} className="grid grid-cols-1 gap-2">
+                                  <input type="hidden" name="project_id" value={id} />
+                                  <input type="hidden" name="handle" value={p.handle} />
+                                  <input type="hidden" name="skills" value={typedSkills.join(",")} />
+                                  <label className="grid grid-cols-1 gap-1">
+                                    <span className="text-sm">Note to {p.display_name} (optional)</span>
+                                    <input name="note" maxLength={MAX_INVITE_NOTE} />
+                                  </label>
+                                  <div>
+                                    {/* Short visible word so the button fits a narrow card; the name is still in the
+                                        accessible name, so a screen reader hears "Invite Ada Lovelace", not five "Invite"s. */}
+                                    <button type="submit" className="btn">
+                                      Invite<span className="sr-only"> {p.display_name}</span>
+                                    </button>
+                                  </div>
+                                </form>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </>
                   )}
-                </>
-              )}
-            </LiveResults>
-          </LiveSearch>
-        </section>
-      )}
+                </LiveResults>
+              </LiveSearch>
+            </section>
+          )}
 
-      {project.is_member && invites.length > 0 && (
-        <section id="invites" aria-labelledby="invites-heading" className="mt-10">
-          <h2 id="invites-heading" className="text-2xl">Invites waiting for an answer</h2>
-          <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0">
-            {invites.map((inv) => (
-              <li key={inv.invite_id} className="card m-0 flex flex-wrap items-center gap-3 p-3">
-                <span className="min-w-0 flex-1">
-                  <Link href={`/p/${inv.handle}`}>{inv.display_name}</Link>
-                  <span className="block text-sm text-fg-soft">
-                    Invited {inv.inviter_name ? `by ${inv.inviter_name} ` : ""}on {boardTime(inv.created_at)}
-                  </span>
-                </span>
-                <form action={withdrawCollabInvite}>
-                  <input type="hidden" name="project_id" value={id} />
-                  <input type="hidden" name="invite_id" value={inv.invite_id} />
-                  <button type="submit" className="btn-secondary">Withdraw</button>
-                </form>
-              </li>
-            ))}
-          </ul>
-        </section>
+          {project.is_member && invites.length > 0 && (
+            <section id="invites" aria-labelledby="invites-heading" className="min-w-0">
+              <h2 id="invites-heading" className="mt-0 text-2xl">Invites waiting for an answer</h2>
+              <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0">
+                {invites.map((inv) => (
+                  <li key={inv.invite_id} className="card m-0 flex flex-wrap items-center gap-3 p-3">
+                    <span className="min-w-0 flex-1">
+                      <Link href={`/p/${inv.handle}`}>{inv.display_name}</Link>
+                      <span className="block text-sm text-fg-soft">
+                        Invited {inv.inviter_name ? `by ${inv.inviter_name} ` : ""}on {boardTime(inv.created_at)}
+                      </span>
+                    </span>
+                    <form action={withdrawCollabInvite}>
+                      <input type="hidden" name="project_id" value={id} />
+                      <input type="hidden" name="invite_id" value={inv.invite_id} />
+                      <button type="submit" className="btn-secondary">Withdraw</button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
       )}
     </HappyHourColumns>
   );

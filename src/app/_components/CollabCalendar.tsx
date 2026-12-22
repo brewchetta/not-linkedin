@@ -2,10 +2,10 @@
 //
 // Two views, like the community calendar:
 //   * from the `sm` breakpoint up: a month grid (Previous / Next are plain links with `?month=`,
-//     followed by the client router, so the page doesn't reload), and the agenda below it;
+//     followed by the client router, so the page doesn't reload), and the agenda;
 //   * on phones: ONLY the agenda (a month grid of seven columns is unreadable on a phone).
-// The agenda lists the next AGENDA_DAYS days with every detail and the Edit / Delete buttons (shown
-// only where the database says `can_edit`: the person who added the event, or the owner).
+// The agenda is `CollabAgenda` below: the page places it in a row with "Scout for skills" and the
+// waiting invites, so this component draws the heading, the add form and the month grid.
 //
 // A Server Component with plain forms bound to Server Actions, so it works without JavaScript. The
 // "Add an event" form is inside a native <details>, so it takes no room until someone opens it.
@@ -60,8 +60,10 @@ export default function CollabCalendar({
 
   return (
     <section id="calendar" aria-labelledby="calendar-heading" className="mt-10">
-      <h2 id="calendar-heading" className="text-2xl">Collab calendar</h2>
-      <p className="mt-0 max-w-2xl text-sm text-fg-soft">
+      {/* Centred (owner, Dec 22 2026): the heading and its note sit in the middle of the column; `mx-auto` centres the
+          note's 42rem box, `text-center` its lines. */}
+      <h2 id="calendar-heading" className="text-center text-2xl">Collab calendar</h2>
+      <p className="mx-auto mt-0 max-w-2xl text-center text-sm text-fg-soft">
         Only members can see this calendar. Any member can add an event; the person who added it, or the collab&apos;s owner,
         can change or delete it. Times are Eastern time.
       </p>
@@ -75,15 +77,20 @@ export default function CollabCalendar({
 
       {/* Month grid: tablets and desktops only. */}
       <div className="hidden sm:block">
-        <nav aria-label="Month" className="mt-8 flex flex-wrap items-center gap-4">
-          <Link href={collabCalendarHref(projectId, { month: shiftMonth(month, -1) })} aria-label="Previous month" scroll={false}>
-            ← Previous
-          </Link>
-          <h3 className="m-0 text-2xl" aria-live="polite">{monthTitle(month)}</h3>
-          <Link href={collabCalendarHref(projectId, { month: shiftMonth(month, 1) })} aria-label="Next month" scroll={false}>
-            Next →
-          </Link>
-          <Link href={collabCalendarHref(projectId)} className="ml-auto" scroll={false}>Today</Link>
+        {/* Centred (owner, Dec 22 2026): three columns, an empty one on the left the same width as the one holding
+            "Today" on the right, so Previous / month / Next sit exactly in the middle of the calendar. */}
+        <nav aria-label="Month" className="mt-8 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+          <span aria-hidden="true" />
+          <div className="flex items-center gap-4">
+            <Link href={collabCalendarHref(projectId, { month: shiftMonth(month, -1) })} aria-label="Previous month" scroll={false}>
+              ← Previous
+            </Link>
+            <h3 className="m-0 text-center text-2xl" aria-live="polite">{monthTitle(month)}</h3>
+            <Link href={collabCalendarHref(projectId, { month: shiftMonth(month, 1) })} aria-label="Next month" scroll={false}>
+              Next →
+            </Link>
+          </div>
+          <Link href={collabCalendarHref(projectId)} className="justify-self-end" scroll={false}>Today</Link>
         </nav>
         <div className="mt-4 overflow-x-auto" role="table" aria-label={`${monthTitle(month)} collab calendar`}>
           <div role="row" className="grid grid-cols-7 gap-1">
@@ -132,9 +139,20 @@ export default function CollabCalendar({
           ))}
         </div>
       </div>
+    </section>
+  );
+}
 
-      {/* The agenda: every size. On phones it is the whole calendar. */}
-      <h3 className="mt-8 text-2xl">Coming up (next {AGENDA_DAYS} days)</h3>
+// The agenda ("Coming up"): the next AGENDA_DAYS days with every detail and the Edit / Delete buttons
+// (shown only where the database says `can_edit`). Every screen size shows it; on phones it is the whole
+// calendar. A separate component (owner, Dec 22 2026) so the page can put it in one row with "Scout for
+// skills" and the waiting invites (3 columns on desktop, 2 on tablets). The event cards keep the
+// `collab-event-<id>` anchors the month grid and the side panel link to.
+export function CollabAgenda({ projectId, agenda, month }: { projectId: string; agenda: CollabEventRow[]; month: YearMonth }) {
+  const monthParam = `${month.year}-${String(month.month).padStart(2, "0")}`;
+  return (
+    <section aria-labelledby="agenda-heading" className="min-w-0">
+      <h2 id="agenda-heading" className="mt-0 text-2xl">Coming up (next {AGENDA_DAYS} days)</h2>
       {agenda.length === 0 ? (
         <p>No events coming up. Add one above.</p>
       ) : (
@@ -142,7 +160,7 @@ export default function CollabCalendar({
           {agenda.map((e) => (
             <li key={e.id} id={`collab-event-${e.id}`} className="card m-0 grid grid-cols-1 gap-2 p-4">
               <p className="eyebrow m-0 text-muted">{formatEventWhen(e.starts_at, e.ends_at)}</p>
-              <h4 className="m-0 text-xl">{e.title}</h4>
+              <h3 className="m-0 text-xl">{e.title}</h3>
               {e.location && <p className="m-0"><span className="font-bold">Where:</span> {e.location}</p>}
               {/* Plain text with its line breaks kept; React escapes it like any text. */}
               {e.details && <p className="m-0 whitespace-pre-line">{e.details}</p>}
