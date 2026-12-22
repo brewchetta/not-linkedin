@@ -156,7 +156,8 @@ const HINTS: [RegExp, TokenType][] = [
   [/(^|-)(font|family)(-|$)/, "fontFamily"],
   [/line-height|(^|-)(leading|opacity|ratio|scale|z-index)(-|$)/, "number"],
 ];
-const DEFAULT_ORDER: TokenType[] = ["dimension", "number", "color", "fontWeight", "fontFamily", "shadow"];
+// The motion types come last: their values (`200ms`, `cubic-bezier(...)`) fit no other type, so they never take part in a tie.
+const DEFAULT_ORDER: TokenType[] = ["dimension", "number", "color", "fontWeight", "fontFamily", "shadow", "duration", "cubicBezier"];
 
 function typeCandidates(name: string): TokenType[] {
   const hinted = HINTS.filter(([pattern]) => pattern.test(name)).map(([, type]) => type);
@@ -480,6 +481,20 @@ function familyText(v: unknown): string | null {
   return v.map((f: string) => (/^[A-Za-z][A-Za-z0-9_-]*$/.test(f) ? f : `"${f}"`)).join(", ");
 }
 
+// A duration in the format's object form, `{ "value": 200, "unit": "ms" }` (the string form "200ms" is handled before
+// this is called, like every string value). Only `ms` and `s`; the validator later checks the range.
+function durationText(v: unknown): string | null {
+  if (!isRecord(v) || typeof v.value !== "number" || !Number.isFinite(v.value) || (v.unit !== "ms" && v.unit !== "s")) return null;
+  return `${v.value}${v.unit}`;
+}
+
+// An easing curve is four numbers in the format: `[x1, y1, x2, y2]` -> `cubic-bezier(x1, y1, x2, y2)`. The validator
+// later checks the x values are between 0 and 1.
+function bezierText(v: unknown): string | null {
+  if (!Array.isArray(v) || v.length !== 4 || !v.every((n) => typeof n === "number" && Number.isFinite(n))) return null;
+  return `cubic-bezier(${v.join(", ")})`;
+}
+
 // The JSON `$type` names we understand are exactly our own type names.
 const isOurType = (t: unknown): t is TokenType => typeof t === "string" && (TOKEN_TYPES as readonly string[]).includes(t);
 
@@ -498,6 +513,10 @@ function jsonValueText(type: TokenType | undefined, value: unknown): string | nu
       const layers = (Array.isArray(value) ? value : [value]).map(shadowLayer);
       return layers.length > 0 && layers.every((l) => l !== null) ? layers.join(", ") : null;
     }
+    case "duration":
+      return durationText(value);
+    case "cubicBezier":
+      return bezierText(value);
     default:
       return null;
   }
@@ -524,7 +543,7 @@ function walkJson(node: Record<string, unknown>, path: string[], inherited: unkn
 
 function jsonToken(node: Record<string, unknown>, path: string[], rawType: unknown, c: Collector): void {
   const name = joinPath(path);
-  // A `$type` we don't support (duration, cubicBezier, typography, ...) is reported, never guessed at.
+  // A `$type` we don't support (typography, transition, border, ...) is reported, never guessed at.
   if (rawType !== undefined && !isOurType(rawType)) {
     c.skip("unsupported-type", name);
     return;

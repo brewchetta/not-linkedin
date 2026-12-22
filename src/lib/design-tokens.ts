@@ -10,8 +10,11 @@
 // the corporate side); in a mode where it has no value, it is "unset".
 //
 // TYPES follow the W3C Design Tokens format (`$type`) names so the JSON export and import line up: color, dimension,
-// fontFamily, fontWeight, number, plus `shadow`. The list is deliberately open (a constant, not baked into every
-// function): the motion tools card adds `duration` and `cubicBezier` here later.
+// fontFamily, fontWeight, number, `shadow`, and the two MOTION types the motion tools (/resources/motion-tools) need:
+// `duration` (a CSS time such as `200ms` or `0.2s`, 0 to MAX_DURATION_MS) and `cubicBezier` (an easing curve written as
+// CSS `cubic-bezier(x1, y1, x2, y2)`, the x values kept between 0 and 1 as CSS requires). Motion values are stored as
+// CSS text like every other type, so the CSS export needs no special case; the JSON exporter writes a curve as the
+// format's four-number array and the importer turns that array back into CSS text.
 //
 // VALUES are plain CSS text, always strings (`"#e2241f"`, `"0.5rem"`, `'"Courier Prime", monospace'`). A value that is
 // exactly `{other-token}` is an ALIAS to another token of the same type (the format's own alias syntax); it is
@@ -29,7 +32,7 @@ import { parseColor } from "./color-contrast.ts";
 
 // ---------- 1. Limits and shapes (policy numbers; pinned as literals in the test) ----------
 
-export const TOKEN_TYPES = ["color", "dimension", "fontFamily", "fontWeight", "number", "shadow"] as const;
+export const TOKEN_TYPES = ["color", "dimension", "fontFamily", "fontWeight", "number", "shadow", "duration", "cubicBezier"] as const;
 export type TokenType = (typeof TOKEN_TYPES)[number];
 
 export const TOKEN_SET_VERSION = 1;
@@ -41,6 +44,13 @@ export const MAX_DESCRIPTION_LENGTH = 200;
 export const MAX_VALUE_LENGTH = 200;
 /** The most text an importer will even look at (100 KB), so a huge paste never reaches a parser. */
 export const MAX_INPUT_BYTES = 100_000;
+/** The longest duration TOKEN (2 seconds): a token is a step on a UI timing scale, and UI motion longer than this
+ *  feels slow. (A whole ad timeline can be longer: that limit lives in motion-spec.ts, not here.) */
+export const MAX_DURATION_MS = 2000;
+/** How far an easing curve's y values may go: below 0 and above 1 make the "anticipate" and "overshoot" curves
+ *  (easings.net's back curves reach about -0.55 and 1.55); further than this is never a sensible UI curve. */
+export const MIN_BEZIER_Y = -2;
+export const MAX_BEZIER_Y = 3;
 
 export type Token = {
   name: string;
@@ -225,6 +235,50 @@ function isShadow(value: string): boolean {
   return layers.length <= MAX_SHADOW_LAYERS && layers.every(isShadowLayer);
 }
 
+// ---------- Motion values (duration and cubicBezier) ----------
+
+// A CSS time: a non-negative number and `ms` or `s`. A bare number is NOT a time in CSS (unlike a length, not even 0).
+const DURATION = /^((?:\d+(?:\.\d+)?|\.\d+))(ms|s)$/;
+
+/**
+  A duration token's value in milliseconds (`"200ms"` -> 200, `"0.25s"` -> 250), or `null` for anything that is not a
+  CSS time between 0 and MAX_DURATION_MS. Shared by the validator and the motion tools so they can never disagree.
+*/
+export function durationMs(value: string): number | null {
+  const match = DURATION.exec(value);
+  if (!match) return null;
+  // Rounded to a thousandth of a millisecond so "0.1s" is exactly 100, not 100.00000000000001.
+  const ms = Math.round(Number(match[1]) * (match[2] === "s" ? 1000 : 1) * 1000) / 1000;
+  return ms <= MAX_DURATION_MS ? ms : null;
+}
+
+function isDuration(value: string): boolean {
+  return isSafeText(value) && durationMs(value) !== null;
+}
+
+const BEZIER_NUMBER = "\\s*(-?(?:\\d+(?:\\.\\d+)?|\\.\\d+))\\s*";
+const BEZIER = new RegExp(`^cubic-bezier\\(${BEZIER_NUMBER},${BEZIER_NUMBER},${BEZIER_NUMBER},${BEZIER_NUMBER}\\)$`);
+
+/** The four control numbers of a CSS curve. */
+export type BezierPoints = readonly [x1: number, y1: number, x2: number, y2: number];
+
+/**
+  `"cubic-bezier(0.2, 0, 0, 1)"` -> `[0.2, 0, 0, 1]`, or `null` when the text is not that shape, an x value is outside
+  0 to 1 (CSS itself rejects that curve) or a y value is outside MIN_BEZIER_Y to MAX_BEZIER_Y.
+*/
+export function bezierPoints(value: string): BezierPoints | null {
+  const match = BEZIER.exec(value);
+  if (!match) return null;
+  const [x1, y1, x2, y2] = match.slice(1, 5).map(Number);
+  const xOk = (x: number) => x >= 0 && x <= 1;
+  const yOk = (y: number) => y >= MIN_BEZIER_Y && y <= MAX_BEZIER_Y;
+  return xOk(x1) && xOk(x2) && yOk(y1) && yOk(y2) ? [x1, y1, x2, y2] : null;
+}
+
+function isCubicBezier(value: string): boolean {
+  return isSafeText(value) && bezierPoints(value) !== null;
+}
+
 const VALIDATORS: Record<TokenType, (value: string) => boolean> = {
   color: isColor,
   dimension: isDimension,
@@ -232,6 +286,8 @@ const VALIDATORS: Record<TokenType, (value: string) => boolean> = {
   fontWeight: isFontWeight,
   number: isNumber,
   shadow: isShadow,
+  duration: isDuration,
+  cubicBezier: isCubicBezier,
 };
 
 /** Is `value` an acceptable LITERAL (not an alias) for a token of this type? */

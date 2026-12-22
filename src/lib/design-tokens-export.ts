@@ -21,7 +21,7 @@
 //
 // Pure: no framework imports, no network, no clock (design-tokens-export.test.ts).
 import { EXTENSION_KEY } from "./design-tokens-import.ts";
-import { aliasTarget, parseTokenSet, type Token, type TokenSet } from "./design-tokens.ts";
+import { aliasTarget, bezierPoints, parseTokenSet, type Token, type TokenSet } from "./design-tokens.ts";
 
 // ---------- 1. Shared ----------
 
@@ -126,8 +126,13 @@ export function toTailwindTheme(input: TokenSet): string {
 // ---------- 4. Design tokens JSON ----------
 
 // A token's number as a JSON number when that reads back exactly ("1.45" -> 1.45, but "1.50" stays text).
-function jsonValue(token: Token, value: string): string | number {
+// An easing curve is written as the format's four-number array (an alias stays `{name}` text).
+function jsonValue(token: Token, value: string): string | number | number[] {
   if ((token.type === "number" || token.type === "fontWeight") && String(Number(value)) === value) return Number(value);
+  if (token.type === "cubicBezier") {
+    const points = bezierPoints(value);
+    if (points !== null) return [...points];
+  }
   return value;
 }
 
@@ -154,7 +159,8 @@ function jsonToken(token: Token, modes: readonly string[]): Record<string, unkno
 /**
   Design tokens JSON: one flat key per token (`"color-fg": { "$type": ..., "$value": ... }`). The set's name and mode
   order live in a root `$extensions` under a vendor key, per-mode values in each token's `$extensions.mode`. A
-  number or font weight that reads back exactly is written as a JSON number; shadows are written as CSS text.
+  number or font weight that reads back exactly is written as a JSON number, an easing curve as `[x1, y1, x2, y2]`;
+  shadows and durations are written as CSS text (`"200ms"`).
 */
 export function toTokensJson(input: TokenSet): string {
   const set = checked(input);

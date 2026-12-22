@@ -98,6 +98,12 @@ one breaks a promise made to users:
   flag. The company profile shows the summary only at 10+ reviews; check the page never shows a long verbatim stretch of
   one review, no links/emails in the summary, and that reloading does not trigger new Claude calls (cached; hourly budget
   `review-synthesis-calls`).
+- Motion tools (`/resources/motion-tools`, FOR COMPANIES ONLY, no Server Action, no database writes, nothing stored): open it as a
+  person and as a company; a person must get the "for companies" note, and the Resources index must hide the card from people. The
+  only server read is the owner's own saved brand kits (RLS). Everything else is in the browser: try to make an animation spec
+  (`parseMotionSpec`, `src/lib/motion-spec.ts`) put text into a `style` attribute or into exported CSS / JS / Swift / Kotlin
+  (names with `*/`, quotes, `</script>`, colours other than `#rrggbb`, token names that are not kebab-case, a class name with `;`),
+  numbers outside each property's range, and a chosen photo that is not an image or over 10 MB (must be refused).
 - Design tools (`/resources/design-tools`, no server code, no database, nothing stored): everything is in the browser. The input is
   pasted or uploaded CSS / JSON text. Try to make the tool write something dangerous: values with `;`, `}`, `url(...)`,
   `var(...)`, `@import`, `expression(`, `javascript:`, `</style>`, a huge file (over 100 KB must be refused), thousands of tokens

@@ -88,6 +88,8 @@ const GROUP_LABELS: Record<TokenType, string> = {
   fontWeight: "Font weights",
   number: "Numbers",
   shadow: "Shadows",
+  duration: "Durations",
+  cubicBezier: "Easing curves",
 };
 
 export type TokenGroup = { type: TokenType; label: string; tokens: Token[] };

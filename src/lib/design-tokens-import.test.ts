@@ -475,12 +475,55 @@ describe("importTokensJson: value shapes", () => {
     const result = importTokensJson('{"a": {"$type":"number","$value":{"x":1}}, "b": {"$value": {"x": 1}}, "c": {"$type":"fontWeight","$value":[400]}, "ok": {"$type":"number","$value":1}}');
     assert.deepEqual(skippedOf(result).map((s) => s.name), ["a", "b", "c"]);
   });
+  it("reads motion tokens: durations as text or { value, unit }, curves as four numbers", () => {
+    const result = importTokensJson(
+      JSON.stringify({
+        fast: { $type: "duration", $value: "150ms" },
+        slow: { $type: "duration", $value: { value: 0.5, unit: "s" } },
+        ease: { $type: "cubicBezier", $value: [0.2, 0, 0, 1] },
+        "ease-alias": { $type: "cubicBezier", $value: "{ease}" },
+      }),
+    );
+    const { set, skipped } = imported(result);
+    assert.deepEqual(skipped, []);
+    assert.deepEqual(
+      set.tokens.map((t) => [t.name, t.type, t.values.base]),
+      [
+        ["fast", "duration", "150ms"],
+        ["slow", "duration", "0.5s"],
+        ["ease", "cubicBezier", "cubic-bezier(0.2, 0, 0, 1)"],
+        ["ease-alias", "cubicBezier", "{ease}"],
+      ],
+    );
+  });
+  it("skips motion values in a shape it can't read, or out of range", () => {
+    const result = importTokensJson(
+      JSON.stringify({
+        a: { $type: "duration", $value: { value: 200, unit: "min" } },
+        b: { $type: "duration", $value: { value: "200", unit: "ms" } },
+        c: { $type: "duration", $value: [200] },
+        d: { $type: "cubicBezier", $value: [0, 0, 1] },
+        e: { $type: "cubicBezier", $value: [0, 0, "1", 1] },
+        f: { $type: "cubicBezier", $value: { x1: 0 } },
+        g: { $type: "cubicBezier", $value: [2, 0, 1, 1] }, // x over 1: read, then refused by the validator
+        h: { $type: "duration", $value: "5s" }, // over the 2000ms limit
+        ok: { $type: "color", $value: "#111111" },
+      }),
+    );
+    assert.deepEqual(skippedOf(result).map((s) => s.name), ["a", "b", "c", "d", "e", "f", "g", "h"]);
+  });
+  it("works out the type of motion values in CSS from the value alone", () => {
+    const { set } = imported(importCss(":root { --speed: 200ms; --ease-out: cubic-bezier(0, 0, 0.2, 1); --gap: 0; }"));
+    assert.deepEqual(set.tokens.map((t) => [t.name, t.type]), [
+      ["speed", "duration"],
+      ["ease-out", "cubicBezier"],
+      ["gap", "dimension"], // a bare 0 is never a duration
+    ]);
+  });
   it("reports types it does not support instead of guessing, including inherited ones and junk", () => {
     const result = importTokensJson(
       JSON.stringify({
         t: { $type: "typography", $value: { fontFamily: "x" } },
-        d: { $type: "duration", $value: "200ms" },
-        e: { $type: "cubicBezier", $value: [0, 0, 1, 1] },
         custom: { $type: "somethingElse", $value: "x" },
         junk: { $type: 5, $value: "x" },
         grp: { $type: "gradient", inner: { $value: [] } },
@@ -489,15 +532,13 @@ describe("importTokensJson: value shapes", () => {
     );
     assert.deepEqual(skippedOf(result).map((s) => [s.reason, s.name]), [
       ["unsupported-type", "t"],
-      ["unsupported-type", "d"],
-      ["unsupported-type", "e"],
       ["unsupported-type", "custom"],
       ["unsupported-type", "junk"],
       ["unsupported-type", "grp-inner"],
     ]);
   });
   it("never shows an unusable name in a skip entry", () => {
-    const result = importTokensJson('{"!!!": {"$type":"duration","$value":"1s"}, "ok": {"$type":"color","$value":"#111111"}}');
+    const result = importTokensJson('{"!!!": {"$type":"typography","$value":"1s"}, "ok": {"$type":"color","$value":"#111111"}}');
     assert.deepEqual(skippedOf(result), [{ reason: "unsupported-type" }]);
   });
   it("drops an invalid description without a skip entry, and keeps a valid one", () => {
@@ -583,7 +624,7 @@ describe("importTokensJson: errors", () => {
     assert.equal(failed(importTokensJson("{ not json")), "not-json");
   });
   it("says nothing-found for JSON that is not an object or has no tokens", () => {
-    for (const text of ["[]", "5", "null", '"x"', "{}", '{"a": {"b": 1}}', '{"a": {"$type":"duration","$value":"1s"}}']) {
+    for (const text of ["[]", "5", "null", '"x"', "{}", '{"a": {"b": 1}}', '{"a": {"$type":"typography","$value":"1s"}}']) {
       assert.equal(failed(importTokensJson(text)), "nothing-found", text);
     }
   });

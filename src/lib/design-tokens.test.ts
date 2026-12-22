@@ -6,8 +6,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  MAX_BEZIER_Y,
   MAX_DESCRIPTION_LENGTH,
+  MAX_DURATION_MS,
   MAX_INPUT_BYTES,
+  MIN_BEZIER_Y,
   MAX_MODES,
   MAX_NAME_LENGTH,
   MAX_SET_NAME_LENGTH,
@@ -17,6 +20,8 @@ import {
   TOKEN_SET_VERSION,
   TOKEN_TYPES,
   aliasTarget,
+  bezierPoints,
+  durationMs,
   isValidName,
   isValidValue,
   parseTokenSet,
@@ -61,7 +66,10 @@ describe("policy numbers", () => {
     assert.equal(MAX_DESCRIPTION_LENGTH, 200);
     assert.equal(MAX_VALUE_LENGTH, 200);
     assert.equal(MAX_INPUT_BYTES, 100_000);
-    assert.deepEqual([...TOKEN_TYPES], ["color", "dimension", "fontFamily", "fontWeight", "number", "shadow"]);
+    assert.equal(MAX_DURATION_MS, 2000);
+    assert.equal(MIN_BEZIER_Y, -2);
+    assert.equal(MAX_BEZIER_Y, 3);
+    assert.deepEqual([...TOKEN_TYPES], ["color", "dimension", "fontFamily", "fontWeight", "number", "shadow", "duration", "cubicBezier"]);
   });
 });
 
@@ -230,7 +238,78 @@ const CASES: [TokenType, string[], string[]][] = [
       "{x}",
     ],
   ],
+  [
+    "duration",
+    ["0ms", "0s", "200ms", "0.2s", ".5s", "150.5ms", "2000ms", "2s", "1.999s"],
+    // A bare number is not a CSS time (not even 0); no negatives; 2001ms is one over the limit; no other units.
+    ["", "0", "200", "-1ms", "2001ms", "2.001s", "3s", "1.ms", "1e3ms", "200 ms", "200MS", "200msx", "1min", "calc(1s)", "200ms;", "{x}"],
+  ],
+  [
+    "cubicBezier",
+    [
+      "cubic-bezier(0, 0, 1, 1)",
+      "cubic-bezier(0.2, 0, 0, 1)",
+      "cubic-bezier(0.34,1.56,0.64,1)",
+      "cubic-bezier(0.36, -0.55, 0.64, 1.55)",
+      "cubic-bezier(1, -2, 0, 3)", // every edge of the limits at once
+      "cubic-bezier( .5 , .5 , .5 , .5 )",
+    ],
+    [
+      "",
+      "ease",
+      "linear",
+      "cubic-bezier(1.01, 0, 0, 1)", // x over 1: CSS rejects it
+      "cubic-bezier(-0.01, 0, 0, 1)", // x under 0
+      "cubic-bezier(0, 0, 1.5, 1)",
+      "cubic-bezier(0, -2.01, 1, 1)", // y one step past each limit
+      "cubic-bezier(0, 0, 1, 3.01)",
+      "cubic-bezier(0, 0, 1)", // three numbers
+      "cubic-bezier(0, 0, 1, 1, 1)",
+      "cubic-bezier(0 0 1 1)",
+      "Cubic-Bezier(0, 0, 1, 1)",
+      "cubic-bezier(0, 0, 1, 1) ",
+      "steps(4)",
+      "cubic-bezier(var(--x), 0, 1, 1)",
+      "{x}",
+    ],
+  ],
 ];
+
+describe("durationMs", () => {
+  it("reads milliseconds and seconds, exactly", () => {
+    assert.equal(durationMs("200ms"), 200);
+    assert.equal(durationMs("0.1s"), 100); // not 100.00000000000001
+    assert.equal(durationMs(".25s"), 250);
+    assert.equal(durationMs("0ms"), 0);
+    assert.equal(durationMs("150.5ms"), 150.5);
+  });
+  it("allows 2000ms and refuses 2001ms, in either unit", () => {
+    assert.equal(durationMs("2000ms"), 2000);
+    assert.equal(durationMs("2s"), 2000);
+    assert.equal(durationMs("2001ms"), null);
+    assert.equal(durationMs("2.001s"), null);
+  });
+  it("refuses anything that is not a CSS time", () => {
+    for (const bad of ["", "200", "-5ms", "5 ms", "5sec"]) assert.equal(durationMs(bad), null, bad);
+  });
+});
+
+describe("bezierPoints", () => {
+  it("reads the four numbers", () => {
+    assert.deepEqual(bezierPoints("cubic-bezier(0.2, 0, 0, 1)"), [0.2, 0, 0, 1]);
+    assert.deepEqual(bezierPoints("cubic-bezier(.36,-.55,.64,1.55)"), [0.36, -0.55, 0.64, 1.55]);
+  });
+  it("keeps x within 0 to 1 and y within -2 to 3, on both sides of each limit", () => {
+    assert.deepEqual(bezierPoints("cubic-bezier(0, -2, 1, 3)"), [0, -2, 1, 3]);
+    assert.equal(bezierPoints("cubic-bezier(1.01, 0, 1, 1)"), null);
+    assert.equal(bezierPoints("cubic-bezier(0, 0, -0.01, 1)"), null);
+    assert.equal(bezierPoints("cubic-bezier(0, -2.01, 1, 1)"), null);
+    assert.equal(bezierPoints("cubic-bezier(0, 0, 1, 3.01)"), null);
+  });
+  it("refuses other shapes", () => {
+    for (const bad of ["ease", "cubic-bezier(0,0,1)", "cubic-bezier(a, 0, 1, 1)"]) assert.equal(bezierPoints(bad), null, bad);
+  });
+});
 
 describe("isValidValue", () => {
   for (const [type, good, bad] of CASES) {

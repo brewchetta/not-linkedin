@@ -262,6 +262,43 @@ describe("the exporters write the copy they checked, not the object they were gi
   });
 });
 
+// Motion tokens (the two types the motion tools added): written in the canonical text the importer produces, so a
+// round trip can compare with deepEqual.
+const MOTION: TokenSet = {
+  version: 1,
+  name: "Motion",
+  modes: ["light", "dark"],
+  tokens: [
+    { name: "duration-fast", type: "duration", values: { light: "150ms", dark: "100ms" } },
+    { name: "duration-slow", type: "duration", values: { light: "0.5s" } },
+    { name: "ease-standard", type: "cubicBezier", values: { light: "cubic-bezier(0.2, 0, 0, 1)" } },
+    { name: "ease-back", type: "cubicBezier", values: { light: "cubic-bezier(0.36, -0.55, 0.64, 1.55)", dark: "{ease-standard}" } },
+  ],
+};
+
+describe("motion tokens", () => {
+  it("JSON writes a curve as four numbers (also per mode), a duration as text, and an alias as text", () => {
+    const json = JSON.parse(toTokensJson(MOTION));
+    assert.deepEqual(json["duration-fast"], { $type: "duration", $value: "150ms", $extensions: { mode: { dark: "100ms" } } });
+    assert.deepEqual(json["ease-standard"], { $type: "cubicBezier", $value: [0.2, 0, 0, 1] });
+    assert.deepEqual(json["ease-back"], { $type: "cubicBezier", $value: [0.36, -0.55, 0.64, 1.55], $extensions: { mode: { dark: "{ease-standard}" } } });
+  });
+  it("CSS writes them as plain custom properties (an alias as var())", () => {
+    const css = toCssVariables(MOTION);
+    assert.match(css, /--duration-fast: 150ms;/);
+    assert.match(css, /--ease-back: cubic-bezier\(0\.36, -0\.55, 0\.64, 1\.55\);/);
+    assert.match(css, /\[data-theme="dark"\] \{\n {2}--duration-fast: 100ms;\n {2}--ease-back: var\(--ease-standard\);\n\}/);
+  });
+  it("Tailwind: curves named ease-* make utilities, durations are outside every namespace", () => {
+    assert.deepEqual(outsideTailwindNamespaces(MOTION), ["duration-fast", "duration-slow"]);
+  });
+  it("come back exactly from JSON, CSS and Tailwind", () => {
+    assert.deepEqual(ok(importTokensJson(toTokensJson(MOTION))).set, MOTION);
+    assert.deepEqual(ok(importCss(toCssVariables(MOTION), { name: "Motion" })).set, MOTION);
+    assert.deepEqual(ok(importCss(toTailwindTheme(MOTION), { name: "Motion" })).set, MOTION);
+  });
+});
+
 describe("round trips", () => {
   it("JSON: the sample comes back exactly, with its name, mode names and order, types and tokens that have no base value", () => {
     const back = ok(importTokensJson(toTokensJson(NOTLINKEDIN_SAMPLE)));

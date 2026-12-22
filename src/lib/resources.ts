@@ -9,9 +9,10 @@ export interface Resource {
   title: string;
   /** One or two sentences for the card on the index page. */
   description: string;
-  /** Who may see this resource. Left out means every signed-in account. "person" means people only: the index hides the card from
-   *  company accounts, and the page itself (and its Server Action) refuse a company too (the index is a courtesy, not the lock). */
-  audience?: "person";
+  /** Who may see this resource. Left out means every signed-in account. "person" means people only and "company" companies only:
+   *  the index hides the card from the other kind of account, and the page itself (and its Server Action, if any) refuses them
+   *  too (the index is a courtesy, not the lock). */
+  audience?: "person" | "company";
 }
 
 export const RESOURCES: readonly Resource[] = [
@@ -51,13 +52,21 @@ export const RESOURCES: readonly Resource[] = [
       "Edit a design system's tokens and watch a sample page update live. Check the contrast of every colour pair " +
       "against our rules, then export CSS variables, design tokens JSON or a Tailwind theme. Import your own to try it.",
   },
+  {
+    slug: "motion-tools",
+    title: "Motion tools",
+    description:
+      "Animate an ad or a piece of interface with live previews: timing, curves, springs and keyframes for every part. " +
+      "Check it for accessibility and hand it over as CSS, JSON, JavaScript, SwiftUI or Compose. For companies only.",
+    audience: "company",
+  },
 ];
 
-/** The resources this kind of account may see: everything, except that a company doesn't see the people-only ones.
- *  `accountType` is `accounts.account_type`; only an exact "person" sees people-only resources (anything else, a company
- *  or an unknown or missing value, doesn't), the safe default when the question is "may this account see it?". */
+/** The resources this kind of account may see: everything for everyone, plus the people-only ones for an exact "person"
+ *  and the company-only ones for an exact "company". `accountType` is `accounts.account_type`; an unknown or missing value
+ *  sees only the resources for everyone, the safe default when the question is "may this account see it?". */
 export function resourcesFor(accountType: string | null | undefined): readonly Resource[] {
-  return RESOURCES.filter((r) => r.audience === undefined || (r.audience === "person" && accountType === "person"));
+  return RESOURCES.filter((r) => r.audience === undefined || r.audience === accountType);
 }
 
 export const RESOURCES_PATH = "/resources";

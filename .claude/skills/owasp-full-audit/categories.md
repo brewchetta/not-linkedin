@@ -234,6 +234,11 @@ Check in this app:
   (`parsePitchSlideRequest`, own-property reads only) and only ever placed inside the DATA block with `escapeData`.
   The "text on the photo" layout (`scrimAlpha` in `src/lib/pitch-layout.ts`) is an accessibility rule rather than an attack surface: confirm its
   tests still check every photo grey (0 to 255) for 4.5:1.
+- **Animation specs turned into inline styles and code** (`/resources/motion-tools`, `src/lib/motion-spec.ts`, `easing.ts`,
+  `motion-export*.ts`, `motion-ad-export.ts`, `src/app/_components/Motion*.tsx`): every spec change must pass `parseMotionSpec`
+  (known property ids, numeric ranges, `#rrggbb` colours, kebab-case token names, a small label alphabet for the name); every
+  exporter re-validates and writes only the clean copy; class names must pass `isValidName`. The page is company-only by a page check
+  (`account_type !== "company"`), which is the whole lock because the tool has no Server Action and stores nothing.
 - **Pasted design tokens turned into CSS / JSON / PDF** (`/resources/design-tools`, `src/lib/design-tokens*.ts`, `pdf-doc.ts`,
   `design-tokens-report.ts`, `src/app/_components/Design*.tsx`): untrusted text from an import must never become executable or
   structural output. Check `parseTokenSet` is the only gate (character allow-lists per type, no `url(` / `var(` / `;` / braces,

@@ -1,8 +1,9 @@
 "use client";
 
 // The token EDITOR of the design tools: one row per token, showing its value in the CURRENT mode with the right
-// control for its type (a colour picker plus a text box for colours, a slider plus a text box for sizes, a text box
-// for everything else).
+// control for its type (a colour picker plus a text box for colours, a slider plus a text box for sizes and durations,
+// a small drawing of the curve plus a text box for easing curves, a text box for everything else). The motion tools
+// (/resources/motion-tools) use these same rows for their motion tokens.
 //
 // EVERY control writes through `onEdit`, which runs the new set through the token gate (`editToken`). While what the
 // person has typed is not valid (say `#12`), the row keeps their text and shows the gate's reason in words instead of
@@ -12,7 +13,8 @@
 // words (never by colour alone). Typing into an inherited or unset token creates an override for this mode, and
 // "Use the inherited value" removes it again.
 import { useState } from "react";
-import { aliasTarget, resolveValue, tokenErrorMessage, type Token, type TokenErrorCode, type TokenSet } from "@/lib/design-tokens";
+import { aliasTarget, bezierPoints, durationMs, MAX_DURATION_MS, resolveValue, tokenErrorMessage, type Token, type TokenErrorCode, type TokenSet } from "@/lib/design-tokens";
+import { curvePoints, round } from "@/lib/easing";
 import {
   composeDimension,
   dimensionParts,
@@ -55,6 +57,10 @@ function TokenRow({ token, set, mode, onEdit }: { token: Token; set: TokenSet; m
   const hex = token.type === "color" && resolved !== undefined ? toHex6(resolved) : null;
   const parts = token.type === "dimension" && resolved !== undefined ? dimensionParts(resolved) : null;
   const range = parts ? sliderRange(parts.unit) : null;
+  // Motion tokens: a duration gets a millisecond slider; a curve gets a small drawing of its shape (decoration: the
+  // numbers in the text box are the real value).
+  const ms = token.type === "duration" && resolved !== undefined ? durationMs(resolved) : null;
+  const curve = token.type === "cubicBezier" && resolved !== undefined ? bezierPoints(resolved) : null;
   const hint =
     source === "inherited"
       ? `Inherited: ${resolved}`
@@ -99,6 +105,23 @@ function TokenRow({ token, set, mode, onEdit }: { token: Token; set: TokenSet; m
             spellCheck={false}
           />
         </div>
+        {curve !== null ? (
+          <svg aria-hidden="true" viewBox="0 0 64 64" className="h-16 w-16 justify-self-center border border-line sm:justify-self-start">
+            <polyline points={curvePoints({ kind: "bezier", points: curve }, 64, 12)} fill="none" stroke="currentColor" strokeWidth="2" />
+          </svg>
+        ) : null}
+        {ms !== null ? (
+          <input
+            type="range"
+            aria-label={`${token.name}: slider, milliseconds`}
+            min={0}
+            max={MAX_DURATION_MS}
+            step={10}
+            value={ms}
+            // Written back in the unit the token already uses, so a "0.25s" token stays in seconds.
+            onChange={(event) => commit(resolved?.endsWith("ms") ? `${event.target.value}ms` : `${round(Number(event.target.value) / 1000, 3)}s`)}
+          />
+        ) : null}
         {parts !== null && range !== null ? (
           <input
             type="range"

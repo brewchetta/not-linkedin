@@ -1975,6 +1975,16 @@ body {
 }
 
 /*
+  The motion tools page (/resources/motion-tools) ONLY (Dec 22 2026): the same plain sans-serif text at 16px as the
+  design tools, for the same reasons (see just above). `.keep-font` is the way out for the ad preview, whose JOB is to
+  show the brand kit's own fonts at the ad's own sizes.
+*/
+.motion-tools *:not(h1, h2, h3):not(.keep-font, .keep-font *) {
+  font-family: var(--font-archivo), Arial, system-ui, sans-serif;
+  font-size: 16px;
+}
+
+/*
   The chat launcher on phones (src/app/_components/ChatWidget.tsx): a small speech bubble instead of the
   "Ask First Mate" pill (owner, Dec 18 2026). Unlayered on purpose, like the login page rules above: it must
   beat the side's plain-button rules (padding, radius, size) whatever their specificity.
