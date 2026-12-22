@@ -202,8 +202,10 @@ revoke execute on function collab_store_skills(uuid, text[]) from public, anon, 
 
 -- The fixed opening post of a project's thread. It is written by the database (not typed), so the
 -- only member text in it is the title, which has already been screened.
+-- `set search_path` even though it reads no table: Supabase's security advisor flags any function
+-- without a pinned search path (lint function_search_path_mutable), and pinning it costs nothing.
 create function collab_thread_body(p_title text)
-returns text language sql immutable as $$
+returns text language sql immutable set search_path = public as $$
   select 'This is the discussion thread for the collab project "' || p_title || '". '
       || 'The project page has its full description, its members and the skills it is looking for.'
 $$;
