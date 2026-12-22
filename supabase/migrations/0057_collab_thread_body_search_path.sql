@@ -1,0 +1,22 @@
+-- Migration 0057: pin the search path of `collab_thread_body` (branch: fix/collab-thread-body-search-path).
+--
+-- WHY
+--   Migration 0055 created `collab_thread_body(text)` (the fixed opening post of a collab project's
+--   thread) without `set search_path`. Supabase's security advisor flags every function whose search
+--   path can be changed by the caller's role (lint `function_search_path_mutable`), because a function
+--   that resolves names through the caller's search path could be tricked into using a look-alike
+--   object from another schema.
+--
+--   This one is harmless in practice: it reads no table, is not `security definer`, and nobody can
+--   call it through the API (0055 revoked EXECUTE from public, anon and authenticated). Pinning it
+--   costs nothing and keeps the advisor clean, like every other function in this project.
+--
+-- WHY A NEW MIGRATION (and not an edit of 0055)
+--   0055 is already merged and applied to the hosted project, so it is never edited (see CLAUDE.md,
+--   "Migrations and environments"). This file makes a fresh database end up the same as hosted.
+--
+-- ALREADY ON HOSTED
+--   The same statement was applied to the hosted project on Dec 22 2026, right after 0055 and 0056
+--   (as the migration named `collab_thread_body_search_path`). Running it again is harmless:
+--   ALTER FUNCTION ... SET just sets the same value.
+alter function collab_thread_body(text) set search_path = public;
