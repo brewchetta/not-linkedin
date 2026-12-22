@@ -87,8 +87,9 @@ const MAX_USER_PAGES = 25;
 const USERS_PER_PAGE = 200;
 
 // Finds the auth users whose (confirmed) email is on the allowlist. Supabase has no "find user
-// by email" admin call, so we page through the list and filter ourselves.
-async function findRecipients(admin: Admin): Promise<{ id: string; email: string }[]> {
+// by email" admin call, so we page through the list and filter ourselves. Exported for the collab
+// reminder run (collab-reminders-run.ts), which mails the SAME allowlist during the test phase.
+export async function findRecipients(admin: Admin): Promise<{ id: string; email: string }[]> {
   const found: { id: string; email: string }[] = [];
   for (let page = 1; page <= MAX_USER_PAGES; page++) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: USERS_PER_PAGE });

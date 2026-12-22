@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { CalendarEvent } from "@/lib/calendar";
 import { goingIdSet, markGoing, type SignupRow } from "@/lib/going";
 import type { HostedRow } from "@/lib/hosting";
+import { UPCOMING_PANEL_DAYS, type UpcomingCollabEvent } from "@/lib/collab-calendar";
 
 // The viewer's upcoming signups, or [] when signed out or on any error (the panel and the
 // highlighting are extras: the calendar must still work without them).
@@ -39,4 +40,17 @@ export const loadMyHostedEvents = cache(async (): Promise<HostedRow[]> => {
   const { data, error } = await supabase.rpc("get_my_hosted_events");
   if (error) return [];
   return (data ?? []) as HostedRow[];
+});
+
+// The viewer's collab events of the next UPCOMING_PANEL_DAYS days (RPC `get_my_upcoming_collab_events`,
+// migration 0056: only projects the caller is a member of, filtered on auth.uid() inside the database).
+// This is the in-app reminder of collab events. [] when signed out, on any error, or before migration
+// 0056 is applied (the panel is an extra and simply isn't drawn then).
+export const loadMyCollabEvents = cache(async (): Promise<UpcomingCollabEvent[]> => {
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return [];
+  const { data, error } = await supabase.rpc("get_my_upcoming_collab_events", { p_days: UPCOMING_PANEL_DAYS });
+  if (error) return [];
+  return (data ?? []) as UpcomingCollabEvent[];
 });

@@ -46,10 +46,16 @@ export default function RichTextEditor({
   name,
   defaultValue = "",
   maxLength = MAX_DESCRIPTION_CHARS,
+  help,
+  template = DESCRIPTION_TEMPLATE,
 }: {
   name: string;
   defaultValue?: string;
   maxLength?: number;
+  /** The hint under the box. Defaults to the job-posting hint; collab projects pass their own. */
+  help?: string;
+  /** What "Start from a template" fills in. Defaults to the job-posting outline. */
+  template?: string;
 }) {
   const [value, setValue] = useState(defaultValue);
   const interactive = useIsInteractive();
@@ -155,7 +161,7 @@ export default function RichTextEditor({
               type="button"
               className="btn-quiet text-sm"
               onClick={() => {
-                setValue(DESCRIPTION_TEMPLATE);
+                setValue(template);
                 textareaRef.current?.focus();
               }}
             >
@@ -192,8 +198,12 @@ export default function RichTextEditor({
             {problem}
           </p>
           <p id={`${id}-help`} className="m-0 text-sm text-muted">
+            {help ?? (
+              <>
             We match candidates by the skills named in your description. Name specific skills, and put must-haves under a
             &ldquo;Requirements&rdquo; heading and extras under &ldquo;Nice to have&rdquo;.
+          </>
+            )}
           </p>
           <details className="text-sm">
             <summary className="cursor-pointer">Formatting help</summary>

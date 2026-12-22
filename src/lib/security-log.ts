@@ -149,6 +149,29 @@ export const SECURITY_EVENT_TYPES = {
   "barter.swiped": "info",
   "barter.matched": "info",
   "barter.message_sent": "info",
+  // Collab projects (migration 0055). Written INSIDE the database by the collab functions, so a script
+  // calling them straight through the API is logged too. The actor and, at most, a count, a number of
+  // skills or a fixed word (open / closed, true / false): NEVER a title, description, invite note, skill
+  // name or who was invited. A refused text is logged by the Server Action as `collab.blocked` (no text).
+  "collab.created": "info",
+  "collab.updated": "info",
+  "collab.status_changed": "info",
+  "collab.scouted": "info",
+  "collab.invited": "info",
+  "collab.invite_accepted": "info",
+  "collab.invite_declined": "info",
+  "collab.invite_withdrawn": "info",
+  "collab.left": "info",
+  "collab.member_removed": "info",
+  "collab.invites_setting": "info",
+  "collab.blocked": "info",
+  // The collab calendar (migration 0056), written inside the database: the actor only, never an event's text.
+  "collab.event_added": "info",
+  "collab.event_updated": "info",
+  "collab.event_deleted": "info",
+  // The hourly reminder run (src/lib/collab-reminders-run.ts): the person emailed and how many events, never
+  // the address, a title or a place.
+  "collab.reminder_sent": "info",
   // An admin closed the reports on a chat message (details: the action word only).
   "admin.chat_reports_resolved": "info",
   // The "Contact us" form on the login page (migration 0046, see "Contact messages" in CLAUDE.md). The visitor
@@ -343,7 +366,7 @@ export function formatLogLine(record: SecurityEventRecord): string {
 // private parts. Keys look like "fec-requests" (shared), "unsplash:<user id>" (per account) or
 // "signin:ip:<ip address>" (sign-in limits). We keep only the first part ("family"), so the
 // log never copies an IP address or email fingerprint out of a key.
-const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "resume-import", "board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "ad-generate", "pitch-generate", "pitch-regenerate", "name-check", "brand-kit-write", "bug-report", "barter-search", "barter-swipe", "barter-profile", "barter-message"]);
+const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "resume-import", "board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "ad-generate", "pitch-generate", "pitch-regenerate", "name-check", "brand-kit-write", "bug-report", "barter-search", "barter-swipe", "barter-profile", "barter-message", "collab-write", "collab-scout", "collab-invite", "collab-event"]);
 
 // Budget families whose refusals src/app/actions.ts logs ITSELF (as `auth.*_rate_limited`
 // events, with proper fingerprints), so the generic logging in src/lib/api-budget.ts skips

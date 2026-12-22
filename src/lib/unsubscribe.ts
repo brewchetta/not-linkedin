@@ -18,10 +18,11 @@
 // secret leaked (the worst case of a leak is someone unsubscribing people, not reading data).
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
-// The kinds of email a person can switch on or off. Must equal the CHECK list in migration 0035
-// (a drift test reads the SQL). 'daily_digest' is sent today; the other two are reserved for the
-// calendar and sign-up features and nothing sends them yet.
-export const EMAIL_TOPICS = ["daily_digest", "event_reminders", "signup_confirmations"] as const;
+// The kinds of email a person can switch on or off. Must equal the CHECK list in migration 0035, as
+// widened by 0056 (a drift test reads the SQL). 'daily_digest' and 'collab_reminders' (0056, the
+// collab calendar's reminder email) are sent today; 'event_reminders' and 'signup_confirmations' are
+// reserved for the community calendar and sign-up features and nothing sends them yet.
+export const EMAIL_TOPICS = ["daily_digest", "event_reminders", "signup_confirmations", "collab_reminders"] as const;
 export type EmailTopic = (typeof EMAIL_TOPICS)[number];
 
 // `Object.hasOwn`-style check on an array: only the exact topic words pass.

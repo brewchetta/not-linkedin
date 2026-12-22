@@ -30,6 +30,7 @@ import { calendarErrorMessage, calendarNoticeMessage, type CalendarEvent } from 
 import { clampPage, pageRange, parsePage, totalPages } from "@/lib/pagination";
 import EventBox from "../../../_components/EventBox";
 import BoardComposer from "../../../_components/BoardComposer";
+import { COLLAB_ALIAS_NOTE, collabHref } from "@/lib/collab";
 import BoardStoryCard, { companiesForTicker } from "../../../_components/BoardStoryCard";
 import { createClient } from "@/lib/supabase/server";
 import { archiveBoardPost, replyToThread, reportBoardPost } from "../../../board-actions";
@@ -101,6 +102,12 @@ export default async function ThreadPage({ params, searchParams }: PageProps<"/h
   const calendarError = calendarErrorMessage(firstParam(query.calendar_error));
   const calendarNotice = calendarNoticeMessage(firstParam(query.calendar_notice));
 
+  // If this thread is a collab project's discussion (migration 0055), link back to the project. An
+  // ordinary thread has no row. Collab members are listed by NAME on the project page, so the reply
+  // form below also warns that an alias in a small project's thread is easy to see through.
+  const { data: collabData } = await supabase.rpc("get_collab_for_thread", { p_thread_id: threadId });
+  const collab = ((collabData ?? []) as { id: string; title: string }[])[0];
+
   return (
     <HappyHourColumns>
       {/* relative z-10 keeps the links above the heading, in case its big letters ever reach up. */}
@@ -114,6 +121,14 @@ export default async function ThreadPage({ params, searchParams }: PageProps<"/h
         <p role="status" className="m-0 mt-3 max-w-3xl text-base">
           <span className="tag mr-2">{ARCHIVED_TAG}</span>
           {ARCHIVED_THREAD_NOTE}
+        </p>
+      )}
+
+      {collab && (
+        <p className="card mb-6 mt-4 max-w-3xl p-4">
+          <span className="tag mr-2">Collab project</span>
+          This is the discussion thread for <Link href={collabHref(collab.id)}>{collab.title}</Link>. The project page has the full
+          description, its members and the skills it is looking for.
         </p>
       )}
 
@@ -229,6 +244,7 @@ export default async function ThreadPage({ params, searchParams }: PageProps<"/h
       )}
 
       <h2 className="mt-10 text-3xl">Reply</h2>
+      {collab && <p className="max-w-3xl">{COLLAB_ALIAS_NOTE}</p>}
       <div className="max-w-3xl">
         <BoardComposer
           action={replyToThread}
