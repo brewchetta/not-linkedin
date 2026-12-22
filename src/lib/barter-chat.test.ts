@@ -11,10 +11,12 @@ import {
   BARTER_CHAT_PER_HOUR,
   BARTER_CHAT_PER_MINUTE,
   BARTER_CHAT_RETENTION_DAYS,
+  BARTER_TYPING_IDLE_MS,
   MAX_BARTER_MESSAGE_LENGTH,
   addBarterMessage,
   barterChatError,
   barterChatErrorFromDb,
+  isOtherTyping,
   messageStamp,
   parseBarterChat,
   parseBarterInput,
@@ -237,5 +239,58 @@ describe("migration 0052 matches this file", () => {
   it("the realtime policy lets members only receive (no insert policy)", () => {
     assert.match(sql, /for select to authenticated/);
     assert.doesNotMatch(sql, /for insert/);
+  });
+});
+
+// ---------- Typing indicator (migration 0053) ----------
+describe("isOtherTyping", () => {
+  const ME = "me-key";
+  it("pauses 3 seconds before the ship docks", () => {
+    assert.equal(BARTER_TYPING_IDLE_MS, 3000);
+  });
+  it("is true when another key shares typing: true", () => {
+    assert.equal(isOtherTyping({ them: [{ typing: true, presence_ref: "x" }] }, ME), true);
+  });
+  it("is true when any one of several entries of the other key is typing", () => {
+    assert.equal(isOtherTyping({ them: [{ typing: false }, { typing: true }] }, ME), true);
+  });
+  it("ignores our own entry, even when it is typing", () => {
+    assert.equal(isOtherTyping({ [ME]: [{ typing: true }] }, ME), false);
+    assert.equal(isOtherTyping({ [ME]: [{ typing: true }], them: [{ typing: false }] }, ME), false);
+  });
+  it("is false when nobody else is there", () => {
+    assert.equal(isOtherTyping({}, ME), false);
+  });
+  it("counts only an exact boolean true (presence comes from the other browser, untrusted)", () => {
+    for (const typing of ["true", 1, "yes", null, undefined, {}, [true]]) {
+      assert.equal(isOtherTyping({ them: [{ typing }] }, ME), false, JSON.stringify(typing));
+    }
+  });
+  it("survives a malformed state without throwing", () => {
+    for (const state of [null, undefined, "typing", 42, true]) assert.equal(isOtherTyping(state, ME), false, String(state));
+    assert.equal(isOtherTyping({ them: "typing" }, ME), false, "not a list");
+    assert.equal(isOtherTyping({ them: [null, "typing", 7] }, ME), false, "odd entries");
+    assert.equal(isOtherTyping({ them: [null, { typing: true }] }, ME), true, "an odd entry does not hide a good one");
+  });
+});
+
+// ---------- Drift: migration 0053 opens presence only, and only to the match ----------
+const typingSql = readFileSync(new URL("../../supabase/migrations/0053_barter_chat_typing.sql", import.meta.url), "utf8")
+  .split("\n")
+  .filter((l) => !l.trim().startsWith("--"))
+  .join("\n");
+
+describe("migration 0053 (typing) keeps broadcast closed", () => {
+  it("adds exactly one select and one insert policy, both for authenticated users", () => {
+    assert.equal((typingSql.match(/for select to authenticated/g) ?? []).length, 1);
+    assert.equal((typingSql.match(/for insert to authenticated/g) ?? []).length, 1);
+    assert.doesNotMatch(typingSql, /\banon\b/);
+  });
+  it("both policies are limited to presence and to the two members of the match", () => {
+    assert.equal((typingSql.match(/realtime\.messages\.extension = 'presence'/g) ?? []).length, 2);
+    assert.equal((typingSql.match(/public\.barter_may_listen\(\(select realtime\.topic\(\)\)\)/g) ?? []).length, 2);
+  });
+  it("never opens broadcast (a browser still cannot send or forge a message)", () => {
+    assert.doesNotMatch(typingSql, /'broadcast'/);
   });
 });

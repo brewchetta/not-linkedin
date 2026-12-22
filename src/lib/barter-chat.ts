@@ -111,6 +111,26 @@ export function addBarterMessage(list: readonly BarterChatMessage[], message: Ba
   return next.length > BARTER_CHAT_HISTORY_LIMIT ? next.slice(next.length - BARTER_CHAT_HISTORY_LIMIT) : next;
 }
 
+// ---------- Typing indicator (migration 0053) ----------
+// While someone types, their drawer shares Realtime PRESENCE `{ typing: true }` on the pair's private
+// channel, and stops sharing (untrack) once they pause this long, send, or close the drawer. So
+// presence on this channel means "typing right now", never "online". 3 seconds is long enough to keep
+// the ship sailing between words, short enough that it docks soon after they stop.
+export const BARTER_TYPING_IDLE_MS = 3000;
+
+// Is the OTHER person typing? `state` is the channel's presenceState(): a map from presence key to a
+// list of shared objects. Our own drawer's entry is skipped by its key (a random id made each time the
+// drawer opens). Presence comes straight from the other person's browser and Postgres never sees it,
+// so it is read as untrusted: only an exact `typing: true` counts, and nothing in it is ever shown.
+export function isOtherTyping(state: unknown, ownKey: string): boolean {
+  if (typeof state !== "object" || state === null) return false;
+  for (const [key, metas] of Object.entries(state)) {
+    if (key === ownKey || !Array.isArray(metas)) continue;
+    if (metas.some((m) => typeof m === "object" && m !== null && (m as Record<string, unknown>).typing === true)) return true;
+  }
+  return false;
+}
+
 // ---------- Timestamps ----------
 // "3:05 PM" for a message sent on the same calendar day as `now`, otherwise "Dec 19, 3:05 PM" (with the
 // year when it is not this year). `timeZone` is a parameter so tests are exact; the drawer passes none

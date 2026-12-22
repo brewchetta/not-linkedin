@@ -10,6 +10,9 @@
 //   5. The log row for a sent message carries no text.
 //   6. Real time: a match member receives the sanitised broadcast; an outsider cannot join the
 //      private channel, and nobody can broadcast from a browser.
+//   7. Typing (migration 0053): a member's presence (`typing: true`) reaches the other member and goes
+//      away on untrack. Opening presence did not open broadcast: the forged-message check in (6) runs
+//      with the 0053 policies in place.
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -256,6 +259,47 @@ describe("real time delivery", () => {
     // Someone who is not in the match, and anon, are refused the channel (started above, answered by now or soon).
     assert.notEqual((await outsiderRefused).status, "SUBSCRIBED", "an outsider must not be allowed to listen");
     assert.notEqual(await anonRefused, "SUBSCRIBED", "anon must not be allowed to listen");
+  });
+
+  it("typing: one member's presence reaches the other, and goes away when they stop", async () => {
+    const [a, b] = await matchedPair();
+    const { topic } = assertOk<Chat>(await read(a, b), "topic");
+
+    // Join with presence the way the drawer does: a random key per visit and a sync listener.
+    async function joinWithPresence(who: TestUser, key: string) {
+      await who.client.realtime.setAuth();
+      openClients.push(who.client);
+      const channel = who.client.channel(topic, { config: { private: true, presence: { key } } });
+      let state: Record<string, unknown[]> = {};
+      channel.on("presence", { event: "sync" }, () => {
+        state = channel.presenceState();
+      });
+      const status = await new Promise<string>((resolve) => {
+        const timer = setTimeout(() => resolve("TIMEOUT"), 8000);
+        channel.subscribe((s) => {
+          if (s === "SUBSCRIBED" || s === "CHANNEL_ERROR" || s === "TIMED_OUT" || s === "CLOSED") {
+            clearTimeout(timer);
+            resolve(s);
+          }
+        });
+      });
+      return { channel, status, state: () => state };
+    }
+
+    const typer = await joinWithPresence(a, `key-a-${RUN}`);
+    const watcher = await joinWithPresence(b, `key-b-${RUN}`);
+    assert.equal(typer.status, "SUBSCRIBED", "a member may join with presence");
+    assert.equal(watcher.status, "SUBSCRIBED", "the other member may join with presence");
+
+    const aTyping = () => (watcher.state()[`key-a-${RUN}`] ?? []).some((m) => (m as { typing?: unknown }).typing === true);
+    const sent = await typer.channel.track({ typing: true });
+    assert.equal(sent, "ok", "a member is allowed to share presence");
+    await waitFor(aTyping);
+    assert.ok(aTyping(), `b sees a typing (state ${JSON.stringify(watcher.state())})`);
+
+    await typer.channel.untrack();
+    await waitFor(() => !aTyping());
+    assert.ok(!aTyping(), "b no longer sees a typing after untrack");
   });
 
   it("barter_may_listen is true for the two members and false for everyone else", async () => {

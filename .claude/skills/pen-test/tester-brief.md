@@ -127,6 +127,10 @@ one breaks a promise made to users:
   `src/app/board-actions.ts`, error-message oracles, HTML/script in titles and posts, creating a thread for an
   archived story, and de-anonymising by timing (`created_at`, `last_post_at`), by the alias, or through the
   thread list / story-thread lookup.
+- Barter match chat typing (migration 0053): two matched people may share Realtime PRESENCE on their private
+  `barter-chat:<chat_id>` channel; nothing else may be written there. Try: joining or tracking presence as an outsider,
+  anon or a company; sending a broadcast (a forged "message") after presence was opened; putting text, markup or a huge
+  object in the presence payload and checking the other drawer shows nothing but the ship and its fixed words.
 - Barter / Trade (`/happy-hour/barter`, `barter_*` tables, `people.barter_opt_in`, migration 0051): people only and
   opted in only; a company, a signed-out caller or a person who has not switched it on must get nothing from
   `barter_search`, `barter_swipe`, `get_my_barter_matches` and the want functions (and be logged as
