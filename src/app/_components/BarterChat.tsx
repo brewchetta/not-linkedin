@@ -17,23 +17,37 @@
 //     rate limit, ban check and language screen first.
 //   * If the connection drops we say so in words, and when it comes back we reload the history.
 //   * Closing the drawer closes the channel, so a closed drawer costs nothing.
+//   * TYPING (migration 0053): while you type, the drawer shares Realtime PRESENCE `{ typing: true }`
+//     on the same channel, and stops sharing once you pause for BARTER_TYPING_IDLE_MS, send, clear the
+//     box or close the drawer. The other drawer shows a little pirate ship (TypingShip) with the words
+//     "<name> is typing…". Presence is the ONLY thing a browser may share on this channel, and it is
+//     read with isOtherTyping, which looks at nothing but `typing === true`: no text from it is shown.
+//     Our presence key is a random id made each time the drawer opens, never an account id or handle.
 // React escapes every string we render, so message text can't inject markup.
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { sendBarterMessage } from "@/app/barter-actions";
 import {
   BARTER_CHAT_HISTORY_LIMIT,
+  BARTER_TYPING_IDLE_MS,
   MAX_BARTER_MESSAGE_LENGTH,
   addBarterMessage,
   barterChatError,
+  isOtherTyping,
   messageStamp,
   parseBarterChat,
   parseBarterMessage,
   type BarterChatMessage,
 } from "@/lib/barter-chat";
+import { growHeight, lineHeightPx } from "@/lib/auto-grow";
 import Avatar from "./Avatar";
+import TypingShip from "./TypingShip";
 
 type Props = { handle: string; name: string; avatarUrl: string | null };
+
+// The message box grows with the text up to this many lines, then scrolls inside.
+const COMPOSER_MAX_LINES = 5;
 
 // "live" = subscribed; "connecting" = starting or retrying; "offline" = the channel failed.
 type Connection = "connecting" | "live" | "offline";
@@ -59,6 +73,42 @@ export default function BarterChat({ handle, name, avatarUrl }: Props) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Is the OTHER person typing right now? (Read from the channel's presence.)
+  const [otherTyping, setOtherTyping] = useState(false);
+
+  // Our side of the typing indicator. Refs, not state: changing them must not re-render the drawer.
+  //   channelRef: the open channel, so the composer can share presence on it (null while closed).
+  //   liveRef:    true only while the channel is SUBSCRIBED (tracking on a channel that is not joined fails).
+  //   typingRef:  whether we are currently sharing `typing: true` (so we track once, not per keystroke).
+  //   idleTimer:  the countdown that stops sharing after a pause.
+  const channelRef = useRef<RealtimeChannel | null>(null);
+  const liveRef = useRef(false);
+  const typingRef = useRef(false);
+  const idleTimer = useRef<number | null>(null);
+
+  // Stop telling the other person we are typing (after a pause, a send, an empty box or a drop).
+  const stopTyping = useCallback(() => {
+    if (idleTimer.current !== null) window.clearTimeout(idleTimer.current);
+    idleTimer.current = null;
+    if (!typingRef.current) return;
+    typingRef.current = false;
+    if (liveRef.current) void channelRef.current?.untrack();
+  }, []);
+
+  // Called on every change of the message box. One `track` when typing starts (not one per key), and
+  // the idle countdown restarts on each key, so presence goes quiet BARTER_TYPING_IDLE_MS after the last one.
+  function noteTyping(value: string) {
+    if (value.trim() === "" || !liveRef.current) {
+      stopTyping();
+      return;
+    }
+    if (!typingRef.current) {
+      typingRef.current = true;
+      void channelRef.current?.track({ typing: true });
+    }
+    if (idleTimer.current !== null) window.clearTimeout(idleTimer.current);
+    idleTimer.current = window.setTimeout(stopTyping, BARTER_TYPING_IDLE_MS);
+  }
 
   // Re-reads the newest messages (after a reconnect, and as a fallback when a push was missed).
   const reload = useCallback(async () => {
@@ -75,6 +125,8 @@ export default function BarterChat({ handle, name, avatarUrl }: Props) {
     let closed = false;
     let wasLive = false;
     let channel: ReturnType<typeof supabase.channel> | null = null;
+    // A fresh, meaningless presence key for this visit, so our own entry can be told apart from theirs.
+    const ownKey = crypto.randomUUID();
 
     (async () => {
       const { data, error: rpcError } = await supabase.rpc("get_barter_chat", { p_handle: handle, p_limit: BARTER_CHAT_HISTORY_LIMIT });
@@ -91,26 +143,42 @@ export default function BarterChat({ handle, name, avatarUrl }: Props) {
       await supabase.realtime.setAuth();
       if (closed) return;
       channel = supabase
-        .channel(chat.topic, { config: { private: true } })
+        .channel(chat.topic, { config: { private: true, presence: { key: ownKey } } })
         .on("broadcast", { event: "message" }, ({ payload }) => {
           const m = parseBarterMessage(payload, handle);
           if (m) setMessages((list) => addBarterMessage(list, m));
         })
+        // Presence changed (they started or stopped typing, or their drawer closed): re-check.
+        .on("presence", { event: "sync" }, () => {
+          if (!closed && channel) setOtherTyping(isOtherTyping(channel.presenceState(), ownKey));
+        })
         .subscribe((status) => {
           if (closed) return;
           if (status === "SUBSCRIBED") {
+            liveRef.current = true;
             setConnection("live");
             // After a drop, fetch what we missed.
             if (wasLive) void reload();
             wasLive = true;
           } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            // Presence is gone with the connection: forget both sides' typing until we are back.
+            liveRef.current = false;
+            typingRef.current = false;
+            setOtherTyping(false);
             setConnection("offline");
           }
         });
+      channelRef.current = channel;
     })();
 
     return () => {
       closed = true;
+      // Removing the channel also drops our presence, so the other drawer's ship docks.
+      if (idleTimer.current !== null) window.clearTimeout(idleTimer.current);
+      idleTimer.current = null;
+      liveRef.current = false;
+      typingRef.current = false;
+      channelRef.current = null;
       if (channel) void supabase.removeChannel(channel);
     };
   }, [open, handle, reload]);
@@ -120,6 +188,29 @@ export default function BarterChat({ handle, name, avatarUrl }: Props) {
     const el = logRef.current;
     if (el && stickToBottom.current) el.scrollTop = el.scrollHeight;
   }, [messages, loaded]);
+
+  // The message box starts one line tall and grows with what is typed, up to COMPOSER_MAX_LINES, then
+  // scrolls inside. A layout effect (not a plain effect) so the new height is set before the browser
+  // paints, and the box never flickers at the wrong size. It reruns on every change of the text, which
+  // also shrinks it back to one line after a send clears the box. The arithmetic is in src/lib/auto-grow.ts.
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    const cs = getComputedStyle(el);
+    const padding = Number.parseFloat(cs.paddingTop) + Number.parseFloat(cs.paddingBottom);
+    const border = Number.parseFloat(cs.borderTopWidth) + Number.parseFloat(cs.borderBottomWidth);
+    // Shrink to one row first, so scrollHeight measures the text, not the box's current size.
+    el.style.height = "auto";
+    const { height, scrolls } = growHeight({
+      contentHeight: el.scrollHeight - padding,
+      lineHeight: lineHeightPx(cs.lineHeight, cs.fontSize),
+      padding,
+      border,
+      maxLines: COMPOSER_MAX_LINES,
+    });
+    el.style.height = `${height}px`;
+    el.style.overflowY = scrolls ? "auto" : "hidden";
+  }, [text, loaded]);
 
   // Put the cursor in the message box once the history is there.
   useEffect(() => {
@@ -132,6 +223,7 @@ export default function BarterChat({ handle, name, avatarUrl }: Props) {
     setLoaded(false);
     setLoadFailed(false);
     setConnection("connecting");
+    setOtherTyping(false);
     setError(null);
     stickToBottom.current = true;
     setOpen(true);
@@ -155,6 +247,8 @@ export default function BarterChat({ handle, name, avatarUrl }: Props) {
     }
     const body = text.trim();
     setText("");
+    stopTyping(); // the message is out, so the ship on their side docks at once
+
     stickToBottom.current = true;
     // Show it at once; the broadcast (same id) is then ignored as a duplicate.
     setMessages((list) => addBarterMessage(list, { id: result.id, body, created_at: new Date().toISOString(), from_them: false }));
@@ -222,10 +316,16 @@ export default function BarterChat({ handle, name, avatarUrl }: Props) {
                       <time dateTime={m.created_at} className="eyebrow text-muted">{messageStamp(m.created_at, now)}</time>
                     </span>
                     {/* Two colours: the other person's messages sit on a soft tint, yours on the dark inverse colour
-                        (both keep text contrast well above the 4.05:1 floor). */}
+                        (both keep text contrast well above the 4.05:1 floor).
+                        Rounded like chat bubbles, with one tighter corner (the "tail") at the bottom on the
+                        speaker's side: bottom-left for them, bottom-right for you. This matches the First Mate
+                        chat (ChatWidget.tsx). The worker look zeroes Tailwind's rounded-sm ... rounded-4xl scale
+                        (its zine style is square), so the corners are arbitrary values, which both looks keep. */}
                     <p
-                      className={`m-0 mt-1 max-w-[85%] whitespace-pre-wrap break-words border-2 border-line px-3 py-2 ${
-                        m.from_them ? "bg-highlight text-fg" : "on-inverse bg-inverse text-on-inverse"
+                      className={`m-0 mt-1 max-w-[85%] whitespace-pre-wrap break-words border-2 border-line px-3.5 py-2 ${
+                        m.from_them
+                          ? "rounded-[16px_16px_16px_4px] bg-highlight text-fg"
+                          : "rounded-[16px_16px_4px_16px] on-inverse bg-inverse text-on-inverse"
                       }`}
                     >
                       {m.body}
@@ -235,6 +335,18 @@ export default function BarterChat({ handle, name, avatarUrl }: Props) {
               </ul>
             )}
           </div>
+
+          {/* The typing line. The live region is always in the page (empty when nobody types), because
+              screen readers only announce changes to a region that already exists. Fixed height, so the
+              conversation does not jump when the ship sails in. The words, not the ship, carry the meaning. */}
+          <p role="status" aria-live="polite" className="m-0 flex h-10 items-center gap-2 px-4 text-base text-muted">
+            {otherTyping && (
+              <>
+                <TypingShip />
+                <span>{name} is typing…</span>
+              </>
+            )}
+          </p>
 
           {error && <p role="alert" className="alert mx-4 mb-0">{error}</p>}
 
@@ -250,17 +362,22 @@ export default function BarterChat({ handle, name, avatarUrl }: Props) {
               ref={inputRef}
               id={inputId}
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => {
+                setText(e.target.value);
+                noteTyping(e.target.value);
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
                   void send();
                 }
               }}
-              rows={2}
+              // Starts one line tall; the layout effect above grows it up to COMPOSER_MAX_LINES as people type.
+              // `resize-none`: the height follows the text, so a drag handle would only fight it.
+              rows={1}
               maxLength={MAX_BARTER_MESSAGE_LENGTH}
               disabled={loadFailed}
-              className="w-full"
+              className="w-full resize-none"
             />
             <div className="flex items-center gap-4">
               <button type="submit" disabled={sending || loadFailed || text.trim() === ""} className="btn">

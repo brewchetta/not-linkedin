@@ -1848,6 +1848,49 @@ body {
 }
 
 /*
+  The "is typing" pirate ship in the Barter / Trade chat drawer (src/app/_components/TypingShip.tsx).
+  The boat rocks gently around its keel and the waves roll left underneath it. The wave line is drawn
+  8px wider on each side and slides by exactly one wave (8px), so the loop is seamless; overflow is
+  clipped by the SVG's own box. Same rules as the marquee below: no motion at all for people who asked
+  for less, and it holds still while the pointer is over it (WCAG 2.2.2). The words next to it carry
+  the meaning, so a still ship loses nothing.
+*/
+.typing-ship {
+  flex: none;
+  overflow: hidden;
+}
+.typing-ship-boat {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .typing-ship-boat {
+    animation: typing-ship-rock 1.4s ease-in-out infinite;
+  }
+  .typing-ship-waves {
+    animation: typing-ship-waves 0.9s linear infinite;
+  }
+  .typing-ship:hover .typing-ship-boat,
+  .typing-ship:hover .typing-ship-waves {
+    animation-play-state: paused;
+  }
+}
+@keyframes typing-ship-rock {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-6deg);
+  }
+  50% {
+    transform: translateY(1.5px) rotate(6deg);
+  }
+}
+@keyframes typing-ship-waves {
+  to {
+    transform: translateX(-8px);
+  }
+}
+
+/*
   The scrolling banner strip on the login page. It holds the same text twice, side by side, and
   slides left by exactly half its own width, so the loop is seamless.
 */

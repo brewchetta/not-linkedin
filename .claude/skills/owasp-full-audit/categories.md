@@ -143,6 +143,9 @@ Check in this app:
   still opted in and enabled (refusals: null / 0 plus `access.denied`); `barter_messages` has RLS and no grants; the private
   Realtime topic is `barter-chat:<random chat_id>` (never an account id) and only `barter_may_listen` lets a member receive it;
   no browser can broadcast; rate limit 20/min, 300/hour; text goes through `screen_text`; the log never holds message text.
+  Typing indicator (0053): the only browser-writable thing on that channel is PRESENCE (`extension = 'presence'`
+  insert + select policies via `barter_may_listen`); broadcast must stay closed. The drawer reads presence only through
+  `isOtherTyping` (`typing === true`), never prints anything from it, and uses a random per-visit presence key (no id).
 
 ## A02: Security Misconfiguration
 
