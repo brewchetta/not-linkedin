@@ -13,6 +13,7 @@ import { WORDS_HOME } from "@/lib/blocked-words";
 import { ADMIN_CHAT_HREF } from "@/lib/board-chat";
 import { ADMIN_BUGS_HOME } from "@/lib/bug-report";
 import { ADMIN_CONTACT_HREF } from "@/lib/contact";
+import { ADMIN_FEATURES_HREF } from "@/lib/barter-call";
 
 // The pages are different for every visit (they read the session), so never build them ahead of time.
 export const dynamic = "force-dynamic";
@@ -47,6 +48,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         <AdminNavLink href={ADMIN_BUGS_HOME}>Bug reports</AdminNavLink>
         <AdminNavLink href={WORDS_HOME}>Blocked words</AdminNavLink>
         <AdminNavLink href={ADMIN_CONTACT_HREF}>Contact messages</AdminNavLink>
+        <AdminNavLink href={ADMIN_FEATURES_HREF}>Feature switches</AdminNavLink>
       </nav>
       {children}
     </div>

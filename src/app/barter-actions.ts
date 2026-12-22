@@ -29,6 +29,13 @@ import {
   type BarterErrorCode,
 } from "@/lib/barter";
 import { barterChatErrorFromDb, parseBarterInput, type BarterSendResult } from "@/lib/barter-chat";
+import {
+  barterCallErrorFromDb,
+  isCallId,
+  parseAnswerResult,
+  type BarterCallAnswerResult,
+  type BarterCallStartResult,
+} from "@/lib/barter-call";
 import { logSecurityEvent } from "@/lib/security-events";
 
 async function requireUser() {
@@ -173,4 +180,74 @@ export async function sendBarterMessage(handle: string, body: string): Promise<B
     return { ok: false, error: "blocked" };
   }
   return { ok: true, id };
+}
+
+// ---------- Calls (migration 0054, a localhost test behind an admin switch) ----------
+// WHY SERVER ACTIONS (and not the browser calling the RPCs straight away): the same reasons as the chat. We
+// check the input's shape and take a budget BEFORE touching the database, and a ban is logged here. The real
+// rules (the switch, matched and opted in, busy, 6 calls in 10 minutes, callee-only answers) live in the
+// database functions, because anyone with the public API key can call those directly. These actions never
+// touch Realtime: the database pushes "incoming" / "answered" / "ended" itself, and the WebRTC setup data
+// travels browser to browser on the call's private topic.
+//
+// All three are called from Client Components (the call panel and the ring listener), so they RETURN a
+// result instead of redirecting.
+
+const HANDLE_SHAPE = /^[A-Za-z0-9_.-]{1,60}$/;
+
+// Logs a ban (the database refuses it with NL001 and, unlike its own refusals, can't log it: the exception
+// rolls its transaction back).
+async function logCallBan(userId: string, subject: string, code: string | undefined) {
+  await logSecurityEvent({ type: "access.denied", actorId: userId, subject, details: { code } });
+}
+
+// Rings a person you matched with. `video` only says the caller asked for video; the camera is switched on
+// by the browser, after a click.
+export async function startBarterCall(handle: string, video: boolean): Promise<BarterCallStartResult> {
+  const { supabase, user } = await requireUser();
+  if (typeof handle !== "string" || !HANDLE_SHAPE.test(handle)) return { ok: false, error: "not_allowed" };
+  if (!(await takeBudget(perAccountBudget.barterCall(user.id)))) return { ok: false, error: "rate_limited" };
+
+  const { data, error } = await supabase.rpc("start_barter_call", { p_handle: handle, p_video: video === true });
+  if (error) {
+    const code = barterCallErrorFromDb(error.code);
+    if (code === "banned") await logCallBan(user.id, "start_barter_call", error.code);
+    return { ok: false, error: code };
+  }
+  // NULL = not allowed (not opted in, not matched, the other person opted out); the database logged it.
+  return isCallId(data) ? { ok: true, callId: data } : { ok: false, error: "not_allowed" };
+}
+
+// The person being called says yes (`accept`) or no.
+export async function answerBarterCall(callId: string, accept: boolean): Promise<BarterCallAnswerResult> {
+  const { supabase, user } = await requireUser();
+  if (!isCallId(callId)) return { ok: false, error: "not_allowed" };
+  if (!(await takeBudget(perAccountBudget.barterCall(user.id)))) return { ok: false, error: "rate_limited" };
+
+  const { data, error } = await supabase.rpc("answer_barter_call", { p_call_id: callId, p_accept: accept === true });
+  if (error) {
+    const code = barterCallErrorFromDb(error.code);
+    if (code === "banned") await logCallBan(user.id, "answer_barter_call", error.code);
+    return { ok: false, error: code };
+  }
+  switch (parseAnswerResult(data)) {
+    case "answered":
+      return { ok: true, result: "answered" };
+    case "declined":
+      return { ok: true, result: "declined" };
+    case "gone":
+      return { ok: false, error: "gone" };
+    default:
+      // "denied" (not your call; the database logged it) or an unexpected answer.
+      return { ok: false, error: "not_allowed" };
+  }
+}
+
+// Hang up (or cancel while it rings). Never budget-blocked: ending a call must always work, and the database
+// only lets the call's two members end it. Returns whether THIS press ended the call.
+export async function endBarterCall(callId: string): Promise<boolean> {
+  const { supabase } = await requireUser();
+  if (!isCallId(callId)) return false;
+  const { data, error } = await supabase.rpc("end_barter_call", { p_call_id: callId });
+  return !error && data === true;
 }

@@ -315,6 +315,14 @@ describe("buildEventRecord", () => {
     assert.deepEqual(rec.details, { count: 4, radius: 25 });
   });
 
+  it("barter call events (0054) are info level, and an admin switch keeps only on/off and a count", () => {
+    for (const t of ["barter.call_started", "barter.call_answered", "barter.call_ended", "admin.barter_calls_switched"] as const) {
+      assert.equal(SECURITY_EVENT_TYPES[t], "info", t);
+    }
+    const rec = buildEventRecord({ type: "admin.barter_calls_switched", actorId: USER, details: { on: false, ended: 2 } }, production);
+    assert.deepEqual(rec.details, { on: false, ended: 2 });
+  });
+
   it("the name-check event is info level, has no subject, and keeps only the counts it is given", () => {
     assert.equal(SECURITY_EVENT_TYPES["namecheck.run"], "info");
     const rec = buildEventRecord({ type: "namecheck.run", actorId: USER, details: { incomplete: 1, findings: 2 } }, production);

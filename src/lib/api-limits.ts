@@ -199,6 +199,10 @@ export const perAccountBudget = {
   barterSwipe: (id: string): BudgetSpec => ({ key: `barter-swipe:${id}`, limit: 200, windowSeconds: HOUR }),
   barterProfile: (id: string): BudgetSpec => ({ key: `barter-profile:${id}`, limit: 30, windowSeconds: HOUR }),
   barterMessage: (id: string): BudgetSpec => ({ key: `barter-message:${id}`, limit: 300, windowSeconds: HOUR }),
+  // Barter / Trade calls (migration 0054, a localhost test). Nothing outside is called (the audio goes browser to
+  // browser). One counter for starting, answering and ending calls: a real call is 2-3 presses, so 60 an hour is far
+  // above normal use and only slows a script. The database also limits STARTING calls to 6 in 10 minutes.
+  barterCall: (id: string): BudgetSpec => ({ key: `barter-call:${id}`, limit: 60, windowSeconds: HOUR }),
   // Bug reports (migration 0045, see "Bug reports" in CLAUDE.md). Nothing outside is called. The database
   // enforces the same 5 an hour (and 15 a day) itself, because anyone with the API key can call it; this one
   // answers first so a script costs one cheap counter, not a database transaction. Staff updates use `adminAction`.

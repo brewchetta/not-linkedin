@@ -27,6 +27,8 @@ import {
 } from "@/lib/barter";
 import { RADIUS_OPTIONS, bandLabel, parseRadius } from "@/lib/geo";
 import BarterChat from "../../_components/BarterChat";
+import BarterCallButton from "../../_components/BarterCallButton";
+import BarterCallInbox from "../../_components/BarterCallInbox";
 import Avatar from "../../_components/Avatar";
 import { Breadcrumb } from "../../_components/Breadcrumb";
 import BarterMap from "../../_components/BarterMap";
@@ -146,6 +148,12 @@ export default async function BarterPage({ searchParams }: Props) {
   const center = centerRow ? { lat: Number(centerRow.lat), lng: Number(centerRow.lng) } : null;
   const wants = (wantRows ?? []) as { skill_id: string; name: string }[];
   const matches = (matchRows ?? []) as BarterMatch[];
+  // Calls (migration 0054, a localhost test): drawn only while an admin has switched them on. A missing
+  // function (an older database) or any error counts as OFF, so the page never offers a call that can't work.
+  const { data: callsOnRaw, error: callsOnError } = await supabase.rpc("barter_calls_enabled");
+  const callsOn = !callsOnError && callsOnRaw === true;
+  // Handle -> name, so the ring listener can say who is calling with the name shown on the card.
+  const matchNames = Object.fromEntries(matches.map((m) => [m.handle, m.display_name]));
 
   // The search: budget first (fail closed, shown as the usual "too many requests" notice).
   let people: BarterPerson[] = [];
@@ -307,6 +315,8 @@ export default async function BarterPage({ searchParams }: Props) {
       {/* No outer box: each match is a card of its own, in the same 1 / 2 / 3 column grid as the people above. */}
       <section id="matches" aria-labelledby="bt-matches">
         <h2 id="bt-matches" className="mt-0 text-2xl">Your matches</h2>
+        {/* Rings when a match calls (only while calls are switched on). Mounted once for the whole page. */}
+        {callsOn && <BarterCallInbox names={matchNames} />}
         {matches.length === 0 ? (
           <p className="card mb-0 p-5">No matches yet. A match appears when you and someone else both say yes.</p>
         ) : (
@@ -324,9 +334,11 @@ export default async function BarterPage({ searchParams }: Props) {
                 </div>
                 <p className="mb-0 mt-5">{matchSummary(m)}</p>
                 <p className="mb-0 mt-3 text-sm text-muted">Matched {boardTime(m.matched_at)}</p>
-                {/* Opens the chat drawer (migration 0052); nothing is loaded until it is opened. */}
-                <div className="mt-5 pb-3">
+                {/* Opens the chat drawer (migration 0052); nothing is loaded until it is opened. The Call button
+                    (migration 0054) appears beside it only while calls are switched on. */}
+                <div className="mt-5 flex flex-wrap justify-center gap-4 pb-3">
                   <BarterChat handle={m.handle} name={m.display_name} avatarUrl={m.avatar_url} />
+                  {callsOn && <BarterCallButton handle={m.handle} name={m.display_name} />}
                 </div>
               </li>
             ))}

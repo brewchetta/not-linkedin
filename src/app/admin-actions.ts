@@ -31,6 +31,7 @@ import { perAccountBudget } from "@/lib/api-limits";
 import { logSecurityEvent } from "@/lib/security-events";
 import { parsePage } from "@/lib/pagination";
 import { adminChatHref, parseChatResolveForm } from "@/lib/board-chat";
+import { ADMIN_FEATURES_HREF, adminFeaturesHref } from "@/lib/barter-call";
 import { notifyAccountDisabled, notifyPostRemoved, readPostSnapshot, type NoticeOutcome } from "@/lib/moderation-notify";
 import {
   ADMIN_HOME,
@@ -349,4 +350,26 @@ export async function updateContactMessage(formData: FormData) {
   await logSecurityEvent({ type: "admin.contact_updated", actorId: user.id, details: { status: parsed.value.status } });
   refreshAdmin();
   redirect(inboxHref(ADMIN_CONTACT_HREF, { status: tab, page, notice: parsed.value.status }));
+}
+
+// ---------- Feature switches (/admin/features) ----------
+// Turns Barter / Trade calls (migration 0054, a localhost test) on or off. The database checks the staff list
+// again (assert_site_admin) and, when switching OFF, ends every ringing or active call and tells both browsers.
+// The form sends a fixed "true" / "false"; anything else is refused before the database is asked.
+export async function setBarterCalls(formData: FormData) {
+  const { supabase, user } = await adminOnly();
+  const raw = str(formData, "on");
+  if (raw !== "true" && raw !== "false") redirect(adminFeaturesHref("failed"));
+  const on = raw === "true";
+  if (!(await takeBudget(perAccountBudget.adminAction(user.id)))) redirect(adminFeaturesHref("rate_limited"));
+
+  const { data: ended, error } = await supabase.rpc("admin_set_barter_calls", { p_on: on });
+  if (error) redirect(adminFeaturesHref("failed"));
+
+  // The admin is the actor; details are on/off and how many calls were ended. Never who was in them.
+  await logSecurityEvent({ type: "admin.barter_calls_switched", actorId: user.id, details: { on, ended: typeof ended === "number" ? ended : 0 } });
+  // The barter page decides on the server whether to draw Call buttons, so drop any cached copy.
+  revalidatePath("/happy-hour/barter");
+  revalidatePath(ADMIN_FEATURES_HREF);
+  redirect(adminFeaturesHref(on ? "calls_on" : "calls_off"));
 }

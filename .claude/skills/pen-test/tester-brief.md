@@ -148,6 +148,17 @@ one breaks a promise made to users:
   read `barter_messages` or `barter_matches.chat_id` directly; join another pair's `barter-chat:<id>` Realtime channel
   or broadcast on your own; flood past 20/minute; send markup, 501 characters or blocked language; check no payload or log
   row contains an account id or message text.
+  Calls (migration 0054, `BarterCallPanel.tsx`, `BarterCallInbox.tsx`, a localhost WebRTC test): a site-wide switch
+  (`site_settings.barter_calls_enabled`, OFF by default) that only staff may read (`admin_get_site_settings`) or change
+  (`admin_set_barter_calls`, `/admin/features`); switching off ends every live call. Try: flipping the switch or reading
+  `site_settings` / `barter_calls` / `barter_ring_topics` as a member, company or anon; `start_barter_call` while off
+  (NL030), to a non-match, after a one-sided yes, as an opted-out or disabled person; answering a call you are not the
+  callee of; reading or ending someone else's call (`get_barter_call`, `end_barter_call`); ringing someone repeatedly
+  (6 starts / 10 min, NL010) or while they are busy (NL031); joining another pair's `barter-call:<id>` topic or anyone's
+  `barter-ring:<id>` topic; broadcasting on a ring topic or on the chat topic (only call topics accept browser
+  broadcasts, and only from the call's two members while it is live); sending huge, malformed or markup "signals" on
+  your own call topic (the panel must drop them via `parseSignal` and never print them); faking an "ended" event (the
+  panel must confirm with `get_barter_call`). Known, accepted for the test: a direct connection reveals each side's IP.
   The map (`BarterMap.tsx`, `get_my_barter_center`) loads OpenStreetMap tiles by default (an outside host that sees
   the viewed area and the IP) unless the viewer chose "plain rings" (kept in localStorage only) and is centred on
   the caller's OWN rounded point (the function answers for `auth.uid()` alone): check that no function returns

@@ -146,6 +146,14 @@ Check in this app:
   Typing indicator (0053): the only browser-writable thing on that channel is PRESENCE (`extension = 'presence'`
   insert + select policies via `barter_may_listen`); broadcast must stay closed. The drawer reads presence only through
   `isOtherTyping` (`typing === true`), never prints anything from it, and uses a random per-visit presence key (no id).
+  Calls (0054, localhost WebRTC test): the switch `site_settings` (one row, RLS, no grants) is read by members only as the
+  bare yes/no `barter_calls_enabled()` and changed only by `admin_set_barter_calls` (`assert_site_admin`); OFF by default and
+  OFF ends every live call. `start_` / `answer_` / `end_` / `get_barter_call` check the switch (except end/get), the match,
+  opt-in, disables and bans inside Postgres; only the callee answers; busy and 6 starts / 10 min are enforced there.
+  `barter_calls` and `barter_ring_topics` have RLS and no grants. Realtime: browsers may broadcast ONLY on
+  `barter-call:<random call_id>` and only as a live call's member (`barter_may_use_call`); ring topics are listen-only
+  for their owner (`barter_may_ring`). Signals are parsed with size limits (`parseSignal`) and never rendered. Known
+  test-only exposure: direct browser-to-browser media reveals each side's IP (production needs a relay).
 
 ## A02: Security Misconfiguration
 
