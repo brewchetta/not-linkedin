@@ -19,7 +19,8 @@ export default function TravelEstimate({ bidId }: { bidId: string }) {
   const id = `travel-${bidId}`;
 
   return (
-    <div className="grid grid-cols-1 gap-2">
+    // Extra room above and below (owner, Dec 2026), so the block stands apart from the map and skills around it.
+    <div className="grid grid-cols-1 gap-2 py-4">
       <form action={action} className="flex flex-wrap items-end gap-3">
         <input type="hidden" name="bid_id" value={bidId} />
         <div className="grid grid-cols-1 gap-1">

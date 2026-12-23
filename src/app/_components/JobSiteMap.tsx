@@ -110,7 +110,8 @@ export default function JobSiteMap({ lat, lng, zip, radiusMi }: Props) {
   };
 
   return (
-    <figure className="m-0 grid grid-cols-1 gap-2">
+    // Extra room above and below (owner, Dec 2026), so the map and its caption stand apart from the text around them.
+    <figure className="m-0 grid grid-cols-1 gap-2 py-4">
       {/* Always rendered, so the width is known before the first tile is asked for. */}
       <div ref={box} className="min-w-0">
         {showMap && view && width > 0 && (

@@ -12,76 +12,22 @@
 // The database is the real gatekeeper (companies post and bid, people answer, the bid floor, the
 // timer, the slot count, overlapping shifts). This file gives friendly early answers, fixed
 // messages and links.
-import { easternLocalToIso, parseSkillList } from "./calendar.ts";
-import { cleanLine, cleanParagraphs } from "./clean-text.ts";
 import { parseBoardId } from "./board.ts";
 // Location works like Barter / Trade (0051): a typed US ZIP becomes a point from a table bundled
 // with the app (no outside geocoder), the database rounds it to a 5 km grid, and companies only ever
 // see a distance band. The radius choices and bands are Barter's, so the site has one set.
-import { RADIUS_OPTIONS, bandLabel } from "./geo.ts";
-import { lookupZip, parseZip } from "./zip-lookup.ts";
-
-// ---------- Limits (each equals a number in migration 0058) ----------
-export const MIN_RATE_CENTS = 725; // $7.25/hr, the US federal minimum wage: no bid or rate below it
-export const MAX_RATE_CENTS = 50000; // $500/hr: a typo guard, not a judgement
-export const MIN_TITLE = 3;
-export const MAX_TITLE = 120;
-export const MIN_DESCRIPTION = 20; // enough to say what the work is
-export const MAX_DESCRIPTION = 2000;
-export const MIN_SLOTS = 1;
-export const MAX_SLOTS = 20;
-export const MAX_SKILLS = 8; // collab_clean_skills refuses a 9th
-export const MAX_SHIFT_HOURS = 16;
-export const START_WITHIN_HOURS = 24; // "same day": the job starts within the next 24 hours
-export const MIN_EXPIRY_MINUTES = 15;
-export const MAX_EXPIRY_MINUTES = 720;
-export const MAX_PENDING_BIDS = 100; // per job; place_same_day_bid answers 'limit' at this many
-export const MAX_CANDIDATE_ROWS = 50; // same_day_candidates clamps its page size to 1-50
-export const CANDIDATE_PAGE_SIZE = 30;
-
-// The timer choices on the posting form, in minutes. The database accepts any whole number from 15
-// to 720; the form offers these, and the offer never stays open past the start time.
-export const EXPIRY_CHOICES = [15, 30, 60, 120, 240, 480, 720] as const;
+import { bandLabel } from "./geo.ts";
+import { lookupZip } from "./zip-lookup.ts";
+// The posting form's rules (limits, error messages, money, default times, field checks) live in a
+// file the BROWSER can load without the ZIP table; everything in it is re-exported from here.
+import { SAME_DAY_ERRORS, checkJobForm, parseRate, type SameDayErrorCode } from "./same-day-rules.ts";
+export * from "./same-day-rules.ts";
 
 // ---------- Addresses ----------
 export const SAME_DAY_HOME = "/same-day";
 
-// ---------- Fixed error and notice codes (travel in the URL; never free text) ----------
-export const SAME_DAY_ERRORS = {
-  title: `Give the job a title of ${MIN_TITLE} to ${MAX_TITLE} characters.`,
-  description: `Describe the work in ${MIN_DESCRIPTION} to ${MAX_DESCRIPTION.toLocaleString("en-US")} characters.`,
-  rate: `Enter an hourly rate in dollars, from $${MIN_RATE_CENTS / 100} to $${MAX_RATE_CENTS / 100}.`,
-  slots: `A job takes ${MIN_SLOTS} to ${MAX_SLOTS} workers.`,
-  start: `The job must start in the future and within the next ${START_WITHIN_HOURS} hours (Eastern time).`,
-  end: `The shift must end after it starts and last at most ${MAX_SHIFT_HOURS} hours.`,
-  expiry: "Choose when the offer closes.",
-  no_skills: "List at least one skill the job needs.",
-  bad_skill: "A skill name is 2 to 40 characters: letters, digits, spaces and . + # / & ( ) ' -",
-  too_many_skills: `A job can ask for at most ${MAX_SKILLS} skills.`,
-  min_rate: "To be available for same-day work, set the lowest hourly rate you'll take.",
-  work_mode: "Say whether the work is remote or on site.",
-  site_zip: "Enter the 5-digit US ZIP code where the work is. On-site jobs only work in the United States for now.",
-  radius: `Choose how far away a worker may be: ${RADIUS_OPTIONS.join(", ")} miles.`,
-  zip: "Enter a 5-digit US ZIP code we recognise, or leave it blank to keep the one you saved.",
-  blocked:
-    "That wasn't saved: it contains language that isn't allowed here. Please rewrite it. We keep a record of blocked attempts, and repeated attempts are reported to the site admins.",
-  unknown: "That person can't take a bid for this job right now.",
-  hired: "That person already accepted this job.",
-  declined: "That person declined this job's bid.",
-  overlap: "That shift overlaps another same-day job already accepted.",
-  too_low: "A bid must be at least the job's posted rate and the worker's minimum rate.",
-  not_higher: "A raise must be higher than your current bid.",
-  limit: `This job already has ${MAX_PENDING_BIDS} bids waiting. Withdraw some, or wait for answers.`,
-  closed: "That job has been closed.",
-  full: "That job has all the workers it needs.",
-  expired: "That offer has expired.",
-  gone: "That job or bid is no longer available.",
-  rate_limited: "Too many requests just now. Please wait a little and try again.",
-  not_allowed: "Only companies post same-day jobs and bid, and only people answer bids.",
-  failed: "Sorry, something went wrong. Please try again.",
-} as const;
-export type SameDayErrorCode = keyof typeof SAME_DAY_ERRORS;
-
+// ---------- Fixed notice codes (travel in the URL; never free text) ----------
+// The error codes (SAME_DAY_ERRORS) are in same-day-rules.ts, because the posting form shows them too.
 export const SAME_DAY_NOTICES = {
   posted: "Your same-day job is live. Bid on the available workers below.",
   closed: "The job is closed. Bids that were waiting can no longer be accepted.",
@@ -167,23 +113,7 @@ export function respondResult(result: unknown): { notice: SameDayNotice } | { er
 }
 
 // ---------- Money ----------
-// "25", "25.5", "$25.50", "1,200" -> cents. Null for anything else (negative, three decimals, words).
-// Whole cents only, so no floating-point rounding: the dollars and cents are read as integers.
-export function parseDollars(raw: unknown): number | null {
-  if (typeof raw !== "string") return null;
-  const m = /^\$?\s*(\d{1,3}(?:,\d{3})*|\d+)(?:\.(\d{1,2}))?$/.exec(raw.trim());
-  if (!m) return null;
-  const dollars = Number(m[1].replace(/,/g, ""));
-  const cents = m[2] ? Number(m[2].padEnd(2, "0")) : 0;
-  return dollars * 100 + cents;
-}
-
-// A rate typed into a form, as cents within the allowed range, or null.
-export function parseRate(raw: unknown): number | null {
-  const cents = parseDollars(raw);
-  return cents !== null && cents >= MIN_RATE_CENTS && cents <= MAX_RATE_CENTS ? cents : null;
-}
-
+// (parseDollars and parseRate are in same-day-rules.ts: the posting form checks rates in the browser.)
 // "$25" or "$25.50".
 export function formatMoney(cents: number): string {
   const dollars = Math.floor(cents / 100);
@@ -306,60 +236,18 @@ export type SameDayJobInput = {
 };
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: SameDayErrorCode };
 
-// Checks the posting form in the order a person reads it. Times are typed as Eastern wall-clock time
-// (the site's calendar zone, see calendar.ts), like every other time on the site. `nowMs` is passed
-// in so the tests can fix the clock.
+// The server's check of the posting form: the SAME field checks the browser runs (checkJobForm, in
+// same-day-rules.ts), so the two can never disagree, plus the one thing a browser can't check without
+// the ZIP table: that an on-site ZIP is a real one, turned here into its point. Times are typed as
+// Eastern wall-clock time (the site's calendar zone). `nowMs` is passed in so the tests can fix the clock.
 export function parseSameDayJobForm(get: FormGetter, nowMs: number): Parsed<SameDayJobInput> {
-  const title = cleanLine(get("title"));
-  const titleLength = Array.from(title).length;
-  if (titleLength < MIN_TITLE || titleLength > MAX_TITLE) return { ok: false, error: "title" };
-
-  const description = cleanParagraphs(get("description"));
-  const descriptionLength = Array.from(description).length;
-  if (descriptionLength < MIN_DESCRIPTION || descriptionLength > MAX_DESCRIPTION) return { ok: false, error: "description" };
-
-  const rateCents = parseRate(get("rate"));
-  if (rateCents === null) return { ok: false, error: "rate" };
-
-  const slotsText = String(get("slots") ?? "").trim();
-  const slots = /^\d{1,2}$/.test(slotsText) ? Number(slotsText) : NaN;
-  if (!(slots >= MIN_SLOTS && slots <= MAX_SLOTS)) return { ok: false, error: "slots" };
-
-  const startsAt = easternLocalToIso(get("starts_at"));
-  if (!startsAt) return { ok: false, error: "start" };
-  const start = Date.parse(startsAt);
-  if (start <= nowMs || start > nowMs + START_WITHIN_HOURS * 3_600_000) return { ok: false, error: "start" };
-
-  const endsAt = easternLocalToIso(get("ends_at"));
-  if (!endsAt) return { ok: false, error: "end" };
-  const end = Date.parse(endsAt);
-  if (end <= start || end > start + MAX_SHIFT_HOURS * 3_600_000) return { ok: false, error: "end" };
-
-  const expiresMinutes = Number(get("expires_minutes"));
-  if (!(EXPIRY_CHOICES as readonly number[]).includes(expiresMinutes)) return { ok: false, error: "expiry" };
-
-  const skills = parseSkillList(typeof get("skills") === "string" ? (get("skills") as string) : "");
-  if (!skills.ok) return { ok: false, error: skills.error };
-  if (skills.value.length === 0) return { ok: false, error: "no_skills" };
-
-  // Where: exactly "remote" or "onsite" (radio buttons). On site needs a ZIP we know and one of the
-  // five radii; a radius outside them is refused rather than snapped, so the company gets what it chose.
-  const workMode = get("work_mode");
-  if (workMode !== "remote" && workMode !== "onsite") return { ok: false, error: "work_mode" };
-  let site: SameDayJobInput["site"] = null;
-  if (workMode === "onsite") {
-    const zip = parseZip(get("site_zip"));
-    const point = zip ? lookupZip(zip) : null;
-    if (!zip || !point) return { ok: false, error: "site_zip" };
-    const radiusMi = Number(get("radius_mi"));
-    if (!(RADIUS_OPTIONS as readonly number[]).includes(radiusMi)) return { ok: false, error: "radius" };
-    site = { zip, lat: point.lat, lng: point.lng, radiusMi };
-  }
-
-  return {
-    ok: true,
-    value: { title, description, rateCents, slots, startsAt, endsAt, expiresMinutes, skills: skills.value, workMode, site },
-  };
+  const checked = checkJobForm(get, nowMs);
+  if (!checked.ok) return { ok: false, error: checked.error };
+  const { site, ...rest } = checked.value;
+  if (!site) return { ok: true, value: { ...rest, site: null } };
+  const point = lookupZip(site.zip);
+  if (!point) return { ok: false, error: "site_zip" };
+  return { ok: true, value: { ...rest, site: { zip: site.zip, lat: point.lat, lng: point.lng, radiusMi: site.radiusMi } } };
 }
 
 export type SettingsInput = {

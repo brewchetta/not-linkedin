@@ -42,6 +42,12 @@ export const metadata = { title: "Same-day job" };
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
+// LAYOUT (owner, Dec 2026), the same rule as /same-day: one column on a phone, two on a tablet (md),
+// three on a desktop (lg). `items-start` stops a short card stretching to a tall neighbour's height.
+const CARD_GRID = "m-0 grid list-none grid-cols-1 items-start gap-6 p-0 md:grid-cols-2 lg:grid-cols-3";
+const SECTION = "mt-12";
+const SECTION_HEADING = "mb-5 mt-0 text-2xl";
+
 export default async function SameDayJobPage({ params, searchParams }: PageProps<"/same-day/[id]">) {
   const [{ id: rawId }, query] = await Promise.all([params, searchParams]);
   const id = parseSameDayId(rawId);
@@ -85,8 +91,18 @@ export default async function SameDayJobPage({ params, searchParams }: PageProps
   // After a bid the page jumps to the worker list, so the message is shown THERE; otherwise at the top.
   const messages = (
     <>
-      {error && <p role="alert" className="alert">{error}</p>}
-      {notice && <p role="status" className="tag">{notice}</p>}
+      {/* Page notifications are centred, as on /same-day (owner, Dec 2026). The flex row does the centring, so it
+          works whatever display the shared .alert / .tag classes use. */}
+      {error && (
+        <div className="mb-6 flex justify-center">
+          <p role="alert" className="alert m-0 text-center">{error}</p>
+        </div>
+      )}
+      {notice && (
+        <div className="mb-6 flex justify-center">
+          <p role="status" className="tag m-0 text-center">{notice}</p>
+        </div>
+      )}
     </>
   );
 
@@ -95,27 +111,34 @@ export default async function SameDayJobPage({ params, searchParams }: PageProps
       <p className="relative z-10 m-0">
         <BackLink href={SAME_DAY_HOME}>Same-day work</BackLink>
       </p>
-      <h1 className="mt-4">{job.title}</h1>
-      <p className="m-0 text-fg-soft">
-        {formatEventWhen(job.starts_at, job.ends_at)} ({formatHours(shiftHours(job.starts_at, job.ends_at))}) · posted at{" "}
-        {formatRate(job.rate_cents)} · {job.filled} of {job.slots} filled
-      </p>
-      <p className="m-0 text-fg-soft">{placeLabel(job)}</p>
-      <p className="mt-3">
+      <h1 className="mb-4 mt-6">{job.title}</h1>
+      <div className="grid grid-cols-1 gap-1 text-fg-soft">
+        <p className="m-0">
+          {formatEventWhen(job.starts_at, job.ends_at)} ({formatHours(shiftHours(job.starts_at, job.ends_at))}) · posted at{" "}
+          {formatRate(job.rate_cents)} · {job.filled} of {job.slots} filled
+        </p>
+        <p className="m-0">{placeLabel(job)}</p>
+      </div>
+      <p className="mb-6 mt-5">
         {open ? <Countdown expiresAt={job.expires_at} serverNow={now} /> : <span className="tag tag-quiet">{stateLabel(job.state)}</span>}
       </p>
       {!inScout && messages}
 
-      <section aria-labelledby="about-heading" className="card mt-6 p-5">
-        <h2 id="about-heading" className="mt-0 text-2xl">The work</h2>
-        <p className="whitespace-pre-line">{job.description}</p>
-        <ul className="m-0 flex list-none flex-wrap gap-2 p-0" aria-label="Skills the job needs">
+      {/* The job and where it is, side by side. Desktop: the card takes one column and the map the other two;
+          tablet: one each; phone: stacked. A remote job has no map, so its card takes the whole row. */}
+      <div className={`${SECTION} grid grid-cols-1 items-start gap-6 md:grid-cols-2 lg:grid-cols-3`}>
+      <section aria-labelledby="about-heading" className={`card m-0 p-6 ${site ? "" : "md:col-span-2 lg:col-span-3"}`}>
+        <h2 id="about-heading" className={SECTION_HEADING}>The work</h2>
+        <p className="mb-5 mt-0 whitespace-pre-line">{job.description}</p>
+        {/* The skills the job needs, under a small "Skills" heading that also names the list for screen readers. */}
+        <p id="job-skills-heading" className="eyebrow mb-2 mt-0 text-muted">Skills</p>
+        <ul className="m-0 flex list-none flex-wrap gap-2 p-0" aria-labelledby="job-skills-heading">
           {job.skills.map((s) => (
             <li key={s} className="tag m-0">{s}</li>
           ))}
         </ul>
         {open && (
-          <div className="mt-4">
+          <div className="mt-6">
             <ConfirmAction
               action={closeSameDayJob}
               label="Close job"
@@ -131,20 +154,21 @@ export default async function SameDayJobPage({ params, searchParams }: PageProps
       {/* On-site jobs only: where the site is, with the radius drawn to scale. The point is looked up here
           on the server from the job's ZIP (sitePoint), so only two numbers reach the browser. */}
       {site && job.radius_mi && job.site_zip && (
-        <section aria-labelledby="where-heading" className="mt-8">
-          <h2 id="where-heading" className="text-2xl">Where</h2>
+        <section aria-labelledby="where-heading" className="m-0 min-w-0 lg:col-span-2">
+          <h2 id="where-heading" className={SECTION_HEADING}>Where</h2>
           <JobSiteMap lat={site.lat} lng={site.lng} zip={job.site_zip} radiusMi={job.radius_mi} />
         </section>
       )}
+      </div>
 
-      <section aria-labelledby="workers-heading" className="mt-8">
-        <h2 id="workers-heading" className="text-2xl">Workers who accepted</h2>
+      <section aria-labelledby="workers-heading" className={SECTION}>
+        <h2 id="workers-heading" className={SECTION_HEADING}>Workers who accepted</h2>
         {workers.length === 0 ? (
-          <p>Nobody yet.</p>
+          <p className="m-0">Nobody yet.</p>
         ) : (
-          <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0">
+          <ul className={CARD_GRID}>
             {workers.map((w) => (
-              <li key={w.handle} className="card m-0 flex items-center gap-3 p-4">
+              <li key={w.handle} className="card m-0 flex min-w-0 items-center gap-3 p-5">
                 <Avatar url={w.avatar_url} name={w.display_name} size="sm" />
                 <span>
                   <Link href={`/p/${w.handle}`} className="font-bold">{w.display_name}</Link> at {formatRate(w.rate_cents)}
@@ -156,9 +180,9 @@ export default async function SameDayJobPage({ params, searchParams }: PageProps
       </section>
 
       {open && (
-        <section id="candidates" aria-labelledby="candidates-heading" className="mt-8">
-          <h2 id="candidates-heading" className="text-2xl">Available workers</h2>
-          <p className="max-w-2xl">
+        <section id="candidates" aria-labelledby="candidates-heading" className={SECTION}>
+          <h2 id="candidates-heading" className={SECTION_HEADING}>Available workers</h2>
+          <p className="mb-5 mt-0 max-w-2xl">
             People available for same-day work with at least one of this job&apos;s skills
             {job.work_mode === "onsite" && `, within ${job.radius_mi} miles of the job site`}, and no accepted shift that
             overlaps it. &ldquo;Top bid&rdquo; is the highest bid any company has waiting on them right now; it never says
@@ -166,16 +190,20 @@ export default async function SameDayJobPage({ params, searchParams }: PageProps
           </p>
           {inScout && messages}
           {/* A GET form: the scout flag lives in the address, so a reload keeps the list. */}
-          <form method="get" action={`${SAME_DAY_HOME}/${id}`} className="mb-4">
+          <form method="get" action={`${SAME_DAY_HOME}/${id}`} className="mb-6">
             <input type="hidden" name="scout" value="1" />
             <button type="submit" className="btn-secondary">{candidates ? "Refresh the list" : "Find workers"}</button>
           </form>
-          {scoutError && <p role="alert" className="alert">{scoutError}</p>}
+          {scoutError && (
+            <div className="mb-6 flex justify-center">
+              <p role="alert" className="alert m-0 text-center">{scoutError}</p>
+            </div>
+          )}
           {candidates && candidates.length === 0 && (
-            <p>No available workers with these skills{job.work_mode === "onsite" ? " within range" : ""} right now.</p>
+            <p className="m-0">No available workers with these skills{job.work_mode === "onsite" ? " within range" : ""} right now.</p>
           )}
           {candidates && candidates.length > 0 && (
-            <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0">
+            <ul className={CARD_GRID}>
               {candidates.map((c) => (
                 <CandidateCard key={c.handle} c={c} jobId={id} jobRate={job.rate_cents} />
               ))}
@@ -197,10 +225,10 @@ function CandidateCard({ c, jobId, jobRate }: { c: Candidate; jobId: string; job
   const suggestion = Math.max(floor, (c.top_bid_cents ?? 0) + 100, ourPending && c.my_bid_cents ? c.my_bid_cents + 100 : 0);
   const inputId = `bid-${c.handle}`;
   return (
-    <li className="card m-0 grid grid-cols-1 gap-3 p-4">
+    <li className="card m-0 grid min-w-0 grid-cols-1 gap-4 p-5">
       <div className="flex items-center gap-3">
         <Avatar url={c.avatar_url} name={c.display_name} size="sm" />
-        <div>
+        <div className="min-w-0">
           <Link href={`/p/${c.handle}`} className="font-bold">{c.display_name}</Link>
           {c.headline && <span className="block text-sm text-fg-soft">{c.headline}</span>}
           {/* On-site jobs only: a distance BAND from the database, never a location. */}
@@ -212,21 +240,16 @@ function CandidateCard({ c, jobId, jobRate }: { c: Candidate; jobId: string; job
           <li key={s} className="tag tag-quiet m-0">{s}</li>
         ))}
       </ul>
-      <dl className="m-0 grid grid-cols-1 gap-1 sm:grid-cols-3">
-        <div>
-          <dt className="eyebrow text-muted">Their minimum</dt>
-          <dd className="m-0">{formatRate(c.min_rate_cents)}</dd>
-        </div>
-        <div>
-          <dt className="eyebrow text-muted">Top bid</dt>
-          <dd className="m-0">{c.top_bid_cents ? formatRate(c.top_bid_cents) : "No bids yet"}</dd>
-        </div>
-        <div>
-          <dt className="eyebrow text-muted">Your bid</dt>
-          <dd className="m-0">
-            {c.my_bid_cents && c.my_bid_state ? `${formatRate(c.my_bid_cents)} (${stateLabel(c.my_bid_state)})` : "None"}
-          </dd>
-        </div>
+      {/* Label and value side by side, one fact per row: fits a narrow desktop column as well as a phone. */}
+      <dl className="m-0 grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2">
+        <dt className="eyebrow text-muted">Their minimum</dt>
+        <dd className="m-0">{formatRate(c.min_rate_cents)}</dd>
+        <dt className="eyebrow text-muted">Top bid</dt>
+        <dd className="m-0">{c.top_bid_cents ? formatRate(c.top_bid_cents) : "No bids yet"}</dd>
+        <dt className="eyebrow text-muted">Your bid</dt>
+        <dd className="m-0">
+          {c.my_bid_cents && c.my_bid_state ? `${formatRate(c.my_bid_cents)} (${stateLabel(c.my_bid_state)})` : "None"}
+        </dd>
       </dl>
       {declined ? (
         <p className="m-0">They declined this job.</p>

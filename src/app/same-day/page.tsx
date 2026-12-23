@@ -11,15 +11,10 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { formatEventWhen } from "@/lib/calendar";
 import {
-  EXPIRY_CHOICES,
-  MAX_DESCRIPTION,
-  MAX_SKILLS,
-  MAX_SLOTS,
-  MAX_TITLE,
   MIN_RATE_CENTS,
   MAX_RATE_CENTS,
+  defaultShiftTimes,
   distanceLabel,
-  expiryLabel,
   placeLabel,
   sitePoint,
   formatHours,
@@ -34,18 +29,33 @@ import {
   type InboxBid,
   type MyJobRow,
 } from "@/lib/same-day";
-import { DEFAULT_RADIUS, RADIUS_OPTIONS } from "@/lib/geo";
-import { closeSameDayJob, createSameDayJob, respondSameDayBid, saveSameDaySettings, saveSameDayTravelSetting } from "../same-day-actions";
+import { closeSameDayJob, respondSameDayBid, saveSameDaySettings, saveSameDayTravelSetting } from "../same-day-actions";
 import { MAPBOX_DISCLAIMER } from "@/lib/travel-estimate";
 import ConfirmAction from "../_components/ConfirmAction";
 import Countdown from "../_components/Countdown";
 import JobSiteMap from "../_components/JobSiteMap";
+import RemoteJobPicture from "../_components/RemoteJobPicture";
 import TravelEstimate from "../_components/TravelEstimate";
+import SameDayJobForm from "../_components/SameDayJobForm";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2).
 export const metadata = { title: "Same-day work" };
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
+
+// LAYOUT (owner, Dec 2026): lists of cards are one column on a phone (stacked), two on a tablet (md,
+// 768px+) and three on a desktop (lg, 1024px+). Written out in full so Tailwind sees every class.
+// `items-start` keeps a short card from stretching to the height of a tall neighbour (a bid with a map).
+const CARD_GRID = "m-0 grid list-none grid-cols-1 items-start gap-6 p-0 md:grid-cols-2 lg:grid-cols-3";
+// The worker's bid cards ("Bids for you", "Jobs you accepted") are all the SAME height (owner, Dec 2026):
+// cards stretch to fill their row, and `md:auto-rows-fr` makes every row as tall as the tallest one, so a
+// remote job with no map lines up with an on-site one. Each card pushes its timer and buttons to the
+// bottom (BidCard), so those line up too. On a phone the cards are stacked one per row, so each keeps its
+// natural height there (making them all as tall as the tallest would only add empty space).
+const BID_GRID = "m-0 grid list-none grid-cols-1 items-stretch gap-6 p-0 md:auto-rows-fr md:grid-cols-2 lg:grid-cols-3";
+// The space between the page's sections, and under each section heading.
+const SECTION = "mt-12";
+const SECTION_HEADING = "mb-5 mt-0 text-2xl";
 
 export default async function SameDayPage({ searchParams }: PageProps<"/same-day">) {
   const query = await searchParams;
@@ -61,13 +71,29 @@ export default async function SameDayPage({ searchParams }: PageProps<"/same-day
 
   const header = (
     <>
-      <h1>Same-day work</h1>
-      {error && <p role="alert" className="alert">{error}</p>}
-      {notice && <p role="status" className="tag">{notice}</p>}
+      {/* The title and the intro under it span the page and are centred, on both the worker and company views
+          (owner, Dec 2026). `text-balance` keeps the intro's lines of similar length instead of one long line
+          and a short leftover. */}
+      <h1 className="mb-6 text-center">Same-day work</h1>
+      {/* Page notifications are centred under the centred title (owner, Dec 2026). The flex row does the centring,
+          so it works whatever display the shared .alert / .tag classes use. */}
+      {error && (
+        <div className="mb-6 flex justify-center">
+          <p role="alert" className="alert m-0 text-center">{error}</p>
+        </div>
+      )}
+      {notice && (
+        <div className="mb-6 flex justify-center">
+          <p role="status" className="tag m-0 text-center">{notice}</p>
+        </div>
+      )}
     </>
   );
 
-  if (me?.account_type === "company") return <CompanyView header={header} now={now} jobs={await myJobs(supabase)} />;
+  if (me?.account_type === "company") {
+    // The posting form's default shift: the top of the next hour to an hour later (Eastern time).
+    return <CompanyView header={header} now={now} jobs={await myJobs(supabase)} shift={defaultShiftTimes(now)} />;
+  }
   if (me?.account_type !== "person") return header;
 
   const [{ data: bidRows }, { data: settingRows }] = await Promise.all([
@@ -85,18 +111,18 @@ export default async function SameDayPage({ searchParams }: PageProps<"/same-day
   return (
     <>
       {header}
-      <p className="max-w-2xl">
+      <p className="mb-0 mt-0 text-center text-balance">
         Companies post short jobs that start within a day, each with a fixed hourly rate and the skills it needs. When
         you&apos;re available, companies looking for your skills can bid on you, never below your minimum rate. Pay is arranged
         with the company: nothing is paid through NotLinkedIn.
       </p>
 
-      <section id="bids" aria-labelledby="bids-heading" className="mt-8">
-        <h2 id="bids-heading" className="text-2xl">Bids for you</h2>
+      <section id="bids" aria-labelledby="bids-heading" className={SECTION}>
+        <h2 id="bids-heading" className={SECTION_HEADING}>Bids for you</h2>
         {waiting.length === 0 ? (
-          <p>No bids waiting. {setting?.available ? "When a company bids on you, it shows up here." : "Turn on availability below so companies can bid on you."}</p>
+          <p className="m-0">No bids waiting. {setting?.available ? "When a company bids on you, it shows up here." : "Turn on availability below so companies can bid on you."}</p>
         ) : (
-          <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0">
+          <ul className={BID_GRID}>
             {waiting.map((b) => (
               <BidCard key={b.bid_id} bid={b} now={now} travel={travel} />
             ))}
@@ -105,9 +131,9 @@ export default async function SameDayPage({ searchParams }: PageProps<"/same-day
       </section>
 
       {booked.length > 0 && (
-        <section aria-labelledby="booked-heading" className="mt-8">
-          <h2 id="booked-heading" className="text-2xl">Jobs you accepted</h2>
-          <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0">
+        <section aria-labelledby="booked-heading" className={SECTION}>
+          <h2 id="booked-heading" className={SECTION_HEADING}>Jobs you accepted</h2>
+          <ul className={BID_GRID}>
             {booked.map((b) => (
               <BidCard key={b.bid_id} bid={b} now={now} travel={travel} />
             ))}
@@ -116,31 +142,37 @@ export default async function SameDayPage({ searchParams }: PageProps<"/same-day
       )}
 
       {past.length > 0 && (
-        <section aria-labelledby="past-heading" className="mt-8">
-          <h2 id="past-heading" className="text-2xl">Bids you can no longer accept</h2>
-          <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0">
+        <section aria-labelledby="past-heading" className={SECTION}>
+          <h2 id="past-heading" className={SECTION_HEADING}>Bids you can no longer accept</h2>
+          <ul className={CARD_GRID}>
             {past.map((b) => (
-              <li key={b.bid_id} className="card m-0 p-4">
-                <span className="font-bold">{b.title}</span> · {b.company_name} · {formatRate(b.rate_cents)}
-                <span className="tag tag-quiet ml-2">{stateLabel(b.state)}</span>
+              <li key={b.bid_id} className="card m-0 grid grid-cols-1 gap-2 p-5">
+                <span className="font-bold">{b.title}</span>
+                <span className="text-fg-soft">{b.company_name} · {formatRate(b.rate_cents)}</span>
+                <span><span className="tag tag-quiet">{stateLabel(b.state)}</span></span>
               </li>
             ))}
           </ul>
         </section>
       )}
 
-      <section id="availability" aria-labelledby="availability-heading" className="card mt-10 p-5">
+      {/* The two settings cards. Desktop: availability (the longer form) takes two of the three columns and
+          travel estimates the third; tablet: one each; phone: stacked. */}
+      <div className={`${SECTION} grid grid-cols-1 items-start gap-6 md:grid-cols-2 lg:grid-cols-3`}>
+      <section id="availability" aria-labelledby="availability-heading" className="card m-0 p-6 lg:col-span-2">
         <h2 id="availability-heading" className="mt-0 text-2xl">Your availability</h2>
-        <p className="mt-0 max-w-2xl">
+        <p className="mb-5 mt-0 max-w-2xl">
           While you&apos;re available, companies posting same-day jobs that need one of your profile&apos;s skills can see your
           name, headline, matching skills and minimum rate, and bid on you. Turn it off and you won&apos;t be listed; you can still
           answer bids already waiting. This is separate from your job-seeking and matching settings.
         </p>
-        <form action={saveSameDaySettings} className="grid grid-cols-1 gap-4">
+        <form action={saveSameDaySettings} className="grid grid-cols-1 gap-6">
           <label className="flex items-center gap-2">
             <input type="checkbox" name="available" defaultChecked={Boolean(setting?.available)} />
             <span>I&apos;m available for same-day work</span>
           </label>
+          {/* Rate and ZIP side by side from tablet width up, stacked on a phone. */}
+          <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
           <div className="grid grid-cols-1 gap-1">
             <label htmlFor="min-rate" className="eyebrow text-muted">Lowest hourly rate I&apos;ll take (US dollars)</label>
             <input
@@ -182,6 +214,7 @@ export default async function SameDayPage({ searchParams }: PageProps<"/same-day
               </label>
             )}
           </div>
+          </div>
           <div>
             <button type="submit" className="btn">Save</button>
           </div>
@@ -190,9 +223,9 @@ export default async function SameDayPage({ searchParams }: PageProps<"/same-day
 
       {/* Travel time estimates: their OWN opt-in, separate from availability, because using them sends the
           worker's rounded area to an outside service (Mapbox). Said plainly before the box is ticked. */}
-      <section id="travel" aria-labelledby="travel-heading" className="card mt-10 p-5">
-        <h2 id="travel-heading" className="mt-0 text-2xl">Travel time estimates</h2>
-        <p className="mt-0 max-w-2xl">
+      <section id="travel" aria-labelledby="travel-heading" className="card m-0 p-6">
+        <h2 id="travel-heading" className={SECTION_HEADING}>Travel time estimates</h2>
+        <p className="mb-5 mt-0 max-w-2xl">
           Switch this on to get an &ldquo;Estimate travel time&rdquo; button on on-site jobs. When you press it, your rounded area
           (about 5 km, from the ZIP you saved above) and the centre of the job&apos;s ZIP are sent to Mapbox, a mapping company,
           for that one estimate. Nothing is sent until you press the button, and estimates aren&apos;t saved. {MAPBOX_DISCLAIMER}
@@ -207,6 +240,7 @@ export default async function SameDayPage({ searchParams }: PageProps<"/same-day
           </div>
         </form>
       </section>
+      </div>
     </>
   );
 }
@@ -222,8 +256,10 @@ function BidCard({ bid: b, now, travel }: { bid: InboxBid; now: number; travel: 
   // browser). No radius circle: the worker only needs to see where the work is.
   const site = sitePoint(b);
   return (
-    <li className="card m-0 grid grid-cols-1 gap-3 p-4">
-      <div>
+    // A column (flex, not grid): when BID_GRID stretches the card to its row's height, the spare space goes
+    // above the bottom part (timer and buttons, `mt-auto` below) instead of being spread between every part.
+    <li className="card m-0 flex min-w-0 flex-col gap-4 p-5">
+      <div className="grid grid-cols-1 gap-1">
         <p className="m-0 text-lg font-bold">{b.title}</p>
         <p className="m-0 text-fg-soft">
           <Link href={`/p/${b.company_handle}`}>{b.company_name}</Link> · {formatEventWhen(b.starts_at, b.ends_at)} ({formatHours(hours)})
@@ -240,6 +276,8 @@ function BidCard({ bid: b, now, travel }: { bid: InboxBid; now: number; travel: 
       {/* Screened by the database when it was posted; React escapes it like any text. */}
       <p className="m-0 whitespace-pre-line">{b.description}</p>
       {site && b.site_zip && <JobSiteMap lat={site.lat} lng={site.lng} zip={b.site_zip} />}
+      {/* A remote job has no site to map, so a laptop picture fills the same space (and is the same size). */}
+      {b.work_mode === "remote" && <RemoteJobPicture />}
       {/* Travel time, on-site jobs only (a remote job has no trip). The button only appears once the worker
           has opted in and saved a ZIP; otherwise one line says what's missing, with a link to fix it. */}
       {b.work_mode === "onsite" &&
@@ -254,11 +292,19 @@ function BidCard({ bid: b, now, travel }: { bid: InboxBid; now: number; travel: 
             )}
           </p>
         ))}
-      <ul className="m-0 flex list-none flex-wrap gap-2 p-0" aria-label="Skills the job needs">
-        {b.skills.map((s) => (
-          <li key={s} className="tag tag-quiet m-0">{s}</li>
-        ))}
-      </ul>
+      {/* The skills the job needs, under a small "Skills" heading (owner, Dec 2026). The heading also names
+          the list for screen readers (aria-labelledby), so it reads as "Skills, list, 2 items". */}
+      <div className="grid grid-cols-1 gap-2">
+        <p id={`skills-${b.bid_id}`} className="eyebrow m-0 text-muted">Skills</p>
+        <ul className="m-0 flex list-none flex-wrap gap-2 p-0" aria-labelledby={`skills-${b.bid_id}`}>
+          {b.skills.map((s) => (
+            <li key={s} className="tag tag-quiet m-0">{s}</li>
+          ))}
+        </ul>
+      </div>
+      {/* The bottom of the card: pushed down (`mt-auto`), so the timer and buttons line up across a row of
+          cards of the same height, whatever is above them. */}
+      <div className="mt-auto grid grid-cols-1 gap-3 pt-2">
       {b.state === "accepted" ? (
         <p className="m-0"><span className="tag">Accepted</span></p>
       ) : (
@@ -286,6 +332,7 @@ function BidCard({ bid: b, now, travel }: { bid: InboxBid; now: number; travel: 
           </div>
         </>
       )}
+      </div>
     </li>
   );
 }
@@ -296,28 +343,43 @@ async function myJobs(supabase: Awaited<ReturnType<typeof createClient>>): Promi
 }
 
 // The company's view: the posting form and its jobs.
-function CompanyView({ header, now, jobs }: { header: React.ReactNode; now: number; jobs: MyJobRow[] }) {
+function CompanyView({
+  header,
+  now,
+  jobs,
+  shift,
+}: {
+  header: React.ReactNode;
+  now: number;
+  jobs: MyJobRow[];
+  shift: { start: string; end: string };
+}) {
   return (
     <>
       {header}
-      <p className="max-w-2xl">
+      <p className="mb-0 mt-0 text-center text-balance">
         Post a job that starts within the next 24 hours at a fixed hourly rate, then bid on available workers who have the
         skills. Bids are open: you&apos;ll see the highest bid any company has placed on a worker, but never who placed it. Pay
         is arranged between you and the worker: nothing is paid through NotLinkedIn.
       </p>
 
-      <section aria-labelledby="jobs-heading" className="mt-8">
-        <h2 id="jobs-heading" className="text-2xl">Your same-day jobs</h2>
+      <section aria-labelledby="jobs-heading" className={SECTION}>
+        <h2 id="jobs-heading" className={SECTION_HEADING}>Your same-day jobs</h2>
         {jobs.length === 0 ? (
-          <p>No same-day jobs yet. Post one below.</p>
+          <p className="m-0">No same-day jobs yet. Post one below.</p>
         ) : (
-          <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0">
+          <ul className={CARD_GRID}>
             {jobs.map((j) => (
-              <li key={j.id} className="card m-0 grid grid-cols-1 gap-2 p-4">
+              // One fact per line, so the card reads well in a narrow desktop column too.
+              <li key={j.id} className="card m-0 grid min-w-0 grid-cols-1 gap-3 p-5">
                 <Link href={sameDayJobHref(j.id)} className="text-lg font-bold">{j.title}</Link>
-                <span className="text-fg-soft">
-                  {formatEventWhen(j.starts_at, j.ends_at)} · {placeLabel(j)} · {formatRate(j.rate_cents)} · {j.filled} of {j.slots} filled
-                  {j.pending_bids > 0 && ` · ${j.pending_bids} ${j.pending_bids === 1 ? "bid" : "bids"} waiting`}
+                <span className="grid grid-cols-1 gap-1 text-fg-soft">
+                  <span>{formatEventWhen(j.starts_at, j.ends_at)}</span>
+                  <span>{placeLabel(j)}</span>
+                  <span>
+                    {formatRate(j.rate_cents)} · {j.filled} of {j.slots} filled
+                    {j.pending_bids > 0 && ` · ${j.pending_bids} ${j.pending_bids === 1 ? "bid" : "bids"} waiting`}
+                  </span>
                 </span>
                 <span>
                   {j.state === "open" ? <Countdown expiresAt={j.expires_at} serverNow={now} /> : <span className="tag tag-quiet">{stateLabel(j.state)}</span>}
@@ -340,86 +402,11 @@ function CompanyView({ header, now, jobs }: { header: React.ReactNode; now: numb
         )}
       </section>
 
-      <section id="post" aria-labelledby="post-heading" className="card mt-10 p-5">
-        <h2 id="post-heading" className="mt-0 text-2xl">Post a same-day job</h2>
-        <form action={createSameDayJob} className="grid grid-cols-1 gap-4">
-          <div className="grid grid-cols-1 gap-1">
-            <label htmlFor="sd-title" className="eyebrow text-muted">Job title</label>
-            <input id="sd-title" name="title" required maxLength={MAX_TITLE} />
-          </div>
-          <div className="grid grid-cols-1 gap-1">
-            <label htmlFor="sd-description" className="eyebrow text-muted">What the work is</label>
-            <textarea id="sd-description" name="description" required rows={4} maxLength={MAX_DESCRIPTION} />
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="grid grid-cols-1 gap-1">
-              <label htmlFor="sd-rate" className="eyebrow text-muted">Hourly rate (US dollars)</label>
-              <input id="sd-rate" name="rate" required inputMode="decimal" placeholder="e.g. 25" aria-describedby="sd-rate-help" />
-              <span id="sd-rate-help" className="text-sm text-fg-soft">Fixed. Every bid is at least this much.</span>
-            </div>
-            <div className="grid grid-cols-1 gap-1">
-              <label htmlFor="sd-slots" className="eyebrow text-muted">Workers needed</label>
-              <input id="sd-slots" name="slots" type="number" min={1} max={MAX_SLOTS} defaultValue={1} required />
-            </div>
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="grid grid-cols-1 gap-1">
-              <label htmlFor="sd-start" className="eyebrow text-muted">Starts (Eastern time)</label>
-              <input id="sd-start" name="starts_at" type="datetime-local" required />
-            </div>
-            <div className="grid grid-cols-1 gap-1">
-              <label htmlFor="sd-end" className="eyebrow text-muted">Ends (Eastern time)</label>
-              <input id="sd-end" name="ends_at" type="datetime-local" required />
-            </div>
-          </div>
-          {/* Where the work is. Radio buttons in a fieldset, so it works without JavaScript and screen
-              readers announce the question with each choice. The ZIP and radius are read only for on-site
-              jobs (the Server Action ignores them for remote ones). */}
-          <fieldset className="m-0 grid grid-cols-1 gap-3 border-0 p-0">
-            <legend className="eyebrow mb-1 text-muted">Where is the work?</legend>
-            <label className="flex items-center gap-2">
-              <input type="radio" name="work_mode" value="remote" required />
-              <span>Remote: anyone with the skills, anywhere</span>
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="radio" name="work_mode" value="onsite" />
-              <span>On site: workers within a distance of the job</span>
-            </label>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="grid grid-cols-1 gap-1">
-                <label htmlFor="sd-site-zip" className="eyebrow text-muted">Job site ZIP (on site only, US)</label>
-                <input id="sd-site-zip" name="site_zip" inputMode="numeric" maxLength={10} placeholder="e.g. 25301" aria-describedby="sd-site-help" />
-              </div>
-              <div className="grid grid-cols-1 gap-1">
-                <label htmlFor="sd-radius" className="eyebrow text-muted">Workers within (on site only)</label>
-                <select id="sd-radius" name="radius_mi" defaultValue={String(DEFAULT_RADIUS)}>
-                  {RADIUS_OPTIONS.map((r) => (
-                    <option key={r} value={r}>{r} miles</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <span id="sd-site-help" className="text-sm text-fg-soft">
-              Workers you bid on see this ZIP. You&apos;ll see how far away each worker is as a band, never their location.
-            </span>
-          </fieldset>
-          <div className="grid grid-cols-1 gap-1">
-            <label htmlFor="sd-expiry" className="eyebrow text-muted">Offer closes in</label>
-            <select id="sd-expiry" name="expires_minutes" defaultValue="60" aria-describedby="sd-expiry-help" className="max-w-xs">
-              {EXPIRY_CHOICES.map((m) => (
-                <option key={m} value={m}>{expiryLabel(m)}</option>
-              ))}
-            </select>
-            <span id="sd-expiry-help" className="text-sm text-fg-soft">Or at the start time, if that comes first. After that, no bid can be placed or accepted.</span>
-          </div>
-          <div className="grid grid-cols-1 gap-1">
-            <label htmlFor="sd-skills" className="eyebrow text-muted">Skills needed (comma-separated, up to {MAX_SKILLS})</label>
-            <input id="sd-skills" name="skills" required placeholder="e.g. Forklift, Inventory" />
-          </div>
-          <div>
-            <button type="submit" className="btn">Post job</button>
-          </div>
-        </form>
+      <section id="post" aria-labelledby="post-heading" className={`card ${SECTION} p-6`}>
+        <h2 id="post-heading" className={SECTION_HEADING}>Post a same-day job</h2>
+        {/* The form checks itself in the browser before it is sent (the same rules as the server), and its
+            start and end default to the top of the next hour and an hour later: see SameDayJobForm.tsx. */}
+        <SameDayJobForm defaultStart={shift.start} defaultEnd={shift.end} />
       </section>
     </>
   );
