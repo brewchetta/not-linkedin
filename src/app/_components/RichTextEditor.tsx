@@ -33,19 +33,26 @@ import { PROFILE_PARSE, PROFILE_TEXT_ERRORS, PROFILE_TEXT_LIMITS, validateProfil
 const BASIC_ACTIONS: ReadonlySet<FormatAction> = new Set<FormatAction>(["bold", "italic", "bullet", "number", "link"]);
 
 // The buttons, in order. `label` is both the visible text and the accessible name; `hint` is the
-// longer description shown as a tooltip.
-const TOOLS: { action: FormatAction; label: string; hint: string }[] = [
-  { action: "h2", label: "Heading", hint: "Section heading (## )" },
-  { action: "h3", label: "Subheading", hint: "Smaller heading (### )" },
-  { action: "bold", label: "Bold", hint: "Bold (Ctrl+B)" },
-  { action: "italic", label: "Italic", hint: "Italic (Ctrl+I)" },
-  { action: "mark", label: "Highlight", hint: "Highlight a few key words" },
-  { action: "bullet", label: "Bullets", hint: "Bulleted list" },
-  { action: "number", label: "Numbers", hint: "Numbered list" },
-  { action: "quote", label: "Callout", hint: "Callout box for a note" },
-  { action: "rule", label: "Divider", hint: "Horizontal divider line" },
-  { action: "link", label: "Link", hint: "Link to an https:// page (Ctrl+K)" },
+// longer description shown as a tooltip. `group` is the segment of the toolbar strip the button sits in
+// (text styles | headings | lists and blocks | inserts), drawn with a thin divider between segments so
+// related tools read together (owner, Dec 23 2026). The order here is the order on screen AND the order
+// the arrow keys move through.
+type ToolGroup = "text" | "headings" | "blocks" | "insert";
+const TOOLS: { action: FormatAction; label: string; hint: string; group: ToolGroup }[] = [
+  { action: "bold", label: "Bold", hint: "Bold (Ctrl+B)", group: "text" },
+  { action: "italic", label: "Italic", hint: "Italic (Ctrl+I)", group: "text" },
+  { action: "mark", label: "Highlight", hint: "Highlight a few key words", group: "text" },
+  { action: "h2", label: "Heading", hint: "Section heading (## )", group: "headings" },
+  { action: "h3", label: "Subheading", hint: "Smaller heading (### )", group: "headings" },
+  { action: "bullet", label: "Bullets", hint: "Bulleted list", group: "blocks" },
+  { action: "number", label: "Numbers", hint: "Numbered list", group: "blocks" },
+  { action: "quote", label: "Callout", hint: "Callout box for a note", group: "blocks" },
+  { action: "rule", label: "Divider", hint: "Horizontal divider line", group: "insert" },
+  { action: "link", label: "Link", hint: "Link to an https:// page (Ctrl+K)", group: "insert" },
 ];
+const GROUP_ORDER: ToolGroup[] = ["text", "headings", "blocks", "insert"];
+// Each group's name for screen readers (a `role="group"` inside the toolbar).
+const GROUP_NAMES: Record<ToolGroup, string> = { text: "Text style", headings: "Headings", blocks: "Lists and blocks", insert: "Insert" };
 
 // "Is this the browser (after hydration) or the server render?" without an effect that sets state.
 // The toolbar is drawn only in the browser, so people without JavaScript don't see dead buttons.
@@ -156,61 +163,77 @@ export default function RichTextEditor({
   }
   const characters = Array.from(value).length;
 
-  return (
-    // Spacing (owner, Dec 23 2026: "space out the pills a bit more"): the toolbar buttons are pill-shaped
-    // `.btn-secondary`s, and the worker look adds an offset shadow to each, so 8px between them read as one
-    // cramped strip. They now get 12px each way (`gap-3`, also between rows when they wrap on a phone), and
-    // the toolbar gets 24px below it (`gap-4` plus `mb-2`; the offset shadow eats a few) so it no longer
-    // sits on top of the box's label.
-    <div className="grid gap-4">
-      {interactive && (
-        <div className="mb-2 flex flex-wrap items-center gap-3">
-          <div
-            ref={toolbarRef}
-            role="toolbar"
-            aria-label={`${label} formatting`}
-            aria-controls={`${id}-text`}
-            onKeyDown={onToolbarKeyDown}
-            className="flex flex-wrap gap-3"
-          >
-            {tools.map((tool, i) => (
-              <button
-                key={tool.action}
-                type="button"
-                className="btn-secondary min-h-10 px-3 text-sm"
-                title={tool.hint}
-                tabIndex={i === activeTool ? 0 : -1}
-                onFocus={() => setActiveTool(i)}
-                onClick={() => run(tool.action)}
-              >
-                {tool.label}
-              </button>
-            ))}
-          </div>
-          {/* Outside the toolbar on purpose: it is a one-off shortcut, not a formatting tool, and it
-              disappears as soon as there is text. */}
-          {!profile && value.trim() === "" && (
-            <button
-              type="button"
-              className="btn-quiet text-sm"
-              onClick={() => {
-                setValue(template);
-                textareaRef.current?.focus();
-              }}
-            >
-              Start from a template
-            </button>
-          )}
-        </div>
-      )}
+  // The tools split into their segments, keeping each button's index in `tools` (the roving tab stop
+  // below counts buttons across all segments). Empty segments (headings in profile mode) are dropped.
+  const groups = GROUP_ORDER.map((group) => ({
+    group,
+    items: tools.map((tool, index) => ({ tool, index })).filter(({ tool }) => tool.group === group),
+  })).filter((g) => g.items.length > 0);
 
-      {/* grid-cols-1 below lg: without it a grid column grows to its widest content (a long line in the
-          textarea) and the page would clip it sideways (CLAUDE.md, "a grid label needs grid-cols-1"). */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="grid content-start gap-2">
-          <label htmlFor={`${id}-text`} className="eyebrow">
-            {label}
-          </label>
+  return (
+    // LAYOUT (owner, Dec 23 2026: the pill buttons "don't look connected to the text box"): the toolbar is now
+    // the top edge of the box itself. `.editor-frame` draws one edge round the toolbar strip and the text area;
+    // `.editor-toolbar` is the strip (a darker tint and a divider); `.editor-tool` is a compact quiet button.
+    // All shared classes in globals.css, built from tokens, so the worker and corporate looks both style it.
+    // grid-cols-1 by default: without it a grid column grows to its widest content (a long line in the
+    // textarea) and the page would clip it sideways (CLAUDE.md, "a grid label needs grid-cols-1").
+    // The preview moves beside the box only when the EDITOR itself is at least 56rem wide (`@container` on the
+    // wrapper, `@4xl:` on the grid): a container query, not a screen-size one, because the editor sits in forms
+    // of very different widths (the 48rem collab form, the wide Edit profile card). In a narrow form two columns
+    // squeezed the box and its toolbar to about 225px; there the preview now sits under the box instead.
+    <div className="@container">
+    <div className="grid grid-cols-1 gap-6 @4xl:grid-cols-2">
+      <div className="grid min-w-0 content-start gap-2">
+        <label htmlFor={`${id}-text`} className="eyebrow">
+          {label}
+        </label>
+        <div className="editor-frame">
+          {interactive && (
+            <div className="editor-toolbar">
+              {/* One tab stop for the whole toolbar; the arrow keys, Home and End move between the buttons
+                  (onToolbarKeyDown), across the segments, in screen order. */}
+              <div
+                ref={toolbarRef}
+                role="toolbar"
+                aria-label={`${label} formatting`}
+                aria-controls={`${id}-text`}
+                onKeyDown={onToolbarKeyDown}
+                className="editor-tool-groups"
+              >
+                {groups.map(({ group, items }) => (
+                  <div key={group} role="group" aria-label={GROUP_NAMES[group]} className="editor-tool-group">
+                    {items.map(({ tool, index }) => (
+                      <button
+                        key={tool.action}
+                        type="button"
+                        className="editor-tool"
+                        title={tool.hint}
+                        tabIndex={index === activeTool ? 0 : -1}
+                        onFocus={() => setActiveTool(index)}
+                        onClick={() => run(tool.action)}
+                      >
+                        {tool.label}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+              {/* Outside the toolbar on purpose: it is a one-off shortcut, not a formatting tool, and it
+                  disappears as soon as there is text. Pushed to the strip's far end (`ml-auto`). */}
+              {!profile && value.trim() === "" && (
+                <button
+                  type="button"
+                  className="editor-tool ml-auto font-normal underline"
+                  onClick={() => {
+                    setValue(template);
+                    textareaRef.current?.focus();
+                  }}
+                >
+                  Start from a template
+                </button>
+              )}
+            </div>
+          )}
           <textarea
             ref={textareaRef}
             id={`${id}-text`}
@@ -227,6 +250,7 @@ export default function RichTextEditor({
             className="w-full bg-field font-mono text-sm placeholder:text-fg-soft"
             spellCheck
           />
+        </div>
           <p id={`${id}-count`} className="m-0 text-sm text-muted">
             {characters.toLocaleString("en-US")} of {maxLength.toLocaleString("en-US")} characters
           </p>
@@ -295,7 +319,7 @@ export default function RichTextEditor({
             )}
           </div>
         </section>
-      </div>
+    </div>
     </div>
   );
 }
