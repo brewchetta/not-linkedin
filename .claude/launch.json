@@ -83,6 +83,26 @@
       ],
       "port": 3004,
       "autoPort": false
+    },
+    {
+      "name": "local-start-3004",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "eval \"$(npx supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')\" && export NEXT_PUBLIC_SUPABASE_URL=$API_URL NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY && exec systemd-run --user --scope -q -p MemoryMax=4G bash -c 'npm run build && npx next start -p 3004'"
+      ],
+      "port": 3004,
+      "autoPort": false
+    },
+    {
+      "name": "barter-calls-3014",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd /home/chett/noble-desktop/NotLinkedIn/.claude/worktrees/barter-voice-calls && eval \"$(npx supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')\" && NEXT_PUBLIC_SUPABASE_URL=$API_URL NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY NODE_OPTIONS=--max-old-space-size=4096 exec systemd-run --user --scope -q -p MemoryMax=6G npm run dev -- -p 3014"
+      ],
+      "port": 3014,
+      "autoPort": false
     }
   ]
 }

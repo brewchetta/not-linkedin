@@ -36,7 +36,7 @@ export default async function WorkboardSection() {
           <p className="m-0">
             <Link href="/workboard/connect">Connect an AI assistant to your board</Link>
           </p>
-          <WorkBoard board={state.board} />
+          <WorkBoard board={state.board} revision={state.revision} />
         </>
       )}
     </section>

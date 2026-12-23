@@ -180,6 +180,10 @@ Check in this app:
   or board text, and lists only the tools a token may use. Tool arguments are re-parsed with the card editor's rules
   (unknown arguments refused); results wrap card text in DATA markers with `escapeData`, because 0060 copies other
   members' text onto cards. No `screen_text`: the board stays private to its owner. The proxy skips `api/mcp` exactly.
+- My board live refresh (`0062_workboard_revision.sql`, `src/app/api/workboard/revision/route.ts`): `workboards.revision`
+  is bumped by a security definer AFTER ROW trigger (revoked from every role) on the three board tables; the GET route
+  reads it with the visitor's own session under the existing owner-only RLS (no admin client, `no-store`), so it tells
+  only the owner that their board changed.
 - Same-day jobs (migration 0058, `src/app/same-day-actions.ts`): every public `same_day` function checks `auth.uid()` and
   the EXACT account type inside Postgres (`same_day_caller`: companies post, close, scout, bid and withdraw; people set
   availability and answer); company reads and writes are scoped to `company_id = auth.uid()`; answers to the bid's

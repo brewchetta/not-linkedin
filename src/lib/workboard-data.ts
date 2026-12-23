@@ -13,8 +13,9 @@ import { workboardFromRows, type Workboard } from "@/lib/workboard";
 // "error": a read failed; the page says so instead of drawing an empty board the owner might mistake
 // for lost cards.
 // `autoAdd`: the owner's "Add things I do to my board" switch (migration 0060).
+// `revision`: the board's change counter at the moment it was read (migration 0062, see useWorkboardLive).
 export type MyWorkboard =
-  | { status: "ready"; board: Workboard; autoAdd: boolean }
+  | { status: "ready"; board: Workboard; autoAdd: boolean; revision: number }
   | { status: "not_set_up" }
   | { status: "error" };
 
@@ -22,7 +23,8 @@ export async function loadMyWorkboard(): Promise<MyWorkboard> {
   const supabase = await createClient();
   // The four reads don't depend on each other, so they run at the same time. Named columns, never `*`.
   const [boardRes, columnsRes, cardsRes, linksRes] = await Promise.all([
-    supabase.from("workboards").select("owner_id, auto_add").maybeSingle(),
+    // `revision` (migration 0062) is the board's change counter: the page polls it to notice edits made elsewhere.
+    supabase.from("workboards").select("owner_id, auto_add, revision").maybeSingle(),
     supabase.from("workboard_columns").select("id, title, position").order("position"),
     // `workboard_notes(count)` asks PostgREST for each card's number of notes without sending the notes
     // themselves (they are loaded only when a card is opened, see loadWorkboardNotes).
@@ -42,5 +44,6 @@ export async function loadMyWorkboard(): Promise<MyWorkboard> {
     status: "ready",
     board: workboardFromRows(columnsRes.data, cardsRes.data, links),
     autoAdd: boardRes.data.auto_add !== false,
+    revision: typeof boardRes.data.revision === "number" ? boardRes.data.revision : 0,
   };
 }
