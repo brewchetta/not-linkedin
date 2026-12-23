@@ -4,6 +4,7 @@
 // That check is about what to SHOW. The protection is in the database: loadMyWorkboard reads with the
 // visitor's own session and row level security returns only the visitor's own rows, so even a bug here
 // could never draw somebody else's board.
+import Link from "next/link";
 import { loadMyWorkboard } from "@/lib/workboard-data";
 import WorkBoard, { SetupWorkboardButton } from "./WorkBoard";
 import WorkboardAutoAdd from "./WorkboardAutoAdd";
@@ -31,6 +32,10 @@ export default async function WorkboardSection() {
       {state.status === "ready" && (
         <>
           <WorkboardAutoAdd on={state.autoAdd} />
+          {/* Personal access tokens for an AI assistant (migration 0061) are made and revoked on their own page. */}
+          <p className="m-0">
+            <Link href="/workboard/connect">Connect an AI assistant to your board</Link>
+          </p>
           <WorkBoard board={state.board} />
         </>
       )}

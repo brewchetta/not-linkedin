@@ -230,6 +230,19 @@ one breaks a promise made to users:
   the allowlist in `isSourcePath`; breaking the feeder action itself through the board (a full board, auto-add off, a
   huge event, a deleted account: the action must still succeed); and whether a card leaks anything its owner couldn't
   already see (a shortlist status, who accepted a company's same-day job).
+- My board over MCP (migration 0061, `POST /api/mcp`, `/workboard/connect`, `src/app/workboard-token-actions.ts`,
+  `src/lib/workboard-mcp.ts`): an AI client sends `Authorization: Bearer nlwb_...`, a personal access token the owner
+  made (stored as sha256 only, read-only or read-write, 7-365 days, max 10 live). `workboard_mcp(token, op, args)` is
+  executable by the SERVICE ROLE only and takes the owner from the token inside Postgres. Try: calling `workboard_mcp`,
+  `workboard_token_owner`, `workboard_board_json`, `workboard_card_json` or `workboard_patch_card_as` with the public key
+  (signed in or not); reading `workboard_tokens.token_hash` (no column grant) or another account's token rows; revoking
+  someone else's token; a token reaching another account's columns, cards or notes (must be `{"ok": false}` /
+  `{"found": false}`, same as a missing id); a read-only token writing (tools must not even be listed, and the database
+  must refuse with 42501); revoked, expired, disabled-account and made-up tokens (one answer: 401 / "invalid token");
+  token or board text reaching a URL or the security log (token creation logs the actor and can_write only); writing
+  `source_kind` / `source_id` through any tool; card text breaking out of the DATA markers in a tool result; an unknown
+  op, an unknown tool argument or a non-object card patch (refused, never a silent "Done"); `/api/mcp` redirecting to
+  /login (it must answer 401 itself); and the 900/hour per-account budget.
 - Admin panel (`/admin`, `/admin/users`, `board_post_reports`, `account_disables`, `admin_*` functions, migration 0028):
   only accounts in `site_admins` may use it. As a normal account try: `/admin` and its sub-pages (must be a 404), calling
   every `admin_*` function over the API (reads must return nothing, writes must raise 42501), selecting the two tables

@@ -171,6 +171,15 @@ Check in this app:
   every trigger catches its own errors so the feeder action always succeeds; boards are locked in owner-id order (no
   deadlock); one card per owner/kind/source (unique index); `source_kind`/`source_id` have no write path for users;
   `get_my_workboard_links` answers for `auth.uid()`'s own cards and the page re-checks every path (`isSourcePath`).
+- My board over MCP (`0061_workboard_mcp.sql`, `src/app/api/mcp/route.ts`, `src/lib/workboard-mcp.ts`): personal access
+  tokens are made in Postgres from 32 random bytes and stored as sha256 only (`token_hash` has no select grant; owner-only
+  RLS; no write grants; max 10 live; fixed lifetimes; revocable). `workboard_mcp` is granted to `service_role` alone and
+  resolves the owner from the token (revoked, expired, disabled and unknown tokens all 42501 "invalid token"; read-only
+  tokens may only run `check` and the two reads), then calls 0059's internal `workboard_*_as`; it can't set source
+  columns. The route checks the header shape, answers 401 with `WWW-Authenticate`, budgets per account, never logs a token
+  or board text, and lists only the tools a token may use. Tool arguments are re-parsed with the card editor's rules
+  (unknown arguments refused); results wrap card text in DATA markers with `escapeData`, because 0060 copies other
+  members' text onto cards. No `screen_text`: the board stays private to its owner. The proxy skips `api/mcp` exactly.
 - Same-day jobs (migration 0058, `src/app/same-day-actions.ts`): every public `same_day` function checks `auth.uid()` and
   the EXACT account type inside Postgres (`same_day_caller`: companies post, close, scout, bid and withdraw; people set
   availability and answer); company reads and writes are scoped to `company_id = auth.uid()`; answers to the bid's
