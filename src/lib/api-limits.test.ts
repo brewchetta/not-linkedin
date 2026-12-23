@@ -11,6 +11,8 @@ import {
   SHARED_BUDGETS,
   TtlCache,
   isMissingFunctionError,
+  oauthRegisterBudgets,
+  oauthTokenBudgets,
   perAccountBudget,
   wikipediaPerMinute,
   takeAll,
@@ -379,5 +381,25 @@ describe("TtlCache", () => {
     assert.equal(c.get("y", 3), undefined);
     assert.equal(c.get("x", 3), "X2");
     assert.equal(c.get("z", 3), "Z");
+  });
+});
+
+describe("OAuth budgets for the board's MCP server (migration 0063)", () => {
+  it("registration: 200 an hour for the whole site, plus 20 an hour per IP when the IP is known", () => {
+    assert.deepEqual(oauthRegisterBudgets("203.0.113.9"), [
+      { key: "oauth-register", limit: 200, windowSeconds: 3600 },
+      { key: "oauth-register:ip:203.0.113.9", limit: 20, windowSeconds: 3600 },
+    ]);
+    assert.deepEqual(oauthRegisterBudgets(null), [{ key: "oauth-register", limit: 200, windowSeconds: 3600 }]);
+  });
+
+  it("the token endpoint: 300 an hour per IP, nothing when the IP is unknown", () => {
+    assert.deepEqual(oauthTokenBudgets("2001:db8::1"), [{ key: "oauth-token:ip:2001:db8::1", limit: 300, windowSeconds: 3600 }]);
+    assert.deepEqual(oauthTokenBudgets(null), []);
+  });
+
+  it("the board's MCP and token budgets keep their numbers (0061)", () => {
+    assert.deepEqual(perAccountBudget.workboardMcp("a"), { key: "workboard-mcp:a", limit: 900, windowSeconds: 3600 });
+    assert.deepEqual(perAccountBudget.workboardToken("a"), { key: "workboard-token:a", limit: 20, windowSeconds: 3600 });
   });
 });

@@ -247,6 +247,19 @@ one breaks a promise made to users:
   its own change counter (`workboards.revision`, bumped by a trigger on columns, cards and notes). Try: reading another
   account's counter (RLS: only your own row; signed out or no board is 404), writing it (no grant), calling
   `workboard_bump_revision` directly (revoked), and whether the counter reveals anything beyond "your board changed".
+- My board OAuth sign-in (migration 0063; `/.well-known/oauth-protected-resource[/api/mcp]`,
+  `/.well-known/oauth-authorization-server`, `POST /api/oauth/register`, `POST /api/oauth/token`, the consent page
+  `/oauth/authorize` with `src/app/oauth-actions.ts`, the return cookie `nl_oauth_return` in src/lib/supabase/proxy.ts):
+  our own OAuth 2.1 server issuing BOARD-ONLY tokens (access tokens are 0061 `nlwb_` tokens tied to a grant). Try:
+  registering redirect URIs that aren't https or loopback, with `user@`, a fragment, or a screened name; making the
+  consent page redirect somewhere unregistered (open redirect via redirect_uri, state, or the return cookie /
+  `safeReturnPath`); a code without PKCE, with `plain`, with the wrong verifier, for another client or redirect URI,
+  after 10 minutes, or twice (the second use must also revoke the first's tokens); reusing a rotated refresh token;
+  a refresh token from another client; tokens for another account's board; calling `workboard_oauth_register`,
+  `_exchange` or `_refresh` with the public key (service role only); reading `workboard_oauth_codes`,
+  `workboard_oauth_clients` or `workboard_oauth_grants.refresh_hash`; revoking someone else's grant; consent as a
+  read-only request becoming read-write; a disabled account refreshing; the per-IP budgets (register 20/h plus
+  200/h site-wide, token 300/h); and tokens, codes or client names reaching a URL our server logs or the security log.
 - Admin panel (`/admin`, `/admin/users`, `board_post_reports`, `account_disables`, `admin_*` functions, migration 0028):
   only accounts in `site_admins` may use it. As a normal account try: `/admin` and its sub-pages (must be a 404), calling
   every `admin_*` function over the API (reads must return nothing, writes must raise 42501), selecting the two tables

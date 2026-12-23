@@ -83,6 +83,10 @@ export const SECURITY_EVENT_TYPES = {
   // and whether it can write only: NEVER the token, its hint or its label.
   "workboard.token_created": "info",
   "workboard.token_revoked": "info",
+  // An AI app was allowed onto "My board" through OAuth sign-in, or disconnected (migration 0063). The actor and
+  // whether it can write only: NEVER the app's name, client id, code or tokens.
+  "workboard.oauth_granted": "info",
+  "workboard.oauth_revoked": "info",
   "education.added": "info",
   "education.deleted": "info",
   // Company benefits and perks (see "Company perks" in CLAUDE.md). The actor only: NEVER which perk or its detail text.

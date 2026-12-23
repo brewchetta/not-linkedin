@@ -56,6 +56,21 @@ export async function createWorkboardToken(_prev: CreateTokenState, formData: Fo
   return { status: "created", token: data, canWrite: form.value.canWrite };
 }
 
+// Disconnects an AI app that was allowed in through OAuth sign-in (migration 0063): its refresh token and every
+// access token it holds stop working at once. The database only revokes the CALLER's own connections.
+export async function revokeWorkboardOAuthGrant(formData: FormData): Promise<void> {
+  const { supabase, user } = await requireUser();
+  const id = parseId(formData.get("grant_id"));
+  if (!id) redirect(`${CONNECT_PATH}?error=failed`);
+  if (!(await takeBudget(perAccountBudget.workboardToken(user.id)))) redirect(`${CONNECT_PATH}?error=rate_limited`);
+
+  const { data, error } = await supabase.rpc("revoke_workboard_oauth_grant", { p_id: id });
+  if (error) redirect(`${CONNECT_PATH}?error=failed`);
+  if (data === true) await logSecurityEvent({ type: "workboard.oauth_revoked", actorId: user.id });
+  revalidatePath(CONNECT_PATH);
+  redirect(`${CONNECT_PATH}?notice=disconnected`);
+}
+
 export async function revokeWorkboardToken(formData: FormData): Promise<void> {
   const { supabase, user } = await requireUser();
   const id = parseId(formData.get("token_id"));
