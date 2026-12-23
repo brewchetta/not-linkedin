@@ -206,6 +206,43 @@ one breaks a promise made to users:
   coordinates only (no name, id, ZIP or job text) and the token never reaches the browser; that nothing from Mapbox is
   stored or put in a URL; that a forged `mode` or `bid_id` is refused; draining the whole-app budget (120 an hour) or
   the per-account one (20 an hour); and that a missing or bad token answers "unavailable", never a made-up time.
+- My board (`/p/<own handle>`, `workboard_*` tables, migration 0059, `src/app/workboard-actions.ts`): a PRIVATE
+  Trello-style board, one per account (person or company). Only the owner reads it (RLS `owner_id = auth.uid()`, select
+  grant only); every write is a public `*_workboard*` function that passes `workboard_caller()` to an internal
+  `workboard_*_as(p_owner, ...)` function, and the internals must be closed to every role. Try, as a person, a company
+  and signed out: reading another account's columns, cards or notes; renaming, moving or deleting them by id (must
+  answer false/null with nothing changed); moving your OWN card into someone else's column; adding a card or note to
+  someone else's column or card; calling any `workboard_*_as`, `workboard_caller`, `workboard_lock` or
+  `workboard_renumber_*` directly with another owner's id; direct insert/update/delete on the four tables; the caps (12
+  columns, 300 cards, 50 notes per card) with parallel requests; link values that are not plain https (`javascript:`,
+  `data:`, `http:`, user-info like `https://bank.example@evil.example`) both through the action and straight to the
+  RPC; whether ANY trace of a board (heading, RSC payload) appears on another account's profile; the write budget
+  (600/hour per account); and that the log holds the actor only (`workboard.created`, `access.denied` with a fixed
+  `workboard.<op>` subject), never a title, note or id.
+- My board automatic cards (migration 0060, `workboard_on_*` triggers, `get_my_workboard_links`,
+  `set_workboard_auto_add`): signing up for events, hosting one, collabs and their meetings, watching a company,
+  screening interviews, accepting a same-day bid, posting a same-day job, Barter matches and shortlist flags add a card
+  (or a note) to the board of the account that DID it. Try: making a card or note appear on SOMEONE ELSE's board (invite
+  them to a collab, bid on them, flag them, match with them: only a Barter match and an accepted invite may, and only
+  with the fixed text); calling `workboard_auto_card` / `workboard_auto_note` / `workboard_auto_note_all` or any
+  `workboard_on_*` directly; setting `source_kind` / `source_id` yourself (no grant, and no RPC takes them); reading
+  another account's links through `get_my_workboard_links` (only your own cards), and making it return a path outside
+  the allowlist in `isSourcePath`; breaking the feeder action itself through the board (a full board, auto-add off, a
+  huge event, a deleted account: the action must still succeed); and whether a card leaks anything its owner couldn't
+  already see (a shortlist status, who accepted a company's same-day job).
+- My board over MCP (migration 0061, `POST /api/mcp`, `/workboard/connect`, `src/app/workboard-token-actions.ts`,
+  `src/lib/workboard-mcp.ts`): an AI client sends `Authorization: Bearer nlwb_...`, a personal access token the owner
+  made (stored as sha256 only, read-only or read-write, 7-365 days, max 10 live). `workboard_mcp(token, op, args)` is
+  executable by the SERVICE ROLE only and takes the owner from the token inside Postgres. Try: calling `workboard_mcp`,
+  `workboard_token_owner`, `workboard_board_json`, `workboard_card_json` or `workboard_patch_card_as` with the public key
+  (signed in or not); reading `workboard_tokens.token_hash` (no column grant) or another account's token rows; revoking
+  someone else's token; a token reaching another account's columns, cards or notes (must be `{"ok": false}` /
+  `{"found": false}`, same as a missing id); a read-only token writing (tools must not even be listed, and the database
+  must refuse with 42501); revoked, expired, disabled-account and made-up tokens (one answer: 401 / "invalid token");
+  token or board text reaching a URL or the security log (token creation logs the actor and can_write only); writing
+  `source_kind` / `source_id` through any tool; card text breaking out of the DATA markers in a tool result; an unknown
+  op, an unknown tool argument or a non-object card patch (refused, never a silent "Done"); `/api/mcp` redirecting to
+  /login (it must answer 401 itself); and the 900/hour per-account budget.
 - Admin panel (`/admin`, `/admin/users`, `board_post_reports`, `account_disables`, `admin_*` functions, migration 0028):
   only accounts in `site_admins` may use it. As a normal account try: `/admin` and its sub-pages (must be a 404), calling
   every `admin_*` function over the API (reads must return nothing, writes must raise 42501), selecting the two tables

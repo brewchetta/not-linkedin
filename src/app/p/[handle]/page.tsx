@@ -11,11 +11,20 @@ import CompanyPerks from "../../_components/CompanyPerks";
 import CompanyScore from "../../_components/CompanyScore";
 import WatchButton from "../../_components/WatchButton";
 import { describeStudy, describeYears } from "@/lib/education";
+import WorkboardSection from "./WorkboardSection";
 
 // Classes for the company facts under the banner (Industry, Size, Location, Website): a row with the name left and
 // the value right on phones, a small stacked block from `sm` up. Shared so the four facts always match.
 const FACT_ROW = "flex items-baseline justify-between gap-4 border-b border-line/20 pb-3 sm:block sm:border-0 sm:pb-0";
 const FACT_VALUE = "m-0 min-w-0 break-words text-right text-xl font-bold sm:text-left";
+
+// The two-column card grids on a person's profile (Experience, Education). The headings above them are centred,
+// so a card left alone in the last row (an odd number of cards) is centred too instead of hanging on the left
+// (owner, Dec 23 2026). `last-child:nth-child(odd)` finds that lone card; it then spans both columns but keeps
+// the width of ONE card (half the row minus half of the 1.5rem gap) and sits in the middle. Phones show one
+// column, so this only applies from `md` up.
+const CARD_GRID =
+  "m-0 grid list-none gap-6 p-0 md:grid-cols-2 md:[&>li:last-child:nth-child(odd)]:col-span-2 md:[&>li:last-child:nth-child(odd)]:w-[calc(50%-0.75rem)] md:[&>li:last-child:nth-child(odd)]:justify-self-center";
 
 // The tab title is the profile's display name (WCAG 2.4.2), so many open profile tabs can be told apart.
 // Only the display name is read, which every signed-in visitor can already see on the page.
@@ -54,6 +63,9 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
       Edit profile
     </Link>
   ) : null;
+  // "My board" (migration 0059) is private: it is drawn, and its data loaded, ONLY on your own profile.
+  // Other visitors get nothing, not even an empty section.
+  const workboard = isOwnProfile ? <WorkboardSection /> : null;
 
   if (account.account_type === "company") {
     const { data: c } = await supabase
@@ -109,6 +121,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
           {c?.location && (<div className={FACT_ROW}><dt className="eyebrow text-muted">Location</dt><dd className={FACT_VALUE}>{c.location}</dd></div>)}
           {c?.website && (<div className={FACT_ROW}><dt className="eyebrow text-muted">Website</dt><dd className={FACT_VALUE}>{c.website}</dd></div>)}
         </dl>
+        {workboard}
         {c?.description && <p className="max-w-3xl text-[19px] leading-[30px]">{c.description}</p>}
         {/* The combined 0-100 score (reviews + stock trend + headline sentiment) with its breakdown. */}
         <CompanyScore companyId={account.id} ticker={c?.stock_ticker ?? null} />
@@ -214,8 +227,19 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
         </div>
       </IndustryBanner>
 
-      {p?.bio && (<><h2>About</h2><p className="max-w-3xl text-[19px] leading-[30px]">{p.bio}</p></>)}
-      {p?.looking_for && (<><h2>Working toward</h2><p className="max-w-3xl text-[19px] leading-[30px]">{p.looking_for}</p></>)}
+      {workboard}
+
+      {/* The person's sections, from About to Work preferences, are CENTRED and span the full width of the page
+          (owner, Dec 23 2026): headings and text centre through `text-center`, and the chip lists through
+          `justify-center` (a flex row ignores text alignment). The board above keeps its own left-aligned layout.
+          From tablet width up (`md`, 768px) the sections get more room between them: `md:[&>h2]:mt-16` raises the
+          top margin of each section heading (every `h2` here is a direct child of this div), which is what
+          separates one section from the next. Phones keep the tighter default spacing.
+          The two text sections (About, Working toward) are capped at 800px and centred (`mx-auto`): a line of
+          text much wider than that is hard to read. The card grids and chip rows still use the full width. */}
+      <div className="text-center md:[&>h2]:mt-16">
+      {p?.bio && (<><h2>About</h2><p className="mx-auto max-w-[800px] text-[19px] leading-[30px]">{p.bio}</p></>)}
+      {p?.looking_for && (<><h2>Working toward</h2><p className="mx-auto max-w-[800px] text-[19px] leading-[30px]">{p.looking_for}</p></>)}
 
       {/* Only drawn for the owner (see the query above). Visitors never learn a resume exists. */}
       {resume && (
@@ -231,7 +255,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
       <h2>Experience</h2>
       {experiences?.length ? (
         // Each job is a panel with the title in the display font and dates in the mono label style.
-        <ul className="m-0 grid list-none gap-6 p-0 md:grid-cols-2">
+        <ul className={CARD_GRID}>
           {experiences.map((e) => (
             <li key={e.id} className="card p-5">
               <p className="m-0 font-heading text-2xl uppercase leading-none">{e.title}</p>
@@ -250,7 +274,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
       {schools && schools.length > 0 && (
         <>
           <h2>Education</h2>
-          <ul className="m-0 grid list-none gap-6 p-0 md:grid-cols-2">
+          <ul className={CARD_GRID}>
             {schools.map((e) => (
               <li key={e.id} className="card p-5">
                 <p className="m-0 font-heading text-2xl uppercase leading-none">{e.school_name}</p>
@@ -265,7 +289,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
 
       <h2>Skills</h2>
       {skills?.length ? (
-        <ul className="m-0 flex list-none flex-wrap gap-2.5 p-0">
+        <ul className="m-0 flex list-none flex-wrap justify-center gap-2.5 p-0">
           {skills.map((s) => {
             const sk = s.skills as unknown as { id: string; name: string } | null;
             return sk && <li key={sk.id} className="chip chip-on">{sk.name}</li>;
@@ -279,13 +303,14 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
       {/* Likes are solid chips with a "+", dislikes dashed outlines with a "−": a symbol as well
           as a style, so the difference never depends on colour alone. */}
       <h3 className="eyebrow mb-3 mt-0 text-base text-muted">Likes</h3>
-      <ul className="m-0 mb-6 flex list-none flex-wrap gap-2.5 p-0">
+      <ul className="m-0 mb-6 flex list-none flex-wrap justify-center gap-2.5 p-0">
         {likes.map((x) => <li key={x.id} className="chip chip-on">+ {x.label}</li>)}
       </ul>
       <h3 className="eyebrow mb-3 mt-0 text-base text-muted">Dislikes</h3>
-      <ul className="m-0 flex list-none flex-wrap gap-2.5 p-0">
+      <ul className="m-0 flex list-none flex-wrap justify-center gap-2.5 p-0">
         {dislikes.map((x) => <li key={x.id} className="chip chip-off">− {x.label}</li>)}
       </ul>
+      </div>
     </>
   );
 }

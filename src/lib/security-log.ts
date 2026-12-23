@@ -76,6 +76,13 @@ export const SECURITY_EVENT_TYPES = {
   // Saved brand kits (migration 0048). The actor only: NEVER the kit's name, tagline, notes or colours.
   "brand_kit.saved": "info",
   "brand_kit.deleted": "info",
+  // "My board" (migration 0059) was set up. The actor only: NEVER a column, card or note. Later edits and moves
+  // are not logged (they would only be noise); refusals are logged as access.denied with a fixed subject.
+  "workboard.created": "info",
+  // An AI-assistant token for "My board" was made or revoked (migration 0061, /workboard/connect). The actor
+  // and whether it can write only: NEVER the token, its hint or its label.
+  "workboard.token_created": "info",
+  "workboard.token_revoked": "info",
   "education.added": "info",
   "education.deleted": "info",
   // Company benefits and perks (see "Company perks" in CLAUDE.md). The actor only: NEVER which perk or its detail text.
@@ -385,7 +392,7 @@ export function formatLogLine(record: SecurityEventRecord): string {
 // private parts. Keys look like "fec-requests" (shared), "unsplash:<user id>" (per account) or
 // "signin:ip:<ip address>" (sign-in limits). We keep only the first part ("family"), so the
 // log never copies an IP address or email fingerprint out of a key.
-const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "resume-import", "board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "ad-generate", "pitch-generate", "pitch-regenerate", "name-check", "brand-kit-write", "bug-report", "barter-search", "barter-swipe", "barter-profile", "barter-message", "collab-write", "collab-scout", "collab-invite", "collab-event", "same-day-post", "same-day-scout", "same-day-bid", "same-day-respond", "same-day-travel"]);
+const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "resume-import", "board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "ad-generate", "pitch-generate", "pitch-regenerate", "name-check", "brand-kit-write", "bug-report", "barter-search", "barter-swipe", "barter-profile", "barter-message", "collab-write", "collab-scout", "collab-invite", "collab-event", "same-day-post", "same-day-scout", "same-day-bid", "same-day-respond", "same-day-travel", "workboard-write", "workboard-mcp", "workboard-token"]);
 
 // Budget families whose refusals src/app/actions.ts logs ITSELF (as `auth.*_rate_limited`
 // events, with proper fingerprints), so the generic logging in src/lib/api-budget.ts skips

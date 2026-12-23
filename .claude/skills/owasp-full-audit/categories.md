@@ -156,6 +156,30 @@ Check in this app:
   adder-while-member or the owner (one rule, three places); `collab_events` and `collab_reminder_sends` have RLS and no
   user grants; `collab_reminders_due` is service-role only; the daily cron route checks `CRON_SECRET`; the reminder run
   mails only the allowlist (`DIGEST_RECIPIENT_ALLOWLIST`), only opted-in people, once per event, with a signed unsubscribe.
+- My board (`0059_workboard.sql`, `src/app/workboard-actions.ts`, `src/lib/workboard-data.ts`): the four tables are PRIVATE
+  (owner-only select policies, a select grant and nothing else, `anon` nothing); every public `*_workboard*` function only
+  passes `workboard_caller()` (`auth.uid()`, an existing, enabled account) to an internal `workboard_*_as(p_owner)`
+  function that NO role may execute (a drift test checks every revoke); a row that isn't the caller's and a missing row
+  answer the same false/null; caps (12/300/50) are counted under a per-account advisory lock; links are https-only with
+  no user-info (a CHECK and `parseLink`); the actions use the user's session (no admin client), take a budget first and
+  log the actor only. The board is drawn only on the owner's own profile and is never screened (`screen_text`) because
+  no other member sees it; a future MCP token chunk must re-check both of those.
+- My board automatic cards (`0060_workboard_auto_cards.sql`): AFTER triggers on the feeder tables (events, signups,
+  closures, collab members/projects/meetings, watchlist, screening sessions, shortlist, same-day jobs and bids, Barter
+  matches) add a card or note ONLY for the account that did the thing (plus both sides of a Barter match and every
+  member for a collab meeting); copied text was already screened where it was written, the rest is fixed sentences;
+  every trigger catches its own errors so the feeder action always succeeds; boards are locked in owner-id order (no
+  deadlock); one card per owner/kind/source (unique index); `source_kind`/`source_id` have no write path for users;
+  `get_my_workboard_links` answers for `auth.uid()`'s own cards and the page re-checks every path (`isSourcePath`).
+- My board over MCP (`0061_workboard_mcp.sql`, `src/app/api/mcp/route.ts`, `src/lib/workboard-mcp.ts`): personal access
+  tokens are made in Postgres from 32 random bytes and stored as sha256 only (`token_hash` has no select grant; owner-only
+  RLS; no write grants; max 10 live; fixed lifetimes; revocable). `workboard_mcp` is granted to `service_role` alone and
+  resolves the owner from the token (revoked, expired, disabled and unknown tokens all 42501 "invalid token"; read-only
+  tokens may only run `check` and the two reads), then calls 0059's internal `workboard_*_as`; it can't set source
+  columns. The route checks the header shape, answers 401 with `WWW-Authenticate`, budgets per account, never logs a token
+  or board text, and lists only the tools a token may use. Tool arguments are re-parsed with the card editor's rules
+  (unknown arguments refused); results wrap card text in DATA markers with `escapeData`, because 0060 copies other
+  members' text onto cards. No `screen_text`: the board stays private to its owner. The proxy skips `api/mcp` exactly.
 - Same-day jobs (migration 0058, `src/app/same-day-actions.ts`): every public `same_day` function checks `auth.uid()` and
   the EXACT account type inside Postgres (`same_day_caller`: companies post, close, scout, bid and withdraw; people set
   availability and answer); company reads and writes are scoped to `company_id = auth.uid()`; answers to the bid's

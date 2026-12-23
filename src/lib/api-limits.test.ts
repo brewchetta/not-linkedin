@@ -235,6 +235,7 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
     assert.deepEqual(own(perAccountBudget.pitchRegenerate), [30, 3600]); // single pitch slides written again (a Claude call each) per hour
     assert.deepEqual(own(perAccountBudget.nameCheck), [5, 3600]); // "Check this name" presses (a Claude call with web search each) per hour
     assert.deepEqual(own(perAccountBudget.brandKitWrite), [30, 3600]); // saved brand kits added or deleted per hour (the database also caps an account at 3)
+    assert.deepEqual(own(perAccountBudget.workboardWrite), [600, 3600]); // writes to your own board per hour (drags are many small writes)
   });
 
   it("the email cap for sign-in codes is 100 an hour, a cap on our Resend quota", () => {

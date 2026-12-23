@@ -223,6 +223,17 @@ export const perAccountBudget = {
   sameDayScout: (id: string): BudgetSpec => ({ key: `same-day-scout:${id}`, limit: 120, windowSeconds: HOUR }),
   sameDayBid: (id: string): BudgetSpec => ({ key: `same-day-bid:${id}`, limit: 120, windowSeconds: HOUR }),
   sameDayRespond: (id: string): BudgetSpec => ({ key: `same-day-respond:${id}`, limit: 60, windowSeconds: HOUR }),
+  // "My board" (migration 0059): every add, edit, move and delete on your own private board. Nothing outside
+  // is called and the database caps the board's size; this only slows a script that writes in a loop. It is
+  // generous because dragging cards around is many small writes: a busy hour of planning is a few hundred.
+  workboardWrite: (id: string): BudgetSpec => ({ key: `workboard-write:${id}`, limit: 600, windowSeconds: HOUR }),
+  // "My board" from an AI assistant over MCP (migration 0061, /api/mcp): every request an AI client sends
+  // with one of the account's tokens, reads included (a client sends a few per tool call: list, call...).
+  // Nothing outside is called; this stops a client stuck in a loop. A long working session with an
+  // assistant is a few hundred requests an hour.
+  workboardMcp: (id: string): BudgetSpec => ({ key: `workboard-mcp:${id}`, limit: 900, windowSeconds: HOUR }),
+  // Making and revoking MCP tokens on /workboard/connect. A person makes one or two; 20 an hour is plenty.
+  workboardToken: (id: string): BudgetSpec => ({ key: `workboard-token:${id}`, limit: 20, windowSeconds: HOUR }),
   // Travel time estimates: each press is an outside call to Mapbox. A worker checks a few jobs a day; 20 an
   // hour stops one account from using up the whole-app Mapbox budget above.
   sameDayTravel: (id: string): BudgetSpec => ({ key: `same-day-travel:${id}`, limit: 20, windowSeconds: HOUR }),
