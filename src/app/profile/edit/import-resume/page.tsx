@@ -62,7 +62,7 @@ export default async function ImportResumePage() {
   // Same column as the Edit profile page (max-w-5xl, centred), with a way back at the top: this page is a
   // side trip from the resume section there, so the link returns to that spot (#resume).
   return (
-    <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6">
+    <div className="mx-auto grid max-w-5xl grid-cols-1 gap-8 sm:gap-10">
       <p className="m-0">
         <Link href="/profile/edit#resume">&larr; Back to Edit profile</Link>
       </p>

@@ -45,43 +45,47 @@ export const metadata = { title: "Edit profile" };
 // (`.card`, `.btn*`, `.alert*`, `text-fg-soft`...), never a side name, so the worker and corporate
 // looks both style it. All the forms are still plain Server-Action forms that work without JavaScript.
 //
+// SPACING (owner, Dec 23 2026: "more breathing room above and below"): the numbers below were raised
+// from the first version (sections p-5/gap-5, fields gap-4, rows py-3). Phones keep a little less than wide
+// screens (the `sm:` steps) so a section still fits on one screen without feeling empty.
+//
 // Tailwind only sees complete class strings, so these are written out in full.
 
 // One topic of the page. `grid-cols-1` keeps a long line inside from widening the grid past the
 // screen (the body clips sideways overflow, it never scrolls; see CLAUDE.md).
-const SECTION = "card grid grid-cols-1 gap-5 p-5 sm:p-6";
+const SECTION = "card grid grid-cols-1 gap-6 px-5 py-7 sm:gap-8 sm:px-8 sm:py-10";
 // The topic heading: the card's padding already spaces it, so the global heading margins go.
 const SECTION_HEADING = "m-0";
 // A form inside a section: fields stacked with even gaps; `m-0` drops the global form margins.
-const FORM = "m-0 grid grid-cols-1 gap-4";
+const FORM = "m-0 grid grid-cols-1 gap-6 sm:gap-7";
 // Fields that are short (a year, a date, a degree) sit two to a row from small screens up.
-const FIELD_PAIR = "grid grid-cols-1 gap-4 sm:grid-cols-2";
+const FIELD_PAIR = "grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-7";
 // Text boxes fill their column; the column is capped so lines stay readable on a wide screen.
 const INPUT = "w-full";
 // Text areas get the darker `bg-field` ground (owner, Dec 23 2026) so a big empty box doesn't vanish into the
 // card; the token has a value per look in globals.css. Placeholders move to fg-soft to stay above 4.5:1 on it.
 const TEXTAREA = "w-full bg-field placeholder:text-fg-soft";
-const FIELD_COLUMN = "grid max-w-2xl grid-cols-1 gap-4";
+const FIELD_COLUMN = "grid max-w-2xl grid-cols-1 gap-6 sm:gap-7";
 
 // Skills and work preferences are drawn as a responsive grid of rows (owner, Dec 17 2026): each row is about
 // 500px across (`500px` columns, as many as fit; a row shrinks to the screen width on a phone, `min(100%, ...)`),
 // with only a 4px gap between rows (`gap-1`).
-// (The old `my-6` around the grid is gone: the section card's `gap-5` now spaces it from the heading and the form.)
+// (The old `my-6` around the grid is gone: the section card's gap now spaces it from the heading and the form.)
 const ROW_GRID =
   "m-0 grid list-none gap-1 p-0 [grid-template-columns:repeat(auto-fill,minmax(min(100%,500px),500px))]";
 const ROW = "m-0 flex items-center justify-between gap-4 border border-line bg-raised px-4 py-2";
 // Longer entries (a job, a school, a posting): one per line, the text and its button side by side, the button
 // dropping under the text on a narrow screen (`flex-wrap`).
-const ENTRY_LIST = "m-0 grid list-none grid-cols-1 gap-2 p-0";
-const ENTRY = "m-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border border-line bg-raised px-4 py-3";
+const ENTRY_LIST = "m-0 grid list-none grid-cols-1 gap-3 p-0";
+const ENTRY = "m-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border border-line bg-raised px-4 py-4 sm:px-5 sm:py-5";
 
 // One labelled field: the label text in bold above the control, and an optional hint UNDER it.
 // The hint is outside the <label> on purpose: inside, a screen reader would read it as part of the
 // field's name every time. The control points at it with `aria-describedby={hintId}` instead.
 function Field({ label, hint, hintId, children }: { label: ReactNode; hint?: ReactNode; hintId?: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-1 gap-1">
-      <label className="grid grid-cols-1 gap-1">
+    <div className="grid grid-cols-1 gap-2">
+      <label className="grid grid-cols-1 gap-2">
         <span className="font-bold">{label}</span>
         {children}
       </label>
@@ -97,7 +101,7 @@ function Field({ label, hint, hintId, children }: { label: ReactNode; hint?: Rea
 // A checkbox with its explanation indented under it (lined up with the label text, past the box).
 function Switch({ name, defaultChecked, label, hint, hintId }: { name: string; defaultChecked: boolean; label: ReactNode; hint: ReactNode; hintId: string }) {
   return (
-    <div className="grid grid-cols-1 gap-1">
+    <div className="grid grid-cols-1 gap-2">
       <label className="flex items-start gap-3">
         <input type="checkbox" name={name} defaultChecked={defaultChecked} aria-describedby={hintId} className="mt-1 shrink-0" />
         <span className="font-bold">{label}</span>
@@ -199,7 +203,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
       {/* The photo on the left, its controls beside it (under it on a phone). */}
       <div className="flex flex-wrap items-start gap-6">
         <Avatar url={account.avatar_url} name={account.display_name} size="lg" />
-        <div className="grid min-w-0 flex-1 grid-cols-1 gap-3">
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-5">
           <form action={uploadAvatar} className={FORM}>
             {/* A small Client Component: warns about a too-big/wrong-type file right away.
                 The server re-checks type and size regardless. */}
@@ -248,8 +252,8 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
     const perks = sortPerks(perkRows ?? []);
     const perkErrorMsg = perkErrorMessage(typeof perkErrorCode === "string" ? perkErrorCode : undefined);
     return (
-      <div className="mx-auto grid max-w-5xl grid-cols-1 gap-8">
-        <header className="grid grid-cols-1 gap-4">
+      <div className="mx-auto grid max-w-5xl grid-cols-1 gap-10 sm:gap-12">
+        <header className="grid grid-cols-1 gap-5">
           <h1 className="m-0">Edit company profile</h1>
           <JumpTo
             links={[
@@ -505,8 +509,8 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
   );
 
   return (
-    <div className="mx-auto grid max-w-5xl grid-cols-1 gap-8">
-      <header className="grid grid-cols-1 gap-4">
+    <div className="mx-auto grid max-w-5xl grid-cols-1 gap-10 sm:gap-12">
+      <header className="grid grid-cols-1 gap-5">
         <h1 className="m-0">Edit profile</h1>
         <JumpTo
           links={[
@@ -582,7 +586,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
             help="The next step you're aiming for. Optional."
           />
           {/* The privacy and email switches, grouped so a screen reader announces the group's name before each one. */}
-          <fieldset className="m-0 grid grid-cols-1 gap-4 border-2 border-line p-4">
+          <fieldset className="m-0 grid grid-cols-1 gap-6 border-2 border-line px-4 py-6 sm:px-6 sm:py-7">
             <legend className="px-2 font-bold">Privacy and email</legend>
             <Switch
               name="is_job_seeking"

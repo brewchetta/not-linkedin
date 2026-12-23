@@ -46,7 +46,8 @@ export default function ResumeImport({ resumeName }: { resumeName: string }) {
 
   const error = state.status === "error" ? importErrorMessage(state.error) : undefined;
   return (
-    <section className="card p-6">
+    // More room above and below (owner, Dec 23 2026), matching the Edit profile cards; a little less on a phone.
+    <section className="card px-5 py-7 sm:px-8 sm:py-10">
       <h2 className="mt-0">Before we read your resume</h2>
       <ul className="list-disc space-y-2 pl-5 text-muted">
         <li>
@@ -68,7 +69,7 @@ export default function ResumeImport({ resumeName }: { resumeName: string }) {
       )}
 
       {/* The form calls the Server Action through React's `useActionState`. */}
-      <form action={readResume} className="mt-4 space-y-4">
+      <form action={readResume} className="mt-6 space-y-6">
         <fieldset>
           <legend>What may we read from your resume?</legend>
           {(
@@ -186,14 +187,14 @@ function Review({ preview, categories }: { preview: ImportPreview; categories: R
       )}
 
       {categories.includes("experience") && (
-        <fieldset className="mt-6">
+        <fieldset className="mt-10">
           <legend>Work experience</legend>
           {failed("experience") && <p role="alert">We couldn&apos;t read your work experience.</p>}
           {notes("experience")}
           {jobs.length === 0 && !failed("experience") && <p className="text-muted">No work experience was found.</p>}
-          <ul className="m-0 list-none space-y-4 p-0">
+          <ul className="m-0 list-none space-y-5 p-0">
             {jobs.map((row) => (
-              <li key={row.key} className="card space-y-2 p-4">
+              <li key={row.key} className="card space-y-4 px-4 py-5 sm:px-6 sm:py-6">
                 <label className="flex items-center gap-3">
                   <input type="checkbox" checked={row.selected} onChange={(e) => setJobs(update(jobs, row.key, { selected: e.target.checked }))} />
                   <span>
@@ -208,7 +209,7 @@ function Review({ preview, categories }: { preview: ImportPreview; categories: R
       )}
 
       {categories.includes("skills") && (
-        <fieldset className="mt-6">
+        <fieldset className="mt-10">
           <legend>Skills</legend>
           {failed("skills") && <p role="alert">We couldn&apos;t read your skills.</p>}
           {notes("skills")}
@@ -233,14 +234,14 @@ function Review({ preview, categories }: { preview: ImportPreview; categories: R
       )}
 
       {categories.includes("education") && (
-        <fieldset className="mt-6">
+        <fieldset className="mt-10">
           <legend>Education</legend>
           {failed("education") && <p role="alert">We couldn&apos;t read your education.</p>}
           {notes("education")}
           {schools.length === 0 && !failed("education") && <p className="text-muted">No education was found.</p>}
-          <ul className="m-0 list-none space-y-4 p-0">
+          <ul className="m-0 list-none space-y-5 p-0">
             {schools.map((row) => (
-              <li key={row.key} className="card space-y-2 p-4">
+              <li key={row.key} className="card space-y-4 px-4 py-5 sm:px-6 sm:py-6">
                 <label className="flex items-center gap-3">
                   <input type="checkbox" checked={row.selected} onChange={(e) => setSchools(update(schools, row.key, { selected: e.target.checked }))} />
                   <span>
@@ -259,7 +260,7 @@ function Review({ preview, categories }: { preview: ImportPreview; categories: R
           {error}
         </p>
       )}
-      <div className="mt-6 flex flex-wrap items-center gap-4">
+      <div className="mt-10 flex flex-wrap items-center gap-4">
         <button type="button" onClick={addSelected} disabled={saving || chosenCount === 0}>
           {saving ? "Adding…" : `Add selected (${chosenCount})`}
         </button>
@@ -278,7 +279,7 @@ function JobFields({ row, onChange }: { row: JobRow; onChange: (job: ImportedJob
   const { job } = row;
   const set = (change: Partial<ImportedJob>) => onChange({ ...job, ...change });
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <label>
         Title <input value={job.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} />
       </label>
@@ -321,7 +322,7 @@ function SchoolFields({ row, onChange }: { row: SchoolRow; onChange: (school: Sc
   const { school } = row;
   const set = (change: Partial<SchoolRow["school"]>) => onChange({ ...school, ...change });
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <label>
         School <input value={school.school_name} maxLength={MAX_EDUCATION_TEXT_LENGTH} onChange={(e) => set({ school_name: e.target.value })} />
       </label>
