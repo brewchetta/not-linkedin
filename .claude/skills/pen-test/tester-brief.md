@@ -206,6 +206,19 @@ one breaks a promise made to users:
   coordinates only (no name, id, ZIP or job text) and the token never reaches the browser; that nothing from Mapbox is
   stored or put in a URL; that a forged `mode` or `bid_id` is refused; draining the whole-app budget (120 an hour) or
   the per-account one (20 an hour); and that a missing or bad token answers "unavailable", never a made-up time.
+- My board (`/p/<own handle>`, `workboard_*` tables, migration 0059, `src/app/workboard-actions.ts`): a PRIVATE
+  Trello-style board, one per account (person or company). Only the owner reads it (RLS `owner_id = auth.uid()`, select
+  grant only); every write is a public `*_workboard*` function that passes `workboard_caller()` to an internal
+  `workboard_*_as(p_owner, ...)` function, and the internals must be closed to every role. Try, as a person, a company
+  and signed out: reading another account's columns, cards or notes; renaming, moving or deleting them by id (must
+  answer false/null with nothing changed); moving your OWN card into someone else's column; adding a card or note to
+  someone else's column or card; calling any `workboard_*_as`, `workboard_caller`, `workboard_lock` or
+  `workboard_renumber_*` directly with another owner's id; direct insert/update/delete on the four tables; the caps (12
+  columns, 300 cards, 50 notes per card) with parallel requests; link values that are not plain https (`javascript:`,
+  `data:`, `http:`, user-info like `https://bank.example@evil.example`) both through the action and straight to the
+  RPC; whether ANY trace of a board (heading, RSC payload) appears on another account's profile; the write budget
+  (600/hour per account); and that the log holds the actor only (`workboard.created`, `access.denied` with a fixed
+  `workboard.<op>` subject), never a title, note or id.
 - Admin panel (`/admin`, `/admin/users`, `board_post_reports`, `account_disables`, `admin_*` functions, migration 0028):
   only accounts in `site_admins` may use it. As a normal account try: `/admin` and its sub-pages (must be a 404), calling
   every `admin_*` function over the API (reads must return nothing, writes must raise 42501), selecting the two tables

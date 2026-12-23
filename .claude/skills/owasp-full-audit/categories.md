@@ -156,6 +156,14 @@ Check in this app:
   adder-while-member or the owner (one rule, three places); `collab_events` and `collab_reminder_sends` have RLS and no
   user grants; `collab_reminders_due` is service-role only; the daily cron route checks `CRON_SECRET`; the reminder run
   mails only the allowlist (`DIGEST_RECIPIENT_ALLOWLIST`), only opted-in people, once per event, with a signed unsubscribe.
+- My board (`0059_workboard.sql`, `src/app/workboard-actions.ts`, `src/lib/workboard-data.ts`): the four tables are PRIVATE
+  (owner-only select policies, a select grant and nothing else, `anon` nothing); every public `*_workboard*` function only
+  passes `workboard_caller()` (`auth.uid()`, an existing, enabled account) to an internal `workboard_*_as(p_owner)`
+  function that NO role may execute (a drift test checks every revoke); a row that isn't the caller's and a missing row
+  answer the same false/null; caps (12/300/50) are counted under a per-account advisory lock; links are https-only with
+  no user-info (a CHECK and `parseLink`); the actions use the user's session (no admin client), take a budget first and
+  log the actor only. The board is drawn only on the owner's own profile and is never screened (`screen_text`) because
+  no other member sees it; a future MCP token or auto-add chunk must re-check both of those.
 - Same-day jobs (migration 0058, `src/app/same-day-actions.ts`): every public `same_day` function checks `auth.uid()` and
   the EXACT account type inside Postgres (`same_day_caller`: companies post, close, scout, bid and withdraw; people set
   availability and answer); company reads and writes are scoped to `company_id = auth.uid()`; answers to the bid's

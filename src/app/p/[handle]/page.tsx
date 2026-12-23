@@ -11,6 +11,7 @@ import CompanyPerks from "../../_components/CompanyPerks";
 import CompanyScore from "../../_components/CompanyScore";
 import WatchButton from "../../_components/WatchButton";
 import { describeStudy, describeYears } from "@/lib/education";
+import WorkboardSection from "./WorkboardSection";
 
 // Classes for the company facts under the banner (Industry, Size, Location, Website): a row with the name left and
 // the value right on phones, a small stacked block from `sm` up. Shared so the four facts always match.
@@ -54,6 +55,9 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
       Edit profile
     </Link>
   ) : null;
+  // "My board" (migration 0059) is private: it is drawn, and its data loaded, ONLY on your own profile.
+  // Other visitors get nothing, not even an empty section.
+  const workboard = isOwnProfile ? <WorkboardSection /> : null;
 
   if (account.account_type === "company") {
     const { data: c } = await supabase
@@ -109,6 +113,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
           {c?.location && (<div className={FACT_ROW}><dt className="eyebrow text-muted">Location</dt><dd className={FACT_VALUE}>{c.location}</dd></div>)}
           {c?.website && (<div className={FACT_ROW}><dt className="eyebrow text-muted">Website</dt><dd className={FACT_VALUE}>{c.website}</dd></div>)}
         </dl>
+        {workboard}
         {c?.description && <p className="max-w-3xl text-[19px] leading-[30px]">{c.description}</p>}
         {/* The combined 0-100 score (reviews + stock trend + headline sentiment) with its breakdown. */}
         <CompanyScore companyId={account.id} ticker={c?.stock_ticker ?? null} />
@@ -213,6 +218,8 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
           </div>
         </div>
       </IndustryBanner>
+
+      {workboard}
 
       {p?.bio && (<><h2>About</h2><p className="max-w-3xl text-[19px] leading-[30px]">{p.bio}</p></>)}
       {p?.looking_for && (<><h2>Working toward</h2><p className="max-w-3xl text-[19px] leading-[30px]">{p.looking_for}</p></>)}
