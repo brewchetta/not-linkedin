@@ -47,65 +47,68 @@ export default function ResumeImport({ resumeName }: { resumeName: string }) {
   const error = state.status === "error" ? importErrorMessage(state.error) : undefined;
   return (
     // More room above and below (owner, Dec 23 2026), matching the Edit profile cards; a little less on a phone.
-    <section className="card px-5 py-7 sm:px-8 sm:py-10">
-      <h2 className="mt-0">Before we read your resume</h2>
-      <ul className="list-disc space-y-2 pl-5 text-muted">
-        <li>
-          We will send your saved resume (<strong>{resumeName}</strong>) to an <strong>AI service (Anthropic)</strong> so it can read it
-          and pick out the details you choose below. Only your resume is sent, not your other profile information.
-        </li>
-        <li>
-          <strong>Nothing is saved yet.</strong> You will see what it found, can fix any row, and decide which rows to add to your
-          profile.
-        </li>
-        <li>AI can make mistakes or miss things, so please check each row before you add it.</li>
-        <li>Once you add something, it appears on your profile, which other signed-in people can see.</li>
-      </ul>
+    // `.card-lift`: the same soft shadow as the Edit profile section cards (a wrapper, see globals.css).
+    <div className="card-lift">
+      <section className="card px-5 py-7 sm:px-8 sm:py-10">
+        <h2 className="mt-0 text-center text-2xl sm:text-3xl">Before we read your resume</h2>
+        <ul className="list-disc space-y-2 pl-5 text-muted">
+          <li>
+            We will send your saved resume (<strong>{resumeName}</strong>) to an <strong>AI service (Anthropic)</strong> so it can read it
+            and pick out the details you choose below. Only your resume is sent, not your other profile information.
+          </li>
+          <li>
+            <strong>Nothing is saved yet.</strong> You will see what it found, can fix any row, and decide which rows to add to your
+            profile.
+          </li>
+          <li>AI can make mistakes or miss things, so please check each row before you add it.</li>
+          <li>Once you add something, it appears on your profile, which other signed-in people can see.</li>
+        </ul>
 
-      {error && (
-        <p role="alert" className="text-danger">
-          {error}
-        </p>
-      )}
+        {error && (
+          <p role="alert" className="text-danger">
+            {error}
+          </p>
+        )}
 
-      {/* The form calls the Server Action through React's `useActionState`. */}
-      <form action={readResume} className="mt-6 space-y-6">
-        <fieldset>
-          <legend>What may we read from your resume?</legend>
-          {(
-            [
-              ["experience", "Work experience"],
-              ["skills", "Skills"],
-              ["education", "Education"],
-            ] as const
-          ).map(([category, label]) => (
-            <label key={category} className="flex items-center gap-3">
-              <input
-                type="checkbox"
-                name={CATEGORY_FIELDS[category]}
-                checked={chosen[category]}
-                onChange={(e) => setChosen({ ...chosen, [category]: e.target.checked })}
-              />
-              <span>{label}</span>
-            </label>
-          ))}
-        </fieldset>
-        <label className="flex items-start gap-3">
-          <input type="checkbox" name="consent" required checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1" />
-          <span>I understand that my resume will be sent to Anthropic to be read, and I agree.</span>
-        </label>
-        <button type="submit" disabled={reading || !Object.values(chosen).some(Boolean)}>
-          {reading ? "Reading your resume…" : "Read my resume"}
-        </button>
-        {/* aria-live so a screen reader announces the wait; reading can take up to a minute. */}
-        <p aria-live="polite" className="text-sm text-muted">
-          {reading ? "This can take up to a minute. Please keep this page open." : ""}
+        {/* The form calls the Server Action through React's `useActionState`. */}
+        <form action={readResume} className="mt-6 space-y-6">
+          <fieldset>
+            <legend>What may we read from your resume?</legend>
+            {(
+              [
+                ["experience", "Work experience"],
+                ["skills", "Skills"],
+                ["education", "Education"],
+              ] as const
+            ).map(([category, label]) => (
+              <label key={category} className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  name={CATEGORY_FIELDS[category]}
+                  checked={chosen[category]}
+                  onChange={(e) => setChosen({ ...chosen, [category]: e.target.checked })}
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </fieldset>
+          <label className="flex items-start gap-3">
+            <input type="checkbox" name="consent" required checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1" />
+            <span>I understand that my resume will be sent to Anthropic to be read, and I agree.</span>
+          </label>
+          <button type="submit" disabled={reading || !Object.values(chosen).some(Boolean)}>
+            {reading ? "Reading your resume…" : "Read my resume"}
+          </button>
+          {/* aria-live so a screen reader announces the wait; reading can take up to a minute. */}
+          <p aria-live="polite" className="text-sm text-muted">
+            {reading ? "This can take up to a minute. Please keep this page open." : ""}
+          </p>
+        </form>
+        <p className="mt-4">
+          <Link href="/profile/edit#resume">Back to my profile</Link>
         </p>
-      </form>
-      <p className="mt-4">
-        <Link href="/profile/edit#resume">Back to my profile</Link>
-      </p>
-    </section>
+      </section>
+    </div>
   );
 }
 
@@ -177,7 +180,7 @@ function Review({ preview, categories }: { preview: ImportPreview; categories: R
 
   return (
     <section>
-      <h2 className="mt-0">Here&apos;s what we found</h2>
+      <h2 className="mt-0 text-center text-2xl sm:text-3xl">Here&apos;s what we found</h2>
       <p className="text-muted">
         Nothing has been added yet. Fix anything that looks wrong, untick what you don&apos;t want, then press &ldquo;Add selected&rdquo;. Rows
         already on your profile are unticked.

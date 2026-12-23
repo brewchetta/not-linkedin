@@ -63,6 +63,11 @@
      5.2:1; the box keeps its 2px ink bottom rule (17.4:1 against the card).
      Corporate (below): a cool mist tint. */
   --color-field: #e1ded9;
+  /* A soft shadow under a section card (`.card-lift`; owner, Dec 23 2026: "soft shadows for dimension"). It is a
+     FILTER value, not a box-shadow: the worker card's torn edge is a clip-path, which would cut a box-shadow off,
+     so the shadow is drawn on a wrapper round the card and follows the torn shape. Blurred and low (14% ink),
+     never the hard offset of the score blocks. */
+  --shadow-card: drop-shadow(0 6px 14px rgba(17, 17, 17, 0.14));
   /* The toolbar strip on top of a `bg-field` box (`.editor-toolbar`): one step darker. Worker #d5d2cd: ink text 12.5:1,
      1.12:1 against the field below it, which also gets a divider line (ink, 12.5:1 on the strip). */
   --color-field-bar: #d5d2cd;
@@ -144,6 +149,9 @@
   /* #e3e9f0: 1.16:1 against the glass card (about #f8f9fa over mist), ink text 14.7:1, slate placeholder 6.4:1;
      the 1px control-border edge is 5.1:1 against the card and 4.4:1 against the field itself. */
   --color-field: #e3e9f0;
+  /* None here: the corporate glass card already carries its own soft shadow (--shadow-glass, 0 20px 50px at 10%),
+     and a filter on the wrapper would stop the card's backdrop blur from seeing the page behind it. */
+  --shadow-card: none;
   /* #d7dce3: ink text 13.0:1, 1.13:1 against the field; the control-border divider is 3.9:1 on it. */
   --color-field-bar: #d7dce3;
   /* Slate #4a5360, darker than the usual field edge (#636b78 was only 3.9:1 on the strip, under the 4.05:1 floor
@@ -2225,5 +2233,17 @@ body {
   .editor-toolbar + textarea {
     border-top-left-radius: 0;
     border-top-right-radius: 0;
+  }
+}
+
+/*
+  `.card-lift`: a wrapper that gives the `.card` inside it a soft shadow (--shadow-card, a value per look). Used on
+  the Edit profile sections. Put it on a wrapper, never on the card itself: the worker card's torn edge is a
+  clip-path, and a clip-path cuts off the card's own shadow. On the corporate side the token is `none` (its glass
+  card has a shadow of its own), so the wrapper does nothing there.
+*/
+@layer components {
+  .card-lift {
+    filter: var(--shadow-card);
   }
 }

@@ -45,6 +45,18 @@ export const metadata = { title: "Edit profile" };
 // (`.card`, `.btn*`, `.alert*`, `text-fg-soft`...), never a side name, so the worker and corporate
 // looks both style it. All the forms are still plain Server-Action forms that work without JavaScript.
 //
+// MATCHING THE REST OF THE SITE (owner, Dec 23 2026). The finished signed-in pages (/p/<handle>, /search,
+// /matches, /happy-hour, /resources, /jobs/<id>) share a few patterns, which this page now follows:
+//   - The header is NOT in a card: an `.eyebrow` in the emphasis colour above the page's plain `h1`, a short
+//     intro paragraph, then actions as `.btn` / `.btn-secondary` links in a wrapping row (Search, Happy Hour).
+//   - Content sits in `.card` surfaces; a card's heading is an `h2` with `m-0` at `text-2xl sm:text-3xl`
+//     (Happy Hour, Resources), and quiet meta lines use `.eyebrow text-muted`.
+//   - The person's profile (/p/<handle>), the page this one edits, centres its column and section headings, so
+//     the header and every section heading here are centred too; the form fields stay left-aligned for reading.
+//   - A card INSIDE a card (the entry rows) uses the shared `.board-card` surface from My board: its own edge
+//     and a soft shadow, so it doesn't blend into the card it sits on.
+//   - Each section card sits on a `.card-lift` wrapper for a soft shadow (see globals.css for why a wrapper).
+//
 // SPACING (owner, Dec 23 2026: "more breathing room above and below"): the numbers below were raised
 // from the first version (sections p-5/gap-5, fields gap-4, rows py-3). Phones keep a little less than wide
 // screens (the `sm:` steps) so a section still fits on one screen without feeling empty.
@@ -55,7 +67,7 @@ export const metadata = { title: "Edit profile" };
 // screen (the body clips sideways overflow, it never scrolls; see CLAUDE.md).
 const SECTION = "card grid grid-cols-1 gap-6 px-5 py-7 sm:gap-8 sm:px-8 sm:py-10";
 // The topic heading: the card's padding already spaces it, so the global heading margins go.
-const SECTION_HEADING = "m-0";
+const SECTION_HEADING = "m-0 text-center text-2xl sm:text-3xl";
 // A form inside a section: fields stacked with even gaps; `m-0` drops the global form margins.
 const FORM = "m-0 grid grid-cols-1 gap-6 sm:gap-7";
 // Fields that are short (a year, a date, a degree) sit two to a row from small screens up.
@@ -73,11 +85,11 @@ const FIELD_COLUMN = "grid max-w-2xl grid-cols-1 gap-6 sm:gap-7";
 // (The old `my-6` around the grid is gone: the section card's gap now spaces it from the heading and the form.)
 const ROW_GRID =
   "m-0 grid list-none gap-1 p-0 [grid-template-columns:repeat(auto-fill,minmax(min(100%,500px),500px))]";
-const ROW = "m-0 flex items-center justify-between gap-4 border border-line bg-raised px-4 py-2";
+const ROW = "board-card m-0 flex items-center justify-between gap-4 px-4 py-2";
 // Longer entries (a job, a school, a posting): one per line, the text and its button side by side, the button
 // dropping under the text on a narrow screen (`flex-wrap`).
 const ENTRY_LIST = "m-0 grid list-none grid-cols-1 gap-3 p-0";
-const ENTRY = "m-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border border-line bg-raised px-4 py-4 sm:px-5 sm:py-5";
+const ENTRY = "board-card m-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-4 sm:px-5 sm:py-5";
 
 // One labelled field: the label text in bold above the control, and an optional hint UNDER it.
 // The hint is outside the <label> on purpose: inside, a screen reader would read it as part of the
@@ -113,12 +125,33 @@ function Switch({ name, defaultChecked, label, hint, hintId }: { name: string; d
   );
 }
 
+// The page header, the same build as the site's other signed-in pages: an emphasis eyebrow, the plain h1, a
+// short intro and the actions, all centred like the profile page it edits. "View my profile" opens the public
+// page so a person can check what others see (the handle is the account's own, from the query above).
+function PageHeader({ eyebrow, title, intro, handle, children }: { eyebrow: string; title: string; intro: string; handle: string; children?: ReactNode }) {
+  return (
+    <header className="grid grid-cols-1 justify-items-center gap-5 text-center">
+      <div>
+        <p className="eyebrow mb-3 text-emphasis">{eyebrow}</p>
+        <h1 className="mb-0">{title}</h1>
+      </div>
+      <p className="m-0 max-w-2xl">{intro}</p>
+      <p className="m-0 flex flex-wrap justify-center gap-3">
+        <Link href={`/p/${handle}`} className="btn-secondary">
+          View my profile
+        </Link>
+      </p>
+      {children}
+    </header>
+  );
+}
+
 // The "Jump to" list: in-page links to each section's `id`. A <nav> with its own name, so a screen
 // reader lists it as a landmark ("Profile sections") apart from the site menu.
 function JumpTo({ links }: { links: [href: string, label: string][] }) {
   return (
     <nav aria-label="Profile sections">
-      <p className="m-0 flex flex-wrap items-baseline gap-x-5 gap-y-2">
+      <p className="m-0 flex flex-wrap items-baseline justify-center gap-x-5 gap-y-2">
         <span className="eyebrow">Jump to</span>
         {links.map(([href, label]) => (
           <a key={href} href={href}>
@@ -161,7 +194,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
 
   const { data: account } = await supabase
     .from("accounts")
-    .select("account_type, display_name, avatar_url")
+    .select("account_type, display_name, avatar_url, handle")
     .eq("id", uid)
     .single();
   if (!account) redirect("/login");
@@ -195,42 +228,45 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
   // `action` makes React send the form as multipart data automatically, which is
   // what lets the file travel to the server.
   const photoSection = (
-    <section id="photo" aria-labelledby="photo-heading" className={SECTION}>
-      <h2 id="photo-heading" className={SECTION_HEADING}>
-        Profile photo
-      </h2>
-      {errorMsg}
-      {/* The photo on the left, its controls beside it (under it on a phone). */}
-      <div className="flex flex-wrap items-start gap-6">
-        <Avatar url={account.avatar_url} name={account.display_name} size="lg" />
-        <div className="grid min-w-0 flex-1 grid-cols-1 gap-5">
-          <form action={uploadAvatar} className={FORM}>
-            {/* A small Client Component: warns about a too-big/wrong-type file right away.
-                The server re-checks type and size regardless. */}
-            <AvatarFileInput />
-            {/* `id` lets the file input point at this hint with aria-describedby (see AvatarFileInput). */}
-            <small id="avatar-hint" className="block">
-              JPG, PNG or WebP, up to 2 MB.
-            </small>
-            <div>
-              <button type="submit" className="btn-secondary">
-                Upload photo
-              </button>
-            </div>
-          </form>
-          {/* Only offer "Remove" when there is a photo to remove. */}
-          {account.avatar_url && (
-            <ConfirmAction
-              action={removeAvatar}
-              label="Remove photo"
-              className="btn-quiet"
-              warning="Your profile photo will be removed and your initial will be shown instead."
-              confirmLabel="Yes, remove my photo"
-            />
-          )}
+    <div className="card-lift">
+      <section id="photo" aria-labelledby="photo-heading" className={SECTION}>
+        <h2 id="photo-heading" className={SECTION_HEADING}>
+          Profile photo
+        </h2>
+        {errorMsg}
+        {/* The photo with its controls beside it from `sm` up; on a phone the photo is centred above them, the
+            same way the profile banner on /p/<handle> stacks (a side-by-side row squeezed the file picker). */}
+        <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start">
+          <Avatar url={account.avatar_url} name={account.display_name} size="lg" />
+          <div className="grid w-full min-w-0 flex-1 grid-cols-1 gap-5">
+            <form action={uploadAvatar} className={FORM}>
+              {/* A small Client Component: warns about a too-big/wrong-type file right away.
+                  The server re-checks type and size regardless. */}
+              <AvatarFileInput />
+              {/* `id` lets the file input point at this hint with aria-describedby (see AvatarFileInput). */}
+              <small id="avatar-hint" className="block">
+                JPG, PNG or WebP, up to 2 MB.
+              </small>
+              <div>
+                <button type="submit" className="btn-secondary">
+                  Upload photo
+                </button>
+              </div>
+            </form>
+            {/* Only offer "Remove" when there is a photo to remove. */}
+            {account.avatar_url && (
+              <ConfirmAction
+                action={removeAvatar}
+                label="Remove photo"
+                className="btn-quiet"
+                warning="Your profile photo will be removed and your initial will be shown instead."
+                confirmLabel="Yes, remove my photo"
+              />
+            )}
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
   );
 
   if (account.account_type === "company") {
@@ -253,8 +289,12 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
     const perkErrorMsg = perkErrorMessage(typeof perkErrorCode === "string" ? perkErrorCode : undefined);
     return (
       <div className="mx-auto grid max-w-5xl grid-cols-1 gap-10 sm:gap-12">
-        <header className="grid grid-cols-1 gap-5">
-          <h1 className="m-0">Edit company profile</h1>
+        <PageHeader
+          eyebrow="Your company"
+          title="Edit company profile"
+          intro="What people see when they look your company up: your details, benefits and open jobs."
+          handle={account.handle}
+        >
           <JumpTo
             links={[
               ["#photo", "Photo"],
@@ -264,10 +304,12 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
             ]}
           />
           {savedMsg}
-        </header>
+        </PageHeader>
         {photoSection}
 
-        <section id="details" aria-labelledby="details-heading" className={SECTION}>
+        <div className="card-lift">
+
+          <section id="details" aria-labelledby="details-heading" className={SECTION}>
           <h2 id="details-heading" className={SECTION_HEADING}>
             Company details
           </h2>
@@ -328,96 +370,101 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
               </button>
             </div>
           </form>
-        </section>
+          </section>
+        </div>
 
         {/* Benefits and perks: shown as their own section on the public profile. The category comes from a
             fixed list; the detail is one short line. Plain forms, so it works without JavaScript. */}
-        <section id="perks" aria-labelledby="perks-heading" className={SECTION}>
-          <h2 id="perks-heading" className={SECTION_HEADING}>
-            Benefits and perks
-          </h2>
-          {perkErrorMsg && (
-            <p role="alert" className="alert m-0">
-              {perkErrorMsg}
-            </p>
-          )}
-          {perks.length ? (
-            <ul className={ENTRY_LIST}>
-              {perks.map((p) => (
-                <li key={p.id} className={ENTRY}>
-                  <span>
-                    <strong>{perkLabel(p.category)}</strong>
-                    {p.detail ? `: ${p.detail}` : ""}
-                  </span>
-                  <form action={deleteCompanyPerk} className="m-0">
-                    <input type="hidden" name="id" value={p.id} />
-                    <button type="submit" className="btn-quiet">
-                      Remove<span className="sr-only"> {perkLabel(p.category)}</span>
-                    </button>
-                  </form>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="m-0 text-fg-soft">No perks listed yet.</p>
-          )}
-          <form action={addCompanyPerk} className={`${FORM} max-w-2xl`}>
-            <h3 className="m-0">Add a perk</h3>
-            <Field label="Benefit">
-              <select name="category" required defaultValue="">
-                <option value="" disabled>Choose one…</option>
-                {availableCategories(perks.map((p) => p.category)).map((cat) => (
-                  <option key={cat.slug} value={cat.slug}>{cat.label}</option>
+        <div className="card-lift">
+          <section id="perks" aria-labelledby="perks-heading" className={SECTION}>
+            <h2 id="perks-heading" className={SECTION_HEADING}>
+              Benefits and perks
+            </h2>
+            {perkErrorMsg && (
+              <p role="alert" className="alert m-0">
+                {perkErrorMsg}
+              </p>
+            )}
+            {perks.length ? (
+              <ul className={ENTRY_LIST}>
+                {perks.map((p) => (
+                  <li key={p.id} className={ENTRY}>
+                    <span>
+                      <strong>{perkLabel(p.category)}</strong>
+                      {p.detail ? `: ${p.detail}` : ""}
+                    </span>
+                    <form action={deleteCompanyPerk} className="m-0">
+                      <input type="hidden" name="id" value={p.id} />
+                      <button type="submit" className="btn-quiet">
+                        Remove<span className="sr-only"> {perkLabel(p.category)}</span>
+                      </button>
+                    </form>
+                  </li>
                 ))}
-              </select>
-            </Field>
-            <Field
-              label={<>Detail (optional; required for &ldquo;Other&rdquo;)</>}
-              hint="Shown to everyone signed in on your public profile. Keep it factual: these are your own claims."
-              hintId="perk-hint"
-            >
-              <input name="detail" maxLength={200} placeholder="e.g. 4% match, vests immediately" aria-describedby="perk-hint" className={INPUT} />
-            </Field>
-            <div>
-              <button type="submit" className="btn-secondary">
-                Add perk
-              </button>
-            </div>
-          </form>
-        </section>
+              </ul>
+            ) : (
+              <p className="m-0 text-fg-soft">No perks listed yet.</p>
+            )}
+            <form action={addCompanyPerk} className={`${FORM} max-w-2xl`}>
+              <h3 className="m-0">Add a perk</h3>
+              <Field label="Benefit">
+                <select name="category" required defaultValue="">
+                  <option value="" disabled>Choose one…</option>
+                  {availableCategories(perks.map((p) => p.category)).map((cat) => (
+                    <option key={cat.slug} value={cat.slug}>{cat.label}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field
+                label={<>Detail (optional; required for &ldquo;Other&rdquo;)</>}
+                hint="Shown to everyone signed in on your public profile. Keep it factual: these are your own claims."
+                hintId="perk-hint"
+              >
+                <input name="detail" maxLength={200} placeholder="e.g. 4% match, vests immediately" aria-describedby="perk-hint" className={INPUT} />
+              </Field>
+              <div>
+                <button type="submit" className="btn-secondary">
+                  Add perk
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
 
         {/* Job postings the company lists on NotLinkedIn. Each one has a page that shows
             the company its top candidate matches (see src/app/jobs/[id]/page.tsx). */}
-        <section id="postings" aria-labelledby="postings-heading" className={SECTION}>
-          <h2 id="postings-heading" className={SECTION_HEADING}>
-            Job postings
-          </h2>
-          {listings?.length ? (
-            <ul className={ENTRY_LIST}>
-              {listings.map((l) => (
-                <li key={l.id} className={ENTRY}>
-                  <span>
-                    <Link href={`/jobs/${l.id}`}>{l.title}</Link> <span className="text-fg-soft">(see top matches)</span>
-                  </span>
-                  {/* Deleting a posting also deletes its screening interviews, so it asks first (ConfirmAction). */}
-                  <ConfirmAction
-                    action={deleteJobListing}
-                    label="Remove"
-                    className="btn-quiet"
-                    warning={`Remove the posting "${l.title}"? Its screening interviews are deleted with it. This cannot be undone.`}
-                    confirmLabel="Yes, remove this posting"
-                  >
-                    <input type="hidden" name="id" value={l.id} />
-                  </ConfirmAction>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="m-0 text-fg-soft">No postings yet.</p>
-          )}
-          <h3 className="m-0">Post a new job</h3>
-          <JobPostingForm />
-        </section>
+        <div className="card-lift">
+          <section id="postings" aria-labelledby="postings-heading" className={SECTION}>
+            <h2 id="postings-heading" className={SECTION_HEADING}>
+              Job postings
+            </h2>
+            {listings?.length ? (
+              <ul className={ENTRY_LIST}>
+                {listings.map((l) => (
+                  <li key={l.id} className={ENTRY}>
+                    <span>
+                      <Link href={`/jobs/${l.id}`}>{l.title}</Link> <span className="text-fg-soft">(see top matches)</span>
+                    </span>
+                    {/* Deleting a posting also deletes its screening interviews, so it asks first (ConfirmAction). */}
+                    <ConfirmAction
+                      action={deleteJobListing}
+                      label="Remove"
+                      className="btn-quiet"
+                      warning={`Remove the posting "${l.title}"? Its screening interviews are deleted with it. This cannot be undone.`}
+                      confirmLabel="Yes, remove this posting"
+                    >
+                      <input type="hidden" name="id" value={l.id} />
+                    </ConfirmAction>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="m-0 text-fg-soft">No postings yet.</p>
+            )}
+            <h3 className="m-0">Post a new job</h3>
+            <JobPostingForm />
+          </section>
+        </div>
       </div>
     );
   }
@@ -458,60 +505,66 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
   const educationErrorMsg = educationErrorMessage(typeof educationErrorCode === "string" ? educationErrorCode : undefined);
   const profileErrorMsg = profileTextErrorMessage(typeof profileErrorCode === "string" ? profileErrorCode : undefined);
   const resumeSection = (
-    <section id="resume" aria-labelledby="resume-heading" className={SECTION}>
-      <h2 id="resume-heading" className={SECTION_HEADING}>
-        Resume
-      </h2>
-      <p className="m-0 text-fg-soft">Only you can see your resume. Nobody else can open it, and companies can&apos;t see it.</p>
-      {resumeErrorMsg && (
-        <p role="alert" className="alert m-0">
-          {resumeErrorMsg}
-        </p>
-      )}
-      {resume ? (
-        <p className="m-0">
-          {/* A plain link to the /resume route, which checks who is asking and streams the PDF. A
-              new tab keeps this page open. The file name is text from the user: React escapes it. */}
-          <a href="/resume" target="_blank" rel="noopener">{resume.file_name}</a>{" "}
-          <small>
-            ({formatFileSize(resume.size_bytes)}, uploaded {new Date(resume.uploaded_at).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" })})
-          </small>
-        </p>
-      ) : (
-        <p className="m-0 text-fg-soft">No resume uploaded yet.</p>
-      )}
-      <form action={uploadResume} className={FORM}>
-        <ResumeFileInput />
-        <small className="block">PDF only, up to {MAX_RESUME_BYTES / (1024 * 1024)} MB. A new upload replaces the old one.</small>
-        <div>
-          <button type="submit" className="btn-secondary">
-            {resume ? "Replace resume" : "Upload resume"}
-          </button>
-        </div>
-      </form>
-      {resume && (
-        <ConfirmAction
-          action={removeResume}
-          label="Remove resume"
-          className="btn-quiet"
-          warning="Your resume file will be deleted for good. Employers can no longer be shown it. You can upload it again later."
-          confirmLabel="Yes, remove my resume"
-        />
-      )}
-      {/* Optional, and only ever started by the person: it opens a consent screen first (nothing is sent to
-          anyone until they agree there, and nothing is saved until they confirm what was found). */}
-      {resume && (
-        <p className="m-0">
-          <Link href="/profile/edit/import-resume">Import work experience, skills and education from this resume</Link>
-        </p>
-      )}
-    </section>
+    <div className="card-lift">
+      <section id="resume" aria-labelledby="resume-heading" className={SECTION}>
+        <h2 id="resume-heading" className={SECTION_HEADING}>
+          Resume
+        </h2>
+        <p className="m-0 text-fg-soft">Only you can see your resume. Nobody else can open it, and companies can&apos;t see it.</p>
+        {resumeErrorMsg && (
+          <p role="alert" className="alert m-0">
+            {resumeErrorMsg}
+          </p>
+        )}
+        {resume ? (
+          <p className="m-0">
+            {/* A plain link to the /resume route, which checks who is asking and streams the PDF. A
+                new tab keeps this page open. The file name is text from the user: React escapes it. */}
+            <a href="/resume" target="_blank" rel="noopener">{resume.file_name}</a>{" "}
+            <small>
+              ({formatFileSize(resume.size_bytes)}, uploaded {new Date(resume.uploaded_at).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" })})
+            </small>
+          </p>
+        ) : (
+          <p className="m-0 text-fg-soft">No resume uploaded yet.</p>
+        )}
+        <form action={uploadResume} className={FORM}>
+          <ResumeFileInput />
+          <small className="block">PDF only, up to {MAX_RESUME_BYTES / (1024 * 1024)} MB. A new upload replaces the old one.</small>
+          <div>
+            <button type="submit" className="btn-secondary">
+              {resume ? "Replace resume" : "Upload resume"}
+            </button>
+          </div>
+        </form>
+        {resume && (
+          <ConfirmAction
+            action={removeResume}
+            label="Remove resume"
+            className="btn-quiet"
+            warning="Your resume file will be deleted for good. Employers can no longer be shown it. You can upload it again later."
+            confirmLabel="Yes, remove my resume"
+          />
+        )}
+        {/* Optional, and only ever started by the person: it opens a consent screen first (nothing is sent to
+            anyone until they agree there, and nothing is saved until they confirm what was found). */}
+        {resume && (
+          <p className="m-0">
+            <Link href="/profile/edit/import-resume">Import work experience, skills and education from this resume</Link>
+          </p>
+        )}
+      </section>
+    </div>
   );
 
   return (
     <div className="mx-auto grid max-w-5xl grid-cols-1 gap-10 sm:gap-12">
-      <header className="grid grid-cols-1 gap-5">
-        <h1 className="m-0">Edit profile</h1>
+      <PageHeader
+        eyebrow="Your profile"
+        title="Edit profile"
+        intro="What companies and other members see about you. Anything only you can see says so next to it."
+        handle={account.handle}
+      >
         <JumpTo
           links={[
             ["#photo", "Photo"],
@@ -525,11 +578,13 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         />
         {savedMsg}
         {importMsg}
-      </header>
+      </PageHeader>
       {photoSection}
       {resumeSection}
 
-      <section id="about" aria-labelledby="about-heading" className={SECTION}>
+      <div className="card-lift">
+
+        <section id="about" aria-labelledby="about-heading" className={SECTION}>
         <h2 id="about-heading" className={SECTION_HEADING}>
           About you
         </h2>
@@ -616,9 +671,12 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
             </button>
           </div>
         </form>
-      </section>
+        </section>
+      </div>
 
-      <section id="experience" aria-labelledby="experience-heading" className={SECTION}>
+      <div className="card-lift">
+
+        <section id="experience" aria-labelledby="experience-heading" className={SECTION}>
         <h2 id="experience-heading" className={SECTION_HEADING}>
           Experience
         </h2>
@@ -682,70 +740,75 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
             </button>
           </div>
         </form>
-      </section>
+        </section>
+      </div>
 
       {/* Education: added by hand here, or imported from the resume (a person's choice, see the
           resume section above). The anchor id lets the Server Actions send you back to this spot. */}
-      <section id="education" aria-labelledby="education-heading" className={SECTION}>
-        <h2 id="education-heading" className={SECTION_HEADING}>
-          Education
-        </h2>
-        {educationErrorMsg && (
-          <p role="alert" className="alert m-0">
-            {educationErrorMsg}
-          </p>
-        )}
-        {schools?.length ? (
-          <ul className={ENTRY_LIST}>
-            {schools.map((e) => (
-              <li key={e.id} className={ENTRY}>
-                <span>
-                  <strong>{e.school_name}</strong>
-                  {describeStudy(e) && <>, {describeStudy(e)}</>}
-                  {describeYears(e) && <span className="text-fg-soft"> ({describeYears(e)})</span>}
-                </span>
-                <form action={deleteEducation} className="m-0">
-                  <input type="hidden" name="id" value={e.id} />
-                  <button type="submit" className="btn-quiet">
-                    Remove<span className="sr-only"> {e.school_name}</span>
-                  </button>
-                </form>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="m-0 text-fg-soft">No education yet.</p>
-        )}
-        <form action={addEducation} className={`${FORM} max-w-2xl`}>
-          <h3 className="m-0">Add education</h3>
-          <Field label="School (required)">
-            <input name="school_name" maxLength={120} required className={INPUT} />
-          </Field>
-          <div className={FIELD_PAIR}>
-            <Field label="Degree">
-              <input name="degree" maxLength={120} placeholder="e.g. B.S." className={INPUT} />
+      <div className="card-lift">
+        <section id="education" aria-labelledby="education-heading" className={SECTION}>
+          <h2 id="education-heading" className={SECTION_HEADING}>
+            Education
+          </h2>
+          {educationErrorMsg && (
+            <p role="alert" className="alert m-0">
+              {educationErrorMsg}
+            </p>
+          )}
+          {schools?.length ? (
+            <ul className={ENTRY_LIST}>
+              {schools.map((e) => (
+                <li key={e.id} className={ENTRY}>
+                  <span>
+                    <strong>{e.school_name}</strong>
+                    {describeStudy(e) && <>, {describeStudy(e)}</>}
+                    {describeYears(e) && <span className="text-fg-soft"> ({describeYears(e)})</span>}
+                  </span>
+                  <form action={deleteEducation} className="m-0">
+                    <input type="hidden" name="id" value={e.id} />
+                    <button type="submit" className="btn-quiet">
+                      Remove<span className="sr-only"> {e.school_name}</span>
+                    </button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="m-0 text-fg-soft">No education yet.</p>
+          )}
+          <form action={addEducation} className={`${FORM} max-w-2xl`}>
+            <h3 className="m-0">Add education</h3>
+            <Field label="School (required)">
+              <input name="school_name" maxLength={120} required className={INPUT} />
             </Field>
-            <Field label="Field of study">
-              <input name="field_of_study" maxLength={120} placeholder="e.g. Computer Science" className={INPUT} />
-            </Field>
-          </div>
-          <div className={FIELD_PAIR}>
-            <Field label="Start year">
-              <input name="start_year" type="number" min={1950} max={2100} step={1} className={INPUT} />
-            </Field>
-            <Field label="End year (blank = still studying)">
-              <input name="end_year" type="number" min={1950} max={2100} step={1} className={INPUT} />
-            </Field>
-          </div>
-          <div>
-            <button type="submit" className="btn-secondary">
-              Add education
-            </button>
-          </div>
-        </form>
-      </section>
+            <div className={FIELD_PAIR}>
+              <Field label="Degree">
+                <input name="degree" maxLength={120} placeholder="e.g. B.S." className={INPUT} />
+              </Field>
+              <Field label="Field of study">
+                <input name="field_of_study" maxLength={120} placeholder="e.g. Computer Science" className={INPUT} />
+              </Field>
+            </div>
+            <div className={FIELD_PAIR}>
+              <Field label="Start year">
+                <input name="start_year" type="number" min={1950} max={2100} step={1} className={INPUT} />
+              </Field>
+              <Field label="End year (blank = still studying)">
+                <input name="end_year" type="number" min={1950} max={2100} step={1} className={INPUT} />
+              </Field>
+            </div>
+            <div>
+              <button type="submit" className="btn-secondary">
+                Add education
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
 
-      <section id="skills" aria-labelledby="skills-heading" className={SECTION}>
+      <div className="card-lift">
+
+        <section id="skills" aria-labelledby="skills-heading" className={SECTION}>
         <h2 id="skills-heading" className={SECTION_HEADING}>
           Skills
         </h2>
@@ -779,9 +842,12 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
             Add
           </button>
         </form>
-      </section>
+        </section>
+      </div>
 
-      <section id="preferences" aria-labelledby="preferences-heading" className={SECTION}>
+      <div className="card-lift">
+
+        <section id="preferences" aria-labelledby="preferences-heading" className={SECTION}>
         <h2 id="preferences-heading" className={SECTION_HEADING}>
           Work preferences
         </h2>
@@ -813,7 +879,8 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
             Add
           </button>
         </form>
-      </section>
+        </section>
+      </div>
     </div>
   );
 }
