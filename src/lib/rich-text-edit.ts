@@ -203,3 +203,16 @@ export function applyFormat(s: EditState, action: FormatAction, maxChars: number
   else next = toggleLines(s, action);
   return next.value.length > maxChars ? s : next;
 }
+
+// ---------- Toolbar layout ----------
+
+// Which toolbar segments START a line once the browser has wrapped them. The toolbar is centred, so a
+// wrapped row can begin anywhere across the strip, and CSS alone can't tell which segment is first on its
+// row. The editor measures each segment's top edge (in screen pixels, in toolbar order) and this decides:
+// the first segment always starts a line, and any later one whose top is lower than the segment before it
+// has wrapped onto a new row. Those get no divider on their left, so a row never begins with a stray line.
+// A difference of 1px or less counts as the same row: rounding can make the tops of two segments on one row
+// differ by a fraction of a pixel.
+export function lineStarts(tops: readonly number[]): boolean[] {
+  return tops.map((top, i) => i === 0 || top > tops[i - 1] + 1);
+}

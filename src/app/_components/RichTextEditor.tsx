@@ -15,9 +15,9 @@
 // move between its buttons (the standard pattern); every button has a text name; Ctrl/Cmd+B, I and
 // K work inside the text box; the preview is a labelled region; and without JavaScript the box is
 // still an ordinary textarea (the toolbar only appears once the page is interactive).
-import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import RichText from "./RichText";
-import { DESCRIPTION_TEMPLATE, applyFormat, type EditState, type FormatAction } from "@/lib/rich-text-edit";
+import { DESCRIPTION_TEMPLATE, applyFormat, lineStarts, type EditState, type FormatAction } from "@/lib/rich-text-edit";
 import { DESCRIPTION_ERRORS, MAX_DESCRIPTION_CHARS, validateDescription } from "@/lib/rich-text";
 import { PROFILE_PARSE, PROFILE_TEXT_ERRORS, PROFILE_TEXT_LIMITS, validateProfileText, type ProfileTextField } from "@/lib/profile-text";
 
@@ -107,6 +107,24 @@ export default function RichTextEditor({
       pendingSelection.current = null;
     }
   });
+
+  // The toolbar is centred and wraps on a narrow screen, so which segment begins each row depends on the width.
+  // Measure the segments whenever the toolbar's size changes and mark the ones that start a row
+  // (`data-line-start`); the CSS hides THEIR divider, so a row never begins with a stray line. Only an attribute
+  // React doesn't manage is touched. The decision itself is the pure, tested `lineStarts`.
+  useEffect(() => {
+    const toolbar = toolbarRef.current;
+    if (!toolbar) return;
+    const mark = () => {
+      const groups = Array.from(toolbar.querySelectorAll<HTMLElement>(".editor-tool-group"));
+      const starts = lineStarts(groups.map((g) => g.getBoundingClientRect().top));
+      groups.forEach((g, i) => g.toggleAttribute("data-line-start", starts[i]));
+    };
+    mark();
+    const observer = new ResizeObserver(mark);
+    observer.observe(toolbar);
+    return () => observer.disconnect();
+  }, [interactive]);
 
   function run(action: FormatAction) {
     const ta = textareaRef.current;
@@ -219,11 +237,12 @@ export default function RichTextEditor({
                 ))}
               </div>
               {/* Outside the toolbar on purpose: it is a one-off shortcut, not a formatting tool, and it
-                  disappears as soon as there is text. Pushed to the strip's far end (`ml-auto`). */}
+                  disappears as soon as there is text. Centred with the tool segments (the strip centres
+                  everything); it wraps onto its own row when there isn't room beside them. */}
               {!profile && value.trim() === "" && (
                 <button
                   type="button"
-                  className="editor-tool editor-tool-plain ml-auto font-normal underline"
+                  className="editor-tool editor-tool-plain font-normal underline"
                   onClick={() => {
                     setValue(template);
                     textareaRef.current?.focus();
