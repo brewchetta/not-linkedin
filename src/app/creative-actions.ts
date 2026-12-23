@@ -138,7 +138,7 @@ export async function regeneratePalette(raw: unknown): Promise<PaletteRegenState
   // instead of the form, but a Server Action can be called directly by anyone signed in, so the rule is checked HERE, from the
   // account row (never the form), before anything is spent. A refusal is logged with the actor only.
   if (!(await accountMayUseResources(supabase, userId))) {
-    await logSecurityEvent({ type: "access.denied", actorId: userId, subject: "brand_kit.palette" });
+    await logSecurityEvent({ type: "access.denied", actorId: userId, subject: "brand_kit.regenerate" });
     return fail("companies_only");
   }
 
