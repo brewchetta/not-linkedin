@@ -1,4 +1,4 @@
-// The rules for the "Pitch deck designer" (Resources > Pitch deck): a short brief goes to Claude, Claude answers by calling
+// The rules for the "Pitch deck designer" (/pitch-deck, people only): a short brief goes to Claude, Claude answers by calling
 // ONE tool with the six slides of a deck (a headline and a few short lines each), and our code checks every word before a
 // person sees it. Code, not the model, then draws the slides (pitch-layout.ts) and the browser builds the PDF (pdf-image.ts).
 //

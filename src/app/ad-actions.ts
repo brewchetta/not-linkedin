@@ -8,7 +8,8 @@
 // and the page says so. A failed or refused attempt stores nothing either, so the person can simply press the button again.
 //
 // THE RULES THIS ACTION FOLLOWS (the same as creative-actions.ts, resume-import-actions.ts and screening-actions.ts)
-//   - Who is calling comes from the SESSION, never from the form. Any signed-in person or company may use it.
+//   - Who is calling comes from the SESSION, never from the form. Only a COMPANY may use it (Resources are companies-only,
+//     the owner's rule, Dec 23 2026): `accountMayUseResources` is checked first, before anything is spent.
 //   - The brief is untrusted text: it goes through `parseAdBrief`, and it reaches Claude only in the `user` turn,
 //     inside the DATA markers (see buildAdRequest in src/lib/ad-copy.ts).
 //   - Claude's answer is untrusted too: `parseAdReply` checks every value, then `screenAll` checks the words (the model
@@ -17,6 +18,7 @@
 //     of the generated copy (see security-log.ts). The log records only "who wrote ads", counts and failure reasons.
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { accountMayUseResources } from "@/lib/resources-access";
 import { takeAllBudgets } from "@/lib/api-budget";
 import { SHARED_BUDGETS, perAccountBudget } from "@/lib/api-limits";
 import { logSecurityEvent } from "@/lib/security-events";
@@ -37,6 +39,14 @@ export async function generateAdCopy(_previous: AdState, formData: FormData): Pr
   // What the person typed, kept so a refusal can refill the form.
   const values = echoAdValues(formData);
   const fail = (error: AdErrorCode): AdState => ({ status: "error", error, values });
+
+  // 0. COMPANIES ONLY (Resources are for company accounts, the owner's rule, Dec 23 2026). The page already shows anyone else a note
+  // instead of the form, but a Server Action can be called directly by anyone signed in, so the rule is checked HERE, from the
+  // account row (never the form), before anything is spent. A refusal is logged with the actor only.
+  if (!(await accountMayUseResources(supabase, userId))) {
+    await logSecurityEvent({ type: "access.denied", actorId: userId, subject: "ad.generate" });
+    return fail("companies_only");
+  }
 
   // 1. The brief itself (cheap checks first: nothing is spent on a bad form).
   const parsed = parseAdBrief(formData);

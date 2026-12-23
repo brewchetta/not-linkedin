@@ -5,12 +5,19 @@
 // 45 days. If the browser and the server each asked for "now" they could disagree by a second
 // (or a day, around midnight) and React would complain the page hydrated differently. The server
 // reads the clock once and hands the same value to both.
+//
+// COMPANIES ONLY, like all of Resources (the owner's rule, Dec 23 2026): anyone else sees a short note instead of the tool
+// (`mayUseResources`, src/lib/resources-access.ts). This tool has no Server Action and stores nothing: it runs entirely in the
+// browser, so this page check is the whole lock (nothing on the server is left for a person to call).
 import CostEstimator from "../../_components/CostEstimator";
 import { Breadcrumb } from "../../_components/Breadcrumb";
+import ResourcesForCompanies from "../../_components/ResourcesForCompanies";
+import { mayUseResources } from "@/lib/resources-access";
 
 export const metadata = { title: "App feature cost estimator" };
 
-export default function CostEstimatorPage() {
+export default async function CostEstimatorPage() {
+  if (!(await mayUseResources())) return <ResourcesForCompanies title="App feature cost estimator" />;
   return (
     <>
       <Breadcrumb className="eyebrow m-0 text-muted" items={[{ label: "Resources", href: "/resources" }, { label: "Cost estimator" }]} />

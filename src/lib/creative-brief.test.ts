@@ -1033,6 +1033,8 @@ describe("generateErrorMessage", () => {
   it("finds our own messages and the brief's, and nothing else", () => {
     assert.equal(generateErrorMessage("rate_limited"), GENERATE_ERRORS.rate_limited);
     assert.equal(generateErrorMessage("unusable"), GENERATE_ERRORS.unusable);
+    // A non-company calling the brand kit or "Another palette" (Resources are companies-only, Dec 23 2026).
+    assert.equal(generateErrorMessage("companies_only"), "Resources are for company accounts.");
     assert.equal(generateErrorMessage("what_missing"), BRIEF_ERRORS.what_missing);
     assert.equal(generateErrorMessage(undefined), undefined);
     assert.equal(generateErrorMessage("nope"), undefined);

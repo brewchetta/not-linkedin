@@ -23,6 +23,15 @@ const nextConfig: NextConfig = {
   // this setting is ignored in production builds. These are ngrok's own domains, which anyone can
   // get an address on, so keep ngrok stopped when you aren't testing.
   allowedDevOrigins: ["*.ngrok-free.app", "*.ngrok-free.dev", "*.ngrok.app", "*.ngrok.dev"],
+  // Old addresses that moved. Next.js checks these BEFORE it looks for a page, so the old address needs no
+  // page file of its own. `permanent: true` sends a 308, which tells browsers and search engines to remember
+  // the new address. Signing in is still checked afterwards, on the new address, by src/proxy.ts.
+  //   - The Pitch deck designer left Resources when Resources became company-only (Dec 23 2026): it is for
+  //     people only, so it now lives at /pitch-deck (see src/app/pitch-deck/page.tsx). A drift test in
+  //     src/lib/resources.test.ts reads this entry.
+  async redirects() {
+    return [{ source: "/resources/pitch-deck", destination: "/pitch-deck", permanent: true }];
+  },
   experimental: {
     serverActions: {
       // Profile photo and resume uploads are sent to Server Actions, and Next.js rejects

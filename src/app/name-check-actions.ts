@@ -18,6 +18,8 @@
 // found"), and the verdict says "incomplete" (see `decideVerdict`).
 //
 // THE RULES THIS ACTION FOLLOWS (the same as creative-actions.ts)
+//   - COMPANIES ONLY, like all of Resources (the owner's rule, Dec 23 2026): checked first, from the account row, before
+//     anything is spent.
 //   - The name is untrusted: `parseNameCheckInput` cleans and limits it; it reaches Claude only inside the DATA markers.
 //   - Claude's answer is untrusted: `parseNameCheckReply` keeps only findings whose address the search really returned.
 //   - The per-account and shared Claude budgets are taken BEFORE anything is spent (a refusal ends the check); the RDAP
@@ -25,6 +27,7 @@
 //   - NOTHING IS STORED, and nothing private is logged: the log gets the actor and COUNTS, never the name or a finding.
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { accountMayUseResources } from "@/lib/resources-access";
 import { takeAllBudgets, takeBudget } from "@/lib/api-budget";
 import { SHARED_BUDGETS, perAccountBudget, wikipediaPerMinute } from "@/lib/api-limits";
 import { logSecurityEvent } from "@/lib/security-events";
@@ -61,6 +64,14 @@ export async function checkBrandName(raw: unknown): Promise<NameCheckState> {
   const { data } = await supabase.auth.getUser();
   if (!data.user) redirect("/login");
   const userId = data.user.id;
+
+  // 0. COMPANIES ONLY (Resources are for company accounts, the owner's rule, Dec 23 2026). The page already shows anyone else a note
+  // instead of the brand kit editor, but a Server Action can be called directly by anyone signed in, so the rule is checked HERE, from the
+  // account row (never the form), before anything is spent. A refusal is logged with the actor only.
+  if (!(await accountMayUseResources(supabase, userId))) {
+    await logSecurityEvent({ type: "access.denied", actorId: userId, subject: "name_check" });
+    return { status: "error", error: "companies_only" };
+  }
 
   // 1. What we were sent (cheap checks first: nothing is spent on a bad name).
   const input = parseNameCheckInput(raw);

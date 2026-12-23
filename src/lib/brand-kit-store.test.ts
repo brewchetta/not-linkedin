@@ -267,12 +267,16 @@ describe("save errors", () => {
     for (const other of ["23505", "23503", "PGRST301", "", undefined]) assert.equal(kitSaveErrorFromDb(other), "failed", String(other));
   });
 
+  it("a non-company's save says Resources are for companies, in the one shared sentence (Dec 23 2026 rule)", () => {
+    assert.equal(kitSaveErrorMessage("companies_only"), "Resources are for company accounts.");
+  });
+
   it("the limit message names the real number", () => {
     assert.match(KIT_SAVE_ERRORS.limit_reached, /up to 3 brand kits/);
   });
 
   it("every code has a sentence; unknown and prototype-chain codes find nothing", () => {
-    for (const code of ["limit_reached", "invalid", "rate_limited", "not_allowed", "failed"]) assert.ok(kitSaveErrorMessage(code), code);
+    for (const code of ["limit_reached", "invalid", "rate_limited", "not_allowed", "companies_only", "failed"]) assert.ok(kitSaveErrorMessage(code), code);
     for (const code of ["constructor", "__proto__", "nope", undefined]) assert.equal(kitSaveErrorMessage(code), undefined, String(code));
   });
 

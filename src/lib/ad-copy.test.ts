@@ -587,6 +587,10 @@ describe("the messages", () => {
     for (const code of ["constructor", "__proto__", "toString", "nope", undefined]) assert.equal(adErrorMessage(code), undefined, String(code));
   });
 
+  it("a non-company gets the one shared Resources sentence (Resources are companies-only, Dec 23 2026)", () => {
+    assert.equal(adErrorMessage("companies_only"), "Resources are for company accounts.");
+  });
+
   it("the person never sees the real failure reason (read_failed is one friendly sentence for every cause)", () => {
     assert.match(AD_ERRORS.read_failed, /try again/);
     assert.ok(!/http|status|timeout|429|500/i.test(AD_ERRORS.read_failed));
@@ -601,8 +605,8 @@ describe("the Server Action source (src/app/ad-actions.ts)", () => {
     return i;
   };
 
-  it("does its steps in order: session, brief, key, budget, Claude, answer check, language check, success log", () => {
-    const order = ["auth.getUser()", "parseAdBrief(formData)", "ANTHROPIC_API_KEY", "takeAllBudgets(", "callClaude(apiKey", "parseAdReply(", "screenAll(adTexts(", '"ad.generated"'];
+  it("does its steps in order: session, companies-only check, brief, key, budget, Claude, answer check, language check, success log", () => {
+    const order = ["auth.getUser()", "accountMayUseResources(supabase, userId)", "parseAdBrief(formData)", "ANTHROPIC_API_KEY", "takeAllBudgets(", "callClaude(apiKey", "parseAdReply(", "screenAll(adTexts(", '"ad.generated"'];
     for (let i = 1; i < order.length; i++) assert.ok(at(order[i - 1]) < at(order[i]), `${order[i - 1]} comes before ${order[i]}`);
   });
 

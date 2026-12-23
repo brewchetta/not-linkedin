@@ -1994,7 +1994,7 @@ body {
 }
 
 /*
-  The Social ad generator page (/resources/ad-generator), the Brand kit page (/resources/brand-kit) and the Pitch deck page (/resources/pitch-deck) ONLY (owner,
+  The Social ad generator page (/resources/ad-generator), the Brand kit page (/resources/brand-kit) and the Pitch deck page (/pitch-deck) ONLY (owner,
   Dec 17 2026): the same plain sans-serif text at 16px as the design tools page, so the resource tools read alike. It
   applies only inside the `.ad-generator` / `.brand-kit` / `.pitch-deck` wrapper that each page.tsx puts around the page, so no other
   page is affected. It sits OUTSIDE every `@layer` on purpose: unlayered rules beat layered ones whatever the

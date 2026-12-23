@@ -7,6 +7,11 @@
 // owner by row level security).
 //
 // Signed-out visitors never get here: `src/proxy.ts` redirects every page except login to /login.
+//
+// COMPANIES ONLY, like all of Resources (the owner's rule, Dec 23 2026): anyone else sees a short note instead of the tool
+// (`mayUseResources`, src/lib/resources-access.ts). The ad-writing Server Action (`generateAdCopy`) checks again, because it can be
+// called directly. The photo search actions (`ad-image-actions.ts`) are NOT limited to companies: the people-only Pitch deck designer
+// uses them too, and they only search Unsplash under each account's own budget, touching no one's data.
 import Link from "next/link";
 import AdGenerator from "../../_components/AdGenerator";
 import { perAccountBudget } from "@/lib/api-limits";
@@ -14,6 +19,8 @@ import { AD_TEMPORARY_NOTE } from "@/lib/ad-formats";
 import { UNSPLASH_LICENSE_URL, UNSPLASH_NOTE } from "@/lib/ad-photo";
 import { loadSavedKits } from "@/lib/saved-kits";
 import { Breadcrumb } from "../../_components/Breadcrumb";
+import ResourcesForCompanies from "../../_components/ResourcesForCompanies";
+import { mayUseResources } from "@/lib/resources-access";
 
 export const metadata = { title: "Social ad generator" };
 
@@ -24,6 +31,7 @@ const HOURLY_LIMIT = perAccountBudget.adGenerate("-").limit;
 const PHOTO_LIMIT = perAccountBudget.unsplash("-").limit;
 
 export default async function AdGeneratorPage() {
+  if (!(await mayUseResources())) return <ResourcesForCompanies title="Social ad generator" />;
   const savedKits = await loadSavedKits();
   return (
     // `.ad-generator` (globals.css) gives this page, and only this page, sans-serif text at 16px, like the design tools page.

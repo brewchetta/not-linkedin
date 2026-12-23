@@ -18,6 +18,7 @@
 // No `server-only`, no `@/` imports (Node's test runner loads this file: name-check.test.ts). The network calls
 // (`lookupDomain`, and `searchWikipediaTitles` in wikipedia.ts) take no secrets and never throw.
 import { cleanLine } from "./clean-text.ts";
+import { COMPANIES_ONLY_MESSAGE } from "./resources.ts";
 import { DATA_END_MARKER, DATA_START_MARKER, escapeData } from "./chatbot.ts";
 import { BRIEF_INDUSTRIES, optionLabel } from "./brief-options.ts";
 import { SCREENING_MODEL, webSearchTool, type ChatRequest, type ChatTool } from "./claude-chat.ts";
@@ -70,7 +71,7 @@ export type NameCheckEvidence = {
 export type Verdict = "likely_taken" | "similar_found" | "none_found" | "incomplete";
 export type NameCheckResult = NameCheckEvidence & { name: string; verdict: Verdict };
 
-export type NameCheckErrorCode = "bad_name" | "not_configured" | "rate_limited";
+export type NameCheckErrorCode = "bad_name" | "companies_only" | "not_configured" | "rate_limited";
 export type NameCheckState =
   | { status: "idle" }
   | { status: "done"; result: NameCheckResult }
@@ -456,6 +457,8 @@ export const NAME_CHECK_DISCLAIMER =
 
 export const NAME_CHECK_ERRORS: Record<NameCheckErrorCode, string> = Object.assign(Object.create(null), {
   bad_name: "Give the kit a name of 2 to 40 characters (letters and numbers, no links) before checking it.",
+  // The account isn't a company: the check lives on Resources > Brand kit, which is companies-only (src/lib/resources.ts).
+  companies_only: COMPANIES_ONLY_MESSAGE,
   not_configured: "Name checking is not available right now.",
   rate_limited: "You have checked a lot of names recently. Try again in a little while.",
 });

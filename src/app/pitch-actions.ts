@@ -1,13 +1,13 @@
 "use server";
 
-// The Server Action behind the "Pitch deck designer" (Resources > Pitch deck). See "Pitch deck designer" in CLAUDE.md.
+// The Server Action behind the "Pitch deck designer" (/pitch-deck, people only). See "Pitch deck designer" in CLAUDE.md.
 //
 // ONE STEP: the person writes a short brief; we ask Claude for the six slides of a deck (a headline and a few short lines each);
 // our code checks the answer; the page draws the slides and the person downloads a PDF.
 // NOTHING IS STORED (no table, no file, no log of the text): the deck lives only in the page until the person leaves it, and the
 // page says so. A failed or refused attempt stores nothing either, so the person can simply press the button again.
 //
-// FOR PEOPLE ONLY (the owner's rule, Dec 21 2026): a company account may not use this tool. The page and the Resources index
+// FOR PEOPLE ONLY (the owner's rule, Dec 21 2026): a company account may not use this tool. The page and the nav bar
 // already hide it, but a Server Action can be called directly by anyone signed in, so the rule is checked HERE too, from the
 // account row, before anything is spent. A company that gets this far is refused and the attempt is logged (`access.denied`).
 //

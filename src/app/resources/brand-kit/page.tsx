@@ -7,12 +7,17 @@
 // account's saved kits on the server (`loadSavedKits`, limited to the owner by row level security).
 //
 // Signed-out visitors never get here: `src/proxy.ts` redirects every page except login to /login.
+//
+// COMPANIES ONLY, like all of Resources (the owner's rule, Dec 23 2026): anyone else sees a short note instead of the tool
+// (`mayUseResources`, src/lib/resources-access.ts). The Server Actions behind it check again, because they can be called directly.
 import BrandKitForm from "../../_components/BrandKitForm";
 import SavedKitList from "../../_components/SavedKitList";
 import { perAccountBudget } from "@/lib/api-limits";
 import { MAX_SAVED_KITS } from "@/lib/brand-kit-store";
 import { loadSavedKits } from "@/lib/saved-kits";
 import { Breadcrumb } from "../../_components/Breadcrumb";
+import ResourcesForCompanies from "../../_components/ResourcesForCompanies";
+import { mayUseResources } from "@/lib/resources-access";
 
 export const metadata = { title: "Brand identity starter kit" };
 
@@ -23,6 +28,7 @@ const HOURLY_LIMIT = perAccountBudget.creativeGenerate("-").limit;
 const NAME_CHECK_LIMIT = perAccountBudget.nameCheck("-").limit;
 
 export default async function BrandKitPage() {
+  if (!(await mayUseResources())) return <ResourcesForCompanies title="Brand identity starter kit" />;
   const saved = await loadSavedKits();
   return (
     // `.brand-kit` (globals.css) gives this page, and only this page, sans-serif text at 16px, like the design tools page.
