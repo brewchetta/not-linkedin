@@ -2114,7 +2114,7 @@ body {
     align-items: center;
     justify-content: center; /* the tools are centred across the strip, every row (owner, Dec 23 2026) */
     gap: 0.5rem 0.75rem;
-    padding: 0.5rem 0.625rem;
+    padding: 0.5rem;
     background: var(--color-field-bar);
     border-bottom: 1px solid var(--color-tool-edge);
     /* The frame's corners, so the strip's tint doesn't poke out past the rounded corporate edge. */
@@ -2125,8 +2125,12 @@ body {
     Dividers between segments, also when they wrap on a phone. The rows are CENTRED, so a wrapped row can begin
     anywhere and CSS can't tell which segment is first on it. RichTextEditor measures the segments and marks each
     one that starts a row with `data-line-start` (the pure `lineStarts` in src/lib/rich-text-edit.ts); that
-    segment's divider is made transparent (not removed, so nothing shifts). Every segment has 12px of padding on
+    segment's divider is made transparent (not removed, so nothing shifts). Every segment has 8px of padding on
     BOTH sides, so each row has the same room at its two ends and stays truly centred.
+    WIDTHS (owner, Dec 23 2026: "keep Link on the same row"): the profile toolbar (Bold Italic | Bullets Numbers
+    Link; Link shares the lists segment there, see RichTextEditor) needs a 404px-wide editor to sit on one row:
+    on Edit profile that is a screen 476px or wider (measured). Narrower, down to 320px, it wraps into
+    "Bold Italic" over "Bullets Numbers Link" (with the narrow trim below), so Link is never alone. Tighter than this would mean gaps under 8px or text under 14px, both ruled out.
   */
   .editor-tool-groups {
     display: flex;
@@ -2143,7 +2147,7 @@ body {
     flex-wrap: wrap;
     justify-content: center; /* a segment that itself wraps on a very narrow screen stays centred too */
     gap: 0.5rem; /* 8px between pills, across and between wrapped rows */
-    padding: 0 0.75rem; /* 12px either side of a divider: wider than the gap inside a segment */
+    padding: 0 0.5rem; /* 8px either side of a divider, the same as the gap between tools */
     border-left: 1px solid var(--color-tool-edge);
   }
   /*
@@ -2152,7 +2156,7 @@ body {
       edge  --color-tool-edge  1px; worker ink (12.5:1 on the strip), corporate slate #4a5360 (5.65:1 on the strip)
       text  --color-fg      worker 17.4:1 on the fill, corporate 18.0:1
     Size (owner, Dec 23 2026: a step smaller than the 16px text typed in the box): 14px text (`--text-xs`, the
-    site's floor) on a 20px line, 6px x 11px padding and the 1px edge = a 34px-tall button, which is also the
+    site's floor) on a 20px line, 6px x 8px padding and the 1px edge = a 34px-tall button, which is also the
     touch target (above the 24px minimum). The contrast numbers above are unchanged by the size. Square corners on BOTH looks (radius 0), by the owner's choice; the
     corporate look's rounded radius scale is deliberately not used here.
   */
@@ -2161,7 +2165,7 @@ body {
     align-items: center;
     justify-content: center;
     min-height: 34px;
-    padding: 0.375rem 0.6875rem;
+    padding: 0.375rem 0.5rem;
     background: var(--color-raised);
     color: var(--color-fg);
     font-family: var(--font-sans);
@@ -2187,6 +2191,24 @@ body {
   .editor-tool:focus-visible {
     outline: 2px solid var(--focus-ring, var(--color-fg));
     outline-offset: 2px;
+  }
+  /*
+    Very narrow editors (a 320px phone gives a 248px-wide box): the lists segment "Bullets Numbers Link" is about
+    258px with the normal padding, so Link dropped onto a row of its own. Here the SIDE padding of the strip, the
+    segments and the tools is trimmed (8px to 4px, 6px and 6px) so the segment fits again. The gaps stay 8px and the
+    text stays 14px. A container query, not a screen-size one: it measures the editor's own wrapper (`@container`
+    in RichTextEditor.tsx), so it also applies to a narrow form on a wide screen.
+  */
+  @container (max-width: 300px) {
+    .editor-toolbar {
+      padding-inline: 0.25rem;
+    }
+    .editor-tool-group {
+      padding-inline: 0.375rem;
+    }
+    .editor-tool {
+      padding-inline: 0.375rem;
+    }
   }
   /* "Start from a template" shares the button size but is a link-like shortcut, not a formatting tool: no fill or
      edge, underlined text (set with utilities in RichTextEditor.tsx). */

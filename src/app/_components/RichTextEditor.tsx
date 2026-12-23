@@ -183,9 +183,14 @@ export default function RichTextEditor({
 
   // The tools split into their segments, keeping each button's index in `tools` (the roving tab stop
   // below counts buttons across all segments). Empty segments (headings in profile mode) are dropped.
+  // In profile mode Link joins the lists segment ("Bold Italic | Bullets Numbers Link"; owner, Dec 23 2026:
+  // keep Link on the row). With its own one-button segment, a width where the first two segments fit but
+  // not the third (an editor about 344-412px wide) left Link alone on a second row; now a wrap can only
+  // split the toolbar into "Bold Italic" over "Bullets Numbers Link".
+  const groupOf = (tool: (typeof TOOLS)[number]): ToolGroup => (profile && tool.group === "insert" ? "blocks" : tool.group);
   const groups = GROUP_ORDER.map((group) => ({
     group,
-    items: tools.map((tool, index) => ({ tool, index })).filter(({ tool }) => tool.group === group),
+    items: tools.map((tool, index) => ({ tool, index })).filter(({ tool }) => groupOf(tool) === group),
   })).filter((g) => g.items.length > 0);
 
   return (
