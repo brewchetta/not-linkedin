@@ -1,12 +1,15 @@
 -- Migration 0058: Same-day jobs with open, competitive bids (branch: feature/same-day-jobs).
 --
 -- WHAT THIS ADDS
---   * `same_day_workers`: a person's OWN opt-in to same-day work ("available") and the lowest
---     hourly rate they will take. A separate opt-in on purpose: it never reuses
---     `people.is_job_seeking` or `people.open_to_matches` (see CLAUDE.md).
+--   * `same_day_workers`: a person's OWN opt-in to same-day work ("available"), the lowest hourly
+--     rate they will take and, optionally, where they are (for on-site jobs). A separate opt-in on
+--     purpose: it never reuses `people.is_job_seeking` or `people.open_to_matches` (see CLAUDE.md),
+--     and its location is its own, never the Barter / Trade one.
 --   * `same_day_jobs`: a company's same-day gig. Fixed hourly rate, start and end time (the start is
---     within the next 24 hours, the shift is at most 16 hours), a headcount (`slots`, 1-20) and an
---     expiry time after which no bid can be placed or accepted.
+--     within the next 24 hours, the shift is at most 16 hours), a headcount (`slots`, 1-20), an
+--     expiry time after which no bid can be placed or accepted, and WHERE the work is: 'remote'
+--     (anyone with the skills) or 'onsite' (a job-site ZIP and a radius of 5, 10, 25, 50 or 100
+--     miles; only workers whose location is inside the radius can be found or bid on).
 --   * `same_day_job_skills`: the skills the job needs (at most 8), stored with the collab helpers
 --     from 0055 so new skill names go through the language screen.
 --   * `same_day_bids`: a company's bid on ONE worker for ONE job, at an hourly rate that is at
@@ -34,9 +37,22 @@
 --     other company bid, or how many did.
 --   * Only the owning company sees who accepted its job. The worker sees the company's name on
 --     every bid (companies are public).
---   * Asking to bid on a person who doesn't exist, isn't a person, is disabled, isn't available or
---     has none of the job's skills all answer the same 'unknown', so the form can't be used to learn
---     who opted in.
+--   * Asking to bid on a person who doesn't exist, isn't a person, is disabled, isn't available,
+--     has none of the job's skills or is outside an on-site job's radius all answer the same
+--     'unknown', so the form can't be used to learn who opted in or roughly where they are.
+--   * A worker's location (the Barter approach, 0051): the ZIP is turned into a point by the Server
+--     Action from a table bundled with the app (no outside geocoder), and rounded HERE to a 0.05
+--     degree grid (about 5 km squares), whatever the caller sends. Companies only ever see a
+--     distance BAND (under 5, 5-10, 10-25, 25-50, 50+ miles), never a point or an exact distance,
+--     and only for workers already inside their job's radius. The point is never returned to anyone
+--     but its owner, and to its owner only through `same_day_travel_points` below.
+--   * A job's site ZIP is shown to the workers it bids on (they need to know where the work is).
+--   * TRAVEL TIME ESTIMATES (a separate, off-by-default opt-in, `travel_opt_in`): a worker who turns
+--     them on can ask, for one on-site bid at a time, how long the trip would take. The Server Action
+--     then sends THEIR ROUNDED point and the job ZIP's centre to Mapbox's Directions API (an outside
+--     service; the page says so before they opt in). `same_day_travel_points` hands the worker their
+--     own rounded point for that one call, and only for their own bid, while opted in. The answer is
+--     shown once and never stored (Mapbox's terms don't say results may be kept).
 --   * Member-visible text (title, description, NEW skill names) goes through `screen_text` (0029).
 --     A blocked attempt is recorded (kind 'same_day') and nothing is saved.
 --   * Events are logged inside the database as `same_day.*`: the actor and at most a count or a
@@ -50,6 +66,14 @@ create table same_day_workers (
   min_rate_cents int check (min_rate_cents is null or min_rate_cents between 725 and 50000),
   -- Nobody can be "available" without saying what they'll work for: the floor of every bid.
   check (not available or min_rate_cents is not null),
+  -- Optional: where the worker is, ALREADY rounded to the grid by set_my_same_day_settings. Without
+  -- it the worker can only be found for remote jobs. Both or neither.
+  lat double precision check (lat between -90 and 90),
+  lng double precision check (lng between -180 and 180),
+  check ((lat is null) = (lng is null)),
+  -- "Show me travel time estimates": off by default, and separate from being available, because
+  -- turning it on means the worker's rounded area is sent to Mapbox when they ask for one.
+  travel_opt_in boolean not null default false,
   updated_at timestamptz not null default now()
 );
 
@@ -65,6 +89,17 @@ create table same_day_jobs (
   expires_at timestamptz not null,
   status text not null default 'open' check (status in ('open', 'closed')),
   created_at timestamptz not null default now(),
+  -- Where the work is. Remote: no site. On-site: the site's ZIP (shown to workers), its point
+  -- rounded to the grid, and how far away a worker may be.
+  work_mode text not null check (work_mode in ('remote', 'onsite')),
+  site_zip text check (site_zip ~ '^\d{5}$'),
+  lat double precision check (lat between -90 and 90),
+  lng double precision check (lng between -180 and 180),
+  radius_mi int check (radius_mi in (5, 10, 25, 50, 100)),
+  check (case work_mode
+           when 'remote' then site_zip is null and lat is null and lng is null and radius_mi is null
+           else site_zip is not null and lat is not null and lng is not null and radius_mi is not null
+         end),
   check (ends_at > starts_at and ends_at <= starts_at + interval '16 hours'),
   check (expires_at <= starts_at)
 );
@@ -183,34 +218,118 @@ returns text[] language sql stable security definer set search_path = public as 
 $$;
 revoke execute on function same_day_skill_names(uuid) from public, anon, authenticated;
 
+-- Can this worker do this job from where they are, and how far is it?
+--   0     a remote job: anyone can do it, distance doesn't matter
+--   1..5  an on-site job inside its radius, as a distance BAND (the same bands as Barter, 0051:
+--         under 5, 5-10, 10-25, 25-50, 50+ miles; src/lib/geo.ts)
+--   NULL  out of reach: an on-site job and the worker has no saved location or is too far away
+-- Distance is measured between two grid points with barter_miles (0051), so it is never more
+-- precise than the grid. Every function that lists, bids on or answers a job goes through this.
+create function same_day_reach(p_job same_day_jobs, p_worker uuid)
+returns int language sql stable security definer set search_path = public as $$
+  select case
+    when p_job.work_mode = 'remote' then 0
+    else (
+      select case when m < 5 then 1 when m < 10 then 2 when m < 25 then 3 when m < 50 then 4 else 5 end
+      from (
+        select barter_miles(p_job.lat, p_job.lng, w.lat, w.lng) as m
+        from same_day_workers w
+        where w.person_id = p_worker and w.lat is not null
+      ) d
+      where d.m <= p_job.radius_mi
+    )
+  end
+$$;
+revoke execute on function same_day_reach(same_day_jobs, uuid) from public, anon, authenticated;
+
 -- ---------- 3. A worker's own setting ----------
--- Owner-only: answers for auth.uid() alone. No row yet means "not available, no rate".
+-- Owner-only: answers for auth.uid() alone. No row yet means "not available, no rate, no location".
+-- `has_location` only says whether a location is saved: the point itself is never returned.
 create function get_my_same_day_settings()
-returns table (available boolean, min_rate_cents int)
+returns table (available boolean, min_rate_cents int, has_location boolean, travel_opt_in boolean)
 language sql stable security definer set search_path = public as $$
-  select coalesce(w.available, false), w.min_rate_cents
+  select coalesce(w.available, false), w.min_rate_cents, coalesce(w.lat is not null, false),
+         coalesce(w.travel_opt_in, false)
   from accounts a left join same_day_workers w on w.person_id = a.id
   where a.id = auth.uid() and a.account_type = 'person'
 $$;
 
--- Saves it. Returns 'ok', 'denied' (not a person) or 'invalid' (no rate while available, or a rate
--- out of bounds). Turning availability off doesn't touch bids already waiting: the worker can still
--- answer those.
-create function set_my_same_day_settings(p_available boolean, p_min_rate_cents int)
+-- Saves it. Returns 'ok', 'denied' (not a person) or 'invalid' (no rate while available, a rate out
+-- of bounds, or only one of lat / lng). Location:
+--   p_lat and p_lng given   save that point, rounded HERE to the 0.05 degree grid (whatever was sent)
+--   both null               keep the saved location (the ZIP box was left blank)
+--   p_clear_location true   remove it (the worker then only appears for remote jobs)
+-- Turning availability off doesn't touch bids already waiting: the worker can still answer those.
+create function set_my_same_day_settings(p_available boolean, p_min_rate_cents int,
+                                         p_lat double precision, p_lng double precision,
+                                         p_clear_location boolean)
 returns text language plpgsql security definer set search_path = public as $$
+declare
+  g constant double precision := 0.05; -- the grid; GRID_DEGREES in src/lib/geo.ts
+  v_lat double precision;
+  v_lng double precision;
 begin
   if not same_day_caller('set_my_same_day_settings', 'person') then return 'denied'; end if;
   if (coalesce(p_available, false) and p_min_rate_cents is null)
-     or (p_min_rate_cents is not null and p_min_rate_cents not between 725 and 50000) then
+     or (p_min_rate_cents is not null and p_min_rate_cents not between 725 and 50000)
+     or ((p_lat is null) <> (p_lng is null))
+     or (p_lat is not null and (p_lat not between -90 and 90 or p_lng not between -180 and 180)) then
     return 'invalid';
   end if;
-  insert into same_day_workers (person_id, available, min_rate_cents, updated_at)
-  values (auth.uid(), coalesce(p_available, false), p_min_rate_cents, now())
+  -- Clearing wins over a point sent in the same call.
+  if p_lat is not null and not coalesce(p_clear_location, false) then
+    v_lat := round(p_lat / g) * g;
+    v_lng := round(p_lng / g) * g;
+  end if;
+  insert into same_day_workers (person_id, available, min_rate_cents, lat, lng, updated_at)
+  values (auth.uid(), coalesce(p_available, false), p_min_rate_cents, v_lat, v_lng, now())
   on conflict (person_id) do update
-    set available = excluded.available, min_rate_cents = excluded.min_rate_cents, updated_at = now();
+    set available = excluded.available,
+        min_rate_cents = excluded.min_rate_cents,
+        lat = case when coalesce(p_clear_location, false) then null
+                   when v_lat is not null then v_lat else same_day_workers.lat end,
+        lng = case when coalesce(p_clear_location, false) then null
+                   when v_lng is not null then v_lng else same_day_workers.lng end,
+        updated_at = now();
   perform same_day_log('same_day.settings', 'info', 'set_my_same_day_settings',
                        jsonb_build_object('available', coalesce(p_available, false)));
   return 'ok';
+end
+$$;
+
+-- Switches travel time estimates on or off for the caller. Returns 'ok' or 'denied' (not a person).
+-- Turning it on does nothing by itself: nothing is sent anywhere until the worker asks for an estimate.
+create function set_my_same_day_travel(p_on boolean)
+returns text language plpgsql security definer set search_path = public as $$
+begin
+  if not same_day_caller('set_my_same_day_travel', 'person') then return 'denied'; end if;
+  insert into same_day_workers (person_id, travel_opt_in, updated_at)
+  values (auth.uid(), coalesce(p_on, false), now())
+  on conflict (person_id) do update set travel_opt_in = excluded.travel_opt_in, updated_at = now();
+  perform same_day_log('same_day.travel_setting', 'info', 'set_my_same_day_travel',
+                       jsonb_build_object('on', coalesce(p_on, false)));
+  return 'ok';
+end
+$$;
+
+-- What a travel estimate needs, for ONE of the caller's own on-site bids: the caller's OWN rounded
+-- point (the trip's start), the job's site ZIP (the Server Action turns it into the trip's end from
+-- the bundled ZIP table) and the shift's start (to ask for traffic at that time). Nothing at all
+-- unless: the caller is a person, the bid is theirs and still pending or accepted, the job is on site,
+-- travel estimates are ON and a location is saved. This is the ONLY function that returns a stored
+-- point, and only ever the caller's own.
+create function same_day_travel_points(p_bid_id uuid)
+returns table (from_lat double precision, from_lng double precision, site_zip text, starts_at timestamptz)
+language plpgsql volatile security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  if not same_day_caller('same_day_travel_points', 'person') then return; end if;
+  return query
+  select w.lat, w.lng, j.site_zip, j.starts_at
+  from same_day_bids b
+  join same_day_jobs j on j.id = b.job_id and j.work_mode = 'onsite'
+  join same_day_workers w on w.person_id = b.worker_id and w.travel_opt_in and w.lat is not null
+  where b.id = p_bid_id and b.worker_id = auth.uid() and b.status in ('pending', 'accepted');
 end
 $$;
 
@@ -219,13 +338,19 @@ $$;
 -- (the attempt is recorded; a raised error would roll that record back). Errors, which the Server
 -- Action maps to fixed codes:
 --   42501  not signed in, not a company, or disabled
---   23514  a length rule, a bad rate / headcount / time, a bad skill name, no skills or more than 8
+--   23514  a length rule, a bad rate / headcount / time, a bad skill name, no skills or more than 8,
+--          or a bad place: on-site without a 5-digit ZIP, a point or one of the five radii, or
+--          remote WITH any of those
 -- The offer closes `p_expires_minutes` (15 to 720) from now, or at the start time if that's sooner.
+-- An on-site point is rounded to the grid here, like a worker's, so distances compare grid to grid.
 create function create_same_day_job(p_title text, p_description text, p_rate_cents int, p_slots int,
                                     p_starts_at timestamptz, p_ends_at timestamptz,
-                                    p_expires_minutes int, p_skill_names text[])
+                                    p_expires_minutes int, p_skill_names text[],
+                                    p_work_mode text, p_site_zip text, p_lat double precision,
+                                    p_lng double precision, p_radius_mi int)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare
+  g constant double precision := 0.05;
   v_title text := regexp_replace(coalesce(p_title, ''), '^\s+|\s+$', '', 'g');
   v_description text := regexp_replace(coalesce(p_description, ''), '^\s+|\s+$', '', 'g');
   v_skills text[];
@@ -248,7 +373,13 @@ begin
      or p_starts_at is null or p_ends_at is null
      or p_starts_at <= now() or p_starts_at > now() + interval '24 hours'
      or p_ends_at <= p_starts_at or p_ends_at > p_starts_at + interval '16 hours'
-     or p_expires_minutes is null or p_expires_minutes not between 15 and 720 then
+     or p_expires_minutes is null or p_expires_minutes not between 15 and 720
+     or p_work_mode is null or p_work_mode not in ('remote', 'onsite')
+     or (p_work_mode = 'remote' and (p_site_zip is not null or p_lat is not null or p_lng is not null or p_radius_mi is not null))
+     or (p_work_mode = 'onsite' and (p_site_zip is null or p_site_zip !~ '^\d{5}$'
+                                     or p_lat is null or p_lat not between -90 and 90
+                                     or p_lng is null or p_lng not between -180 and 180
+                                     or p_radius_mi is null or p_radius_mi not in (5, 10, 25, 50, 100))) then
     raise exception 'same-day job rule' using errcode = '23514';
   end if;
 
@@ -259,9 +390,11 @@ begin
     return null;
   end if;
 
-  insert into same_day_jobs (company_id, title, description, rate_cents, slots, starts_at, ends_at, expires_at)
+  insert into same_day_jobs (company_id, title, description, rate_cents, slots, starts_at, ends_at, expires_at,
+                             work_mode, site_zip, lat, lng, radius_mi)
   values (auth.uid(), v_title, v_description, p_rate_cents, p_slots, p_starts_at, p_ends_at,
-          least(now() + make_interval(mins => p_expires_minutes), p_starts_at))
+          least(now() + make_interval(mins => p_expires_minutes), p_starts_at),
+          p_work_mode, p_site_zip, round(p_lat / g) * g, round(p_lng / g) * g, p_radius_mi)
   returning id into v_job;
 
   -- Same lookup as collab_store_skills (0055): reuse an existing skill whatever its case.
@@ -296,12 +429,13 @@ $$;
 -- ---------- 5. Reading jobs (owning company only) ----------
 create function get_my_same_day_jobs()
 returns table (id uuid, title text, rate_cents int, slots int, filled int, starts_at timestamptz,
-               ends_at timestamptz, expires_at timestamptz, state text, pending_bids int, skills text[])
+               ends_at timestamptz, expires_at timestamptz, state text, pending_bids int, skills text[],
+               work_mode text, site_zip text, radius_mi int)
 language sql stable security definer set search_path = public as $$
   select j.id, j.title, j.rate_cents, j.slots, same_day_filled(j.id), j.starts_at, j.ends_at, j.expires_at,
     same_day_job_state(j),
     (select count(*)::int from same_day_bids b where b.job_id = j.id and b.status = 'pending'),
-    same_day_skill_names(j.id)
+    same_day_skill_names(j.id), j.work_mode, j.site_zip, j.radius_mi
   from same_day_jobs j
   where j.company_id = auth.uid()
   order by (same_day_job_state(j) = 'open') desc, j.starts_at desc
@@ -311,10 +445,11 @@ $$;
 -- One job for its page. Nothing unless the caller owns it (the same answer as "no such job").
 create function get_same_day_job(p_job_id uuid)
 returns table (id uuid, title text, description text, rate_cents int, slots int, filled int,
-               starts_at timestamptz, ends_at timestamptz, expires_at timestamptz, state text, skills text[])
+               starts_at timestamptz, ends_at timestamptz, expires_at timestamptz, state text, skills text[],
+               work_mode text, site_zip text, radius_mi int)
 language sql stable security definer set search_path = public as $$
   select j.id, j.title, j.description, j.rate_cents, j.slots, same_day_filled(j.id), j.starts_at, j.ends_at,
-    j.expires_at, same_day_job_state(j), same_day_skill_names(j.id)
+    j.expires_at, same_day_job_state(j), same_day_skill_names(j.id), j.work_mode, j.site_zip, j.radius_mi
   from same_day_jobs j
   where j.id = p_job_id and j.company_id = auth.uid()
 $$;
@@ -333,15 +468,18 @@ $$;
 
 -- ---------- 6. Scouting (owning company, open job) ----------
 -- Available people with at least one of the job's skills, who aren't disabled, haven't already
--- accepted this job and aren't booked on an overlapping shift. Best skill overlap first.
+-- accepted this job, aren't booked on an overlapping shift and, for an on-site job, are inside its
+-- radius. Best skill overlap first, then nearest band.
 --   skills         only the skills that matched
+--   band           how far away they are as a band 1..5 (on-site jobs); NULL for a remote job.
+--                  Never a point or an exact distance.
 --   min_rate_cents the worker's floor (they chose to show it to companies by opting in)
 --   top_bid_cents  the highest PENDING bid on this worker across every open job, from any company:
 --                  the "open bids" rule. A bare number: never which company, never how many.
 --   my_bid_*       this job's own bid on them, if any, and its shown state
 -- Page size clamped to 1-50.
 create function same_day_candidates(p_job_id uuid, p_limit int default 30, p_offset int default 0)
-returns table (handle text, display_name text, avatar_url text, headline text, skills text[],
+returns table (handle text, display_name text, avatar_url text, headline text, skills text[], band int,
                min_rate_cents int, top_bid_cents int, my_bid_id uuid, my_bid_cents int, my_bid_state text)
 language plpgsql volatile security definer set search_path = public as $$
 #variable_conflict use_column
@@ -363,21 +501,25 @@ begin
     join same_day_job_skills js on js.skill_id = ps.skill_id and js.job_id = p_job_id
     join skills s on s.id = ps.skill_id
     group by ps.person_id
+  ), reach as (
+    -- NULL reach = out of range for an on-site job: dropped below.
+    select h.person_id, h.names, same_day_reach(v_job, h.person_id) as r from hits h
   )
-  select a.handle, a.display_name, a.avatar_url, p.headline, h.names, w.min_rate_cents,
+  select a.handle, a.display_name, a.avatar_url, p.headline, h.names, nullif(h.r, 0), w.min_rate_cents,
     (select max(ob.rate_cents) from same_day_bids ob join same_day_jobs oj on oj.id = ob.job_id
      where ob.worker_id = h.person_id and ob.status = 'pending' and same_day_job_state(oj) = 'open'),
     mb.id, mb.rate_cents,
     case when mb.id is null then null else same_day_bid_state(mb.status, v_job) end
-  from hits h
+  from reach h
   join same_day_workers w on w.person_id = h.person_id and w.available
   join people p on p.account_id = h.person_id
   join accounts a on a.id = h.person_id and a.account_type = 'person'
   left join same_day_bids mb on mb.job_id = p_job_id and mb.worker_id = h.person_id
-  where not exists (select 1 from account_disables d where d.account_id = h.person_id and d.enabled_at is null)
+  where h.r is not null
+    and not exists (select 1 from account_disables d where d.account_id = h.person_id and d.enabled_at is null)
     and coalesce(mb.status, '') <> 'accepted'
     and not same_day_overlaps(h.person_id, v_job.starts_at, v_job.ends_at, p_job_id)
-  order by cardinality(h.names) desc, a.handle
+  order by cardinality(h.names) desc, h.r, a.handle
   limit least(greatest(coalesce(p_limit, 30), 1), 50)
   offset greatest(coalesce(p_offset, 0), 0);
 
@@ -393,8 +535,8 @@ $$;
 --   'denied'     not a company, or not the caller's job (one answer, so job ids can't be probed)
 --   'closed' / 'full' / 'expired'   the job no longer takes bids
 --   'invalid'    no rate, or a rate outside the bounds
---   'unknown'    no such person, or disabled, not available, or without any of the job's skills
---                (one answer for all, on purpose)
+--   'unknown'    no such person, or disabled, not available, without any of the job's skills, or
+--                outside an on-site job's radius (one answer for all, on purpose)
 --   'hired'      they already accepted this job
 --   'declined'   they declined this job's bid: the company can't keep asking
 --   'overlap'    they are booked on an overlapping shift
@@ -428,7 +570,9 @@ begin
   where a.handle = p_handle and a.account_type = 'person'
     and not exists (select 1 from account_disables d where d.account_id = a.id and d.enabled_at is null)
     and exists (select 1 from person_skills ps join same_day_job_skills js on js.skill_id = ps.skill_id
-                where ps.person_id = a.id and js.job_id = p_job_id);
+                where ps.person_id = a.id and js.job_id = p_job_id)
+    -- Remote: always in reach. On-site: a saved location inside the radius.
+    and same_day_reach(v_job, a.id) is not null;
   if v_worker is null then return 'unknown'; end if;
 
   select * into v_bid from same_day_bids where job_id = p_job_id and worker_id = v_worker for update;
@@ -481,16 +625,19 @@ $$;
 -- ---------- 8. The worker's inbox and answer ----------
 -- My bids: everything still waiting (whatever its shown state) and accepted shifts that haven't
 -- ended more than a day ago. `clashes` is true for a pending bid whose shift overlaps one I already
--- accepted (accepting it would be refused).
+-- accepted (accepting it would be refused). `work_mode` and `site_zip` say where the work is; `band`
+-- is how far it is from my saved location (on-site only; NULL for remote, or if I've since moved
+-- out of range or removed my location; the bid stays answerable either way).
 create function get_my_same_day_bids()
 returns table (bid_id uuid, company_handle text, company_name text, title text, description text,
                skills text[], rate_cents int, starts_at timestamptz, ends_at timestamptz,
-               expires_at timestamptz, state text, clashes boolean, updated_at timestamptz)
+               expires_at timestamptz, state text, clashes boolean, updated_at timestamptz,
+               work_mode text, site_zip text, band int)
 language sql stable security definer set search_path = public as $$
   select b.id, a.handle, c.name, j.title, j.description, same_day_skill_names(j.id), b.rate_cents,
     j.starts_at, j.ends_at, j.expires_at, same_day_bid_state(b.status, j),
     b.status = 'pending' and same_day_overlaps(b.worker_id, j.starts_at, j.ends_at, j.id),
-    b.updated_at
+    b.updated_at, j.work_mode, j.site_zip, nullif(same_day_reach(j, b.worker_id), 0)
   from same_day_bids b
   join same_day_jobs j on j.id = b.job_id
   join companies c on c.account_id = j.company_id
@@ -538,8 +685,8 @@ $$;
 
 -- ---------- 9. Permissions: signed-in users may call the public functions, nobody else ----------
 revoke execute on function get_my_same_day_settings() from public, anon;
-revoke execute on function set_my_same_day_settings(boolean, int) from public, anon;
-revoke execute on function create_same_day_job(text, text, int, int, timestamptz, timestamptz, int, text[]) from public, anon;
+revoke execute on function set_my_same_day_settings(boolean, int, double precision, double precision, boolean) from public, anon;
+revoke execute on function create_same_day_job(text, text, int, int, timestamptz, timestamptz, int, text[], text, text, double precision, double precision, int) from public, anon;
 revoke execute on function close_same_day_job(uuid) from public, anon;
 revoke execute on function get_my_same_day_jobs() from public, anon;
 revoke execute on function get_same_day_job(uuid) from public, anon;
@@ -549,9 +696,11 @@ revoke execute on function place_same_day_bid(uuid, text, int) from public, anon
 revoke execute on function withdraw_same_day_bid(uuid) from public, anon;
 revoke execute on function get_my_same_day_bids() from public, anon;
 revoke execute on function respond_same_day_bid(uuid, boolean) from public, anon;
+revoke execute on function set_my_same_day_travel(boolean) from public, anon;
+revoke execute on function same_day_travel_points(uuid) from public, anon;
 grant execute on function get_my_same_day_settings() to authenticated;
-grant execute on function set_my_same_day_settings(boolean, int) to authenticated;
-grant execute on function create_same_day_job(text, text, int, int, timestamptz, timestamptz, int, text[]) to authenticated;
+grant execute on function set_my_same_day_settings(boolean, int, double precision, double precision, boolean) to authenticated;
+grant execute on function create_same_day_job(text, text, int, int, timestamptz, timestamptz, int, text[], text, text, double precision, double precision, int) to authenticated;
 grant execute on function close_same_day_job(uuid) to authenticated;
 grant execute on function get_my_same_day_jobs() to authenticated;
 grant execute on function get_same_day_job(uuid) to authenticated;
@@ -561,3 +710,5 @@ grant execute on function place_same_day_bid(uuid, text, int) to authenticated;
 grant execute on function withdraw_same_day_bid(uuid) to authenticated;
 grant execute on function get_my_same_day_bids() to authenticated;
 grant execute on function respond_same_day_bid(uuid, boolean) to authenticated;
+grant execute on function set_my_same_day_travel(boolean) to authenticated;
+grant execute on function same_day_travel_points(uuid) to authenticated;

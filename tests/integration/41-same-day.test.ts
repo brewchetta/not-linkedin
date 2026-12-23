@@ -15,6 +15,15 @@
 //      read as 'expired' (backdated, never slept).
 //   8. A job closes to new answers once its slots are filled; overlapping shifts can't both be accepted.
 //   9. The language screen blocks offensive text and saves nothing; log rows carry no text.
+//  10. Remote jobs reach every available worker with the skills. On-site jobs reach only workers whose
+//      saved location is inside the radius (others answer 'unknown'), show a distance BAND, and no
+//      function ever returns a point. Stored points are rounded to the grid whatever the caller sends.
+//  11. Travel estimates are off by default; `same_day_travel_points` gives a worker their OWN rounded point
+//      only for their own pending or accepted on-site bid, while opted in and with a saved location.
+//
+// Places used below (ZIP centroids from src/lib/zip-data.ts):
+//   Charleston WV 25301 (38.35, -81.63), Saint Albans WV 25177 (38.37, -81.85): about 11 miles apart
+//   on the grid, band 3 (10-25 mi). Beckley WV 25801 (37.84, -81.27): about 41 miles from 25301, band 4.
 import { after, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -45,10 +54,17 @@ after(async () => {
 });
 
 type Candidate = {
-  handle: string; skills: string[]; min_rate_cents: number; top_bid_cents: number | null;
+  handle: string; skills: string[]; band: number | null; min_rate_cents: number; top_bid_cents: number | null;
   my_bid_id: string | null; my_bid_cents: number | null; my_bid_state: string | null;
 };
-type InboxBid = { bid_id: string; company_name: string; rate_cents: number; state: string; clashes: boolean };
+type InboxBid = {
+  bid_id: string; company_name: string; rate_cents: number; state: string; clashes: boolean;
+  work_mode: string; site_zip: string | null; band: number | null;
+};
+type Point = { lat: number; lng: number };
+const CHARLESTON: Point = { lat: 38.35, lng: -81.63 };
+const ST_ALBANS: Point = { lat: 38.37, lng: -81.85 };
+const BECKLEY: Point = { lat: 37.84, lng: -81.27 };
 
 async function give(who: TestUser, ...names: string[]) {
   const admin = adminClient();
@@ -58,20 +74,24 @@ async function give(who: TestUser, ...names: string[]) {
     await admin.from("person_skills").upsert({ person_id: who.id, skill_id: data!.id });
   }
 }
-async function available(who: TestUser, minRate: number | null, on = true) {
-  assert.equal(
-    assertOk<string>(await who.client.rpc("set_my_same_day_settings", { p_available: on, p_min_rate_cents: minRate }), `${who.handle} settings`),
-    "ok",
-  );
+const settings = (who: TestUser, on: boolean, minRate: number | null, at: Point | null = null, clear = false) =>
+  who.client.rpc("set_my_same_day_settings", {
+    p_available: on, p_min_rate_cents: minRate, p_lat: at?.lat ?? null, p_lng: at?.lng ?? null, p_clear_location: clear,
+  });
+async function available(who: TestUser, minRate: number | null, on = true, at: Point | null = null) {
+  assert.equal(assertOk<string>(await settings(who, on, minRate, at), `${who.handle} settings`), "ok");
 }
-// A worker with skills, available at this minimum rate.
-async function worker(minRate = 2000, skills?: string[]): Promise<TestUser> {
+// A worker with skills, available at this minimum rate, optionally with a saved location.
+async function worker(minRate = 2000, skills?: string[], at: Point | null = null): Promise<TestUser> {
   const w = await createPerson();
   await give(w, ...(skills ?? [sLift]));
-  await available(w, minRate);
+  await available(w, minRate, true, at);
   return w;
 }
-type JobOpts = { rate?: number; slots?: number; startH?: number; hours?: number; skills?: string[]; title?: string };
+// An on-site job's place: the ZIP is only shown, the point is what distances are measured from.
+type Site = { zip: string; at: Point; radius: number };
+const AT_CHARLESTON = (radius: number): Site => ({ zip: "25301", at: CHARLESTON, radius });
+type JobOpts = { rate?: number; slots?: number; startH?: number; hours?: number; skills?: string[]; title?: string; site?: Site };
 const postArgs = (o: JobOpts = {}) => {
   const start = Date.now() + (o.startH ?? 2) * HOUR;
   return {
@@ -83,6 +103,12 @@ const postArgs = (o: JobOpts = {}) => {
     p_ends_at: new Date(start + (o.hours ?? 4) * HOUR).toISOString(),
     p_expires_minutes: 60,
     p_skill_names: o.skills ?? [sLift],
+    // Remote unless a site is given.
+    p_work_mode: o.site ? "onsite" : "remote",
+    p_site_zip: o.site?.zip ?? null,
+    p_lat: o.site?.at.lat ?? null,
+    p_lng: o.site?.at.lng ?? null,
+    p_radius_mi: o.site?.radius ?? null,
   };
 };
 async function post(company: TestUser, o: JobOpts = {}): Promise<string> {
@@ -125,7 +151,7 @@ describe("closed to everyone but the public functions", () => {
     const anon = anonClient();
     const calls: [string, Record<string, unknown>][] = [
       ["get_my_same_day_settings", {}],
-      ["set_my_same_day_settings", { p_available: true, p_min_rate_cents: 2000 }],
+      ["set_my_same_day_settings", { p_available: true, p_min_rate_cents: 2000, p_lat: null, p_lng: null, p_clear_location: false }],
       ["create_same_day_job", postArgs()],
       ["close_same_day_job", { p_job_id: Z }],
       ["get_my_same_day_jobs", {}],
@@ -136,6 +162,8 @@ describe("closed to everyone but the public functions", () => {
       ["withdraw_same_day_bid", { p_bid_id: Z }],
       ["get_my_same_day_bids", {}],
       ["respond_same_day_bid", { p_bid_id: Z, p_accept: true }],
+      ["set_my_same_day_travel", { p_on: true }],
+      ["same_day_travel_points", { p_bid_id: Z }],
     ];
     for (const [fn, args] of calls) assertNoPrivilege(await anon.rpc(fn, args), `anon ${fn}`);
   });
@@ -147,7 +175,7 @@ describe("each side does only its own part", () => {
     const acme = await createCompany();
     // (The database's access.denied row rolls back with the raised error; the Server Action logs it.)
     assertDbError(await ana.client.rpc("create_same_day_job", postArgs()), "42501", "a person posts");
-    assert.equal(assertOk<string>(await acme.client.rpc("set_my_same_day_settings", { p_available: true, p_min_rate_cents: 2000 }), "company settings"), "denied");
+    assert.equal(assertOk<string>(await settings(acme, true, 2000), "company settings"), "denied");
     assert.equal(assertOk<unknown[]>(await acme.client.rpc("get_my_same_day_settings"), "company reads settings").length, 0);
     const job = await post(acme);
     assert.equal(await bid(ana, job, "nobody", 3000), "denied");
@@ -156,15 +184,14 @@ describe("each side does only its own part", () => {
 
   it("availability needs a rate in bounds; turning it off keeps the rate", async () => {
     const ana = await createPerson();
-    const set = async (on: boolean, rate: number | null) =>
-      assertOk<string>(await ana.client.rpc("set_my_same_day_settings", { p_available: on, p_min_rate_cents: rate }), "settings");
+    const set = async (on: boolean, rate: number | null) => assertOk<string>(await settings(ana, on, rate), "settings");
     assert.equal(await set(true, null), "invalid");
     assert.equal(await set(true, 724), "invalid");
     assert.equal(await set(true, 725), "ok");
     assert.equal(await set(true, 50000), "ok");
     assert.equal(await set(true, 50001), "invalid");
     assert.equal(await set(false, 1800), "ok");
-    assert.deepEqual(assertOk(await ana.client.rpc("get_my_same_day_settings"), "read"), [{ available: false, min_rate_cents: 1800 }]);
+    assert.deepEqual(assertOk(await ana.client.rpc("get_my_same_day_settings"), "read"), [{ available: false, min_rate_cents: 1800, has_location: false, travel_opt_in: false }]);
   });
 
   it("posting checks the same-day window and its fields", async () => {
@@ -178,6 +205,17 @@ describe("each side does only its own part", () => {
       ["too many slots", { p_slots: 21 }],
       ["timer too short", { p_expires_minutes: 14 }],
       ["no skills", { p_skill_names: [] }],
+      // Where the work is: exactly remote (with no place at all) or on site (with every part of one).
+      ["no work mode", { p_work_mode: null as unknown as string }],
+      ["unknown work mode", { p_work_mode: "hybrid" }],
+      ["remote with a ZIP", { p_site_zip: "25301" }],
+      ["remote with a radius", { p_radius_mi: 10 }],
+      ["on site without a ZIP", { ...postArgs({ site: AT_CHARLESTON(10) }), p_site_zip: null }],
+      ["on site with a bad ZIP", { ...postArgs({ site: AT_CHARLESTON(10) }), p_site_zip: "2530" }],
+      ["on site without a point", { ...postArgs({ site: AT_CHARLESTON(10) }), p_lat: null }],
+      ["on site with a point off the globe", { ...postArgs({ site: AT_CHARLESTON(10) }), p_lat: 91 }],
+      ["on site with a radius not offered", { ...postArgs({ site: AT_CHARLESTON(10) }), p_radius_mi: 7 }],
+      ["on site with no radius", { ...postArgs({ site: AT_CHARLESTON(10) }), p_radius_mi: null }],
     ];
     for (const [what, over] of bad) assertDbError(await acme.client.rpc("create_same_day_job", { ...postArgs(), ...over }), "23514", what);
     // The offer never outlasts the start: a 12-hour timer on a job starting in 1 hour closes at the start.
@@ -282,7 +320,7 @@ describe("open, anonymous bids", () => {
     assert.equal(c.top_bid_cents, 4200);
     assert.equal(c.my_bid_cents, null);
     // No field names a company.
-    assert.deepEqual(Object.keys(c).sort(), ["avatar_url", "display_name", "handle", "headline", "min_rate_cents", "my_bid_cents", "my_bid_id", "my_bid_state", "skills", "top_bid_cents"]);
+    assert.deepEqual(Object.keys(c).sort(), ["avatar_url", "band", "display_name", "handle", "headline", "min_rate_cents", "my_bid_cents", "my_bid_id", "my_bid_state", "skills", "top_bid_cents"]);
     // The worker, though, sees who bid.
     const names = (await inbox(ben)).map((b) => b.company_name);
     assert.equal(names.length, 1);
@@ -356,6 +394,160 @@ describe("slots and overlapping shifts", () => {
     assert.equal(await bid(rival, backToBack, ben.handle, 3000), "ok");
     const b2b = (await inbox(ben)).find((b) => b.state === "pending" && !b.clashes)!;
     assert.equal(await answer(ben, b2b.bid_id, true), "accepted");
+  });
+});
+
+describe("remote and on-site jobs", () => {
+  // Floating-point grid values (0.05 * 767 is 38.35000000000001): compare to the cent of a degree.
+  const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+
+  it("a remote job reaches available workers with or without a location, and shows no distance", async () => {
+    const acme = await createCompany();
+    const home = await worker(2000, undefined, BECKLEY);
+    const nowhere = await worker(2000);
+    const job = await post(acme);
+    const found = await scout(acme, job);
+    assert.deepEqual(found.map((c) => c.handle).sort(), [home.handle, nowhere.handle].sort());
+    for (const c of found) assert.equal(c.band, null, c.handle);
+    assert.equal(await bid(acme, job, nowhere.handle, 3000), "ok");
+    const [row] = await inbox(nowhere);
+    assert.deepEqual([row.work_mode, row.site_zip, row.band], ["remote", null, null]);
+  });
+
+  it("an on-site job reaches only workers inside its radius, as a band; others answer 'unknown'", async () => {
+    const acme = await createCompany();
+    const close = await worker(2000, undefined, ST_ALBANS); // ~11 mi
+    const far = await worker(2000, undefined, BECKLEY); // ~41 mi
+    const nowhere = await worker(2000); // no saved location
+    const job = await post(acme, { site: AT_CHARLESTON(25) });
+
+    const found = await scout(acme, job);
+    assert.deepEqual(found.map((c) => [c.handle, c.band]), [[close.handle, 3]]);
+    // Outside the radius and no location at all answer exactly like a person who doesn't exist.
+    for (const handle of [far.handle, nowhere.handle, `nobody-${RUN}`]) assert.equal(await bid(acme, job, handle, 3000), "unknown", handle);
+
+    assert.equal(await bid(acme, job, close.handle, 3000), "ok");
+    const [row] = await inbox(close);
+    assert.deepEqual([row.work_mode, row.site_zip, row.band], ["onsite", "25301", 3]);
+  });
+
+  it("a wider radius reaches further, and the band says how far", async () => {
+    const acme = await createCompany();
+    const close = await worker(2000, undefined, ST_ALBANS);
+    const far = await worker(2000, undefined, BECKLEY);
+    const job = await post(acme, { site: AT_CHARLESTON(50) });
+    const found = await scout(acme, job);
+    // Same skills, so nearest band first.
+    assert.deepEqual(found.map((c) => [c.handle, c.band]), [[close.handle, 3], [far.handle, 4]]);
+    assert.equal(await bid(acme, job, far.handle, 3000), "ok");
+  });
+
+  it("the company's own reads say where the job is", async () => {
+    const acme = await createCompany();
+    const job = await post(acme, { site: AT_CHARLESTON(10) });
+    const [detail] = assertOk<{ work_mode: string; site_zip: string; radius_mi: number }[]>(await acme.client.rpc("get_same_day_job", { p_job_id: job }), "detail");
+    assert.deepEqual([detail.work_mode, detail.site_zip, detail.radius_mi], ["onsite", "25301", 10]);
+    const [listed] = assertOk<{ work_mode: string; radius_mi: number }[]>(await acme.client.rpc("get_my_same_day_jobs"), "list");
+    assert.deepEqual([listed.work_mode, listed.radius_mi], ["onsite", 10]);
+  });
+
+  it("stored points are rounded to the grid, whatever was sent", async () => {
+    const acme = await createCompany();
+    const ana = await worker(2000, undefined, { lat: 38.3712, lng: -81.8488 });
+    const { data: w } = await adminClient().from("same_day_workers").select("lat, lng").eq("person_id", ana.id).single();
+    assert.ok(near(w!.lat, 38.35) && near(w!.lng, -81.85), JSON.stringify(w));
+    const job = await post(acme, { site: { zip: "25301", at: { lat: 38.3499, lng: -81.6312 }, radius: 10 } });
+    const { data: j } = await adminClient().from("same_day_jobs").select("lat, lng").eq("id", job).single();
+    assert.ok(near(j!.lat, 38.35) && near(j!.lng, -81.65), JSON.stringify(j));
+  });
+
+  it("the worker's location: kept when not sent, removed on request, never returned", async () => {
+    const ana = await createPerson();
+    const read = async () => assertOk<Record<string, unknown>[]>(await ana.client.rpc("get_my_same_day_settings"), "read")[0];
+    assert.equal(assertOk<string>(await settings(ana, true, 2000, CHARLESTON), "save"), "ok");
+    assert.deepEqual(await read(), { available: true, min_rate_cents: 2000, has_location: true, travel_opt_in: false });
+    // A save without a point keeps the saved one.
+    assert.equal(assertOk<string>(await settings(ana, true, 2100), "keep"), "ok");
+    assert.equal((await read()).has_location, true);
+    // Removing wins even over a point sent in the same call.
+    assert.equal(assertOk<string>(await settings(ana, true, 2100, BECKLEY, true), "clear"), "ok");
+    assert.equal((await read()).has_location, false);
+    const { data } = await adminClient().from("same_day_workers").select("lat, lng").eq("person_id", ana.id).single();
+    assert.deepEqual(data, { lat: null, lng: null });
+    // Half a point, or one off the globe, is refused.
+    const half = await ana.client.rpc("set_my_same_day_settings", { p_available: true, p_min_rate_cents: 2000, p_lat: 38.35, p_lng: null, p_clear_location: false });
+    assert.equal(assertOk<string>(half, "half"), "invalid");
+    assert.equal(assertOk<string>(await settings(ana, true, 2000, { lat: 95, lng: 0 }), "off the globe"), "invalid");
+  });
+});
+
+describe("travel time estimates: what the database hands out", () => {
+  type Points = { from_lat: number; from_lng: number; site_zip: string; starts_at: string };
+  const points = async (who: TestUser, bidId: string) =>
+    assertOk<Points[]>(await who.client.rpc("same_day_travel_points", { p_bid_id: bidId }), `${who.handle} travel points`);
+  const travelOn = async (who: TestUser, on = true) =>
+    assert.equal(assertOk<string>(await who.client.rpc("set_my_same_day_travel", { p_on: on }), "travel setting"), "ok");
+  // A worker near Saint Albans with a pending bid on an on-site Charleston job.
+  async function setUp() {
+    const acme = await createCompany();
+    const ben = await worker(2000, undefined, ST_ALBANS);
+    const job = await post(acme, { site: AT_CHARLESTON(25) });
+    assert.equal(await bid(acme, job, ben.handle, 3000), "ok");
+    const [row] = await inbox(ben);
+    return { acme, ben, job, bidId: row.bid_id };
+  }
+
+  it("is off by default and gives nothing until the worker opts in", async () => {
+    const { ben, bidId } = await setUp();
+    assert.equal((await points(ben, bidId)).length, 0);
+    await travelOn(ben);
+    const [p] = await points(ben, bidId);
+    // Their OWN point as stored (already on the grid), the job's ZIP and the shift's start.
+    assert.ok(Math.abs(p.from_lat - 38.35) < 1e-9 && Math.abs(p.from_lng - -81.85) < 1e-9, JSON.stringify(p));
+    assert.equal(p.site_zip, "25301");
+    assert.equal(typeof p.starts_at, "string");
+    // Switching it off stops it again.
+    await travelOn(ben, false);
+    assert.equal((await points(ben, bidId)).length, 0);
+  });
+
+  it("never for someone else's bid, a company, or a stranger", async () => {
+    const { acme, ben, bidId } = await setUp();
+    // The bid's OWN worker is opted in and does get their point, so a refusal below can only come
+    // from "this isn't your bid", not from the owner being opted out.
+    await travelOn(ben);
+    assert.equal((await points(ben, bidId)).length, 1);
+    const eve = await worker(2000, undefined, BECKLEY);
+    await travelOn(eve);
+    assert.equal((await points(eve, bidId)).length, 0);
+    assert.equal((await points(acme, bidId)).length, 0);
+    assert.equal(assertOk<string>(await acme.client.rpc("set_my_same_day_travel", { p_on: true }), "company"), "denied");
+  });
+
+  it("nothing without a saved location, for a remote job, or once the bid is declined", async () => {
+    const { ben, bidId } = await setUp();
+    await travelOn(ben);
+    // Remove the location: nothing.
+    assert.equal(assertOk<string>(await settings(ben, true, 2000, null, true), "clear"), "ok");
+    assert.equal((await points(ben, bidId)).length, 0);
+    // Back again, then decline the bid: nothing.
+    await available(ben, 2000, true, ST_ALBANS);
+    assert.equal((await points(ben, bidId)).length, 1);
+    assert.equal(await answer(ben, bidId, false), "declined");
+    assert.equal((await points(ben, bidId)).length, 0);
+    // A remote job has no trip.
+    const remoteCo = await createCompany();
+    const remoteJob = await post(remoteCo);
+    assert.equal(await bid(remoteCo, remoteJob, ben.handle, 3000), "ok");
+    const remoteBid = (await inbox(ben)).find((b) => b.work_mode === "remote")!;
+    assert.equal((await points(ben, remoteBid.bid_id)).length, 0);
+  });
+
+  it("an accepted on-site job still gets estimates (the worker may want to check the trip)", async () => {
+    const { ben, bidId } = await setUp();
+    await travelOn(ben);
+    assert.equal(await answer(ben, bidId, true), "accepted");
+    assert.equal((await points(ben, bidId)).length, 1);
   });
 });
 

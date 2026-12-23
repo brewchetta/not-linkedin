@@ -19,8 +19,17 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { takeBudget } from "@/lib/api-budget";
-import { perAccountBudget, type BudgetSpec } from "@/lib/api-limits";
+import { SHARED_BUDGETS, perAccountBudget, type BudgetSpec } from "@/lib/api-limits";
 import { logSecurityEvent } from "@/lib/security-events";
+import { lookupZip } from "@/lib/zip-lookup";
+import {
+  estimateTravel,
+  parseTravelMode,
+  travelSentence,
+  usesDeparture,
+  type TravelErrorCode,
+  type TripInput,
+} from "@/lib/travel-estimate";
 import {
   SAME_DAY_HOME,
   bidResult,
@@ -64,15 +73,87 @@ export async function saveSameDaySettings(formData: FormData) {
   if (!parsed.ok) back(parsed.error);
   await allow(perAccountBudget.sameDayRespond(user.id), back);
 
+  // The ZIP was turned into a point by parseSettingsForm, from the bundled ZIP table (no outside
+  // call). The database rounds it to the grid; the ZIP itself is never sent or stored.
+  const { point } = parsed.value;
   const { data: result, error } = await supabase.rpc("set_my_same_day_settings", {
     p_available: parsed.value.available,
     p_min_rate_cents: parsed.value.minRateCents,
+    p_lat: point?.lat ?? null,
+    p_lng: point?.lng ?? null,
+    p_clear_location: parsed.value.clearLocation,
   });
   if (error) back(sameDayErrorFromDb(error.code));
   if (result === "invalid") back("rate");
   if (result !== "ok") back("not_allowed"); // 'denied': not a person (the database logged it)
   refresh();
   redirect(sameDayHref({ notice: parsed.value.available ? "available" : "unavailable", hash: "availability" }));
+}
+
+// ---------- Travel time estimates (the worker) ----------
+// The opt-in switch. Turning it on sends nothing anywhere: Mapbox is only asked when the worker presses
+// "Estimate travel time" on a job.
+export async function saveSameDayTravelSetting(formData: FormData) {
+  const { supabase, user } = await signedIn();
+  const back: Back = (error) => redirect(sameDayHref({ error, hash: "travel" }));
+  const on = formData.get("travel") === "on";
+  await allow(perAccountBudget.sameDayRespond(user.id), back);
+  const { data: result, error } = await supabase.rpc("set_my_same_day_travel", { p_on: on });
+  if (error) back(sameDayErrorFromDb(error.code));
+  if (result !== "ok") back("not_allowed"); // 'denied': not a person (the database logged it)
+  refresh();
+  redirect(sameDayHref({ notice: on ? "travel_on" : "travel_off", hash: "travel" }));
+}
+
+// What the estimate button shows. Either a finished sentence built HERE from fixed words and numbers,
+// or a fixed error code the component looks up. Never Mapbox's own text.
+export type TravelState = { bidId: string; sentence: string } | { bidId: string; error: TravelErrorCode } | null;
+
+// One estimate for one of the worker's own on-site bids. Used with React's useActionState, so the
+// answer goes straight back to the button that asked and is NOT stored anywhere (not in the database,
+// not in the address): Mapbox's terms don't say Directions results may be kept. Pressing again asks again
+// (and spends budget again).
+//
+// Order matters: everything that can refuse for free (sign-in, form, the per-account budget, the
+// database's checks, the token) comes BEFORE the whole-app Mapbox budget, so a refused request never
+// uses up everyone's share.
+export async function estimateSameDayTravel(_prev: TravelState, formData: FormData): Promise<TravelState> {
+  const { supabase, user } = await signedIn();
+  const bidId = parseSameDayId(String(formData.get("bid_id") ?? "")) ?? "";
+  const mode = parseTravelMode(formData.get("mode"));
+  const fail = (error: TravelErrorCode): TravelState => ({ bidId, error });
+  if (!bidId || !mode) return fail("failed");
+  if (!(await takeBudget(perAccountBudget.sameDayTravel(user.id)))) return fail("rate_limited");
+
+  // The database decides who may ask: the caller's OWN pending or accepted bid, an on-site job, travel
+  // estimates switched on and a saved location. It hands back the caller's own rounded point, the job's
+  // ZIP and the shift's start, or nothing.
+  const { data: rows, error } = await supabase.rpc("same_day_travel_points", { p_bid_id: bidId });
+  const row = ((rows ?? []) as { from_lat: number; from_lng: number; site_zip: string; starts_at: string }[])[0];
+  if (error || !row) return fail("not_ready");
+  const to = lookupZip(row.site_zip);
+  if (!to) return fail("no_route");
+
+  // A missing key means "unavailable", never a pretend answer (CLAUDE.md). It is logged (like the contact
+  // form's missing key) so an admin can see why estimates are off: the worker only sees "unavailable".
+  const token = process.env.MAPBOX_ACCESS_TOKEN;
+  if (!token) {
+    await logSecurityEvent({ type: "external.failed", actorId: user.id, subject: "mapbox.not_configured" });
+    return fail("unavailable");
+  }
+  if (!(await takeBudget(SHARED_BUDGETS.mapboxDirections))) return fail("busy");
+
+  const trip: TripInput = { from: { lat: row.from_lat, lng: row.from_lng }, to, mode, departAt: row.starts_at };
+  const now = Date.now();
+  const result = await estimateTravel(trip, token, now);
+  // Logged with the mode and, for a failure, a fixed reason word only: never a point, a ZIP, a time or a job.
+  if (!result.ok) {
+    // The shared "an outside service failed" event (a warning, so a bad token or an outage raises an alert).
+    await logSecurityEvent({ type: "external.failed", actorId: user.id, subject: "mapbox", details: { mode, reason: result.reason } });
+    return fail(result.reason === "no_route" ? "no_route" : result.reason === "unauthorized" ? "unavailable" : "failed");
+  }
+  await logSecurityEvent({ type: "same_day.travel_estimated", actorId: user.id, details: { mode } });
+  return { bidId, sentence: travelSentence(result, mode, usesDeparture(trip, now)) };
 }
 
 // ---------- Post a job (company) ----------
@@ -94,6 +175,13 @@ export async function createSameDayJob(formData: FormData) {
     p_ends_at: v.endsAt,
     p_expires_minutes: v.expiresMinutes,
     p_skill_names: v.skills,
+    // Remote sends no place at all; on-site sends the ZIP, its point and the radius. The database
+    // refuses any other mix (23514).
+    p_work_mode: v.workMode,
+    p_site_zip: v.site?.zip ?? null,
+    p_lat: v.site?.lat ?? null,
+    p_lng: v.site?.lng ?? null,
+    p_radius_mi: v.site?.radiusMi ?? null,
   });
   if (error || typeof id !== "string") {
     if (error?.code === "42501") {

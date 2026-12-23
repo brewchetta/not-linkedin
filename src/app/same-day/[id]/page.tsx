@@ -17,12 +17,15 @@ import {
   CANDIDATE_PAGE_SIZE,
   SAME_DAY_HOME,
   bidFloorCents,
+  distanceLabel,
   formatHours,
+  placeLabel,
   formatRate,
   parseSameDayId,
   sameDayError,
   sameDayNotice,
   shiftHours,
+  sitePoint,
   stateLabel,
   type Candidate,
   type JobDetail,
@@ -33,6 +36,7 @@ import Avatar from "../../_components/Avatar";
 import { BackLink } from "../../_components/Breadcrumb";
 import ConfirmAction from "../../_components/ConfirmAction";
 import Countdown from "../../_components/Countdown";
+import JobSiteMap from "../../_components/JobSiteMap";
 
 export const metadata = { title: "Same-day job" };
 
@@ -57,6 +61,7 @@ export default async function SameDayJobPage({ params, searchParams }: PageProps
   const open = job.state === "open";
   const inScout = open && one(query.scout) === "1";
   const now = new Date().getTime();
+  const site = sitePoint(job);
 
   const { data: workerRows } = await supabase.rpc("get_same_day_job_workers", { p_job_id: id });
   const workers = (workerRows ?? []) as JobWorker[];
@@ -95,6 +100,7 @@ export default async function SameDayJobPage({ params, searchParams }: PageProps
         {formatEventWhen(job.starts_at, job.ends_at)} ({formatHours(shiftHours(job.starts_at, job.ends_at))}) · posted at{" "}
         {formatRate(job.rate_cents)} · {job.filled} of {job.slots} filled
       </p>
+      <p className="m-0 text-fg-soft">{placeLabel(job)}</p>
       <p className="mt-3">
         {open ? <Countdown expiresAt={job.expires_at} serverNow={now} /> : <span className="tag tag-quiet">{stateLabel(job.state)}</span>}
       </p>
@@ -122,6 +128,15 @@ export default async function SameDayJobPage({ params, searchParams }: PageProps
         )}
       </section>
 
+      {/* On-site jobs only: where the site is, with the radius drawn to scale. The point is looked up here
+          on the server from the job's ZIP (sitePoint), so only two numbers reach the browser. */}
+      {site && job.radius_mi && job.site_zip && (
+        <section aria-labelledby="where-heading" className="mt-8">
+          <h2 id="where-heading" className="text-2xl">Where</h2>
+          <JobSiteMap lat={site.lat} lng={site.lng} zip={job.site_zip} radiusMi={job.radius_mi} />
+        </section>
+      )}
+
       <section aria-labelledby="workers-heading" className="mt-8">
         <h2 id="workers-heading" className="text-2xl">Workers who accepted</h2>
         {workers.length === 0 ? (
@@ -144,8 +159,10 @@ export default async function SameDayJobPage({ params, searchParams }: PageProps
         <section id="candidates" aria-labelledby="candidates-heading" className="mt-8">
           <h2 id="candidates-heading" className="text-2xl">Available workers</h2>
           <p className="max-w-2xl">
-            People available for same-day work with at least one of this job&apos;s skills, and no accepted shift that overlaps
-            it. &ldquo;Top bid&rdquo; is the highest bid any company has waiting on them right now; it never says whose.
+            People available for same-day work with at least one of this job&apos;s skills
+            {job.work_mode === "onsite" && `, within ${job.radius_mi} miles of the job site`}, and no accepted shift that
+            overlaps it. &ldquo;Top bid&rdquo; is the highest bid any company has waiting on them right now; it never says
+            whose.
           </p>
           {inScout && messages}
           {/* A GET form: the scout flag lives in the address, so a reload keeps the list. */}
@@ -154,7 +171,9 @@ export default async function SameDayJobPage({ params, searchParams }: PageProps
             <button type="submit" className="btn-secondary">{candidates ? "Refresh the list" : "Find workers"}</button>
           </form>
           {scoutError && <p role="alert" className="alert">{scoutError}</p>}
-          {candidates && candidates.length === 0 && <p>No available workers with these skills right now.</p>}
+          {candidates && candidates.length === 0 && (
+            <p>No available workers with these skills{job.work_mode === "onsite" ? " within range" : ""} right now.</p>
+          )}
           {candidates && candidates.length > 0 && (
             <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0">
               {candidates.map((c) => (
@@ -184,6 +203,8 @@ function CandidateCard({ c, jobId, jobRate }: { c: Candidate; jobId: string; job
         <div>
           <Link href={`/p/${c.handle}`} className="font-bold">{c.display_name}</Link>
           {c.headline && <span className="block text-sm text-fg-soft">{c.headline}</span>}
+          {/* On-site jobs only: a distance BAND from the database, never a location. */}
+          {distanceLabel(c.band) && <span className="block text-sm text-fg-soft">{distanceLabel(c.band)} away</span>}
         </div>
       </div>
       <ul className="m-0 flex list-none flex-wrap gap-2 p-0" aria-label="Matching skills">

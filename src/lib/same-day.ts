@@ -15,6 +15,11 @@
 import { easternLocalToIso, parseSkillList } from "./calendar.ts";
 import { cleanLine, cleanParagraphs } from "./clean-text.ts";
 import { parseBoardId } from "./board.ts";
+// Location works like Barter / Trade (0051): a typed US ZIP becomes a point from a table bundled
+// with the app (no outside geocoder), the database rounds it to a 5 km grid, and companies only ever
+// see a distance band. The radius choices and bands are Barter's, so the site has one set.
+import { RADIUS_OPTIONS, bandLabel } from "./geo.ts";
+import { lookupZip, parseZip } from "./zip-lookup.ts";
 
 // ---------- Limits (each equals a number in migration 0058) ----------
 export const MIN_RATE_CENTS = 725; // $7.25/hr, the US federal minimum wage: no bid or rate below it
@@ -54,6 +59,10 @@ export const SAME_DAY_ERRORS = {
   bad_skill: "A skill name is 2 to 40 characters: letters, digits, spaces and . + # / & ( ) ' -",
   too_many_skills: `A job can ask for at most ${MAX_SKILLS} skills.`,
   min_rate: "To be available for same-day work, set the lowest hourly rate you'll take.",
+  work_mode: "Say whether the work is remote or on site.",
+  site_zip: "Enter the 5-digit US ZIP code where the work is. On-site jobs only work in the United States for now.",
+  radius: `Choose how far away a worker may be: ${RADIUS_OPTIONS.join(", ")} miles.`,
+  zip: "Enter a 5-digit US ZIP code we recognise, or leave it blank to keep the one you saved.",
   blocked:
     "That wasn't saved: it contains language that isn't allowed here. Please rewrite it. We keep a record of blocked attempts, and repeated attempts are reported to the site admins.",
   unknown: "That person can't take a bid for this job right now.",
@@ -83,6 +92,8 @@ export const SAME_DAY_NOTICES = {
   declined: "Bid declined.",
   available: "You're available for same-day work. Companies looking for your skills can bid on you.",
   unavailable: "You're not available for same-day work. You can still answer bids already waiting.",
+  travel_on: "Travel estimates are on. Press \"Estimate travel time\" on an on-site job to get one.",
+  travel_off: "Travel estimates are off. Nothing is sent to Mapbox.",
 } as const;
 export type SameDayNotice = keyof typeof SAME_DAY_NOTICES;
 
@@ -248,6 +259,34 @@ export function stateLabel(state: string): string {
   return Object.hasOwn(STATE_LABELS, state) ? STATE_LABELS[state as BidState] : "Unknown";
 }
 
+// ---------- Where the work is ----------
+// 'remote': anyone with the skills. 'onsite': a job-site ZIP and a radius (same_day_jobs in 0058).
+export const WORK_MODES = ["remote", "onsite"] as const;
+export type WorkMode = (typeof WORK_MODES)[number];
+
+// "Remote" or "On site, ZIP 25301 (workers within 10 mi)". Unknown values from the network read as
+// on-site without a ZIP rather than throwing.
+export function placeLabel(job: { work_mode: string; site_zip: string | null; radius_mi: number | null }): string {
+  if (job.work_mode === "remote") return "Remote";
+  const zip = job.site_zip ? `, ZIP ${job.site_zip}` : "";
+  const radius = job.radius_mi ? ` (workers within ${job.radius_mi} mi)` : "";
+  return `On site${zip}${radius}`;
+}
+
+// Where to put an on-site job on a map: the centre of its ZIP, from the table bundled with the app.
+// Null for a remote job, or a ZIP we don't know (then the page shows the ZIP in words only). The
+// pages call this on the SERVER and pass two numbers to the map, so the ZIP table never ships to the
+// browser. It is no more precise than the ZIP the viewer already sees.
+export function sitePoint(job: { work_mode: string; site_zip: string | null }): { lat: number; lng: number } | null {
+  return job.work_mode === "onsite" ? lookupZip(job.site_zip) : null;
+}
+
+// How far an on-site job is, as the band label ("5 to 10 mi"), or null when there's nothing to say
+// (remote, or the database gave no band). Never an exact distance: the database only sends a band.
+export function distanceLabel(band: number | null): string | null {
+  return typeof band === "number" && band >= 1 ? bandLabel(band) : null;
+}
+
 // ---------- Forms ----------
 type FormGetter = (name: string) => FormDataEntryValue | null;
 
@@ -260,6 +299,10 @@ export type SameDayJobInput = {
   endsAt: string;
   expiresMinutes: number;
   skills: string[];
+  workMode: WorkMode;
+  // Only for on-site jobs: the site's ZIP (shown to workers), its point (rounded to the grid by the
+  // database) and how far away a worker may be.
+  site: { zip: string; lat: number; lng: number; radiusMi: number } | null;
 };
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: SameDayErrorCode };
 
@@ -299,18 +342,56 @@ export function parseSameDayJobForm(get: FormGetter, nowMs: number): Parsed<Same
   if (!skills.ok) return { ok: false, error: skills.error };
   if (skills.value.length === 0) return { ok: false, error: "no_skills" };
 
-  return { ok: true, value: { title, description, rateCents, slots, startsAt, endsAt, expiresMinutes, skills: skills.value } };
+  // Where: exactly "remote" or "onsite" (radio buttons). On site needs a ZIP we know and one of the
+  // five radii; a radius outside them is refused rather than snapped, so the company gets what it chose.
+  const workMode = get("work_mode");
+  if (workMode !== "remote" && workMode !== "onsite") return { ok: false, error: "work_mode" };
+  let site: SameDayJobInput["site"] = null;
+  if (workMode === "onsite") {
+    const zip = parseZip(get("site_zip"));
+    const point = zip ? lookupZip(zip) : null;
+    if (!zip || !point) return { ok: false, error: "site_zip" };
+    const radiusMi = Number(get("radius_mi"));
+    if (!(RADIUS_OPTIONS as readonly number[]).includes(radiusMi)) return { ok: false, error: "radius" };
+    site = { zip, lat: point.lat, lng: point.lng, radiusMi };
+  }
+
+  return {
+    ok: true,
+    value: { title, description, rateCents, slots, startsAt, endsAt, expiresMinutes, skills: skills.value, workMode, site },
+  };
 }
 
-// The worker's settings form: the "available" checkbox and the minimum rate. The rate may be left
-// blank only while not available.
-export function parseSettingsForm(get: FormGetter): Parsed<{ available: boolean; minRateCents: number | null }> {
+export type SettingsInput = {
+  available: boolean;
+  minRateCents: number | null;
+  // A new location from a typed ZIP, or null to keep the saved one (the box was left blank).
+  point: { lat: number; lng: number } | null;
+  clearLocation: boolean;
+};
+
+// The worker's settings form: the "available" checkbox, the minimum rate, an optional ZIP and a
+// "remove my location" checkbox. The rate may be left blank only while not available. A typed ZIP
+// must be one we know; a blank one keeps whatever is saved.
+export function parseSettingsForm(get: FormGetter): Parsed<SettingsInput> {
   const available = get("available") === "on";
   const rawRate = String(get("min_rate") ?? "").trim();
-  if (rawRate === "") return available ? { ok: false, error: "min_rate" } : { ok: true, value: { available, minRateCents: null } };
-  const minRateCents = parseRate(rawRate);
-  if (minRateCents === null) return { ok: false, error: "rate" };
-  return { ok: true, value: { available, minRateCents } };
+  let minRateCents: number | null = null;
+  if (rawRate === "") {
+    if (available) return { ok: false, error: "min_rate" };
+  } else {
+    minRateCents = parseRate(rawRate);
+    if (minRateCents === null) return { ok: false, error: "rate" };
+  }
+  const clearLocation = get("clear_location") === "on";
+  const rawZip = String(get("zip") ?? "").trim();
+  let point: SettingsInput["point"] = null;
+  // Removing the location wins over a ZIP typed in the same save (the database does the same).
+  if (rawZip !== "" && !clearLocation) {
+    point = lookupZip(rawZip);
+    if (!point) return { ok: false, error: "zip" };
+  }
+  return { ok: true, value: { available, minRateCents, point, clearLocation } };
 }
 
 // A handle from a hidden form field, checked against the CHECK on accounts.handle (0001).
@@ -354,6 +435,9 @@ export type MyJobRow = {
   state: JobState;
   pending_bids: number;
   skills: string[];
+  work_mode: WorkMode;
+  site_zip: string | null;
+  radius_mi: number | null;
 };
 export type JobDetail = Omit<MyJobRow, "pending_bids"> & { description: string };
 export type JobWorker = { handle: string; display_name: string; avatar_url: string | null; rate_cents: number; accepted_at: string };
@@ -363,6 +447,7 @@ export type Candidate = {
   avatar_url: string | null;
   headline: string | null;
   skills: string[];
+  band: number | null; // how far away, as a band 1..5 (on-site jobs); null for remote
   min_rate_cents: number;
   top_bid_cents: number | null; // the highest pending bid on them from ANY company; never whose
   my_bid_id: string | null;
@@ -383,4 +468,7 @@ export type InboxBid = {
   state: BidState;
   clashes: boolean;
   updated_at: string;
+  work_mode: WorkMode;
+  site_zip: string | null;
+  band: number | null; // how far the site is from my saved location (on-site only)
 };

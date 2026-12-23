@@ -178,12 +178,15 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
       ["name-check-calls", 30, 3600],
       ["rdap-requests", 120, 3600],
       ["contact-messages", 60, 3600],
+      ["mapbox-directions", 120, 3600],
     ]);
   });
 
   it("stay under the real limits we know of (FEC allows 1,000 an hour, Unsplash's demo tier 50)", () => {
     assert.ok(SHARED_BUDGETS.fecRequests.limit < 1000, `FEC: ${SHARED_BUDGETS.fecRequests.limit}`);
     assert.ok(SHARED_BUDGETS.unsplashRequests.limit < 50, `Unsplash: ${SHARED_BUDGETS.unsplashRequests.limit}`);
+    // Mapbox Directions is free up to 100,000 requests a month: the hourly cap over a 31-day month must stay inside it.
+    assert.ok(SHARED_BUDGETS.mapboxDirections.limit * 24 * 31 < 100_000, `Mapbox: ${SHARED_BUDGETS.mapboxDirections.limit}`);
   });
 
   it("per-account budgets: how much ONE person or company may use", () => {
@@ -221,6 +224,7 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
     assert.deepEqual(own(perAccountBudget.sameDayScout), [120, 3600]); // same-day candidate searches per hour
     assert.deepEqual(own(perAccountBudget.sameDayBid), [120, 3600]); // same-day bids, raises, withdrawals per hour
     assert.deepEqual(own(perAccountBudget.sameDayRespond), [60, 3600]); // same-day answers and settings per hour
+    assert.deepEqual(own(perAccountBudget.sameDayTravel), [20, 3600]); // same-day travel estimates (Mapbox calls) per hour
     assert.deepEqual(own(perAccountBudget.bugReport), [5, 3600]); // bug reports filed per hour (the database also enforces 5/hour and 15/day)
     assert.deepEqual(own(perAccountBudget.signupChange), [60, 3600]); // event signups and cancellations per hour
     assert.deepEqual(own(perAccountBudget.signupOrganizer), [30, 3600]); // organizer open/close signups per hour

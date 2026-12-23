@@ -191,7 +191,21 @@ one breaks a promise made to users:
   harvesting availability and minimum rates by posting throwaway jobs and scouting (budgets 20 posts, 120 scouts, 120
   bids an hour; 50-row cap); a start outside the next 24 hours, a shift over 16 hours or a rate outside $7.25-$500;
   blocked language in the title, description or a new skill name; forged `job_id`, `bid_id`, `handle`, `rate` and
-  `answer` (only `accept` / `decline`) on the actions.
+  `answer` (only `accept` / `decline`) on the actions. Location (on-site jobs): a worker's optional ZIP becomes a point
+  in the Server Action (bundled ZIP table, no outside call) and is rounded to a 0.05 degree grid IN SQL; companies see
+  only a distance band, and only for workers inside the job's radius; no function returns a point. Try: sending a
+  precise `p_lat` / `p_lng` straight to `set_my_same_day_settings` or `create_same_day_job` (must be stored rounded);
+  posting on-site jobs at many ZIPs and radii, or moving a throwaway job site, to triangulate a worker from which jobs
+  can find or bid on them (in-range vs `unknown`) and the bands; a remote job with a ZIP or radius, or on-site with half
+  a place or a radius outside 5/10/25/50/100; reading `same_day_workers.lat` through any RPC.
+  Travel estimates (Mapbox Directions API, an OUTSIDE call; `estimateSameDayTravel` in `same-day-actions.ts`,
+  `src/lib/travel-estimate.ts`, `MAPBOX_ACCESS_TOKEN`): a separate off-by-default opt-in (`set_my_same_day_travel`);
+  `same_day_travel_points` is the ONLY function returning a stored point, and only the caller's own, for their own
+  pending or accepted on-site bid while opted in. Try: calling it with another worker's bid id, as a company, opted out,
+  without a location, for a remote or declined bid; checking that the request to Mapbox carries two-decimal
+  coordinates only (no name, id, ZIP or job text) and the token never reaches the browser; that nothing from Mapbox is
+  stored or put in a URL; that a forged `mode` or `bid_id` is refused; draining the whole-app budget (120 an hour) or
+  the per-account one (20 an hour); and that a missing or bad token answers "unavailable", never a made-up time.
 - Admin panel (`/admin`, `/admin/users`, `board_post_reports`, `account_disables`, `admin_*` functions, migration 0028):
   only accounts in `site_admins` may use it. As a normal account try: `/admin` and its sub-pages (must be a 404), calling
   every `admin_*` function over the API (reads must return nothing, writes must raise 42501), selecting the two tables

@@ -48,7 +48,12 @@ import {
   stateLabel,
   timeLeft,
   totalPayCents,
+  WORK_MODES,
+  distanceLabel,
+  placeLabel,
+  sitePoint,
 } from "./same-day.ts";
+import { BANDS, GRID_DEGREES, RADIUS_OPTIONS } from "./geo.ts";
 
 const sql = readFileSync(new URL("../../supabase/migrations/0058_same_day_jobs.sql", import.meta.url), "utf8");
 // The SQL without its "--" comments, for checks that must only look at real statements.
@@ -68,7 +73,10 @@ const goodJob = {
   ends_at: "2026-12-22T18:30",
   expires_minutes: "60",
   skills: "Event setup, Lifting",
+  work_mode: "remote",
 };
+// The same job, on site at Charleston WV (ZIP 25301, centroid 38.35, -81.63 in zip-data.ts).
+const onsite = { work_mode: "onsite", site_zip: "25301", radius_mi: "25" };
 const job = (over: Record<string, string> = {}) => parseSameDayJobForm(form({ ...goodJob, ...over }), NOW);
 
 describe("limits match migration 0058", () => {
@@ -120,9 +128,60 @@ describe("limits match migration 0058", () => {
   });
 });
 
+describe("where the work is, in migration 0058", () => {
+  it("only remote or on site, and on site needs every part of the place", () => {
+    assert.deepEqual([...WORK_MODES], ["remote", "onsite"]);
+    assert.match(code, /work_mode text not null check \(work_mode in \('remote', 'onsite'\)\)/);
+    assert.match(code, /when 'remote' then site_zip is null and lat is null and lng is null and radius_mi is null/);
+    assert.match(code, /else site_zip is not null and lat is not null and lng is not null and radius_mi is not null/);
+  });
+
+  it("uses Barter's radius choices and bands (geo.ts)", () => {
+    assert.deepEqual([...RADIUS_OPTIONS], [5, 10, 25, 50, 100]);
+    assert.match(code, /radius_mi int check \(radius_mi in \(5, 10, 25, 50, 100\)\)/);
+    assert.match(code, /p_radius_mi not in \(5, 10, 25, 50, 100\)/);
+    // The same band edges as BANDS in geo.ts.
+    assert.deepEqual(BANDS.map((b) => b.max), [5, 10, 25, 50, Infinity]);
+    assert.match(code, /when m < 5 then 1 when m < 10 then 2 when m < 25 then 3 when m < 50 then 4 else 5/);
+    assert.match(code, /where d\.m <= p_job\.radius_mi/);
+  });
+
+  it("rounds every stored point to the grid in SQL, whatever the caller sends", () => {
+    assert.equal(GRID_DEGREES, 0.05);
+    assert.equal(code.match(/g constant double precision := 0\.05;/g)?.length, 2);
+    assert.match(code, /v_lat := round\(p_lat \/ g\) \* g;/);
+    assert.match(code, /round\(p_lat \/ g\) \* g, round\(p_lng \/ g\) \* g, p_radius_mi\)/);
+  });
+
+  it("never returns a point: only whether one is saved, and distance bands", () => {
+    for (const m of code.matchAll(/returns table \(([^)]*)\)/g)) assert.doesNotMatch(m[1], /\blat\b|\blng\b|miles/, m[1]);
+    assert.match(code, /coalesce\(w\.lat is not null, false\)/);
+  });
+
+  it("the one exception: same_day_travel_points gives a worker their OWN point, for their own on-site bid, while opted in", () => {
+    const withPoint = [...code.matchAll(/create function (\w+)\([^)]*\)\s*returns table \(([^)]*)\)/g)].filter((m) => /_lat\b|_lng\b/.test(m[2]));
+    assert.deepEqual(withPoint.map((m) => m[1]), ["same_day_travel_points"]);
+    const body = code.slice(code.indexOf("create function same_day_travel_points(")).split("$$;")[0];
+    assert.match(body, /same_day_caller\('same_day_travel_points', 'person'\)/);
+    assert.match(body, /b\.worker_id = auth\.uid\(\)/);
+    assert.match(body, /w\.travel_opt_in and w\.lat is not null/);
+    assert.match(body, /j\.work_mode = 'onsite'/);
+    assert.match(body, /b\.status in \('pending', 'accepted'\)/);
+    // Travel estimates are off by default.
+    assert.match(code, /travel_opt_in boolean not null default false/);
+  });
+
+  it("an out-of-range worker can't be listed or bid on", () => {
+    const scout = code.slice(code.indexOf("create function same_day_candidates(")).split("$$;")[0];
+    assert.match(scout, /where h\.r is not null/);
+    const bid = code.slice(code.indexOf("create function place_same_day_bid(")).split("$$;")[0];
+    assert.match(bid, /and same_day_reach\(v_job, a\.id\) is not null;/);
+  });
+});
+
 describe("privacy rules stay in migration 0058", () => {
   const tables = ["same_day_workers", "same_day_jobs", "same_day_job_skills", "same_day_bids"];
-  const helpers = ["same_day_log", "same_day_caller", "same_day_filled", "same_day_job_state", "same_day_bid_state", "same_day_overlaps", "same_day_skill_names"];
+  const helpers = ["same_day_log", "same_day_caller", "same_day_filled", "same_day_job_state", "same_day_bid_state", "same_day_overlaps", "same_day_skill_names", "same_day_reach"];
 
   it("every new table has RLS on and no grants for users", () => {
     for (const t of tables) assert.match(code, new RegExp(`alter table ${t} enable row level security`), t);
@@ -144,8 +203,8 @@ describe("privacy rules stay in migration 0058", () => {
   it("every public function is closed to anon and opened to signed-in users only", () => {
     const all = [...code.matchAll(/^create function (\w+)\(/gm)].map((m) => m[1]);
     const publicFns = all.filter((n) => !helpers.includes(n));
-    assert.equal(all.length, 19);
-    assert.equal(publicFns.length, 12);
+    assert.equal(all.length, 22);
+    assert.equal(publicFns.length, 14);
     for (const fn of publicFns) {
       assert.match(code, new RegExp(`revoke execute on function ${fn}\\([^)]*\\) from public, anon;`), fn);
       assert.match(code, new RegExp(`grant execute on function ${fn}\\([^)]*\\) to authenticated;`), fn);
@@ -161,6 +220,8 @@ describe("privacy rules stay in migration 0058", () => {
       ["place_same_day_bid", "company"],
       ["withdraw_same_day_bid", "company"],
       ["respond_same_day_bid", "person"],
+      ["set_my_same_day_travel", "person"],
+      ["same_day_travel_points", "person"],
     ];
     for (const [fn, kind] of writers) assert.match(code, new RegExp(`same_day_caller\\('${fn}', '${kind}'\\)`), fn);
     // An exact match on the type, so a third account type someday is refused, not let in.
@@ -321,6 +382,30 @@ describe("shifts and the timer", () => {
     assert.equal(expiryLabel(720), "12 hours");
   });
 
+  it("says where the work is in words", () => {
+    assert.equal(placeLabel({ work_mode: "remote", site_zip: null, radius_mi: null }), "Remote");
+    assert.equal(placeLabel({ work_mode: "onsite", site_zip: "25301", radius_mi: 10 }), "On site, ZIP 25301 (workers within 10 mi)");
+    assert.equal(placeLabel({ work_mode: "onsite", site_zip: null, radius_mi: null }), "On site");
+  });
+
+  it("puts an on-site job on the map at its ZIP's centre, and a remote one nowhere", () => {
+    assert.deepEqual(sitePoint({ work_mode: "onsite", site_zip: "25301" }), { lat: 38.35, lng: -81.63 });
+    assert.equal(sitePoint({ work_mode: "remote", site_zip: null }), null);
+    // A remote row can't be placed even if a ZIP somehow came with it.
+    assert.equal(sitePoint({ work_mode: "remote", site_zip: "25301" }), null);
+    // A ZIP missing from the table: no map, rather than a dot in the wrong place.
+    assert.equal(sitePoint({ work_mode: "onsite", site_zip: "00000" }), null);
+    assert.equal(sitePoint({ work_mode: "onsite", site_zip: null }), null);
+  });
+
+  it("shows a distance only as a band, and nothing for remote", () => {
+    assert.equal(distanceLabel(1), "Under 5 mi");
+    assert.equal(distanceLabel(3), "10 to 25 mi");
+    assert.equal(distanceLabel(5), "50 mi and over");
+    assert.equal(distanceLabel(null), null);
+    assert.equal(distanceLabel(0), null);
+  });
+
   it("labels states in words", () => {
     assert.equal(stateLabel("pending"), "Waiting for an answer");
     assert.equal(stateLabel("full"), "Filled");
@@ -342,7 +427,39 @@ describe("the posting form", () => {
       endsAt: "2026-12-22T23:30:00.000Z",
       expiresMinutes: 60,
       skills: ["Event setup", "Lifting"],
+      workMode: "remote",
+      site: null,
     });
+  });
+
+  it("a remote job ignores any ZIP or radius left in the form", () => {
+    const r = job({ site_zip: "25301", radius_mi: "10" });
+    assert.ok(r.ok);
+    assert.equal(r.value.site, null);
+  });
+
+  it("an on-site job turns its ZIP into a point and keeps the chosen radius", () => {
+    const r = job(onsite);
+    assert.ok(r.ok);
+    assert.equal(r.value.workMode, "onsite");
+    assert.deepEqual(r.value.site, { zip: "25301", lat: 38.35, lng: -81.63, radiusMi: 25 });
+    // ZIP+4 is read as its five digits.
+    const plus4 = job({ ...onsite, site_zip: "25301-1234" });
+    assert.ok(plus4.ok);
+    assert.equal(plus4.value.site?.zip, "25301");
+  });
+
+  it("must say remote or on site, exactly", () => {
+    for (const m of ["", "Remote", "hybrid", "on-site"]) assert.deepEqual(job({ work_mode: m }), { ok: false, error: "work_mode" }, m);
+  });
+
+  it("an on-site job needs a ZIP we know", () => {
+    for (const z of ["", "2530", "abcde", "00000"]) assert.deepEqual(job({ ...onsite, site_zip: z }), { ok: false, error: "site_zip" }, z);
+  });
+
+  it("an on-site job takes only the five radii, never a snapped one", () => {
+    for (const r of ["5", "10", "25", "50", "100"]) assert.ok(job({ ...onsite, radius_mi: r }).ok, r);
+    for (const r of ["", "0", "7", "26", "101", "ten"]) assert.deepEqual(job({ ...onsite, radius_mi: r }), { ok: false, error: "radius" }, r);
   });
 
   it("checks the title length (both sides)", () => {
@@ -398,17 +515,37 @@ describe("the posting form", () => {
 });
 
 describe("the worker's settings form", () => {
+  // What a form with no ZIP and no "remove" box gives for the location part.
+  const keep = { point: null, clearLocation: false };
+
   it("needs a rate while available", () => {
     assert.deepEqual(parseSettingsForm(form({ available: "on" })), { ok: false, error: "min_rate" });
-    assert.deepEqual(parseSettingsForm(form({ available: "on", min_rate: "20" })), { ok: true, value: { available: true, minRateCents: 2000 } });
+    assert.deepEqual(parseSettingsForm(form({ available: "on", min_rate: "20" })), { ok: true, value: { available: true, minRateCents: 2000, ...keep } });
   });
 
   it("may leave the rate blank while not available, but never a bad one", () => {
-    assert.deepEqual(parseSettingsForm(form({})), { ok: true, value: { available: false, minRateCents: null } });
-    assert.deepEqual(parseSettingsForm(form({ min_rate: "15" })), { ok: true, value: { available: false, minRateCents: 1500 } });
+    assert.deepEqual(parseSettingsForm(form({})), { ok: true, value: { available: false, minRateCents: null, ...keep } });
+    assert.deepEqual(parseSettingsForm(form({ min_rate: "15" })), { ok: true, value: { available: false, minRateCents: 1500, ...keep } });
     assert.deepEqual(parseSettingsForm(form({ available: "on", min_rate: "7" })), { ok: false, error: "rate" });
     // Only the checkbox's own "on" counts as available.
-    assert.deepEqual(parseSettingsForm(form({ available: "yes", min_rate: "15" })), { ok: true, value: { available: false, minRateCents: 1500 } });
+    assert.deepEqual(parseSettingsForm(form({ available: "yes", min_rate: "15" })), { ok: true, value: { available: false, minRateCents: 1500, ...keep } });
+  });
+
+  it("turns a typed ZIP into a point, and refuses one we don't know", () => {
+    assert.deepEqual(parseSettingsForm(form({ available: "on", min_rate: "20", zip: " 90210 " })), {
+      ok: true,
+      value: { available: true, minRateCents: 2000, point: { lat: 34.1, lng: -118.41 }, clearLocation: false },
+    });
+    for (const z of ["00000", "9021", "abcde"]) assert.deepEqual(parseSettingsForm(form({ min_rate: "20", zip: z })), { ok: false, error: "zip" }, z);
+  });
+
+  it("removing the location wins over a ZIP typed in the same save", () => {
+    assert.deepEqual(parseSettingsForm(form({ min_rate: "20", zip: "90210", clear_location: "on" })), {
+      ok: true,
+      value: { available: false, minRateCents: 2000, point: null, clearLocation: true },
+    });
+    // Even a bad ZIP doesn't matter when the location is being removed.
+    assert.ok(parseSettingsForm(form({ zip: "nope", clear_location: "on" })).ok);
   });
 });
 
