@@ -77,7 +77,20 @@ const INPUT = "w-full";
 // Text areas get the darker `bg-field` ground (owner, Dec 23 2026) so a big empty box doesn't vanish into the
 // card; the token has a value per look in globals.css. Placeholders move to fg-soft to stay above 4.5:1 on it.
 const TEXTAREA = "w-full bg-field placeholder:text-fg-soft";
-const FIELD_COLUMN = "grid max-w-2xl grid-cols-1 gap-6 sm:gap-7";
+const FIELD_COLUMN = "mx-auto grid w-full max-w-2xl grid-cols-1 gap-6 sm:gap-7";
+
+// A section's action buttons (Save, Upload, Add...) are centred under the fields (owner, Dec 23 2026), and wrap
+// centred on a phone. The centring is on this WRAPPER (flex + justify-center), never a display utility on the
+// `.btn*` itself (CLAUDE.md). Fields stay left-aligned. Row buttons (each row's Remove) stay at the row's end,
+// and the one-line "Add a skill" forms keep their button beside the field it belongs to.
+const BUTTON_ROW = "flex flex-wrap justify-center gap-3";
+// A ConfirmAction (a <details>) centred the same way. Its <summary> is an inline-flex `.btn*`, which auto margins
+// can't move, so the <details> centres it as text (`text-center`); the confirm card that opens under it puts the
+// text back to the left (`[&>form]:text-left`).
+const CENTRED_CONFIRM = "text-center [&>form]:text-left";
+// A form or field column capped at max-w-2xl sits in the MIDDLE of its card (`mx-auto w-full`), so its centred
+// buttons line up with the centred heading above; the fields inside stay left-aligned.
+const NARROW = "mx-auto w-full max-w-2xl";
 
 // Skills and work preferences are drawn as a responsive grid of rows (owner, Dec 17 2026): each row is about
 // 500px across (`500px` columns, as many as fit; a row shrinks to the screen width on a phone, `min(100%, ...)`),
@@ -247,7 +260,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
               <small id="avatar-hint" className="block">
                 JPG, PNG or WebP, up to 2 MB.
               </small>
-              <div>
+              <div className={BUTTON_ROW}>
                 <button type="submit" className="btn-secondary">
                   Upload photo
                 </button>
@@ -259,6 +272,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
                 action={removeAvatar}
                 label="Remove photo"
                 className="btn-quiet"
+                wrapperClassName={CENTRED_CONFIRM}
                 warning="Your profile photo will be removed and your initial will be shown instead."
                 confirmLabel="Yes, remove my photo"
               />
@@ -313,7 +327,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
           <h2 id="details-heading" className={SECTION_HEADING}>
             Company details
           </h2>
-          <form action={saveCompanyProfile} className={`${FORM} max-w-2xl`}>
+          <form action={saveCompanyProfile} className={`${FORM} ${NARROW}`}>
             <Field label="Name (required)">
               <input name="name" defaultValue={c?.name ?? ""} required autoComplete="organization" className={INPUT} />
             </Field>
@@ -364,7 +378,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
             <Field label="Description">
               <textarea name="description" defaultValue={c?.description ?? ""} rows={6} className={TEXTAREA} />
             </Field>
-            <div>
+            <div className={BUTTON_ROW}>
               <button type="submit" className="btn">
                 Save company details
               </button>
@@ -405,7 +419,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
             ) : (
               <p className="m-0 text-fg-soft">No perks listed yet.</p>
             )}
-            <form action={addCompanyPerk} className={`${FORM} max-w-2xl`}>
+            <form action={addCompanyPerk} className={`${FORM} ${NARROW}`}>
               <h3 className="m-0">Add a perk</h3>
               <Field label="Benefit">
                 <select name="category" required defaultValue="">
@@ -422,7 +436,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
               >
                 <input name="detail" maxLength={200} placeholder="e.g. 4% match, vests immediately" aria-describedby="perk-hint" className={INPUT} />
               </Field>
-              <div>
+              <div className={BUTTON_ROW}>
                 <button type="submit" className="btn-secondary">
                   Add perk
                 </button>
@@ -531,7 +545,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         <form action={uploadResume} className={FORM}>
           <ResumeFileInput />
           <small className="block">PDF only, up to {MAX_RESUME_BYTES / (1024 * 1024)} MB. A new upload replaces the old one.</small>
-          <div>
+          <div className={BUTTON_ROW}>
             <button type="submit" className="btn-secondary">
               {resume ? "Replace resume" : "Upload resume"}
             </button>
@@ -542,6 +556,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
             action={removeResume}
             label="Remove resume"
             className="btn-quiet"
+            wrapperClassName={CENTRED_CONFIRM}
             warning="Your resume file will be deleted for good. Employers can no longer be shown it. You can upload it again later."
             confirmLabel="Yes, remove my resume"
           />
@@ -549,7 +564,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         {/* Optional, and only ever started by the person: it opens a consent screen first (nothing is sent to
             anyone until they agree there, and nothing is saved until they confirm what was found). */}
         {resume && (
-          <p className="m-0">
+          <p className="m-0 text-center">
             <Link href="/profile/edit/import-resume">Import work experience, skills and education from this resume</Link>
           </p>
         )}
@@ -665,7 +680,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
               hintId="digest-hint"
             />
           </fieldset>
-          <div>
+          <div className={BUTTON_ROW}>
             <button type="submit" className="btn">
               Save
             </button>
@@ -703,7 +718,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         ) : (
           <p className="m-0 text-fg-soft">No work experience yet.</p>
         )}
-        <form action={addExperience} className={`${FORM} max-w-2xl`}>
+        <form action={addExperience} className={`${FORM} ${NARROW}`}>
           <h3 className="m-0">Add experience</h3>
           <div className={FIELD_PAIR}>
             <Field label="Title (required)">
@@ -734,7 +749,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
           <Field label="Description">
             <textarea name="description" rows={3} className={TEXTAREA} />
           </Field>
-          <div>
+          <div className={BUTTON_ROW}>
             <button type="submit" className="btn-secondary">
               Add experience
             </button>
@@ -776,7 +791,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
           ) : (
             <p className="m-0 text-fg-soft">No education yet.</p>
           )}
-          <form action={addEducation} className={`${FORM} max-w-2xl`}>
+          <form action={addEducation} className={`${FORM} ${NARROW}`}>
             <h3 className="m-0">Add education</h3>
             <Field label="School (required)">
               <input name="school_name" maxLength={120} required className={INPUT} />
@@ -797,7 +812,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
                 <input name="end_year" type="number" min={1950} max={2100} step={1} className={INPUT} />
               </Field>
             </div>
-            <div>
+            <div className={BUTTON_ROW}>
               <button type="submit" className="btn-secondary">
                 Add education
               </button>

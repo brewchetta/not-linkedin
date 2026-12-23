@@ -32,7 +32,8 @@ export default function JobPostingForm() {
         <input name="title" maxLength={MAX_LISTING_TITLE} required defaultValue={state.title} />
       </label>
       <RichTextEditor name="description" defaultValue={state.description} />
-      <div>
+      {/* Centred under the fields, like the other Edit profile buttons (owner, Dec 23 2026). */}
+      <div className="flex flex-wrap justify-center gap-3">
         {/* `.btn`: the page's main action, drawn by the shared button class. */}
         <button type="submit" className="btn" disabled={pending}>
           {pending ? "Posting..." : "Post job"}

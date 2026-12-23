@@ -96,15 +96,18 @@ export default function ResumeImport({ resumeName }: { resumeName: string }) {
             <input type="checkbox" name="consent" required checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1" />
             <span>I understand that my resume will be sent to Anthropic to be read, and I agree.</span>
           </label>
-          <button type="submit" disabled={reading || !Object.values(chosen).some(Boolean)}>
-            {reading ? "Reading your resume…" : "Read my resume"}
-          </button>
+          {/* Centred, like the Edit profile buttons (owner, Dec 23 2026); the flex wrapper does it, not the button. */}
+          <div className="flex flex-wrap justify-center gap-3">
+            <button type="submit" disabled={reading || !Object.values(chosen).some(Boolean)}>
+              {reading ? "Reading your resume…" : "Read my resume"}
+            </button>
+          </div>
           {/* aria-live so a screen reader announces the wait; reading can take up to a minute. */}
-          <p aria-live="polite" className="text-sm text-muted">
+          <p aria-live="polite" className="text-center text-sm text-muted">
             {reading ? "This can take up to a minute. Please keep this page open." : ""}
           </p>
         </form>
-        <p className="mt-4">
+        <p className="mt-4 text-center">
           <Link href="/profile/edit#resume">Back to my profile</Link>
         </p>
       </section>
@@ -263,7 +266,7 @@ function Review({ preview, categories }: { preview: ImportPreview; categories: R
           {error}
         </p>
       )}
-      <div className="mt-10 flex flex-wrap items-center gap-4">
+      <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
         <button type="button" onClick={addSelected} disabled={saving || chosenCount === 0}>
           {saving ? "Adding…" : `Add selected (${chosenCount})`}
         </button>
