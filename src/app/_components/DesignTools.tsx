@@ -39,6 +39,7 @@ import {
 import { NOTLINKEDIN_SAMPLE } from "@/lib/design-tokens-sample";
 import DesignStage, { STAGE_WIDTHS, type StageWidth } from "./DesignStage";
 import DesignTokenRows from "./DesignTokenRows";
+import { showToast } from "@/app/_components/toast-store";
 
 // A card for each section, like the cost estimator. `[&>h2:first-child]:mt-0` removes the big space the worker look
 // puts above an h2 so a heading at the top of a card doesn't float. (Tailwind only sees complete class strings.)
@@ -133,7 +134,10 @@ export default function DesignTools() {
   async function copy() {
     try {
       await navigator.clipboard.writeText(exportText);
-      setExportStatus("Copied.");
+      // Success is a one-off result, so it pops up as a toast (Toaster.tsx); the line beside the buttons is cleared.
+      // (A failure stays on that line below, next to the box the person has to copy from by hand.)
+      setExportStatus("");
+      showToast("notice", "Copied.");
     } catch {
       // No clipboard permission (or an insecure page): say how to do it by hand.
       setExportStatus("Couldn't copy automatically. Select the text in the box and copy it yourself.");

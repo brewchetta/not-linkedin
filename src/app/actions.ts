@@ -21,6 +21,8 @@ import { headers } from "next/headers";
 import { takeAllBudgets, takeBudget } from "@/lib/api-budget";
 import { perAccountBudget } from "@/lib/api-limits";
 import { clientIp, signInBudgets, signUpBudgets } from "@/lib/login-limits";
+import { signInErrorCode, signUpErrorCode } from "@/lib/auth-messages";
+import type { ProfileErrorCode, TickerErrorCode } from "@/lib/profile-messages";
 import { MAX_INDUSTRY_LENGTH } from "@/lib/industries";
 import { parseEducationForm } from "@/lib/education";
 import { validateProfileTexts } from "@/lib/profile-text";
@@ -51,9 +53,11 @@ async function requireUser() {
 
 // ---------- Auth ----------
 
-// Shown when a sign-in or sign-up is refused for coming too often. The wording is the same
-// whether or not the email has an account, so it reveals nothing about who is registered.
-const TOO_MANY_ATTEMPTS = "Too many attempts. Please wait a few minutes and try again.";
+// Sign-in and sign-up failures redirect with a SHORT CODE (`?error=rate_limited`), never a sentence and never
+// Supabase's own error text: /login and /signup look the code up in src/lib/auth-messages.ts and show it as a toast.
+// (They used to print `?error=<text>` as it was, so a crafted link could put any words on our sign-in page.)
+// "rate_limited" is worded the same whether or not the email has an account, so it reveals nothing about who is
+// registered.
 
 // Brute-force protection (security audit F7). Supabase Auth rate-limits by IP address, but
 // it only ever sees OUR server's address (we call it on the visitor's behalf), so it can't
@@ -74,7 +78,7 @@ export async function signUp(formData: FormData) {
   if (!(await authAttemptAllowed("signup", email))) {
     // The email is passed only to be turned into a fingerprint, never stored as it is.
     await logSecurityEvent({ type: "auth.signup_rate_limited", email });
-    redirect(`/signup?error=${encodeURIComponent(TOO_MANY_ATTEMPTS)}`);
+    redirect("/signup?error=rate_limited");
   }
   const supabase = await createClient();
   const handle = str(formData, "handle").toLowerCase();
@@ -94,7 +98,8 @@ export async function signUp(formData: FormData) {
     // Supabase's error CODE (e.g. "user_already_exists"), not its message, is enough to
     // tell attempts apart later.
     await logSecurityEvent({ type: "auth.signup_failed", email, details: { code: error.code ?? null } });
-    redirect(`/signup?error=${encodeURIComponent(error.message)}`);
+    // Supabase's error CODE becomes one of ours (unknown ones: "failed"); its message is never shown.
+    redirect(`/signup?error=${signUpErrorCode(error.code)}`);
   }
   // The account type matters for security: anyone can sign up as a "company" (audit F2), and
   // a burst of new company accounts is one thing the `signup_burst` alert watches for.
@@ -111,7 +116,7 @@ export async function signIn(formData: FormData) {
   const email = str(formData, "email");
   if (!(await authAttemptAllowed("signin", email))) {
     await logSecurityEvent({ type: "auth.signin_rate_limited", email });
-    redirect(`/login?error=${encodeURIComponent(TOO_MANY_ATTEMPTS)}`);
+    redirect("/login?error=rate_limited");
   }
   const supabase = await createClient();
   const { data: signInData, error } = await supabase.auth.signInWithPassword({
@@ -122,7 +127,8 @@ export async function signIn(formData: FormData) {
     // The `brute_force_account` / `brute_force_source` alerts (migration 0015) count these.
     // We never log the password, not even a fingerprint of it.
     await logSecurityEvent({ type: "auth.signin_failed", email, details: { code: error.code ?? null } });
-    redirect(`/login?error=${encodeURIComponent(error.message)}`);
+    // Supabase's error CODE becomes one of ours (unknown ones: "failed"); its message is never shown.
+    redirect(`/login?error=${signInErrorCode(error.code)}`);
   }
   // Successful sign-ins are kept too: after an account takeover, "when and from where did
   // this account sign in?" is the first question.
@@ -148,9 +154,10 @@ export async function signOut() {
 // The size limit and allowed image types live in src/lib/avatar.ts so the browser's
 // file picker (AvatarFileInput) uses exactly the same rules as this server check.
 
-// Sends the user back to the edit page with a message in the URL to show.
-function avatarError(message: string): never {
-  redirect(`/profile/edit?error=${encodeURIComponent(message)}`);
+// Sends the user back to the edit page with a short CODE in the URL. The page looks it up in the fixed table in
+// src/lib/profile-messages.ts and shows it as a toast; the address never carries the sentence itself.
+function avatarError(code: ProfileErrorCode): never {
+  redirect(`/profile/edit?error=${code}`);
 }
 
 // Deletes every file in the user's own avatar folder, optionally keeping one.
@@ -174,22 +181,22 @@ export async function uploadAvatar(formData: FormData) {
   // Writing avatar_url needs the admin client (users can't write it, see 0004).
   // Check up front so we don't upload a file we then can't attach to the profile.
   const admin = createAdminClient();
-  if (!admin) avatarError("Photo uploads aren't configured on this server.");
+  if (!admin) avatarError("avatar_unconfigured");
 
   // Anything in FormData is untrusted: it might be missing, or not a file at all.
   const file = formData.get("avatar");
-  if (!(file instanceof File) || file.size === 0) avatarError("Please choose a photo to upload.");
+  if (!(file instanceof File) || file.size === 0) avatarError("avatar_missing");
   const ext = avatarExtension(file.type); // the ONE "is this type allowed?" rule (see avatar.ts)
   // The browser's file picker already blocks these, so a refused type or size here usually
   // means someone sent the form by hand: worth a log line. (Only the declared type and the
   // size are logged, never the file name, which can contain personal information.)
   if (!ext) {
     await logSecurityEvent({ type: "upload.rejected", actorId: user.id, details: { reason: "type", declaredType: file.type.slice(0, 60) } });
-    avatarError("Photos must be JPG, PNG or WebP images.");
+    avatarError("avatar_type");
   }
   if (file.size > MAX_AVATAR_BYTES) {
     await logSecurityEvent({ type: "upload.rejected", actorId: user.id, details: { reason: "size", bytes: file.size } });
-    avatarError("That photo is too big. The limit is 2 MB.");
+    avatarError("avatar_too_big");
   }
 
   // A NEW file name every time (instead of overwriting one fixed name) means the
@@ -204,7 +211,7 @@ export async function uploadAvatar(formData: FormData) {
   const { error: uploadError } = await supabase.storage
     .from("avatars")
     .upload(path, file, { contentType: file.type });
-  if (uploadError) avatarError("Sorry, the upload failed. Please try again.");
+  if (uploadError) avatarError("avatar_upload_failed");
 
   // The public URL is built from the project URL + bucket + path; no network call.
   const { data: urlData } = supabase.storage.from("avatars").getPublicUrl(path);
@@ -212,7 +219,7 @@ export async function uploadAvatar(formData: FormData) {
   if (saveError) {
     // Don't leave an orphan file behind that no profile points at.
     await supabase.storage.from("avatars").remove([path]);
-    avatarError("Sorry, we couldn't save your photo. Please try again.");
+    avatarError("avatar_save_failed");
   }
 
   // Tidy up: the previous photo(s) are no longer used, so delete them.
@@ -226,7 +233,7 @@ export async function uploadAvatar(formData: FormData) {
 export async function removeAvatar() {
   const { supabase, user } = await requireUser();
   const admin = createAdminClient();
-  if (!admin) avatarError("Photo uploads aren't configured on this server.");
+  if (!admin) avatarError("avatar_unconfigured");
 
   // Clear the profile first so nothing points at a file we're about to delete.
   await admin!.from("accounts").update({ avatar_url: null }).eq("id", user.id);
@@ -435,11 +442,8 @@ export async function savePersonProfile(formData: FormData) {
   await supabase.rpc("set_my_email_preference", { p_topic: "daily_digest", p_subscribed: formData.get("email_daily_digest") === "on" });
   revalidatePath("/profile/edit");
   if (photoLimited) {
-    redirect(
-      `/profile/edit?error=${encodeURIComponent(
-        "Your other changes were saved, but you've changed your photo a lot in the last hour. Please try the photo again later.",
-      )}`,
-    );
+    // A short code (src/lib/profile-messages.ts), never the sentence itself.
+    redirect("/profile/edit?error=photo_limited" satisfies `${string}=${ProfileErrorCode}`);
   }
   redirect("/profile/edit?saved=1");
 }
@@ -566,11 +570,8 @@ export async function saveCompanyProfile(formData: FormData) {
   const tickerInput = str(formData, "stock_ticker");
   const stockTicker = tickerInput ? normalizeTicker(tickerInput) : null;
   if (tickerInput && !stockTicker) {
-    redirect(
-      `/profile/edit?ticker_error=${encodeURIComponent(
-        "That doesn't look like a stock ticker. Use 1-12 letters or digits, e.g. XEL or BRK.A.",
-      )}`,
-    );
+    // A short code; the page shows the sentence from src/lib/profile-messages.ts beside the ticker field.
+    redirect("/profile/edit?ticker_error=invalid" satisfies `${string}=${TickerErrorCode}`);
   }
   // Limit how often a company may CHANGE the settings that make our server call outside
   // services (security audit F6). A new ticker causes a CNBC scrape (and possibly a Claude
@@ -586,11 +587,7 @@ export async function saveCompanyProfile(formData: FormData) {
   const changesOutsideCalls =
     (before?.stock_ticker ?? null) !== stockTicker || (before?.industry ?? null) !== industry;
   if (changesOutsideCalls && !(await takeBudget(perAccountBudget.companySettings(user.id)))) {
-    redirect(
-      `/profile/edit?error=${encodeURIComponent(
-        "You've changed your stock ticker or industry too many times today. Nothing was saved. Please try again tomorrow.",
-      )}`,
-    );
+    redirect("/profile/edit?error=settings_limited" satisfies `${string}=${ProfileErrorCode}`);
   }
 
   await supabase.from("accounts").update({ display_name: name }).eq("id", user.id);
@@ -701,9 +698,10 @@ export async function deleteJobListing(formData: FormData) {
 //   - Reading, editing and deleting your OWN review also go through database functions
 //     (RPCs), because a plain SELECT/UPDATE/DELETE would need access to reviewer_id.
 
-// Sends the reviewer back to the review form with a message to show.
-function reviewError(handle: string, message: string): never {
-  redirect(`/p/${handle}/review?error=${encodeURIComponent(message)}`);
+// Sends the reviewer back to the review form with a short CODE (a key of REVIEW_ERRORS in src/lib/reviews.ts). The
+// form page looks it up and shows the sentence as a toast; the address never carries the sentence itself.
+function reviewError(handle: string, code: string): never {
+  redirect(`/p/${handle}/review?error=${encodeURIComponent(code)}`);
 }
 
 export async function submitCompanyReview(formData: FormData) {
@@ -723,7 +721,7 @@ export async function submitCompanyReview(formData: FormData) {
   // Validate everything BEFORE touching the database (see src/lib/reviews.ts). The
   // database re-checks the same rules (CHECK constraints), as a second lock.
   const parsed = parseReviewForm((name) => formData.get(name));
-  if (!parsed.ok) reviewError(account.handle, parsed.error);
+  if (!parsed.ok) reviewError(account.handle, parsed.code);
   const { ratings, comments, headline, pros, cons } = parsed.value;
 
   // Has this person already reviewed this company? (One review each.) This reads
@@ -750,7 +748,7 @@ export async function submitCompanyReview(formData: FormData) {
       p_pros: pros,
       p_cons: cons,
     });
-    if (error) reviewError(account.handle, "Sorry, we couldn't save your changes. Please try again.");
+    if (error) reviewError(account.handle, "update_failed");
     // Logged WITHOUT the company (buildEventRecord drops any subject/details for review
     // events): "who reviewed which company" must not appear in the log either.
     await logSecurityEvent({ type: "review.updated", actorId: user.id });
@@ -760,7 +758,7 @@ export async function submitCompanyReview(formData: FormData) {
     // by comparing names), so nothing the browser sends is trusted. An empty value means
     // the person didn't choose a job.
     const experienceId = str(formData, "work_experience_id");
-    if (!experienceId) reviewError(account.handle, "Please choose the job you held at this company.");
+    if (!experienceId) reviewError(account.handle, "choose_job");
 
     // One call, one transaction: either the whole review is saved or nothing changes.
     // The ratings are passed as plain numbers; the function's smallint parameters (and
@@ -784,23 +782,23 @@ export async function submitCompanyReview(formData: FormData) {
       p_cons: cons,
     });
     if (error) {
-      // The function raises specific error codes (see migration 0013); turn each into a
-      // friendly message instead of showing raw database text.
-      const message =
+      // The function raises specific error codes (see migration 0013); turn each into one of our
+      // codes (src/lib/reviews.ts) instead of showing raw database text.
+      const code =
         error.code === "23505"
-          ? "You've already reviewed this company."
+          ? "already_reviewed"
           : error.code === "P0002" || error.code === "22P02"
             ? // P0002: not your job / not at this company. 22P02: the job id wasn't a valid id.
-              "That job isn't listed at this company."
+              "job_not_here"
             : error.code === "42501"
-              ? "Only people who have worked at a company can review it."
-              : "Sorry, we couldn't save your review. Please try again.";
+              ? "people_only"
+              : "save_failed";
       // A refused review (not your job, not a person...) can be someone trying to post fake
       // reviews (audit F3). The subject is a fixed label, NOT the company.
       if (error.code === "P0002" || error.code === "42501") {
         await logSecurityEvent({ type: "access.denied", actorId: user.id, subject: "create_my_company_review", details: { code: error.code } });
       }
-      reviewError(account.handle, message);
+      reviewError(account.handle, code);
     }
     await logSecurityEvent({ type: "review.created", actorId: user.id });
   }

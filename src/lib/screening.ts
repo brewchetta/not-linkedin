@@ -353,3 +353,21 @@ export function replyToShow(input: { calledTool: boolean; ended: boolean; text: 
   if (input.ended) return (input.calledTool && input.text) || closingMessage();
   return input.text || FOLLOW_UP_MESSAGE;
 }
+
+// ---------- Starting an interview: error codes in the URL ----------
+//
+// When starting an interview is refused, startScreening (src/app/screening-actions.ts) redirects back to
+// /jobs/<id>/interview with `?error=<code>` and the page shows the matching sentence as a toast. The page used to
+// print `?error=<text>` as it was, so a crafted link could make it say anything; now an unknown code shows nothing.
+export const SCREENING_START_ERRORS = {
+  consent: "Please tick the box to confirm you understand how your answers are used.",
+  unavailable: "The screening assistant is unavailable right now. Please try again later.",
+} as const;
+export type ScreeningStartError = keyof typeof SCREENING_START_ERRORS;
+
+/** The sentence for a start-interview error code from the URL, or null (Object.hasOwn: no prototype keys). */
+export function screeningStartError(code: unknown): string | null {
+  return typeof code === "string" && Object.hasOwn(SCREENING_START_ERRORS, code)
+    ? SCREENING_START_ERRORS[code as ScreeningStartError]
+    : null;
+}

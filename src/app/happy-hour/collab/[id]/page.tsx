@@ -51,6 +51,7 @@ import {
   withdrawCollabInvite,
 } from "../../../collab-actions";
 import { boardTime, firstParam, getViewer } from "../../shared";
+import ShowToast from "@/app/_components/ShowToast";
 
 // The tab title is the project's title (WCAG 2.4.2).
 export async function generateMetadata({ params }: PageProps<"/happy-hour/collab/[id]">) {
@@ -141,10 +142,10 @@ export default async function CollabPage({ params, searchParams }: PageProps<"/h
         {memberCountLabel(project.members.length)}
       </p>
 
-      {/* After a scout or an invite the page jumps to the scout panel, so the message is shown THERE (where the
-          person is looking); otherwise at the top. */}
-      {!inScout && error && <p role="alert" className="alert mt-4">{error}</p>}
-      {!inScout && notice && <p role="status" className="tag mt-4">{notice}</p>}
+      {/* Results of the last action pop up as toasts (Toaster.tsx), wherever the page has scrolled to (after a scout
+          or an invite it jumps to the scout panel); each <ShowToast> then removes its code from the address. */}
+      <ShowToast kind="error" text={error} clear={["error"]} />
+      <ShowToast kind="notice" text={notice} clear={["notice"]} />
 
       <div className="mt-6 flex flex-wrap gap-3">
         {project.thread_id && (
@@ -269,8 +270,6 @@ export default async function CollabPage({ params, searchParams }: PageProps<"/h
                 </LiveSearchForm>
 
                 <LiveResults summary={scouted ? `${scouted.length} people found` : undefined}>
-                  {inScout && error && <p role="alert" className="alert mt-4">{error}</p>}
-                  {inScout && notice && <p role="status" className="tag mt-4">{notice}</p>}
                   {scoutError && <p role="alert" className="alert mt-4">{scoutError}</p>}
                   {scouted && (
                     <>

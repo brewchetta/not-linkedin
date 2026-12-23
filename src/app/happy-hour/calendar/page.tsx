@@ -25,6 +25,7 @@ import { getViewer } from "../shared";
 import { annotateGoing } from "../../signup-data";
 import HappyHourColumns from "@/app/_components/HappyHourColumns";
 import { Breadcrumb } from "../../_components/Breadcrumb";
+import ShowToast from "@/app/_components/ShowToast";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
 export const metadata = { title: "Community calendar" };
@@ -65,8 +66,9 @@ export default async function CalendarPage({ searchParams }: PageProps<"/happy-h
         <Link href={MY_SIGNUPS_HREF} className="ml-4">My signups</Link>
       </p>
 
-      {error && <p role="alert" className="alert mt-6">{error}</p>}
-      {notice && <p role="status" className="tag mt-6">{notice}</p>}
+      {/* Results of the last action pop up as toasts (Toaster.tsx); each <ShowToast> then removes its code. */}
+      <ShowToast kind="error" text={error} clear={["error"]} />
+      <ShowToast kind="notice" text={notice} clear={["notice"]} />
 
       {/* The filters, month switcher, grid and list live in a Client Component so that clicking
           Previous / Next redraws the calendar in place instead of reloading the page. */}

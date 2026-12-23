@@ -502,7 +502,8 @@ Check in this app:
   fallbacks that skip validation (e.g. no service key → scrape live; missing migration → feature
   works without its limit/guard: does that weaken a control?).
 - **Information leakage in errors** (CWE-209): raw `error.message` from Supabase/Postgres/fetch
-  echoed to users or into redirect URLs (`/signup?error=...`, `/login?error=...`), stack traces,
+  echoed to users or into redirect URLs (`/signup?error=...`, `/login?error=...`; these now carry fixed codes
+  from `src/lib/auth-messages.ts`, so check none went back to text), stack traces,
   SQL/constraint names, internal URLs, or messages that act as oracles (e.g. unique-constraint
   messages revealing that someone already reviewed/registered).
 - **Non-atomic multi-step operations**: actions that do several writes (e.g. linking a work

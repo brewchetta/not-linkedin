@@ -41,18 +41,28 @@ import {
   normalizeOtpEmail,
 } from "@/lib/otp";
 import { logSecurityEvent } from "@/lib/security-events";
+import type { LoginErrorCode, VerifyErrorCode } from "@/lib/auth-messages";
 
-// Same wording as the password login (actions.ts): says nothing about who has an account.
-const TOO_MANY_ATTEMPTS = "Too many attempts. Please wait a few minutes and try again.";
-// Shown for EVERY failed code, whatever the reason (wrong, expired, no such account...): a more
-// specific message would tell a guesser which emails are registered.
-const CODE_DIDNT_WORK = "That code didn't work. It may be wrong or expired. Request a new one and try again.";
-const ENTER_CODE = "Enter the 8-digit code from the email.";
-const ENTER_EMAIL = "Enter a valid email address.";
-// Shown when the feature itself is not set up or broken (no Resend key, no service key, the
-// account lookup failed). It does not depend on the email typed, so it reveals nothing about
-// accounts. (Failures AFTER we know the account exists are NOT shown, see sendLoginCode.)
-const CODES_UNAVAILABLE = "Sign-in codes are not available right now. Please clock in with your password.";
+// Every failure redirects with a SHORT CODE, never a sentence: /login and /login/verify look the code up in the
+// fixed tables in src/lib/auth-messages.ts and show it as a toast, so nobody can craft a link that makes those pages
+// say something else. What each code means, and why it is worded so vaguely:
+//   rate_limited       same wording as the password login: says nothing about who has an account.
+//   code_failed        shown for EVERY failed code, whatever the reason (wrong, expired, no such account...): a
+//                      more specific message would tell a guesser which emails are registered.
+//   codes_unavailable  the feature itself is not set up or broken (no Resend key, no service key, the account
+//                      lookup failed). It does not depend on the email typed, so it reveals nothing about accounts.
+//                      (Failures AFTER we know the account exists are NOT shown, see sendLoginCode.)
+// The `satisfies` checks make TypeScript refuse a code that isn't in the table.
+const LOGIN = {
+  enterEmail: "enter_email",
+  rateLimited: "rate_limited",
+  unavailable: "codes_unavailable",
+} as const satisfies Record<string, LoginErrorCode>;
+const VERIFY = {
+  enterCode: "enter_code",
+  rateLimited: "rate_limited",
+  failed: "code_failed",
+} as const satisfies Record<string, VerifyErrorCode>;
 
 const str = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
 
@@ -73,14 +83,14 @@ async function visitorIp(): Promise<string | null> {
 // set up at all. (Known limit: sending takes longer than refusing, so timing could still hint.)
 export async function sendLoginCode(formData: FormData) {
   const email = normalizeOtpEmail(str(formData, "email"));
-  if (!email) redirect(`/login?error=${encodeURIComponent(ENTER_EMAIL)}`);
+  if (!email) redirect(`/login?error=${LOGIN.enterEmail}`);
 
   // Budgets: this email, this visitor's IP, and the whole app's email cap. Checked BEFORE calling
   // anyone, so the answer can't depend on whether the account exists.
   const allowed = await takeAllBudgets([...otpSendBudgets(email, await visitorIp()), SHARED_BUDGETS.emailsSent]);
   if (!allowed) {
     await logSecurityEvent({ type: "auth.otp_rate_limited", email, details: { step: "send" } });
-    redirect(`/login?error=${encodeURIComponent(TOO_MANY_ATTEMPTS)}`);
+    redirect(`/login?error=${LOGIN.rateLimited}`);
   }
 
   // The admin client (service-role key) is needed to ask for a code and to look an account up;
@@ -90,7 +100,7 @@ export async function sendLoginCode(formData: FormData) {
   const resendKey = process.env.RESEND_API_KEY;
   if (!admin || !resendKey) {
     await logSecurityEvent({ type: "external.failed", subject: "otp.not_configured" });
-    redirect(`/login?error=${encodeURIComponent(CODES_UNAVAILABLE)}`);
+    redirect(`/login?error=${LOGIN.unavailable}`);
   }
 
   // Does the email have an account? `generateLink` below would CREATE one for an unknown email,
@@ -99,7 +109,7 @@ export async function sendLoginCode(formData: FormData) {
   if (lookupError) {
     // The lookup itself failed (not "no"). Fail closed, and say so: this doesn't depend on the email.
     await logSecurityEvent({ type: "external.failed", subject: "supabase.otp_lookup", details: { code: lookupError.code ?? null } });
-    redirect(`/login?error=${encodeURIComponent(CODES_UNAVAILABLE)}`);
+    redirect(`/login?error=${LOGIN.unavailable}`);
   }
 
   if (exists !== true) {
@@ -148,13 +158,13 @@ export async function verifyLoginCode(formData: FormData) {
 
   // A malformed code can't be right, so don't spend a verify attempt (or Supabase's time) on it.
   const code = normalizeOtpCode(str(formData, "code"));
-  if (!code) redirect(`/login/verify?error=${encodeURIComponent(ENTER_CODE)}`);
+  if (!code) redirect(`/login/verify?error=${VERIFY.enterCode}`);
 
   // Guessing protection: a code has only a million values, so each email gets very few tries
   // (see otpVerifyBudgets). Supabase's own limit can't do this: it sees our server's one IP.
   if (!(await takeAllBudgets(otpVerifyBudgets(email, await visitorIp())))) {
     await logSecurityEvent({ type: "auth.otp_rate_limited", email, details: { step: "verify" } });
-    redirect(`/login/verify?error=${encodeURIComponent(TOO_MANY_ATTEMPTS)}`);
+    redirect(`/login/verify?error=${VERIFY.rateLimited}`);
   }
 
   const supabase = await createClient();
@@ -163,7 +173,7 @@ export async function verifyLoginCode(formData: FormData) {
   const { data, error } = await supabase.auth.verifyOtp({ email, token: code, type: "email" });
   if (error || !data.user) {
     await logSecurityEvent({ type: "auth.otp_failed", email, details: { step: "verify", code: error?.code ?? null } });
-    redirect(`/login/verify?error=${encodeURIComponent(CODE_DIDNT_WORK)}`);
+    redirect(`/login/verify?error=${VERIFY.failed}`);
   }
 
   // A code works once: forget the email, and log the sign-in like a password one (`method`

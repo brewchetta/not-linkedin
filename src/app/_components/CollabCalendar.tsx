@@ -33,6 +33,7 @@ import {
 } from "@/lib/collab-calendar";
 import { addCollabEvent, deleteCollabEvent } from "../collab-actions";
 import ConfirmAction from "./ConfirmAction";
+import ShowToast from "@/app/_components/ShowToast";
 
 // How many events one day box lists before saying "+N more" (the agenda has them all).
 const EVENTS_PER_DAY_BOX = 3;
@@ -67,8 +68,9 @@ export default function CollabCalendar({
         Only members can see this calendar. Any member can add an event; the person who added it, or the collab&apos;s owner,
         can change or delete it. Times are Eastern time.
       </p>
-      {error && <p role="alert" className="alert">{error}</p>}
-      {notice && <p role="status" className="tag">{notice}</p>}
+      {/* Results of the last calendar action pop up as toasts (Toaster.tsx); each <ShowToast> removes its code. */}
+      <ShowToast kind="error" text={error} clear={["event_error"]} />
+      <ShowToast kind="notice" text={notice} clear={["event_notice"]} />
 
       <details className="card mt-4 p-4">
         <summary className="cursor-pointer font-bold">Add an event</summary>

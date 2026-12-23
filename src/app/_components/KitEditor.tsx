@@ -27,6 +27,7 @@ import { saveBrandKit } from "../brand-kit-actions";
 import { addFontLink } from "./useKitFonts";
 import { MAX_SAVED_KITS, kitSaveErrorMessage } from "@/lib/brand-kit-store";
 import { MAX_SAVED_PALETTES, draftFromKit, editErrorMessage, kitFromDraft, restorePalette, savePalette, specimenUrl, toCssVariables, toJson, type KitDraft } from "@/lib/kit-export";
+import { showToast } from "@/app/_components/toast-store";
 
 // `<input type="color">` only accepts a full #rrggbb value, so a half-typed hex falls back to black for the picker.
 const FULL_HEX = /^#[0-9a-fA-F]{6}$/;
@@ -397,7 +398,9 @@ function ExportBox({ title, text, filename, mime }: { title: string; text: strin
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
-      setStatus("Copied.");
+      // Success is a one-off result, so it pops up as a toast (Toaster.tsx) instead of a line beside the button.
+      setStatus("");
+      showToast("notice", `${title} copied.`);
     } catch {
       // No clipboard permission (or an insecure page): tell the person how to do it by hand.
       setStatus("Couldn't copy automatically. Select the text in the box and copy it yourself.");

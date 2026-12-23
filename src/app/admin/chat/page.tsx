@@ -17,6 +17,7 @@ import { clampPage, pageRange, parsePage, totalPages } from "@/lib/pagination";
 import { createClient } from "@/lib/supabase/server";
 import { resolveChatReports } from "../../admin-actions";
 import { boardTime, firstParam } from "../../happy-hour/shared";
+import ShowToast from "@/app/_components/ShowToast";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
 export const metadata = { title: "Admin: chat" };
@@ -42,7 +43,8 @@ export default async function AdminChatReportsPage({ searchParams }: PageProps<"
     <>
       <h2 className="mt-0">Chat reports</h2>
       <p className="text-muted">Open reports on live-chat messages. Messages are kept 30 days, so a report on an older message disappears with it.</p>
-      {result && <p role="status" className="tag">{result}</p>}
+      {/* The result of the last review pops up as a notice toast (Toaster.tsx), then `?result` leaves the address. */}
+      <ShowToast kind="notice" text={result} clear={["result"]} />
 
       {rows.length === 0 ? (
         <p>No open chat reports.</p>

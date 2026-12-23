@@ -34,6 +34,7 @@ import {
   type ChatRoom,
 } from "@/lib/board-chat";
 import Avatar from "./Avatar";
+import { showToast } from "@/app/_components/toast-store";
 
 type Props = {
   room: ChatRoom;
@@ -67,7 +68,6 @@ export default function BoardChat({ room, initial, viewerIsCompany, viewerName }
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reporting, setReporting] = useState<number | null>(null);
-  const [reportNote, setReportNote] = useState<string | null>(null);
   // Ids of messages THIS browser sent. A broadcast can't say who sent it, and it can arrive before
   // the Server Action's answer, so we remember the ids and mark the message "mine" either way.
   const mine = useRef<Set<number>>(new Set());
@@ -158,7 +158,10 @@ export default function BoardChat({ room, initial, viewerIsCompany, viewerName }
   async function report(formData: FormData, messageId: number) {
     const result = await reportChatMessage(messageId, String(formData.get("reason") ?? ""), String(formData.get("details") ?? ""));
     setReporting(null);
-    setReportNote(result.ok ? "Thanks, our admins will look at it." : chatErrorMessage(result.error));
+    // The outcome pops up as a toast (Toaster.tsx): a one-off result, not something that stays on the chat.
+    // Both texts are fixed sentences (chatErrorMessage looks a code up in a fixed table).
+    if (result.ok) showToast("notice", "Thanks, our admins will look at it.");
+    else showToast("error", chatErrorMessage(result.error) ?? "Sorry, that report couldn't be sent. Please try again.");
   }
 
   return (
@@ -222,7 +225,6 @@ export default function BoardChat({ room, initial, viewerIsCompany, viewerName }
         )}
       </div>
 
-      {reportNote && <p role="status" className="tag">{reportNote}</p>}
       {error && <p role="alert" className="alert">{error}</p>}
 
       <form

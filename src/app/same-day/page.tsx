@@ -37,6 +37,7 @@ import JobSiteMap from "../_components/JobSiteMap";
 import RemoteJobPicture from "../_components/RemoteJobPicture";
 import TravelEstimate from "../_components/TravelEstimate";
 import SameDayJobForm from "../_components/SameDayJobForm";
+import ShowToast from "@/app/_components/ShowToast";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2).
 export const metadata = { title: "Same-day work" };
@@ -75,18 +76,10 @@ export default async function SameDayPage({ searchParams }: PageProps<"/same-day
           (owner, Dec 2026). `text-balance` keeps the intro's lines of similar length instead of one long line
           and a short leftover. */}
       <h1 className="mb-6 text-center">Same-day work</h1>
-      {/* Page notifications are centred under the centred title (owner, Dec 2026). The flex row does the centring,
-          so it works whatever display the shared .alert / .tag classes use. */}
-      {error && (
-        <div className="mb-6 flex justify-center">
-          <p role="alert" className="alert m-0 text-center">{error}</p>
-        </div>
-      )}
-      {notice && (
-        <div className="mb-6 flex justify-center">
-          <p role="status" className="tag m-0 text-center">{notice}</p>
-        </div>
-      )}
+      {/* Page notifications pop up as toasts at the top centre (Toaster.tsx); each <ShowToast> then removes its
+          code from the address. Only looked-up sentences (sameDayError / sameDayNotice) are passed on. */}
+      <ShowToast kind="error" text={error} clear={["error"]} />
+      <ShowToast kind="notice" text={notice} clear={["notice"]} />
     </>
   );
 

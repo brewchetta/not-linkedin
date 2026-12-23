@@ -361,7 +361,9 @@ an IDOR).
    display name, skills, job descriptions, review text, company website/links, `javascript:`/`data:` URLs in
    `href`/`src`, `dangerouslySetInnerHTML`, markdown rendering of job descriptions), SVG/HTML content in
    uploads, third-party strings rendered as links (headlines, FEC/TRACER names), `target="_blank"` without
-   `rel`, CSP presence/strength, clickjacking (`X-Frame-Options`/`frame-ancestors`).
+   `rel`, CSP presence/strength, clickjacking (`X-Frame-Options`/`frame-ancestors`). Message parameters in the
+   address (`?error=`, `?notice=`, `*_error`, `*_notice`, `saved`, `reviewed`, `result`) on every page: a crafted
+   sentence must show nothing (pages look a fixed code up and hand only that sentence to the toast, `ShowToast.tsx`).
 8. **File uploads & Storage.** Avatar action and the `avatars` bucket: MIME/extension/magic-byte spoofing,
    SVG/HTML/polyglot upload, oversize files vs. the 2 MB limit and the 3 MB body cap, path traversal /
    special characters in names, writing into **another user's folder** or the bucket root through the

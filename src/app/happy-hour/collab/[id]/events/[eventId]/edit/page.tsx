@@ -9,6 +9,7 @@ import { updateCollabEvent } from "../../../../../../collab-actions";
 import { parseCollabId } from "@/lib/collab";
 import { collabCalendarHref, eventError, isoToEasternLocal } from "@/lib/collab-calendar";
 import { firstParam, getViewer } from "../../../../../shared";
+import ShowToast from "@/app/_components/ShowToast";
 
 export const metadata = { title: "Edit collab event" };
 
@@ -34,7 +35,8 @@ export default async function EditCollabEventPage({ params, searchParams }: Page
         <BackLink href={collabCalendarHref(id)}>Collab calendar</BackLink>
       </p>
       <h1 className="mt-4 max-sm:!text-[1.75rem]">Edit event</h1>
-      {error && <p role="alert" className="alert">{error}</p>}
+      {/* A refused change pops up as an error toast (Toaster.tsx), then the code leaves the address. */}
+      <ShowToast kind="error" text={error} clear={["event_error"]} />
       <EventFields
         action={updateCollabEvent}
         projectId={id}

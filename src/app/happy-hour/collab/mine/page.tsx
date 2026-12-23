@@ -17,6 +17,7 @@ import {
   memberCountLabel,
 } from "@/lib/collab";
 import { boardTime, firstParam, getViewer } from "../../shared";
+import ShowToast from "@/app/_components/ShowToast";
 
 export const metadata = { title: "My collabs and invites" };
 
@@ -43,8 +44,9 @@ export default async function MyCollabsPage({ searchParams }: PageProps<"/happy-
         <BackLink href={COLLABS_CATEGORY_HREF}>Collabs</BackLink>
       </p>
       <h1 className="mt-4 max-sm:!text-[1.75rem]">My collabs and invites</h1>
-      {error && <p role="alert" className="alert">{error}</p>}
-      {notice && <p role="status" className="tag">{notice}</p>}
+      {/* Results of the last action pop up as toasts (Toaster.tsx); each <ShowToast> then removes its code. */}
+      <ShowToast kind="error" text={error} clear={["error"]} />
+      <ShowToast kind="notice" text={notice} clear={["notice"]} />
     </>
   );
 
@@ -136,7 +138,7 @@ export default async function MyCollabsPage({ searchParams }: PageProps<"/happy-
           most).
         </p>
         <p className="mt-0 max-w-2xl text-sm text-fg-soft">{REMINDER_EMAIL_NOTE}</p>
-        {reminderNotice && <p role="status" className="tag">{reminderNotice}</p>}
+        <ShowToast kind="notice" text={reminderNotice} clear={["event_notice"]} />
         <form action={saveCollabReminderSetting} className="grid grid-cols-1 gap-3">
           <label className="flex items-center gap-2">
             <input type="checkbox" name="collab_reminders" defaultChecked={remindersOn} />

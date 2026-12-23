@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { MY_SIGNUPS_HREF, signupErrorMessage, signupNoticeMessage, signupWords, takesSignups } from "@/lib/signups";
 import { cancelEventSignup } from "@/app/signup-actions";
 import HappyHourColumns from "@/app/_components/HappyHourColumns";
+import ShowToast from "@/app/_components/ShowToast";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
 export const metadata = { title: "My signups" };
@@ -44,8 +45,9 @@ export default async function MySignupsPage({ searchParams }: PageProps<"/happy-
       <p className="text-sm text-muted">
         Upcoming events you signed up for. Only you, the organizer of each event and the site admins can see that you did.
       </p>
-      {errorMessage && <p role="alert" className="alert">{errorMessage}</p>}
-      {noticeMessage && <p role="status" className="eyebrow text-emphasis">{noticeMessage}</p>}
+      {/* Results of the last action pop up as toasts (Toaster.tsx); each <ShowToast> then removes its code. */}
+      <ShowToast kind="error" text={errorMessage} clear={["signup_error"]} />
+      <ShowToast kind="notice" text={noticeMessage} clear={["signup_notice"]} />
       {rows.length === 0 && (
         <p>
           Nothing yet. Find a workshop or volunteer shift on <Link href="/happy-hour">Happy Hour</Link>.

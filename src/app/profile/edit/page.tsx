@@ -32,8 +32,10 @@ import { MAX_RESUME_BYTES, formatFileSize, resumeErrorMessage } from "@/lib/resu
 import { describeStudy, describeYears, educationErrorMessage } from "@/lib/education";
 import { importNoticeText, parseNoticeCount } from "@/lib/resume-import";
 import { profileTextErrorMessage } from "@/lib/profile-text";
+import { profileErrorMessage, tickerErrorMessage } from "@/lib/profile-messages";
 import { addCompanyPerk, deleteCompanyPerk } from "../../perk-actions";
 import { availableCategories, perkErrorMessage, perkLabel, sortPerks } from "@/lib/perks";
+import ShowToast from "../../_components/ShowToast";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
 export const metadata = { title: "Edit profile" };
@@ -213,27 +215,20 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
     .single();
   if (!account) redirect("/login");
 
-  // `.alert-notice` is the shared "it worked" box; role="status" lets screen readers announce it politely.
-  const savedMsg = saved ? (
-    <p role="status" className="alert-notice m-0">
-      Saved.
-    </p>
-  ) : null;
+  // Page-level results pop up as toasts (Toaster.tsx); each <ShowToast> then removes its codes from the address.
+  const savedMsg = <ShowToast kind="notice" text={saved ? "Saved." : null} clear={["saved"]} />;
   // The notice after an import is built from three whole numbers (parseNoticeCount turns anything else into 0),
   // never from text in the URL.
-  const importMsg =
-    importDone === "done" ? (
-      <p role="status" className="alert-notice m-0">
-        {importNoticeText({ jobs: parseNoticeCount(importJobs), skills: parseNoticeCount(importSkills), schools: parseNoticeCount(importSchools) })}
-      </p>
-    ) : null;
-  // role="alert" makes screen readers announce the problem right away.
-  const errorMsg =
-    typeof error === "string" ? (
-      <p role="alert" className="alert m-0">
-        {error}
-      </p>
-    ) : null;
+  const importText =
+    importDone === "done"
+      ? importNoticeText({ jobs: parseNoticeCount(importJobs), skills: parseNoticeCount(importSkills), schools: parseNoticeCount(importSchools) })
+      : null;
+  const importMsg = <ShowToast kind="notice" text={importText} clear={["import", "import_jobs", "import_skills", "import_schools"]} />;
+  // `error` is a short CODE (photo uploads, photo and company-settings limits), turned into a sentence only through
+  // the fixed table in src/lib/profile-messages.ts: a crafted `?error=<sentence>` shows nothing.
+  const errorMsg = <ShowToast kind="error" text={profileErrorMessage(error)} clear={["error"]} />;
+  // The ticker error stays INLINE beside its field (a field's error belongs next to the field), also from a code.
+  const tickerErrorMsg = tickerErrorMessage(tickerError);
 
   // The profile-photo section. It's the same for people and companies (both keep
   // their photo in `accounts`), so we build it once and drop it into either page.
@@ -370,9 +365,9 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
                 className="w-40"
               />
             </Field>
-            {typeof tickerError === "string" && (
+            {tickerErrorMsg && (
               <p role="alert" className="alert m-0">
-                {tickerError}
+                {tickerErrorMsg}
               </p>
             )}
             {/* Plain text on purpose: the owner chose formatting for people's bios only (Dec 2026). */}
@@ -395,11 +390,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
             <h2 id="perks-heading" className={SECTION_HEADING}>
               Benefits and perks
             </h2>
-            {perkErrorMsg && (
-              <p role="alert" className="alert m-0">
-                {perkErrorMsg}
-              </p>
-            )}
+            <ShowToast kind="error" text={perkErrorMsg} clear={["perk_error"]} />
             {perks.length ? (
               <ul className={ENTRY_LIST}>
                 {perks.map((p) => (
@@ -526,11 +517,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
           Resume
         </h2>
         <p className="m-0 text-fg-soft">Only you can see your resume. Nobody else can open it, and companies can&apos;t see it.</p>
-        {resumeErrorMsg && (
-          <p role="alert" className="alert m-0">
-            {resumeErrorMsg}
-          </p>
-        )}
+        <ShowToast kind="error" text={resumeErrorMsg} clear={["resume_error"]} />
         {resume ? (
           <p className="m-0">
             {/* A plain link to the /resume route, which checks who is asking and streams the PDF. A
@@ -604,13 +591,13 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         <h2 id="about-heading" className={SECTION_HEADING}>
           About you
         </h2>
-        {/* A problem with one of the two formatted texts stops the whole save (see savePersonProfile),
-            so it is shown here at the top of the form it belongs to. */}
-        {profileErrorMsg && (
-          <p role="alert" className="alert m-0">
-            {profileErrorMsg} Nothing was saved, please fix it and press Save again.
-          </p>
-        )}
+        {/* A problem with one of the two formatted texts stops the whole save (see savePersonProfile). It pops up
+            as an error toast (Toaster.tsx), and the redirect's #about anchor brings the person back to this form. */}
+        <ShowToast
+          kind="error"
+          text={profileErrorMsg ? `${profileErrorMsg} Nothing was saved, please fix it and press Save again.` : null}
+          clear={["profile_error"]}
+        />
         <form action={savePersonProfile} className={FORM}>
           <div className={FIELD_COLUMN}>
             <Field label="Name (required)">
@@ -769,11 +756,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
           <h2 id="education-heading" className={SECTION_HEADING}>
             Education
           </h2>
-          {educationErrorMsg && (
-            <p role="alert" className="alert m-0">
-              {educationErrorMsg}
-            </p>
-          )}
+          <ShowToast kind="error" text={educationErrorMsg} clear={["education_error"]} />
           {schools?.length ? (
             <ul className={ENTRY_LIST}>
               {schools.map((e) => (

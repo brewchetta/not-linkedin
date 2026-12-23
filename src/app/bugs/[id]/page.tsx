@@ -17,6 +17,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { boardTime, firstParam } from "../../happy-hour/shared";
 import { BackLink } from "../../_components/Breadcrumb";
+import ShowToast from "@/app/_components/ShowToast";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
 export const metadata = { title: "Bug report" };
@@ -43,11 +44,8 @@ export default async function MyBugReportPage({ params, searchParams }: PageProp
       <p className="eyebrow m-0 text-fg-soft">
         <BackLink href={bugsHref()}>My bug reports</BackLink>
       </p>
-      {notice && (
-        <p role="status" className="alert-notice mt-4">
-          {notice}
-        </p>
-      )}
+      {/* "Report sent" and similar pop up as a notice toast (Toaster.tsx), then the code leaves the address. */}
+      <ShowToast kind="notice" text={notice} clear={["notice"]} />
       <h1 className="mt-4 text-3xl sm:text-4xl">{report.title}</h1>
       <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="tag">{view.label}</span>

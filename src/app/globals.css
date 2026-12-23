@@ -2253,3 +2253,74 @@ body {
     filter: none;
   }
 }
+
+/*
+  ---------- Toasts (src/app/_components/Toaster.tsx) ----------
+  Small messages that pop up just under the navigation after an action. Each toast ALSO carries `.alert` (an error)
+  or `.alert-notice` (a notice), so its colours, padding, type and contrast come from the side's existing alert
+  boxes above (worker: red with black text / ink with paper text; corporate: tinted glass with ink text). Only the
+  position, the stacking and the motion are set here, so both looks stay in step with their alerts automatically.
+
+  Placement (owner, Dec 23 2026): top centre on every width, growing downward. `top` is set by the component from the
+  header's and the fixed menu button's position (so neither is ever covered); 96px is only the first-paint fallback.
+  Width: at most 32rem, and on phones the full width minus 16px each side (the site's gutter).
+  z-index 54: above the page and the chat bubble (50), below the open phone menu (55) and its button (56). The menu
+  also makes everything outside it `inert` while open, toasts included.
+*/
+.toast-stack {
+  position: fixed;
+  top: 96px;
+  left: 50%;
+  z-index: 54;
+  width: min(32rem, calc(100vw - 32px));
+  transform: translateX(-50%);
+  /* The stack's empty area must not block clicks on the page beneath; each toast turns the pointer back on. */
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  /* Spacing with a margin, not a flex `gap` on the stack: the two live regions stay in the page even when empty,
+     and an empty region would still take a gap. */
+  margin: 0 0 8px;
+  cursor: pointer; /* a click anywhere on the toast dismisses it */
+}
+.toast-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere; /* a long word never pushes the toast wider than a phone screen */
+}
+/* The Dismiss button takes the toast's own text colour: the side's quiet-button colour (ink on the worker side)
+   would vanish on the worker notice's ink background, and its red hover would vanish on the red error. */
+.toast .toast-dismiss,
+.toast .toast-dismiss:hover {
+  flex: none;
+  color: inherit;
+}
+[data-side="worker"] .toast {
+  box-shadow: 5px 5px 0 var(--color-ink); /* the worker look's hard offset shadow; the outline is not colour-only */
+}
+[data-side="corporate"] .toast {
+  box-shadow: var(--shadow-lift);
+}
+
+/* Slide in from just above, only for people who have not asked their system to reduce motion. */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    animation: toast-in 0.2s ease-out;
+  }
+}

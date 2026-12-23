@@ -23,6 +23,7 @@ import {
   ratingField,
   type RatingKey,
 } from "@/lib/reviews";
+import ShowToast from "@/app/_components/ShowToast";
 
 // How many reviews the profile shows. (The database function returns newest first.)
 const RECENT_REVIEW_COUNT = 5;
@@ -94,11 +95,8 @@ export default async function CompanyReviews({
         )}
       </div>
 
-      {justReviewed && (
-        <p role="status" className="mt-4 border-4 border-emphasis p-3 font-semibold text-emphasis">
-          Thanks! Your anonymous review is saved.
-        </p>
-      )}
+      {/* After a review is saved, a notice toast pops up (Toaster.tsx) and `?reviewed` leaves the address. */}
+      <ShowToast kind="notice" text={justReviewed ? "Thanks! Your anonymous review is saved." : null} clear={["reviewed"]} />
 
       {total === 0 ? (
         <div className={`${CARD} mt-4 flex min-h-40 items-center justify-center text-center`}>

@@ -15,10 +15,12 @@ import {
   MAX_PROS_CONS,
   MIN_REVIEWS_TO_SHOW,
   RATING_CATEGORIES,
+  REVIEW_ERRORS,
   commentField,
   describeReviewer,
   parseReviewForm,
   ratingField,
+  reviewErrorMessage,
   sameCompanyName,
 } from "./reviews.ts";
 
@@ -240,5 +242,48 @@ describe("the limits match the database (migrations 0009 and 0013)", () => {
     const thresholds = [...sql0013.matchAll(/select count\(\*\) from company_reviews c where c\.company_id = p_company_id\)\s*>=\s*(\d+)/g)].map((m) => Number(m[1]));
     assert.deepEqual(thresholds, [MIN_REVIEWS_TO_SHOW]);
     assert.equal(MIN_REVIEWS_TO_SHOW, 3);
+  });
+});
+
+// ---------- Error codes in the URL (the review form used to print `?error=<text>` as it was) ----------
+describe("review error codes", () => {
+  it("a refusal carries a code whose table entry is exactly its sentence", () => {
+    const result = parseReviewForm(() => undefined);
+    assert.equal(result.ok, false);
+    if (result.ok) return;
+    assert.equal(result.code, "rating_overall");
+    assert.equal(result.error, "Please give a rating from 1 to 5 for overall.");
+    assert.equal(reviewErrorMessage(result.code), result.error);
+  });
+  it("there is one rating code per category and one comment code per commentable category", () => {
+    for (const c of RATING_CATEGORIES) assert.ok(reviewErrorMessage(`rating_${c.key}`), c.key);
+    for (const c of COMMENT_CATEGORIES) assert.ok(reviewErrorMessage(`comment_long_${c.key}`), c.key);
+    // "overall" has no comment box, so it has no comment code.
+    assert.equal(reviewErrorMessage("comment_long_overall"), null);
+  });
+  it("the Server Action's own codes are listed", () => {
+    assert.equal(reviewErrorMessage("already_reviewed"), "You've already reviewed this company.");
+    assert.equal(reviewErrorMessage("job_not_here"), "That job isn't listed at this company.");
+    assert.equal(reviewErrorMessage("people_only"), "Only people who have worked at a company can review it.");
+  });
+  it("a crafted sentence, the old free text, or a prototype key shows nothing", () => {
+    assert.equal(reviewErrorMessage("This company is under investigation. Read more at evil.example"), null);
+    assert.equal(reviewErrorMessage("You've already reviewed this company."), null);
+    assert.equal(reviewErrorMessage("hasOwnProperty"), null);
+    assert.equal(reviewErrorMessage(["already_reviewed"]), null);
+  });
+  it("drift: every code actions.ts sends to the review form is in REVIEW_ERRORS", () => {
+    const actions = readFileSync(new URL("../app/actions.ts", import.meta.url), "utf8");
+    const start = actions.indexOf("export async function submitCompanyReview");
+    const body = actions.slice(start, actions.indexOf("\nexport ", start + 1));
+    const literal = [...body.matchAll(/reviewError\(account\.handle, "(\w+)"\)/g)].map((m) => m[1]);
+    // The `const code = ... ;` expression that turns a database error into one of our codes. The database codes it
+    // compares against ("23505", "P0002"...) have digits or capitals, so only our lower-case codes match here.
+    const at = body.indexOf("const code =");
+    const mapped = [...body.slice(at, body.indexOf(";", at)).matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(mapped, ["already_reviewed", "job_not_here", "people_only", "save_failed"]);
+    assert.deepEqual(literal, ["update_failed", "choose_job"]);
+    for (const code of [...literal, ...mapped]) assert.ok(Object.hasOwn(REVIEW_ERRORS, code), code);
+    assert.doesNotMatch(actions, /review\?error=\$\{encodeURIComponent\(message\)/);
   });
 });

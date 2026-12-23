@@ -32,6 +32,7 @@ import {
   MIN_USER_TURNS,
   PROMPT_INJECTION_RULE,
   PROTECTED_CHARACTERISTICS_RULE,
+  SCREENING_START_ERRORS,
   buildSystemPrompt,
   closingMessage,
   coreSkills,
@@ -40,6 +41,7 @@ import {
   openingMessage,
   parseAssessment,
   pickScreenedSkills,
+  screeningStartError,
   toApiMessages,
   validateCandidateMessage,
   type Assessment,
@@ -581,5 +583,26 @@ describe("replyToShow", () => {
   it("the fixed follow-up asks for more, and says nothing about outcomes", () => {
     assert.match(FOLLOW_UP_MESSAGE, /anything else/);
     assert.doesNotMatch(FOLLOW_UP_MESSAGE, /shortlist|flag|reject|unfortunately|congratulations|selected|strong|recommend|hired/i);
+  });
+});
+
+// ---------- Starting an interview: error codes in the URL ----------
+describe("screeningStartError", () => {
+  it("known codes give their sentences", () => {
+    assert.equal(screeningStartError("consent"), "Please tick the box to confirm you understand how your answers are used.");
+    assert.equal(screeningStartError("unavailable"), "The screening assistant is unavailable right now. Please try again later.");
+  });
+  it("a crafted sentence, the old free text or a prototype key shows nothing", () => {
+    assert.equal(screeningStartError("The company rejected you. Reapply at evil.example"), null);
+    assert.equal(screeningStartError("The screening assistant is unavailable right now. Please try again later."), null);
+    assert.equal(screeningStartError("constructor"), null);
+    assert.equal(screeningStartError(undefined), null);
+  });
+  it("drift: every fail(...) code in screening-actions.ts is in the table, and none is free text", () => {
+    const source = readFileSync(new URL("../app/screening-actions.ts", import.meta.url), "utf8");
+    const codes = [...source.matchAll(/\bfail\("(\w+)"\)/g)].map((m) => m[1]);
+    assert.ok(codes.length >= 3, `found ${codes.length}`);
+    for (const code of codes) assert.ok(Object.hasOwn(SCREENING_START_ERRORS, code), code);
+    assert.doesNotMatch(source, /\?error=\$\{encodeURIComponent/);
   });
 });

@@ -1,4 +1,6 @@
 import { signUp } from "../actions";
+import { signupErrorMessage } from "@/lib/auth-messages";
+import ShowToast from "../_components/ShowToast";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
 export const metadata = { title: "Create an account" };
@@ -6,7 +8,10 @@ export const metadata = { title: "Create an account" };
 // Sign-up page. Same form as before (it posts to the `signUp` Server Action); only the look
 // changed: a big poster-style headline and a card, matching the login page.
 export default async function SignupPage({ searchParams }: PageProps<"/signup">) {
+  // `error` is a short CODE from signUp, turned into a sentence only through the fixed table in
+  // src/lib/auth-messages.ts (null for anything unknown, so a crafted link shows nothing).
   const { error } = await searchParams;
+  const signupError = signupErrorMessage(error);
 
   // The text-field class repeated four times below, kept in one place. `normal-case` and
   // `tracking-normal` stop the mono label's capitals from leaking into what the person types.
@@ -18,11 +23,8 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
       <h1 className="mb-8">Join the crew</h1>
 
       <div className="card p-8">
-        {error && (
-          <p role="alert" className="alert mb-6">
-            {error}
-          </p>
-        )}
+        {/* A refused sign-up pops up as an error toast (Toaster.tsx), then the code leaves the address. */}
+        <ShowToast kind="error" text={signupError} clear={["error"]} />
         <form action={signUp} className="space-y-6">
           {/* Every field below is required, so one sentence says so up front (WCAG 3.3.2 Labels or Instructions). */}
           <p className="m-0 text-lg">All fields are required.</p>

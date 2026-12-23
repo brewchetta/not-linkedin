@@ -6,6 +6,8 @@ import LoginHelp from "../_components/LoginHelp";
 import Scoreboard from "../_components/Scoreboard";
 import { contactErrorMessage, contactNoticeMessage } from "@/lib/contact";
 import { firstParam } from "../happy-hour/shared";
+import { loginErrorMessage } from "@/lib/auth-messages";
+import ShowToast from "../_components/ShowToast";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
 export const metadata = { title: "Sign in" };
@@ -22,8 +24,10 @@ const SHOW_ALBUM_COVER = false;
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   // In Next 16, `searchParams` is a Promise, so we `await` it. We use it to
-  // read the `?error=...` message that signIn adds when a login fails.
+  // read the `?error=<code>` that signIn / sendLoginCode add when a login fails. The code is looked up in the
+  // fixed table in src/lib/auth-messages.ts (null for anything unknown) and shown as a toast.
   const { error, contact_error, contact_notice } = await searchParams;
+  const loginError = loginErrorMessage(firstParam(error));
   // The "Contact us" form (LoginHelp) redirects back here with a fixed code. Turn it into one of the fixed
   // sentences (null for anything unknown), so a crafted link can never make the page show its own text.
   const contactError = contactErrorMessage(firstParam(contact_error));
@@ -97,13 +101,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <div className="card mx-auto w-full max-w-4xl p-5 sm:p-10">
             <h2 className="mb-3 mt-0 text-3xl sm:mb-6 sm:text-4xl">Clock in</h2>
 
-            {/* `role="alert"` makes screen readers announce the error right away. `.alert` is the
-                side's error box (worker: red-ink block with paper text, 5.1:1). */}
-            {error && (
-              <p role="alert" className="alert mb-5">
-                {error}
-              </p>
-            )}
+            {/* A failed sign-in pops up as an error toast (role="alert", see Toaster.tsx), and the code is then
+                removed from the address. Only the looked-up sentence is passed on, never text from the URL. */}
+            <ShowToast kind="error" text={loginError} clear={["error"]} />
 
             {/* `action={signIn}` hands the form to the Server Action: the browser sends the
                 fields to the server, which checks the password with Supabase. */}

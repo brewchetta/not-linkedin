@@ -20,6 +20,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { submitBugReport } from "../../bug-actions";
 import { firstParam } from "../../happy-hour/shared";
+import ShowToast from "@/app/_components/ShowToast";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
 export const metadata = { title: "Report a bug" };
@@ -45,12 +46,8 @@ export default async function NewBugReportPage({ searchParams }: PageProps<"/bug
         type, and nothing else.
       </p>
 
-      {/* role="alert" makes screen readers announce the message when the page reloads. */}
-      {error && (
-        <p role="alert" className="alert">
-          {error}
-        </p>
-      )}
+      {/* A refused report pops up as an error toast (Toaster.tsx), then the code leaves the address. */}
+      <ShowToast kind="error" text={error} clear={["error"]} />
 
       <form action={submitBugReport} className="card space-y-5 p-5 sm:p-6">
         {route && <input type="hidden" name="page_route" value={route} />}
