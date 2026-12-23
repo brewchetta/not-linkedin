@@ -219,6 +219,17 @@ one breaks a promise made to users:
   RPC; whether ANY trace of a board (heading, RSC payload) appears on another account's profile; the write budget
   (600/hour per account); and that the log holds the actor only (`workboard.created`, `access.denied` with a fixed
   `workboard.<op>` subject), never a title, note or id.
+- My board automatic cards (migration 0060, `workboard_on_*` triggers, `get_my_workboard_links`,
+  `set_workboard_auto_add`): signing up for events, hosting one, collabs and their meetings, watching a company,
+  screening interviews, accepting a same-day bid, posting a same-day job, Barter matches and shortlist flags add a card
+  (or a note) to the board of the account that DID it. Try: making a card or note appear on SOMEONE ELSE's board (invite
+  them to a collab, bid on them, flag them, match with them: only a Barter match and an accepted invite may, and only
+  with the fixed text); calling `workboard_auto_card` / `workboard_auto_note` / `workboard_auto_note_all` or any
+  `workboard_on_*` directly; setting `source_kind` / `source_id` yourself (no grant, and no RPC takes them); reading
+  another account's links through `get_my_workboard_links` (only your own cards), and making it return a path outside
+  the allowlist in `isSourcePath`; breaking the feeder action itself through the board (a full board, auto-add off, a
+  huge event, a deleted account: the action must still succeed); and whether a card leaks anything its owner couldn't
+  already see (a shortlist status, who accepted a company's same-day job).
 - Admin panel (`/admin`, `/admin/users`, `board_post_reports`, `account_disables`, `admin_*` functions, migration 0028):
   only accounts in `site_admins` may use it. As a normal account try: `/admin` and its sub-pages (must be a 404), calling
   every `admin_*` function over the API (reads must return nothing, writes must raise 42501), selecting the two tables

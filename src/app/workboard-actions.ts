@@ -1,6 +1,6 @@
 "use server";
-// Server Actions for "My board" (migration 0059), the private Trello-style board on your own profile:
-// set it up, then add, rename, move and delete columns, cards and notes.
+// Server Actions for "My board" (migrations 0059 and 0060), the private Trello-style board on your own profile:
+// set it up, then add, rename, move and delete columns, cards and notes, and switch automatic cards on or off.
 //
 // WHY SERVER ACTIONS AND NOT DIRECT BROWSER CALLS: the board calls these with plain values. Each one checks
 // who is signed in, re-checks the input with the SAME rules the page uses (src/lib/workboard.ts), takes a
@@ -212,4 +212,14 @@ export async function deleteWorkboardNote(id: unknown): Promise<WorkboardResult>
   const noteId = parseId(id);
   if (!noteId) return fail("gone");
   return write("delete_note", "delete_workboard_note", { p_id: noteId });
+}
+
+// ---------- Automatic cards (migration 0060) ----------
+
+// The "Add things I do to my board" switch. When it is on, signing up for an event, joining a collab,
+// watching a company and the like add a card (database triggers, see 0060). Only `true` or `false` is
+// sent; anything else is refused before the database is asked.
+export async function setWorkboardAutoAdd(on: unknown): Promise<WorkboardResult> {
+  if (typeof on !== "boolean") return fail("gone");
+  return write("auto_add", "set_workboard_auto_add", { p_on: on });
 }

@@ -6,6 +6,7 @@
 // could never draw somebody else's board.
 import { loadMyWorkboard } from "@/lib/workboard-data";
 import WorkBoard, { SetupWorkboardButton } from "./WorkBoard";
+import WorkboardAutoAdd from "./WorkboardAutoAdd";
 
 export default async function WorkboardSection() {
   const state = await loadMyWorkboard();
@@ -27,7 +28,12 @@ export default async function WorkboardSection() {
           <SetupWorkboardButton />
         </>
       )}
-      {state.status === "ready" && <WorkBoard board={state.board} />}
+      {state.status === "ready" && (
+        <>
+          <WorkboardAutoAdd on={state.autoAdd} />
+          <WorkBoard board={state.board} />
+        </>
+      )}
     </section>
   );
 }

@@ -33,6 +33,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import Link from "next/link";
 import ConfirmAction from "../../_components/ConfirmAction";
 import ConfirmDialog from "../../_components/ConfirmDialog";
 import {
@@ -54,6 +55,7 @@ import {
   moveCard,
   moveColumn,
   PRIORITY_LABELS,
+  SOURCE_LABELS,
   workboardError,
   type Priority,
   type Workboard,
@@ -192,10 +194,12 @@ export default function WorkBoard({ board }: { board: Workboard }) {
               sideways scrollbar. Dragging a card down a long stack is awkward, so each card also has a "Move to"
               dropdown there (see SortableCard).
             - From `lg` (1024px) up they sit side by side and scroll sideways INSIDE this box (the page body never
-              scrolls sideways); `items-stretch` makes every column as tall as the tallest one.
+              scrolls sideways); `items-stretch` makes every column as tall as the tallest one. `relative` makes
+              this box the anchor for the absolutely placed screen-reader text inside it (`.sr-only` in the
+              Left / Right buttons); without it that text in an off-screen column stretched the whole PAGE sideways.
             `tabIndex` lets a keyboard user scroll the wide row; it is labelled so a screen reader says what it is. */}
         <div
-          className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-stretch lg:overflow-x-auto lg:pb-3"
+          className="relative flex min-w-0 flex-col gap-4 lg:flex-row lg:items-stretch lg:overflow-x-auto lg:pb-3"
           role="region"
           aria-label="Board columns"
           tabIndex={0}
@@ -493,6 +497,19 @@ function CardFace({
           {new URL(card.link).hostname}
           <span className="sr-only"> (opens in a new tab)</span>
         </a>
+      )}
+      {card.source && (
+        // A card the site added (migration 0060): where it came from, and a link back to it. The path was
+        // re-checked against the allowlist in workboardFromRows; it is null when the thing is gone or hidden.
+        <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="eyebrow text-muted">{SOURCE_LABELS[card.source.kind].from}</span>
+          {card.source.path && !lifted && (
+            <Link href={card.source.path}>
+              {SOURCE_LABELS[card.source.kind].open}
+              <span className="sr-only">: {card.title}</span>
+            </Link>
+          )}
+        </p>
       )}
       {footer}
     </article>

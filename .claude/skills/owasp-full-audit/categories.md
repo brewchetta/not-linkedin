@@ -163,7 +163,14 @@ Check in this app:
   answer the same false/null; caps (12/300/50) are counted under a per-account advisory lock; links are https-only with
   no user-info (a CHECK and `parseLink`); the actions use the user's session (no admin client), take a budget first and
   log the actor only. The board is drawn only on the owner's own profile and is never screened (`screen_text`) because
-  no other member sees it; a future MCP token or auto-add chunk must re-check both of those.
+  no other member sees it; a future MCP token chunk must re-check both of those.
+- My board automatic cards (`0060_workboard_auto_cards.sql`): AFTER triggers on the feeder tables (events, signups,
+  closures, collab members/projects/meetings, watchlist, screening sessions, shortlist, same-day jobs and bids, Barter
+  matches) add a card or note ONLY for the account that did the thing (plus both sides of a Barter match and every
+  member for a collab meeting); copied text was already screened where it was written, the rest is fixed sentences;
+  every trigger catches its own errors so the feeder action always succeeds; boards are locked in owner-id order (no
+  deadlock); one card per owner/kind/source (unique index); `source_kind`/`source_id` have no write path for users;
+  `get_my_workboard_links` answers for `auth.uid()`'s own cards and the page re-checks every path (`isSourcePath`).
 - Same-day jobs (migration 0058, `src/app/same-day-actions.ts`): every public `same_day` function checks `auth.uid()` and
   the EXACT account type inside Postgres (`same_day_caller`: companies post, close, scout, bid and withdraw; people set
   availability and answer); company reads and writes are scoped to `company_id = auth.uid()`; answers to the bid's

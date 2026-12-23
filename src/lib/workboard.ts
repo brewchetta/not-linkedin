@@ -1,5 +1,5 @@
 // Shared rules for "My board", the private Trello-style work board on every account's own profile
-// (migration 0059). The owner has columns, cards in those columns, and a log of notes on each card.
+// (migration 0059; cards the site adds itself: 0060). The owner has columns, cards in those columns, and a log of notes on each card.
 //
 // Why a separate file with no `@/` or `server-only` imports? The Server Actions (validation), the
 // client board (optimistic moves, labels) and the tests all need the SAME rules, and plain TypeScript
@@ -44,6 +44,8 @@ export type WorkboardCard = {
   dueDate: string | null; // YYYY-MM-DD
   link: string | null; // a checked https address
   noteCount: number;
+  // Set on a card the site added for the owner (migration 0060), null on one they made by hand.
+  source: WorkboardSource | null;
 };
 export type WorkboardColumn = { id: string; title: string; cards: WorkboardCard[] };
 // Columns left to right, and cards in each column top to bottom (the database's `position` order).
@@ -227,6 +229,53 @@ export function findCard(board: Workboard, cardId: string): { columnId: string; 
   return null;
 }
 
+// ---------- Cards the site adds (migration 0060) ----------
+// When the owner does something elsewhere (signs up for an event, watches a company...), a database
+// trigger adds a card to the top of their first column and marks it with a `source_kind`. The list
+// equals the CHECK in 0060 (drift test). `from` is the small tag on the card; `open` names its link.
+export const SOURCE_KINDS = [
+  "event_attend",
+  "event_host",
+  "collab",
+  "collab_meeting",
+  "watch",
+  "application",
+  "same_day_shift",
+  "same_day_job",
+  "barter",
+  "shortlist",
+] as const;
+export type SourceKind = (typeof SOURCE_KINDS)[number];
+export const SOURCE_LABELS: Record<SourceKind, { from: string; open: string }> = {
+  event_attend: { from: "From the calendar", open: "Open event" },
+  event_host: { from: "From the calendar", open: "Open event" },
+  collab: { from: "From collabs", open: "Open collab" },
+  collab_meeting: { from: "From collabs", open: "Open collab" },
+  watch: { from: "From your watchlist", open: "Open company" },
+  application: { from: "From jobs", open: "Open job" },
+  same_day_shift: { from: "From same-day jobs", open: "Open same-day jobs" },
+  same_day_job: { from: "From same-day jobs", open: "Open job" },
+  barter: { from: "From Barter", open: "Open Barter" },
+  shortlist: { from: "From your shortlist", open: "Open shortlist" },
+};
+export function isSourceKind(value: unknown): value is SourceKind {
+  return typeof value === "string" && (SOURCE_KINDS as readonly string[]).includes(value);
+}
+
+// The "Open ..." link is worked out by the database when the board is read (get_my_workboard_links), so
+// it follows a renamed handle and disappears when the event is archived or the job is gone. It is drawn
+// as an <a href>, so it is re-checked against this short ALLOWLIST of the site's own pages: a path that
+// starts with one slash (never "//host", which would leave the site), with ids that are uuids and a
+// handle that matches the accounts.handle CHECK. Anything else is dropped, and the card shows no link.
+const PATH_UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const SOURCE_PATH = new RegExp(
+  `^/(?:happy-hour/(?:t|collab)/${PATH_UUID}|happy-hour/barter|p/[a-z0-9][a-z0-9-]{1,38}|jobs/${PATH_UUID}|same-day(?:/${PATH_UUID})?|shortlist)$`,
+);
+export function isSourcePath(value: unknown): value is string {
+  return typeof value === "string" && SOURCE_PATH.test(value);
+}
+export type WorkboardSource = { kind: SourceKind; path: string | null };
+
 // ---------- Reading rows from the database ----------
 // The loader (workboard-data.ts) reads the owner's rows with their own session; row level security means
 // they can only ever be the owner's. They are still re-checked here, like every row this app draws: a
@@ -245,14 +294,20 @@ function embeddedCount(value: unknown): number {
 }
 
 // Columns rows: id, title, position. Card rows: id, column_id, title, description, priority, due_date,
-// link, position, workboard_notes (the embedded note count). A card whose column is missing is dropped.
-export function workboardFromRows(columnRows: unknown, cardRows: unknown): Workboard {
+// link, source_kind, position, workboard_notes (the embedded note count). Link rows (optional): card_id,
+// path, from get_my_workboard_links. A card whose column is missing is dropped.
+export function workboardFromRows(columnRows: unknown, cardRows: unknown, linkRows: unknown = []): Workboard {
   const columns = (Array.isArray(columnRows) ? columnRows : [])
     .map(record)
     .filter((r): r is Record<string, unknown> => !!r && !!parseId(r.id) && !!text(r.title))
     .sort((a, b) => order(a.position) - order(b.position))
     .map((r) => ({ id: parseId(r.id) as string, title: text(r.title) as string, cards: [] as WorkboardCard[] }));
   const byId = new Map(columns.map((c) => [c.id, c]));
+  const paths = new Map<string, string>();
+  for (const r of (Array.isArray(linkRows) ? linkRows : []).map(record)) {
+    const cardId = parseId(r?.card_id);
+    if (cardId && isSourcePath(r?.path)) paths.set(cardId, r.path as string);
+  }
   const cards = (Array.isArray(cardRows) ? cardRows : [])
     .map(record)
     .filter((r): r is Record<string, unknown> => !!r && !!parseId(r.id) && !!text(r.title) && byId.has(parseId(r.column_id) ?? ""))
@@ -261,8 +316,9 @@ export function workboardFromRows(columnRows: unknown, cardRows: unknown): Workb
     const columnId = parseId(r.column_id) as string;
     const due = parseDueDate(r.due_date);
     const link = parseLink(r.link);
+    const id = parseId(r.id) as string;
     byId.get(columnId)!.cards.push({
-      id: parseId(r.id) as string,
+      id,
       columnId,
       title: text(r.title) as string,
       description: text(r.description) ?? "",
@@ -271,6 +327,8 @@ export function workboardFromRows(columnRows: unknown, cardRows: unknown): Workb
       // A link is drawn as a clickable <a>, so it is re-checked as strictly as on the way in (https only).
       link: link.ok ? link.value : null,
       noteCount: embeddedCount(r.workboard_notes),
+      // An unknown kind (a newer database than this code) is drawn as an ordinary card.
+      source: isSourceKind(r.source_kind) ? { kind: r.source_kind, path: paths.get(id) ?? null } : null,
     });
   }
   return { columns };

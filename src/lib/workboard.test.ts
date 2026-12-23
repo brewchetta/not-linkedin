@@ -19,11 +19,15 @@ import {
   MIN_DUE_DATE,
   PRIORITIES,
   PRIORITY_LABELS,
+  SOURCE_KINDS,
+  SOURCE_LABELS,
   WORKBOARD_ERRORS,
   dropTarget,
   findCard,
   formatDueDate,
   isPriority,
+  isSourceKind,
+  isSourcePath,
   moveCard,
   moveColumn,
   notesFromRows,
@@ -44,6 +48,9 @@ import {
 const sql = readFileSync(new URL("../../supabase/migrations/0059_workboard.sql", import.meta.url), "utf8");
 // The SQL without its comments, so a word in a comment can't make a test pass.
 const code = sql.replace(/--[^\n]*/g, "");
+// Migration 0060: the cards the site adds by itself.
+const autoSql = readFileSync(new URL("../../supabase/migrations/0060_workboard_auto_cards.sql", import.meta.url), "utf8");
+const autoCode = autoSql.replace(/--[^\n]*/g, "");
 
 // A form getter stub: reads from a plain object, missing fields are null like FormData.get.
 const form = (fields: Record<string, unknown>) => (name: string) => fields[name] ?? null;
@@ -129,6 +136,111 @@ describe("drift: migration 0059 matches this file", () => {
   it("runs every function with a fixed search path", () => {
     const all = code.match(/create function/g)?.length ?? 0;
     assert.equal(code.match(/set search_path = public as \$\$/g)?.length, all);
+  });
+});
+
+describe("drift: migration 0060 (automatic cards) matches this file", () => {
+  it("allows exactly the source kinds this file knows", () => {
+    const check = /source_kind text check \(source_kind in \(([^)]*)\)\)/.exec(autoCode);
+    assert.ok(check, "found the CHECK");
+    const kinds = [...check[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+    assert.deepEqual(kinds, [...SOURCE_KINDS]);
+    // Every kind is used by at least one trigger (no dead kind), quoted as a value.
+    for (const kind of SOURCE_KINDS) {
+      assert.ok((autoCode.match(new RegExp(`'${kind}'`, "g"))?.length ?? 0) >= 2, kind);
+    }
+  });
+
+  it("keeps one automatic card per owner, kind and source, and both source columns together", () => {
+    assert.match(autoCode, /create unique index workboard_cards_source on workboard_cards \(owner_id, source_kind, source_id\)\s+where source_kind is not null;/);
+    assert.match(autoCode, /check \(\(source_kind is null\) = \(source_id is null\)\)/);
+  });
+
+  it("uses 0059's caps and is on by default", () => {
+    assert.match(autoCode, /from workboard_cards where owner_id = p_owner\) >= 300 then\s+return 'full';/);
+    assert.match(autoCode, /from workboard_notes where card_id = v_card\) >= 50 then/);
+    assert.match(autoCode, /add column auto_add boolean not null default true;/);
+    // It never raises a cap error into the action that triggered it.
+    assert.doesNotMatch(autoCode, /errcode/);
+  });
+
+  it("adds no grant to any table, and no policy", () => {
+    assert.doesNotMatch(autoCode, /grant\s+[a-z, ]*\b(select|insert|update|delete|all)\b[a-z, ]*\s+on\s+(?!function)/i);
+    assert.doesNotMatch(autoCode, /create policy/);
+  });
+
+  it("never lets a board failure break the action: every trigger function and card/note helper catches errors", () => {
+    const bodies = [...autoCode.matchAll(/create function (workboard_(?:on_[a-z_]+|auto_card|auto_note))\(([\s\S]*?)\n\$\$;/g)];
+    assert.ok(bodies.length >= 14, "found the trigger functions");
+    for (const [, name, body] of bodies) {
+      assert.match(body, /exception when others then\s+raise warning/, name);
+    }
+    // Every trigger function is attached to a trigger, and every trigger runs AFTER the row is written.
+    const triggerFns = [...autoCode.matchAll(/create function (workboard_on_[a-z_]+)\(\)/g)].map((m) => m[1]);
+    for (const fn of triggerFns) assert.match(autoCode, new RegExp(`execute function ${fn}\\(\\);`), fn);
+    assert.equal(autoCode.match(/before (insert|update|delete)/g), null);
+  });
+
+  it("locks every internal function away from every role", () => {
+    const internals = [...autoCode.matchAll(/create function (workboard_[a-z_]+)\(/g)].map((m) => m[1]);
+    assert.ok(internals.length >= 25, "found the internal functions");
+    for (const fn of internals) {
+      assert.match(autoCode, new RegExp(`revoke execute on function ${fn}\\([^)]*\\) from public, anon, authenticated;`), fn);
+      assert.doesNotMatch(autoCode, new RegExp(`grant execute on function ${fn}\\(`), fn);
+    }
+  });
+
+  it("gives its two public functions to signed-in users only, each answering for the caller alone", () => {
+    for (const fn of ["set_workboard_auto_add", "get_my_workboard_links"]) {
+      assert.match(autoCode, new RegExp(`revoke execute on function ${fn}\\([^)]*\\) from public, anon;`), fn);
+      assert.match(autoCode, new RegExp(`grant execute on function ${fn}\\([^)]*\\) to authenticated;`), fn);
+    }
+    assert.match(autoCode, /select workboard_set_auto_add_as\(workboard_caller\(\), p_on\)/);
+    assert.match(autoCode, /from workboard_cards c\s+where c\.owner_id = auth\.uid\(\) and c\.source_kind is not null/);
+  });
+
+  it("only builds link paths the page's allowlist accepts", () => {
+    const fake = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const links = /create function get_my_workboard_links\(\)([\s\S]*?)\n\$\$;/.exec(autoCode)?.[1] ?? "";
+    const paths = [...links.matchAll(/'(\/[a-z/-]*)'( \|\| [a-z_.]+)?/g)].map((m) => (m[2] ? m[1] + (m[2].includes("handle") ? "acme" : fake) : m[1]));
+    assert.ok(paths.length >= 10, "found the paths");
+    for (const path of paths) assert.ok(isSourcePath(path), path);
+  });
+
+  it("runs every function with a fixed search path", () => {
+    const all = autoCode.match(/create function/g)?.length ?? 0;
+    assert.equal(autoCode.match(/set search_path = public as \$\$/g)?.length, all);
+  });
+});
+
+describe("source kinds and paths", () => {
+  it("labels every kind", () => {
+    assert.deepEqual(Object.keys(SOURCE_LABELS), [...SOURCE_KINDS]);
+    assert.deepEqual(SOURCE_LABELS.watch, { from: "From your watchlist", open: "Open company" });
+    assert.deepEqual(SOURCE_LABELS.event_attend, { from: "From the calendar", open: "Open event" });
+  });
+
+  it("knows the kinds and nothing else", () => {
+    assert.equal(isSourceKind("barter"), true);
+    assert.equal(isSourceKind("same_day_shift"), true);
+    for (const bad of ["Barter", "invite", "", null, 7, ["barter"]]) assert.equal(isSourceKind(bad), false, String(bad));
+  });
+
+  it("accepts only the site's own pages", () => {
+    const id = "0f1e2d3c-4b5a-4968-8776-655443322110";
+    for (const good of [
+      `/happy-hour/t/${id}`, `/happy-hour/collab/${id}`, "/happy-hour/barter", "/p/acme", "/p/a1-b2",
+      `/jobs/${id}`, "/same-day", `/same-day/${id}`, "/shortlist",
+    ]) {
+      assert.equal(isSourcePath(good), true, good);
+    }
+    for (const bad of [
+      "//evil.example/p/acme", "https://evil.example", "javascript:alert(1)", "/p/Acme", "/p/a", "/p/-acme",
+      `/jobs/${id}/interview`, "/jobs/123", `/happy-hour/x/${id}`, "/shortlist?x=1", "/p/acme/", " /shortlist",
+      `/jobs/${id.toUpperCase()}`, "", null, 5,
+    ]) {
+      assert.equal(isSourcePath(bad), false, String(bad));
+    }
   });
 });
 
@@ -296,7 +408,7 @@ describe("parseCardForm", () => {
 
 // ---------- Moving ----------
 const card = (id: string, columnId: string): WorkboardCard => ({
-  id, columnId, title: id, description: "", priority: "medium", dueDate: null, link: null, noteCount: 0,
+  id, columnId, title: id, description: "", priority: "medium", dueDate: null, link: null, noteCount: 0, source: null,
 });
 // To do: a b c | Doing: d | Done: (empty)
 const board = (): Workboard => ({
@@ -391,7 +503,7 @@ describe("workboardFromRows", () => {
     ]);
     assert.deepEqual(b.columns[0].cards[0], {
       id: K1, columnId: C1, title: "Card 0", description: "Ask about pay", priority: "high",
-      dueDate: "2027-03-01", link: "https://acme.example/jobs", noteCount: 4,
+      dueDate: "2027-03-01", link: "https://acme.example/jobs", noteCount: 4, source: null,
     });
   });
 
@@ -411,6 +523,35 @@ describe("workboardFromRows", () => {
     const [one, two] = b.columns[0].cards;
     assert.deepEqual([one.link, one.dueDate, one.priority, one.description, one.noteCount], [null, null, "medium", "", 0]);
     assert.deepEqual([two.link, two.noteCount], [null, 0]);
+  });
+
+  it("marks automatic cards with their kind and a checked link", () => {
+    const b = workboardFromRows(
+      [{ id: C1, title: "To do", position: 0 }],
+      [
+        cardRow(K1, C1, 0, { source_kind: "watch" }),
+        cardRow(K2, C1, 1, { source_kind: "event_attend" }),
+        cardRow(K3, C1, 2, { source_kind: "shortlist" }),
+        cardRow(N1, C1, 3, { source_kind: "mystery" }),
+        cardRow(N2, C1, 4),
+      ],
+      [
+        { card_id: K1, path: "/p/acme" },
+        // A path outside the allowlist is dropped, so the card has no link.
+        { card_id: K2, path: "//evil.example" },
+        { card_id: "nope", path: "/shortlist" },
+        null,
+      ],
+    );
+    assert.deepEqual(b.columns[0].cards.map((c) => c.source), [
+      { kind: "watch", path: "/p/acme" },
+      { kind: "event_attend", path: null },
+      { kind: "shortlist", path: null },
+      null,
+      null,
+    ]);
+    // Link rows that aren't a list are ignored.
+    assert.equal(workboardFromRows([{ id: C1, title: "To do", position: 0 }], [cardRow(K1, C1, 0, { source_kind: "watch" })], "x").columns[0].cards[0].source?.path, null);
   });
 
   it("puts rows with no position last, and treats non-arrays as empty", () => {
