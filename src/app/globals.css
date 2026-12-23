@@ -1319,6 +1319,34 @@ body {
   }
 
   /*
+    ---------- Cards on "My board" (src/app/p/[handle]/WorkBoard.tsx) ----------
+    A board card sits INSIDE a column, and the column is a `.card`. Two `.card` surfaces on top of each other
+    blend together, so a board card gets its own surface with a clear edge, and every card reads as a separate
+    block at a glance. Text colours are unchanged (ink on paper 16:1, slate on white 7.9:1).
+    Worker: the page's paper with a light grey border, slightly rounded corners and a soft shadow (no torn
+    edge, which would clip the shadow). Corporate: solid white over the column's frosted glass, a light grey
+    edge and the soft lift shadow.
+    The light grey border is mixed from existing tokens (20% ink into paper, 18% ink into white) instead of a
+    new colour. It is a quiet edge, not the only thing that separates a card: the different background and
+    the shadow do that too, so it doesn't need text contrast. (It is decoration, not text or a control.)
+  */
+  [data-side="worker"] .board-card {
+    background: var(--color-paper);
+    border: 1px solid color-mix(in srgb, var(--color-ink) 20%, var(--color-paper));
+    border-radius: 6px;
+    /* Soft and blurred, not the hard offset of the score blocks, so a column of cards stays calm. */
+    box-shadow: 0 2px 8px rgba(17, 17, 17, 0.18);
+    color: var(--color-ink);
+  }
+  [data-side="corporate"] .board-card {
+    background: var(--color-raised);
+    border: 1px solid color-mix(in srgb, var(--color-ink) 18%, var(--color-raised));
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lift);
+    color: var(--color-ink);
+  }
+
+  /*
     ---------- The top navigation bar (src/app/_components/SiteNav.tsx) ----------
     Same markup for both sides; only these rules differ.
   */

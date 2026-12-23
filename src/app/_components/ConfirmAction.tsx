@@ -19,6 +19,7 @@ export default function ConfirmAction({
   confirmLabel,
   children,
   className = "btn-secondary",
+  wrapperClassName = "",
 }: {
   /** The Server Action the form posts to. */
   action: (formData: FormData) => void | Promise<void>;
@@ -32,9 +33,11 @@ export default function ConfirmAction({
   children?: ReactNode;
   /** Shared button class for the first button. Default is the quiet outlined one. */
   className?: string;
+  /** Extra classes for the outer <details>, for placing the whole control (e.g. centring it in a grid). */
+  wrapperClassName?: string;
 }) {
   return (
-    <details className="confirm-action">
+    <details className={`confirm-action ${wrapperClassName}`.trim()}>
       <summary className={className}>{label}</summary>
       {/* `m-0` stops the global form margins from pushing the question away from its button. */}
       <form action={action} className="card mt-3 grid max-w-xl gap-3 p-4">
