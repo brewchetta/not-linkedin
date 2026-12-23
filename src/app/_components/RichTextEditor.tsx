@@ -157,16 +157,21 @@ export default function RichTextEditor({
   const characters = Array.from(value).length;
 
   return (
-    <div className="grid gap-3">
+    // Spacing (owner, Dec 23 2026: "space out the pills a bit more"): the toolbar buttons are pill-shaped
+    // `.btn-secondary`s, and the worker look adds an offset shadow to each, so 8px between them read as one
+    // cramped strip. They now get 12px each way (`gap-3`, also between rows when they wrap on a phone), and
+    // the toolbar gets 24px below it (`gap-4` plus `mb-2`; the offset shadow eats a few) so it no longer
+    // sits on top of the box's label.
+    <div className="grid gap-4">
       {interactive && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="mb-2 flex flex-wrap items-center gap-3">
           <div
             ref={toolbarRef}
             role="toolbar"
             aria-label={`${label} formatting`}
             aria-controls={`${id}-text`}
             onKeyDown={onToolbarKeyDown}
-            className="flex flex-wrap gap-2"
+            className="flex flex-wrap gap-3"
           >
             {tools.map((tool, i) => (
               <button

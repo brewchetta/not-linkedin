@@ -61,8 +61,9 @@ export default function IndustryPhotoPicker({
           />
         </label>{" "}
         {/* type="button" so clicking it doesn't submit the whole profile form. */}
-        {/* `.btn-secondary`: a shared button class, so it matches the rest of the Edit profile page. */}
-        <button type="button" className="btn-secondary" onClick={findPhotos} disabled={pending || !industry.trim()}>
+        {/* `.btn-secondary`: a shared button class, so it matches the rest of the Edit profile page. `ml-3` keeps the
+            pill-shaped button from touching the field; `mt-2` spaces it when it wraps under the field on a phone. */}
+        <button type="button" className="btn-secondary ml-3 mt-2" onClick={findPhotos} disabled={pending || !industry.trim()}>
           {pending ? "Searching…" : "Find photos"}
         </button>
         <datalist id="industry-options">
