@@ -16,7 +16,12 @@
 // OPTIMISTIC MOVES: a dropped card moves on screen at once (`useOptimistic`), before the server answers.
 // The Server Action then revalidates the page, so the next board React gets is the database's own. If the
 // server refused, that real board simply replaces the guess and a message says why.
+//
+// LIVE UPDATES: changes made elsewhere (an AI assistant over MCP, automatic cards, another tab) appear by
+// themselves: useWorkboardLive polls the board's change counter and refreshes the page, but never while a
+// card is being dragged, a change is saving, or the card editor is open.
 import { useId, useOptimistic, useRef, useState, useTransition, type KeyboardEventHandler, type ReactNode } from "react";
+import { useWorkboardLive } from "./useWorkboardLive";
 import {
   closestCorners,
   DndContext,
@@ -85,12 +90,14 @@ const COLUMN_PREFIX = "column:";
 // Runs a Server Action inside a transition and reports a refusal. Shared by the board and its columns.
 export type Run = (call: () => Promise<WorkboardResult>, change?: Change) => void;
 
-export default function WorkBoard({ board }: { board: Workboard }) {
+export default function WorkBoard({ board, revision }: { board: Workboard; revision: number }) {
   const [shown, applyOptimistic] = useOptimistic(board, applyChange);
-  const [, startTransition] = useTransition();
+  const [saving, startTransition] = useTransition();
   const [problem, setProblem] = useState<string | null>(null);
   const [editor, setEditor] = useState<EditorMode | null>(null);
   const [dragging, setDragging] = useState<WorkboardCard | null>(null);
+  // Changes made elsewhere, held back while the owner is in the middle of something.
+  const liveMessage = useWorkboardLive(revision, saving || editor !== null || dragging !== null);
   // dnd-kit names the hidden "how to drag" text with a counter (DndDescribedBy-0, -1...) that differs between
   // the server render and the browser, which React reports as a hydration mismatch. A `useId` value is the
   // same on both, so the board passes it as the DndContext id and the names line up.
@@ -168,7 +175,12 @@ export default function WorkBoard({ board }: { board: Workboard }) {
   const allColumns = shown.columns.map((c) => ({ id: c.id, title: c.title }));
 
   return (
-    <div className="grid min-w-0 gap-4">
+    // `relative` anchors the screen-reader-only status below inside the board (see the column strip's note on `.sr-only`).
+    <div className="relative grid min-w-0 gap-4">
+      {/* Announces a refresh caused by a change made elsewhere; always in the page so screen readers watch it. */}
+      <p role="status" className="sr-only">
+        {liveMessage}
+      </p>
       {problem && (
         <p role="alert" className="alert m-0">
           {problem}

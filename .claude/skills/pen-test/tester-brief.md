@@ -243,6 +243,10 @@ one breaks a promise made to users:
   `source_kind` / `source_id` through any tool; card text breaking out of the DATA markers in a tool result; an unknown
   op, an unknown tool argument or a non-object card patch (refused, never a silent "Done"); `/api/mcp` redirecting to
   /login (it must answer 401 itself); and the 900/hour per-account budget.
+- My board live refresh (migration 0062, `GET /api/workboard/revision`, `useWorkboardLive.ts`): the open board polls
+  its own change counter (`workboards.revision`, bumped by a trigger on columns, cards and notes). Try: reading another
+  account's counter (RLS: only your own row; signed out or no board is 404), writing it (no grant), calling
+  `workboard_bump_revision` directly (revoked), and whether the counter reveals anything beyond "your board changed".
 - Admin panel (`/admin`, `/admin/users`, `board_post_reports`, `account_disables`, `admin_*` functions, migration 0028):
   only accounts in `site_admins` may use it. As a normal account try: `/admin` and its sub-pages (must be a 404), calling
   every `admin_*` function over the API (reads must return nothing, writes must raise 42501), selecting the two tables
