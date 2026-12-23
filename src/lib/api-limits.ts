@@ -109,6 +109,11 @@ export const SHARED_BUDGETS = {
   // 60 an hour is far above real use (a handful of messages a day); the trade-off is that a flood can use it
   // up and block real visitors for a while, which is why every refusal is logged (`contact.rate_limited`).
   contactMessages: { key: "contact-messages", limit: 60, windowSeconds: HOUR },
+  // Requests to Mapbox's Directions API for same-day travel estimates (src/lib/travel-estimate.ts): one per
+  // "Estimate travel time" press by an opted-in worker. Mapbox's free tier is 100,000 requests a MONTH (then
+  // $2.00 per 1,000), so 120 an hour caps a 31-day month at about 89,000 even running flat out: we can never
+  // leave the free tier by accident. Mapbox's own rate limit (300 a minute) is far above this.
+  mapboxDirections: { key: "mapbox-directions", limit: 120, windowSeconds: HOUR },
 } satisfies Record<string, BudgetSpec>;
 
 // Wikimedia's limit is PER MINUTE and depends on how well we identify ourselves: with a
@@ -210,6 +215,17 @@ export const perAccountBudget = {
   // The collab calendar (migration 0056): adding, editing and deleting events and the reminder-email switch. A
   // team planning a month adds a dozen events in a sitting; 60 an hour leaves room and stops a script.
   collabEvent: (id: string): BudgetSpec => ({ key: `collab-event:${id}`, limit: 60, windowSeconds: HOUR }),
+  // Same-day jobs (migration 0058). Nothing outside is called. `sameDayPost` covers posting and closing a job
+  // (a company posts a handful a day). `sameDayScout` slows a script that scouts in a loop to list who is
+  // available and their minimum rates; every bid comes back to the list, so it matches `sameDayBid`, which
+  // covers bids, raises and withdrawals. `sameDayRespond` covers a worker's answers and settings.
+  sameDayPost: (id: string): BudgetSpec => ({ key: `same-day-post:${id}`, limit: 20, windowSeconds: HOUR }),
+  sameDayScout: (id: string): BudgetSpec => ({ key: `same-day-scout:${id}`, limit: 120, windowSeconds: HOUR }),
+  sameDayBid: (id: string): BudgetSpec => ({ key: `same-day-bid:${id}`, limit: 120, windowSeconds: HOUR }),
+  sameDayRespond: (id: string): BudgetSpec => ({ key: `same-day-respond:${id}`, limit: 60, windowSeconds: HOUR }),
+  // Travel time estimates: each press is an outside call to Mapbox. A worker checks a few jobs a day; 20 an
+  // hour stops one account from using up the whole-app Mapbox budget above.
+  sameDayTravel: (id: string): BudgetSpec => ({ key: `same-day-travel:${id}`, limit: 20, windowSeconds: HOUR }),
   // Bug reports (migration 0045, see "Bug reports" in CLAUDE.md). Nothing outside is called. The database
   // enforces the same 5 an hour (and 15 a day) itself, because anyone with the API key can call it; this one
   // answers first so a script costs one cheap counter, not a database transaction. Staff updates use `adminAction`.

@@ -172,6 +172,25 @@ export const SECURITY_EVENT_TYPES = {
   // The hourly reminder run (src/lib/collab-reminders-run.ts): the person emailed and how many events, never
   // the address, a title or a place.
   "collab.reminder_sent": "info",
+  // Same-day jobs (migration 0058). Written INSIDE the database by the same_day_* functions, so a script
+  // calling them straight through the API is logged too. The actor and, at most, a count or true / false:
+  // NEVER a title, a rate, a skill name or who was bid on. A refused text is logged by the Server Action as
+  // `same_day.blocked` (no text).
+  "same_day.settings": "info",
+  "same_day.posted": "info",
+  "same_day.closed": "info",
+  "same_day.scouted": "info",
+  "same_day.bid_placed": "info",
+  "same_day.bid_raised": "info",
+  "same_day.bid_withdrawn": "info",
+  "same_day.bid_accepted": "info",
+  "same_day.bid_declined": "info",
+  "same_day.blocked": "info",
+  // Travel time estimates: the opt-in switch (written in the database) and each successful Mapbox call
+  // (written by the Server Action): the actor and the travel mode. NEVER a point, a ZIP, a duration or which
+  // job. A FAILED call is logged as `external.failed` (subject "mapbox"), like every other outside service.
+  "same_day.travel_setting": "info",
+  "same_day.travel_estimated": "info",
   // An admin closed the reports on a chat message (details: the action word only).
   "admin.chat_reports_resolved": "info",
   // The "Contact us" form on the login page (migration 0046, see "Contact messages" in CLAUDE.md). The visitor
@@ -210,7 +229,7 @@ export const SECURITY_EVENT_TYPES = {
   // A moderation email (post removed / account disabled) was handed to Resend. Details: `kind` and
   // `rerouted` only, never the address, the text or who it was about.
   "moderation.email_sent": "info",
-  // A call to an outside service (FEC, CNBC, Unsplash, JobYap, Claude) failed.
+  // A call to an outside service (FEC, CNBC, Unsplash, JobYap, Claude, Mapbox) failed.
   "external.failed": "warn",
   // An unexpected server error (reported by src/instrumentation.ts).
   "app.error": "error",
@@ -366,7 +385,7 @@ export function formatLogLine(record: SecurityEventRecord): string {
 // private parts. Keys look like "fec-requests" (shared), "unsplash:<user id>" (per account) or
 // "signin:ip:<ip address>" (sign-in limits). We keep only the first part ("family"), so the
 // log never copies an IP address or email fingerprint out of a key.
-const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "resume-import", "board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "ad-generate", "pitch-generate", "pitch-regenerate", "name-check", "brand-kit-write", "bug-report", "barter-search", "barter-swipe", "barter-profile", "barter-message", "collab-write", "collab-scout", "collab-invite", "collab-event"]);
+const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "resume-import", "board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "ad-generate", "pitch-generate", "pitch-regenerate", "name-check", "brand-kit-write", "bug-report", "barter-search", "barter-swipe", "barter-profile", "barter-message", "collab-write", "collab-scout", "collab-invite", "collab-event", "same-day-post", "same-day-scout", "same-day-bid", "same-day-respond", "same-day-travel"]);
 
 // Budget families whose refusals src/app/actions.ts logs ITSELF (as `auth.*_rate_limited`
 // events, with proper fingerprints), so the generic logging in src/lib/api-budget.ts skips

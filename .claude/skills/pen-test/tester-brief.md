@@ -176,6 +176,36 @@ one breaks a promise made to users:
   `collab_reminders_due` or touching `collab_reminder_sends` as a user; POSTing the cron route without or with a wrong
   `CRON_SECRET`; and whether a reminder email could reach anyone outside the allowlist or a person who never opted
   in to the `collab_reminders` topic (`collab-reminders-run.ts`).
+- Same-day jobs (`/same-day`, `/same-day/[id]`, `same_day_*` tables, migration 0058, `src/app/same-day-actions.ts`):
+  COMPANIES post, close, scout and bid; PEOPLE set availability (`same_day_workers`, a separate opt-in with a minimum
+  rate) and accept or decline. Only the owning company reads, scouts, bids on or closes its job; only the bid's worker
+  answers it. The four tables and the helpers (`same_day_log`, `same_day_caller`, `same_day_filled`,
+  `same_day_job_state`, `same_day_bid_state`, `same_day_overlaps`, `same_day_skill_names`) must be closed to users.
+  Bids are open by design: a scouting company sees the top pending bid on a worker as a number, never which company
+  placed it or how many did. Try: calling every function as anon, a person (post, bid) and a company (answer, settings);
+  reading, closing, scouting or bidding on another company's job by id; answering or withdrawing someone else's bid;
+  using `place_same_day_bid` to learn who is available (unavailable, skill-less, missing, disabled and company handles
+  must all answer `unknown`); learning another company's identity from bids, the scout list or timing; bidding below
+  max(job rate, worker minimum), lowering a bid, re-bidding after a decline, bidding past `expires_at` (backdate it),
+  accepting after expiry, after the slots fill or on an overlapping shift (and racing two accepts for the last slot);
+  harvesting availability and minimum rates by posting throwaway jobs and scouting (budgets 20 posts, 120 scouts, 120
+  bids an hour; 50-row cap); a start outside the next 24 hours, a shift over 16 hours or a rate outside $7.25-$500;
+  blocked language in the title, description or a new skill name; forged `job_id`, `bid_id`, `handle`, `rate` and
+  `answer` (only `accept` / `decline`) on the actions. Location (on-site jobs): a worker's optional ZIP becomes a point
+  in the Server Action (bundled ZIP table, no outside call) and is rounded to a 0.05 degree grid IN SQL; companies see
+  only a distance band, and only for workers inside the job's radius; no function returns a point. Try: sending a
+  precise `p_lat` / `p_lng` straight to `set_my_same_day_settings` or `create_same_day_job` (must be stored rounded);
+  posting on-site jobs at many ZIPs and radii, or moving a throwaway job site, to triangulate a worker from which jobs
+  can find or bid on them (in-range vs `unknown`) and the bands; a remote job with a ZIP or radius, or on-site with half
+  a place or a radius outside 5/10/25/50/100; reading `same_day_workers.lat` through any RPC.
+  Travel estimates (Mapbox Directions API, an OUTSIDE call; `estimateSameDayTravel` in `same-day-actions.ts`,
+  `src/lib/travel-estimate.ts`, `MAPBOX_ACCESS_TOKEN`): a separate off-by-default opt-in (`set_my_same_day_travel`);
+  `same_day_travel_points` is the ONLY function returning a stored point, and only the caller's own, for their own
+  pending or accepted on-site bid while opted in. Try: calling it with another worker's bid id, as a company, opted out,
+  without a location, for a remote or declined bid; checking that the request to Mapbox carries two-decimal
+  coordinates only (no name, id, ZIP or job text) and the token never reaches the browser; that nothing from Mapbox is
+  stored or put in a URL; that a forged `mode` or `bid_id` is refused; draining the whole-app budget (120 an hour) or
+  the per-account one (20 an hour); and that a missing or bad token answers "unavailable", never a made-up time.
 - Admin panel (`/admin`, `/admin/users`, `board_post_reports`, `account_disables`, `admin_*` functions, migration 0028):
   only accounts in `site_admins` may use it. As a normal account try: `/admin` and its sub-pages (must be a 404), calling
   every `admin_*` function over the API (reads must return nothing, writes must raise 42501), selecting the two tables

@@ -156,6 +156,18 @@ Check in this app:
   adder-while-member or the owner (one rule, three places); `collab_events` and `collab_reminder_sends` have RLS and no
   user grants; `collab_reminders_due` is service-role only; the daily cron route checks `CRON_SECRET`; the reminder run
   mails only the allowlist (`DIGEST_RECIPIENT_ALLOWLIST`), only opted-in people, once per event, with a signed unsubscribe.
+- Same-day jobs (migration 0058, `src/app/same-day-actions.ts`): every public `same_day` function checks `auth.uid()` and
+  the EXACT account type inside Postgres (`same_day_caller`: companies post, close, scout, bid and withdraw; people set
+  availability and answer); company reads and writes are scoped to `company_id = auth.uid()`; answers to the bid's
+  worker only; never executable by anon; the four tables have RLS and no grants; the helpers are closed. The bid floor
+  (max of job rate and worker minimum), raise-only, the slot count, expiry and overlapping shifts are enforced in
+  `place_same_day_bid` / `respond_same_day_bid` under a job row lock. No function returns a company id to another
+  company or a person id to anyone. Title, description and new skill names go through `screen_text`. On-site jobs:
+  `same_day_reach` gates scouting and bidding by radius; worker and job points are rounded to the 0.05 degree grid in
+  SQL; only distance bands and a `has_location` flag are ever returned, never a point, except
+  `same_day_travel_points`, which returns the caller's OWN point for their own on-site bid while travel estimates are
+  on (an opt-in, off by default), for one Mapbox Directions call. Mapbox results are shown once and never stored;
+  the call takes a per-account and a whole-app budget first and fails closed without `MAPBOX_ACCESS_TOKEN`.
 
 ## A02: Security Misconfiguration
 
@@ -317,6 +329,13 @@ Check in this app (think like an attacker abusing *intended* features):
   default). Can a member harvest every person's skills by creating throwaway projects and scouting, past the 60/hour
   budget and 50-row cap? Can the `invited` flag, the members list and the project thread's anonymous replies be combined
   to point at one person?
+- Same-day bids (0058) are OPEN by the owner's choice: a scouting company sees the top pending bid on a worker. Can a
+  company work out WHICH rival bid (from timing, from posting a job with one skill only it shares, or from the top bid
+  changing right after a rival's public job)? Can throwaway jobs plus scouting harvest who is available and their
+  minimum rates past the 20-post / 120-scout hourly budgets and the 50-row cap? Do the `overlap` and `hired` bid answers
+  reveal more about a worker's other bookings than the scout list already shows? Can a company triangulate a
+  worker's home by posting on-site jobs at different ZIPs and radii and noting which can find them and in which band
+  (the grid and bands limit this, as in Barter, but throwaway jobs cost only the 20-post hourly budget)?
 - Missing security controls entirely: no CSRF/Origin story, no MFA/recovery design, no audit trail,
   no abuse reporting, no account deletion/data export path, no secure defaults for new tables.
 
@@ -421,7 +440,10 @@ Check in this app:
   and `shortlist.updated` events must carry ids and counts only, never chat text, ratings or skills. The same
   holds for `chat.message` / `chat.cleared` (round counts and tool names only, never messages or tool output).
   The `barter.*` events (written inside the database) carry the actor and at most a count, radius or yes/pass word,
-  never a location, ZIP, skill name or target.
+  never a location, ZIP, skill name or target. The `same_day.*` events (also written inside the database) carry the
+  actor and at most a count or true/false, never a title, rate, skill name or who was bid on. The travel-estimate
+  events (`same_day.travel_estimated`, and `external.failed` with subject `mapbox`) carry the mode and a fixed reason word, never a point,
+  ZIP, duration or job.
 
 ## A10: Mishandling of Exceptional Conditions
 

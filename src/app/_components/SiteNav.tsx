@@ -50,6 +50,9 @@ function mainLinks(user: NonNullable<Props["user"]>) {
     { href: "/search", label: "Search" },
     // Match program: jobs ranked by how many of your skills they mention.
     { href: "/matches", label: "Job matches" },
+    // Same-day jobs (migration 0058): companies post and bid, people set their availability and
+    // answer bids. One link for both; the page shows each side its own view.
+    { href: "/same-day", label: "Same-day" },
     // Companies you watch, ranked by their most recent job posting, with a private note on each.
     { href: "/watchlist", label: "Watchlist" },
     // Happy Hour: the community board.
