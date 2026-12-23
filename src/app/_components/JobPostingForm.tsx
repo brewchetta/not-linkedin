@@ -33,7 +33,8 @@ export default function JobPostingForm() {
       </label>
       <RichTextEditor name="description" defaultValue={state.description} />
       <div>
-        <button type="submit" disabled={pending}>
+        {/* `.btn`: the page's main action, drawn by the shared button class. */}
+        <button type="submit" className="btn" disabled={pending}>
           {pending ? "Posting..." : "Post job"}
         </button>
       </div>

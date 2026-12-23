@@ -19,6 +19,18 @@ import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type Ke
 import RichText from "./RichText";
 import { DESCRIPTION_TEMPLATE, applyFormat, type EditState, type FormatAction } from "@/lib/rich-text-edit";
 import { DESCRIPTION_ERRORS, MAX_DESCRIPTION_CHARS, validateDescription } from "@/lib/rich-text";
+import { PROFILE_PARSE, PROFILE_TEXT_ERRORS, PROFILE_TEXT_LIMITS, validateProfileText, type ProfileTextField } from "@/lib/profile-text";
+
+// TWO MODES. By default this is the job-posting / collab description editor (every tool, a
+// template, a required box). With `profileField` set it edits one of the short profile texts
+// ("About me", "What I'm working toward"): only the basic tools (bold, italic, lists, link), an
+// OPTIONAL box, the field's own limit, the profile rules for the live check, and a preview drawn
+// exactly as the profile page will draw it (PROFILE_PARSE). The mode is chosen by a plain string
+// prop rather than by passing a validation function because the edit page is a Server Component,
+// and functions can't be sent from the server to a Client Component.
+
+// The tools a profile text may use (the "basic" flavor in src/lib/rich-text.ts).
+const BASIC_ACTIONS: ReadonlySet<FormatAction> = new Set<FormatAction>(["bold", "italic", "bullet", "number", "link"]);
 
 // The buttons, in order. `label` is both the visible text and the accessible name; `hint` is the
 // longer description shown as a tooltip.
@@ -45,18 +57,28 @@ function useIsInteractive(): boolean {
 export default function RichTextEditor({
   name,
   defaultValue = "",
-  maxLength = MAX_DESCRIPTION_CHARS,
+  maxLength: maxLengthProp,
   help,
   template = DESCRIPTION_TEMPLATE,
+  label = "Description",
+  profileField,
 }: {
   name: string;
   defaultValue?: string;
+  /** Ignored in profile mode, where the field's own limit (PROFILE_TEXT_LIMITS) applies. */
   maxLength?: number;
   /** The hint under the box. Defaults to the job-posting hint; collab projects pass their own. */
   help?: string;
-  /** What "Start from a template" fills in. Defaults to the job-posting outline. */
+  /** What "Start from a template" fills in. Defaults to the job-posting outline. Not offered in profile mode. */
   template?: string;
+  /** The visible label of the text box (also names the toolbar). */
+  label?: string;
+  /** Set to edit a profile text instead of a description (see TWO MODES above). */
+  profileField?: ProfileTextField;
 }) {
+  const profile = profileField !== undefined;
+  const maxLength = profileField ? PROFILE_TEXT_LIMITS[profileField] : (maxLengthProp ?? MAX_DESCRIPTION_CHARS);
+  const tools = profile ? TOOLS.filter((tool) => BASIC_ACTIONS.has(tool.action)) : TOOLS;
   const [value, setValue] = useState(defaultValue);
   const interactive = useIsInteractive();
   const id = useId();
@@ -123,9 +145,15 @@ export default function RichTextEditor({
   }
 
   // The same rules the server will apply, shown while typing so a problem is seen BEFORE posting.
-  // ("empty" is not worth a message while the box is simply empty.)
-  const check = validateDescription(value);
-  const problem = !check.ok && check.error !== "empty" ? DESCRIPTION_ERRORS[check.error] : null;
+  // ("empty" is not worth a message while the box is simply empty; a profile text may be empty.)
+  let problem: string | null = null;
+  if (profileField) {
+    const check = validateProfileText(profileField, value);
+    if (!check.ok) problem = PROFILE_TEXT_ERRORS[check.error];
+  } else {
+    const check = validateDescription(value);
+    if (!check.ok && check.error !== "empty") problem = DESCRIPTION_ERRORS[check.error];
+  }
   const characters = Array.from(value).length;
 
   return (
@@ -135,12 +163,12 @@ export default function RichTextEditor({
           <div
             ref={toolbarRef}
             role="toolbar"
-            aria-label="Description formatting"
+            aria-label={`${label} formatting`}
             aria-controls={`${id}-text`}
             onKeyDown={onToolbarKeyDown}
             className="flex flex-wrap gap-2"
           >
-            {TOOLS.map((tool, i) => (
+            {tools.map((tool, i) => (
               <button
                 key={tool.action}
                 type="button"
@@ -156,7 +184,7 @@ export default function RichTextEditor({
           </div>
           {/* Outside the toolbar on purpose: it is a one-off shortcut, not a formatting tool, and it
               disappears as soon as there is text. */}
-          {value.trim() === "" && (
+          {!profile && value.trim() === "" && (
             <button
               type="button"
               className="btn-quiet text-sm"
@@ -171,10 +199,12 @@ export default function RichTextEditor({
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      {/* grid-cols-1 below lg: without it a grid column grows to its widest content (a long line in the
+          textarea) and the page would clip it sideways (CLAUDE.md, "a grid label needs grid-cols-1"). */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="grid content-start gap-2">
           <label htmlFor={`${id}-text`} className="eyebrow">
-            Description
+            {label}
           </label>
           <textarea
             ref={textareaRef}
@@ -183,9 +213,9 @@ export default function RichTextEditor({
             value={value}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={onTextareaKeyDown}
-            rows={16}
+            rows={profile ? 6 : 16}
             maxLength={maxLength}
-            required
+            required={!profile}
             aria-describedby={`${id}-help ${id}-count`}
             className="w-full font-mono text-sm"
             spellCheck
@@ -198,15 +228,29 @@ export default function RichTextEditor({
             {problem}
           </p>
           <p id={`${id}-help`} className="m-0 text-sm text-muted">
-            {help ?? (
+            {help ?? (profile ? null : (
               <>
             We match candidates by the skills named in your description. Name specific skills, and put must-haves under a
             &ldquo;Requirements&rdquo; heading and extras under &ldquo;Nice to have&rdquo;.
           </>
-            )}
+            ))}
           </p>
           <details className="text-sm">
             <summary className="cursor-pointer">Formatting help</summary>
+            {profile ? (
+              <ul className="mt-2">
+                <li>
+                  <code>**bold**</code> and <code>_italic_</code>
+                </li>
+                <li>
+                  <code>- bullet</code> or <code>1. numbered</code> (one level)
+                </li>
+                <li>
+                  <code>[link text](https://example.com)</code>: https links only, up to 5
+                </li>
+                <li>HTML tags and images aren&apos;t allowed. A backslash before a mark (<code>\*</code>) shows it as plain text.</li>
+              </ul>
+            ) : (
             <ul className="mt-2">
               <li>
                 <code>## Heading</code> and <code>### Subheading</code>
@@ -228,6 +272,7 @@ export default function RichTextEditor({
               </li>
               <li>HTML tags and images aren&apos;t allowed. A backslash before a mark (<code>\*</code>) shows it as plain text.</li>
             </ul>
+            )}
           </details>
         </div>
 
@@ -235,11 +280,11 @@ export default function RichTextEditor({
           <h3 id={`${id}-preview`} className="eyebrow m-0">
             Preview
           </h3>
-          <div className="card min-h-40 p-5">
+          <div className={`card p-5 ${profile ? "min-h-24" : "min-h-40"}`}>
             {value.trim() === "" ? (
-              <p className="m-0 text-muted">Your formatted description appears here as you type.</p>
+              <p className="m-0 text-muted">Your formatted {profile ? "text" : "description"} appears here as you type.</p>
             ) : (
-              <RichText markdown={value} />
+              <RichText markdown={value} options={profile ? PROFILE_PARSE : undefined} />
             )}
           </div>
         </section>

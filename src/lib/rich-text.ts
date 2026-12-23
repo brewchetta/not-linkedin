@@ -19,6 +19,12 @@
 //   [label](https://example.com)               (https only, see `safeLinkUrl`)
 //   \*  \_  \[  \=  \\                         (a backslash makes the next marker plain text)
 //
+// A SECOND, SMALLER FLAVOR ("basic") is used for the short texts on a person's profile (the bio and
+// "What I'm working toward", see profile-text.ts): only bold, italic, lists and links. In that flavor
+// a "## ", "> ", "---" or "==" line is simply not special, so it shows as the characters typed. The
+// owner chose this (Dec 2026): a bio is a few lines about a person, and headings or callouts there
+// would make one profile shout louder than the rest of the page.
+//
 // This file is PURE (no React, no database, no network), so Server Actions, the browser editor and
 // Node's test runner can all use it (see rich-text.test.ts).
 
@@ -116,7 +122,20 @@ export function isMisleadingLabel(label: string, href: string): boolean {
 // Characters a backslash may escape.
 const ESCAPABLE = "\\*_[]=()#>-`";
 
-type ParseState = { links: number; issues: LinkIssue[] };
+// Which syntax the parser recognises. "full" is everything listed at the top of this file (job
+// postings, collab projects); "basic" is bold, italic, lists and links only (profile texts).
+export type RichTextFlavor = "full" | "basic";
+
+export type ParseOptions = {
+  /** Defaults to "full". */
+  flavor?: RichTextFlavor;
+  /** The most links allowed before `too_many_links`. Defaults to MAX_LINKS; never more than it. */
+  maxLinks?: number;
+};
+
+// What the inline parser carries along a whole text: how many links it has seen, what problems it
+// noticed, and the two settings above (so the same functions serve both flavors).
+type ParseState = { links: number; issues: LinkIssue[]; flavor: RichTextFlavor; maxLinks: number };
 
 const isSpace = (c: string | undefined) => c === undefined || /\s/.test(c);
 const isWordChar = (c: string | undefined) => c !== undefined && /[A-Za-z0-9]/.test(c);
@@ -173,7 +192,7 @@ function readLink(text: string, at: number, state: ParseState): { link: Inline; 
     state.issues.push("misleading_link");
     return null;
   }
-  if (state.links >= MAX_LINKS) {
+  if (state.links >= state.maxLinks) {
     state.issues.push("too_many_links");
     return null;
   }
@@ -214,7 +233,8 @@ function parseInline(text: string, state: ParseState, depth: number): Inline[] {
         plain += c;
         i += 1;
       }
-    } else if (text.startsWith("**", i) || text.startsWith("==", i)) {
+    } else if (text.startsWith("**", i) || (state.flavor === "full" && text.startsWith("==", i))) {
+      // ("==highlight==" is a "full"-flavor mark only; in "basic" the "=" signs are plain text.)
       const marker = text.slice(i, i + 2);
       const close = findPairClose(text, i, marker);
       if (close === -1) {
@@ -255,8 +275,14 @@ const RULE = /^\s{0,3}(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$/;
 const INDENTED = /^(?: {2,}|\t)\S/;
 
 // Parses a whole description. It never throws and always returns safe pieces, whatever the input.
-export function parseBlocks(markdown: string): ParseResult {
-  const state: ParseState = { links: 0, issues: [] };
+// In the "basic" flavor the heading, callout and divider rules are never tried, so those lines fall
+// through to the paragraph branch and keep their "#", ">" or "-" characters as plain text.
+export function parseBlocks(markdown: string, options: ParseOptions = {}): ParseResult {
+  const flavor = options.flavor ?? "full";
+  // Math.min: a caller can ask for FEWER links than the global cap, never more.
+  const maxLinks = Math.min(options.maxLinks ?? MAX_LINKS, MAX_LINKS);
+  const full = flavor === "full";
+  const state: ParseState = { links: 0, issues: [], flavor, maxLinks };
   const inline = (text: string) => parseInline(text, state, 0);
   const blocks: Block[] = [];
 
@@ -291,11 +317,11 @@ export function parseBlocks(markdown: string): ParseResult {
       continue;
     }
     // Order matters: a rule ("- - -") must be tried before a bullet ("- text").
-    const heading = HEADING.exec(line);
+    const heading = full ? HEADING.exec(line) : null;
     const bullet = BULLET.exec(line);
     const numbered = NUMBERED.exec(line);
-    const quoted = QUOTE.exec(line);
-    if (RULE.test(line)) {
+    const quoted = full ? QUOTE.exec(line) : null;
+    if (full && RULE.test(line)) {
       flush();
       blocks.push({ t: "rule" });
     } else if (heading) {
@@ -373,17 +399,29 @@ const HTML_TAG = /<[A-Za-z/!?]/;
 
 export type DescriptionResult = { ok: true; value: string } | { ok: false; error: DescriptionError };
 
+// The markup problems shared by every rich text, whatever its length rules: HTML, images and bad
+// links. Returns the FIRST problem as a fixed code, or null when the (already normalized) text is
+// fine. Split out of `validateDescription` so profile texts (profile-text.ts) apply the very same
+// rules with their own flavor, link cap and length limits.
+export type MarkupError = "html" | "image" | LinkIssue;
+export function markupError(value: string, options: ParseOptions = {}): MarkupError | null {
+  if (HTML_TAG.test(value)) return "html";
+  if (value.includes("![")) return "image";
+  const { issues } = parseBlocks(value, options);
+  return issues.length > 0 ? issues[0] : null;
+}
+
+// Counted in whole characters (an emoji is one), like the database's char_length.
+export const charCount = (value: string): number => Array.from(value).length;
+
 // The one rule for "may this description be saved?". Returns the cleaned text to store or the FIRST
 // problem as a fixed code. The text is stored as markdown (the matcher reads it as it is).
 export function validateDescription(raw: unknown): DescriptionResult {
   const value = normalizeDescription(raw);
   if (value === "") return { ok: false, error: "empty" };
-  // Counted in whole characters (an emoji is one), like the database's char_length.
-  if (Array.from(value).length > MAX_DESCRIPTION_CHARS) return { ok: false, error: "too_long" };
-  if (HTML_TAG.test(value)) return { ok: false, error: "html" };
-  if (value.includes("![")) return { ok: false, error: "image" };
-  const { issues } = parseBlocks(value);
-  if (issues.length > 0) return { ok: false, error: issues[0] };
+  if (charCount(value) > MAX_DESCRIPTION_CHARS) return { ok: false, error: "too_long" };
+  const problem = markupError(value);
+  if (problem) return { ok: false, error: problem };
   return { ok: true, value };
 }
 

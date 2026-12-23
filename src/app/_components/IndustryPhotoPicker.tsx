@@ -61,7 +61,8 @@ export default function IndustryPhotoPicker({
           />
         </label>{" "}
         {/* type="button" so clicking it doesn't submit the whole profile form. */}
-        <button type="button" onClick={findPhotos} disabled={pending || !industry.trim()}>
+        {/* `.btn-secondary`: a shared button class, so it matches the rest of the Edit profile page. */}
+        <button type="button" className="btn-secondary" onClick={findPhotos} disabled={pending || !industry.trim()}>
           {pending ? "Searching…" : "Find photos"}
         </button>
         <datalist id="industry-options">

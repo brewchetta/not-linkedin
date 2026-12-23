@@ -59,11 +59,16 @@ export default async function ImportResumePage() {
     );
   }
 
+  // Same column as the Edit profile page (max-w-5xl, centred), with a way back at the top: this page is a
+  // side trip from the resume section there, so the link returns to that spot (#resume).
   return (
-    <>
-      <h1>Import from your resume</h1>
-      <p className="text-muted">Save typing: let us read your resume and fill in your work experience, skills and education. You stay in control of every step.</p>
+    <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6">
+      <p className="m-0">
+        <Link href="/profile/edit#resume">&larr; Back to Edit profile</Link>
+      </p>
+      <h1 className="m-0">Import from your resume</h1>
+      <p className="m-0 text-fg-soft">Save typing: let us read your resume and fill in your work experience, skills and education. You stay in control of every step.</p>
       <ResumeImport resumeName={resume.file_name} />
-    </>
+    </div>
   );
 }
