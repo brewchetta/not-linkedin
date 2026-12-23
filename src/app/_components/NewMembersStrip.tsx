@@ -30,25 +30,38 @@ export default async function NewMembersStrip({ viewerType }: { viewerType: unkn
     <section aria-labelledby="new-members-heading" className="mb-8 sm:mb-12">
       <h2 id="new-members-heading" className="mb-1">{heading}</h2>
       <p className="mb-4 text-fg-soft">{blurb}</p>
-      {/* `grid-cols-[minmax(0,1fr)]` pins the phone column to the screen width (a long name wraps instead of
-          pushing the page sideways, see the search results below); two columns from `sm`, four from `lg`. */}
-      <ul className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-3 p-0 sm:grid-cols-2 lg:grid-cols-4">
+      {/* COLUMN SIZING (fixed after a review found long names like "Copperline Credit Union" spilling out of the
+          card in the corporate look). The first version used a fixed four columns from `lg`, which left the text
+          beside the photo only about 125px wide: too narrow for the corporate side's wide, letter-spaced capitals,
+          so names broke mid-word or ran past the card edge. Now the grid fits as many columns as there is room
+          for, but never one narrower than 20rem (`auto-fill` + `minmax(min(100%,20rem),1fr)`): three across on
+          a laptop, two on a tablet, one on a phone. `min(100%, ...)` lets the single phone column shrink to the
+          screen width instead of forcing 20rem (the body clips sideways overflow, it never scrolls). Tailwind
+          only sees complete class strings, so the value is written out in full. */}
+      <ul className="m-0 grid list-none gap-3 p-0 [grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr))]">
         {members.map((m) => (
-          <li key={m.handle} className="flex">
+          // `min-w-0` on the grid item and on every flex child below: flex and grid items default to
+          // `min-width: auto`, which means "never narrower than my longest unbreakable word", and that is what
+          // lets a long word push a box wider than its column. With `min-w-0` the boxes keep their column width
+          // and the text wraps inside them.
+          <li key={m.handle} className="flex min-w-0">
             <Link
               href={`/p/${m.handle}`}
               className="card flex w-full min-w-0 items-center gap-3 p-3 text-fg no-underline hover:text-fg"
             >
               <Avatar url={m.avatarUrl} name={m.displayName} size="md" />
-              <span className="min-w-0">
-                {/* Names and handles wrap rather than being cut off (WCAG 1.4.10: no loss of information). */}
-                <span className="block break-words font-heading text-lg uppercase leading-tight">{m.displayName}</span>
-                <span className="mt-1 flex flex-wrap items-center gap-2">
+              {/* `flex-1` gives the text all the room beside the photo. */}
+              <span className="min-w-0 flex-1">
+                {/* Names, handles and industries WRAP, never truncate, so the whole value is always on screen and in
+                    the link's accessible name (WCAG 1.4.10: no loss of information). `[overflow-wrap:anywhere]`
+                    breaks inside a word only when a single word is wider than the card, the last resort. */}
+                <span className="block font-heading text-lg uppercase leading-tight [overflow-wrap:anywhere]">{m.displayName}</span>
+                <span className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
                   {/* The tag is a word, never only a colour (the person/company difference is in the text). */}
                   <span className="tag">{m.accountType}</span>
                   <span className="eyebrow min-w-0 text-muted [overflow-wrap:anywhere]">@{m.handle}</span>
                 </span>
-                {m.industry && <span className="eyebrow mt-1 block break-words text-muted">{m.industry}</span>}
+                {m.industry && <span className="eyebrow mt-1 block text-muted [overflow-wrap:anywhere]">{m.industry}</span>}
               </span>
             </Link>
           </li>
