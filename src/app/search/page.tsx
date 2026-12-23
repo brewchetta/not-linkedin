@@ -11,6 +11,7 @@ import {
 } from "@/lib/search-filter";
 import { canSearchPeople, effectiveSearchType } from "@/lib/search-scope";
 import Avatar from "../_components/Avatar";
+import NewMembersStrip from "../_components/NewMembersStrip";
 import { LiveResults, LiveSearch, LiveSearchForm } from "../_components/LiveSearch";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
@@ -154,6 +155,10 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
           Search
         </button>
       </LiveSearchForm>
+      {/* "New members" (migration 0065): accounts that joined in the last two weeks, shown only on the plain
+          first page (no search text). Once someone types, the results take its place, so the strip never
+          pushes the results down mid-search. Who appears is decided in the database (get_new_members). */}
+      {!q && page === 1 && <NewMembersStrip viewerType={me?.account_type} />}
       {/* `summary` is read out by screen readers when the results change in place (see LiveResults). */}
       <LiveResults summary={total === 0 ? "No results" : total === 1 ? "1 result" : `${total} results`}>
       {/* One row per result: photo, big name, and a tag saying person or company. Hovering a row
@@ -161,10 +166,20 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
       {/* Equal-size cards: grid items already stretch to the tallest one in their row, and the <li> is a
           flex box whose link is `w-full` and fills it, so both cards in a row are the same height and width.
           `min-h-36` also gives every card the same minimum height across rows. */}
-      {/* `grid-cols-[minmax(0,1fr)]` pins the phone column to the screen's width. Without it the column is
-          `auto`, which grows to fit the widest unbreakable text (a long company name or handle) and pushes
-          the cards off the right edge; `minmax(0, ...)` lets the text shrink and truncate instead. */}
-      <ul className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-4 p-0 sm:grid-cols-2 sm:gap-6">
+      {/* COLUMN SIZING (owner, Dec 23 2026: two columns started too early). It used to be one column on phones
+          and two from `sm` (640px). But the photo here is a square as tall as the text beside it, so in a narrow
+          card a long name wraps, the text grows taller, the photo grows wider and the text column shrinks
+          again: from 640px to about 900px names broke mid-word, ran a letter per line or were clipped.
+          Now the grid fits as many columns as there is room for, but never one narrower than 28rem
+          (`auto-fill` + `minmax(min(100%,28rem),1fr)`), the width at which names, the tag and the industry
+          read naturally. With the page's side padding that means ONE column until about 1016px wide and two
+          after that (three only on very wide screens, where each card still gets 28rem). The New members strip
+          above uses the same rule with 20rem, because its cards are smaller (a fixed-size photo, a smaller name).
+          `min(100%, ...)` lets the single column shrink to a phone's width instead of forcing 28rem (the body
+          clips sideways overflow, it never scrolls), and the `minmax` floor still stops a long unbreakable name
+          or handle from pushing a card off the right edge. Tailwind only sees complete class strings, so the
+          value is written out in full. */}
+      <ul className="m-0 grid list-none gap-4 p-0 sm:gap-6 [grid-template-columns:repeat(auto-fill,minmax(min(100%,28rem),1fr))]">
         {results?.map((r) => (
           <li key={r.handle} className="flex">
             <Link

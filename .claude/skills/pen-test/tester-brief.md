@@ -75,6 +75,11 @@ The app's own security promises (from CLAUDE.md) are the highest-value targets, 
 one breaks a promise made to users:
 - `people.is_job_seeking` must be visible only to its owner (column privileges + owner-only RPCs).
 - `people.open_to_matches` is opt-in, only exposed through `get_match_candidates()` to company accounts.
+- New members strip (`/search`, migration 0065): `get_new_members()` returns new companies, and opted-in people
+  (`people.spotlight_opt_in`, off by default, no user privileges; owner RPCs `get_my_spotlight` / `set_my_spotlight`)
+  to COMPANY callers only. Try as a person to get new people, to read or flip the opt-in directly or for someone else,
+  to get more than 8 rows, an id or a join date, and to call it as anon. `accounts.created_at` must no longer be
+  readable (select, filter, order or `*`) by any signed-in user: a join date helps unmask an anonymous reviewer.
 - Company reviews are anonymous: `company_reviews.reviewer_id` must never be readable by users.
 - Front-page scoreboard (`/login`, migration 0024): signed-out visitors see the top 10 company scores. The only data
   path is `get_scoreboard_inputs()`, executable by the SERVICE ROLE ONLY: try to call it as anon and as signed-in

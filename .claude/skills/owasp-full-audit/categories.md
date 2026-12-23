@@ -76,6 +76,10 @@ Check in this app:
   `company_reviews.reviewer_id` (and what reviewer metadata other columns/RPCs reveal that could
   re-identify a reviewer by joining with other readable tables such as `work_experiences`),
   `accounts.avatar_url`/`handle`/`account_type`/`bg_*`, cache tables (service-role only).
+- New members (migration 0065): `accounts.created_at` must NOT be readable by users (column grant without it; also
+  try filtering or sorting by it, and `select=*`). `people.spotlight_opt_in` has no user privileges (owner RPCs
+  `get_my_spotlight` / `set_my_spotlight` only). `get_new_members()` must return no id or date, at most 8 rows, never
+  new people to a PERSON caller, never non-opted-in people, disabled accounts or the caller, and nothing to anon.
 - Every Server Action in `src/app/actions.ts` and every page/route handler: is the caller
   authenticated and the right account type, does it check ownership of the target id (IDOR on
   `/jobs/[id]`, `/p/[handle]/review`, listings, experiences), can extra form fields be
@@ -337,6 +341,9 @@ Check in this app (think like an attacker abusing *intended* features):
   accounts and people expose to every signed-in user (job title, current/former status, dates,
   company link, small review counts)? Can `is_job_seeking`/`open_to_matches` be inferred indirectly
   (candidate list membership, timing, errors)?
+  Can the "New members" strip (0065) be used to date someone's sign-up (join date + profile jobs +
+  a review dated to the month)? It must show only consenting people, to companies only, with no
+  date or join-time order.
 - Trust-model flaws: "has worked there" gating for reviews relies on self-reported
   `work_experiences`; can a user create an experience at any company they like and then review it?
   Can a person link `company_id` onto experiences? Account-type switching, handle squatting/impersonation.
