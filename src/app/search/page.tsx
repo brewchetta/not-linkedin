@@ -11,6 +11,7 @@ import {
 } from "@/lib/search-filter";
 import { canSearchPeople, effectiveSearchType } from "@/lib/search-scope";
 import Avatar from "../_components/Avatar";
+import NewMembersStrip from "../_components/NewMembersStrip";
 import { LiveResults, LiveSearch, LiveSearchForm } from "../_components/LiveSearch";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
@@ -154,6 +155,10 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
           Search
         </button>
       </LiveSearchForm>
+      {/* "New members" (migration 0065): accounts that joined in the last two weeks, shown only on the plain
+          first page (no search text). Once someone types, the results take its place, so the strip never
+          pushes the results down mid-search. Who appears is decided in the database (get_new_members). */}
+      {!q && page === 1 && <NewMembersStrip viewerType={me?.account_type} />}
       {/* `summary` is read out by screen readers when the results change in place (see LiveResults). */}
       <LiveResults summary={total === 0 ? "No results" : total === 1 ? "1 result" : `${total} results`}>
       {/* One row per result: photo, big name, and a tag saying person or company. Hovering a row

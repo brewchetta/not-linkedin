@@ -23,6 +23,7 @@ import Avatar from "../../_components/Avatar";
 import AvatarFileInput from "../../_components/AvatarFileInput";
 import ConfirmAction from "../../_components/ConfirmAction";
 import ResumeFileInput from "../../_components/ResumeFileInput";
+import SpotlightSetting from "../../_components/SpotlightSetting";
 import IndustryPhotoPicker from "../../_components/IndustryPhotoPicker";
 import JobPostingForm from "../../_components/JobPostingForm";
 import RichTextEditor from "../../_components/RichTextEditor";
@@ -688,6 +689,9 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
         </form>
         </section>
       </div>
+
+      {/* "Show me in New members" (migration 0065): a self-contained block with its own form and action. */}
+      <SpotlightSetting />
 
       <div className="card-lift">
 

@@ -202,6 +202,9 @@ export const SECURITY_EVENT_TYPES = {
   // job. A FAILED call is logged as `external.failed` (subject "mapbox"), like every other outside service.
   "same_day.travel_setting": "info",
   "same_day.travel_estimated": "info",
+  // The "New members" spotlight opt-in (migration 0065), written in the database by set_my_spotlight():
+  // the actor and the new on / off value only. Refusals (a company or a visitor) are `access.denied`.
+  "spotlight.setting": "info",
   // An admin closed the reports on a chat message (details: the action word only).
   "admin.chat_reports_resolved": "info",
   // The "Contact us" form on the login page (migration 0046, see "Contact messages" in CLAUDE.md). The visitor

@@ -227,6 +227,13 @@ describe("buildEventRecord", () => {
     assert.deepEqual(again.details, {});
   });
 
+  it("the New members opt-in (0065) is info and keeps only the actor and the on / off value", () => {
+    assert.equal(SECURITY_EVENT_TYPES["spotlight.setting"], "info");
+    const rec = buildEventRecord({ type: "spotlight.setting", actorId: USER, details: { on: true } }, production);
+    assert.equal(rec.actor_id, USER);
+    assert.deepEqual(rec.details, { on: true });
+  });
+
   it("ad generator and saved-kit events are info and keep only the actor and a count or category (never a brief, copy or kit text)", () => {
     for (const type of ["ad.generated", "ad.blocked", "brand_kit.saved", "brand_kit.deleted", "workboard.created"] as const) {
       assert.equal(SECURITY_EVENT_TYPES[type], "info", type);
