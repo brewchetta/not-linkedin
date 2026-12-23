@@ -66,6 +66,9 @@
   /* The toolbar strip on top of a `bg-field` box (`.editor-toolbar`): one step darker. Worker #d5d2cd: ink text 12.5:1,
      1.12:1 against the field below it, which also gets a divider line (ink, 12.5:1 on the strip). */
   --color-field-bar: #d5d2cd;
+  /* Edges and dividers INSIDE that strip (the tool buttons, the segment dividers, the line under the strip). Worker:
+     ink, 12.5:1 on the strip and 17.4:1 on a tool's raised fill. */
+  --color-tool-edge: #111111;
   --color-fg: #111111; /* main text and icons (16:1 on the worker page). */
   --color-fg-soft: #5e594f; /* secondary text and hints (5.9:1). Never for headings. */
   --color-fg-faint: #706a5f; /* placeholders ONLY (4.55:1 on paper, 4.9:1 on raised). */
@@ -143,6 +146,10 @@
   --color-field: #e3e9f0;
   /* #d7dce3: ink text 13.0:1, 1.13:1 against the field; the control-border divider is 3.9:1 on it. */
   --color-field-bar: #d7dce3;
+  /* Slate #4a5360, darker than the usual field edge (#636b78 was only 3.9:1 on the strip, under the 4.05:1 floor
+     for every colour pair): 5.65:1 on the strip, 7.79:1 on a white tool, 6.35:1 on a hovered tool (#e8e8e8),
+     6.37:1 on the field below the divider. */
+  --color-tool-edge: #4a5360;
   --color-fg: #15171a;
   --color-fg-soft: #4a5360; /* slate: 6.6:1 on mist, 7.9:1 on white */
   --color-fg-faint: #4a5360; /* placeholders are slate here (the system has no fainter grey that passes) */
@@ -2083,8 +2090,9 @@ body {
     .editor-toolbar      the strip: a slightly darker tint than the field (`--color-field-bar`) and a divider under it.
     .editor-tool-groups  the row of segments inside the strip (the `role="toolbar"` element).
     .editor-tool-group   a segment of related tools (text styles | lists | link), split by a thin line.
-    .editor-tool         one compact tool pill (owner, Dec 23 2026: "pill-shaped again, but not the .btn style"): a
-                         raised fill and a 1px edge on the strip tint, no shadow, no tilt; darker on hover, a ring on focus.
+    .editor-tool         one compact, SQUARE-cornered tool button (owner, Dec 23 2026: compact and filled, "not the
+                         .btn style", then "no rounding"): a raised fill and a 1px edge on the strip tint, no shadow,
+                         no tilt; darker on hover, a ring on focus.
 
   Tokens only, so both looks style it. It sits in `components`, above the per-side `base` rules for buttons and
   fields, which is what lets it switch off the worker's ink-block button and the fields' own borders inside the box.
@@ -2109,7 +2117,7 @@ body {
     padding: 0.5rem 0.625rem;
     overflow-x: clip; /* hides the divider of a segment that wraps to the start of a line (see below) */
     background: var(--color-field-bar);
-    border-bottom: 1px solid var(--color-line);
+    border-bottom: 1px solid var(--color-tool-edge);
     /* The frame's corners, so the strip's tint doesn't poke out past the rounded corporate edge. */
     border-top-left-radius: inherit;
     border-top-right-radius: inherit;
@@ -2132,16 +2140,16 @@ body {
     flex-wrap: wrap;
     gap: 0.5rem; /* 8px between pills, across and between wrapped rows */
     padding: 0 0.75rem; /* 12px either side of a divider: wider than the gap inside a segment */
-    border-left: 1px solid var(--color-line);
+    border-left: 1px solid var(--color-tool-edge);
   }
   /*
-    The pill. Colours are existing tokens, so each look gets its own:
+    The tool button. Colours are existing tokens, so each look gets its own:
       fill  --color-raised  worker #f8f5ef, 1.39:1 against the strip; corporate #ffffff, 1.38:1
-      edge  --color-line    1px; worker ink (12.5:1 on the strip), corporate #636b78 (3.9:1 on the strip)
+      edge  --color-tool-edge  1px; worker ink (12.5:1 on the strip), corporate slate #4a5360 (5.65:1 on the strip)
       text  --color-fg      worker 17.4:1 on the fill, corporate 18.0:1
-    Size: 6px x 12px padding round 16px text with a 24px line = a 36px-tall pill, which is also the touch
-    target (above the 24px minimum). The radius is a literal 9999px: the worker's radius scale is all zeros,
-    and these are meant to be round on both looks.
+    Size: 6px x 12px padding round 16px text with a 24px line = a 36px-tall button, which is also the touch
+    target (above the 24px minimum). Square corners on BOTH looks (radius 0), by the owner's choice; the
+    corporate look's rounded radius scale is deliberately not used here.
   */
   .editor-tool {
     display: inline-flex;
@@ -2157,8 +2165,8 @@ body {
     font-weight: 700;
     letter-spacing: 0;
     text-transform: none;
-    border: 1px solid var(--color-line);
-    border-radius: 9999px;
+    border: 1px solid var(--color-tool-edge);
+    border-radius: 0;
     box-shadow: none; /* never the .btn offset shadow */
     transform: none; /* never a worker tilt */
     cursor: pointer;
@@ -2169,13 +2177,13 @@ body {
     background: color-mix(in srgb, var(--color-ink) 10%, var(--color-raised));
     color: var(--color-fg);
   }
-  /* Keyboard focus: the site's ring, 2px OUTSIDE the pill so it reads as a ring round the whole pill. The 8px gaps
+  /* Keyboard focus: the site's ring, 2px OUTSIDE the button so it reads as a frame round it. The 8px gaps
      leave room for it without touching a neighbour. */
   .editor-tool:focus-visible {
     outline: 2px solid var(--focus-ring, var(--color-fg));
     outline-offset: 2px;
   }
-  /* "Start from a template" shares the pill size but is a link-like shortcut, not a formatting tool: no fill or
+  /* "Start from a template" shares the button size but is a link-like shortcut, not a formatting tool: no fill or
      edge, underlined text (set with utilities in RichTextEditor.tsx). */
   .editor-tool-plain {
     background: transparent;
