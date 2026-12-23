@@ -58,6 +58,9 @@ const FORM = "m-0 grid grid-cols-1 gap-4";
 const FIELD_PAIR = "grid grid-cols-1 gap-4 sm:grid-cols-2";
 // Text boxes fill their column; the column is capped so lines stay readable on a wide screen.
 const INPUT = "w-full";
+// Text areas get the darker `bg-field` ground (owner, Dec 23 2026) so a big empty box doesn't vanish into the
+// card; the token has a value per look in globals.css. Placeholders move to fg-soft to stay above 4.5:1 on it.
+const TEXTAREA = "w-full bg-field placeholder:text-fg-soft";
 const FIELD_COLUMN = "grid max-w-2xl grid-cols-1 gap-4";
 
 // Skills and work preferences are drawn as a responsive grid of rows (owner, Dec 17 2026): each row is about
@@ -313,7 +316,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
             )}
             {/* Plain text on purpose: the owner chose formatting for people's bios only (Dec 2026). */}
             <Field label="Description">
-              <textarea name="description" defaultValue={c?.description ?? ""} rows={6} className={INPUT} />
+              <textarea name="description" defaultValue={c?.description ?? ""} rows={6} className={TEXTAREA} />
             </Field>
             <div>
               <button type="submit" className="btn">
@@ -667,7 +670,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
             </Field>
           </div>
           <Field label="Description">
-            <textarea name="description" rows={3} className={INPUT} />
+            <textarea name="description" rows={3} className={TEXTAREA} />
           </Field>
           <div>
             <button type="submit" className="btn-secondary">

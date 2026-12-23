@@ -304,7 +304,14 @@ function JobFields({ row, onChange }: { row: JobRow; onChange: (job: ImportedJob
       </label>
       <label className="sm:col-span-2">
         Description
-        <textarea value={job.description ?? ""} rows={3} maxLength={1000} onChange={(e) => set({ description: e.target.value || null })} />
+        {/* `bg-field`: the darker text-box ground used on the Edit profile pages (a token with a value per look). */}
+        <textarea
+          value={job.description ?? ""}
+          rows={3}
+          maxLength={1000}
+          onChange={(e) => set({ description: e.target.value || null })}
+          className="w-full bg-field placeholder:text-fg-soft"
+        />
       </label>
     </div>
   );

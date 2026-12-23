@@ -57,6 +57,12 @@
   /* --- Semantic colours: what pages should use. Each has a value per side. --- */
   --color-page: #f0ece4; /* the page ground. Worker: paper. Corporate: mist. */
   --color-raised: #f8f5ef; /* cards and fields that sit on the page. Worker: paper-raised. Corporate: white. */
+  /* A text box that must stand apart from the card it sits on (owner, Dec 23 2026: the Edit profile text
+     areas). Use as `bg-field`, with `placeholder:text-fg-soft` (the faint grey falls to 4.0:1 on it).
+     Worker: paper-raised with 10% ink, #e1ded9: 1.23:1 against the raised card, ink text 14.1:1, fg-soft
+     5.2:1; the box keeps its 2px ink bottom rule (17.4:1 against the card).
+     Corporate (below): a cool mist tint. */
+  --color-field: #e1ded9;
   --color-fg: #111111; /* main text and icons (16:1 on the worker page). */
   --color-fg-soft: #5e594f; /* secondary text and hints (5.9:1). Never for headings. */
   --color-fg-faint: #706a5f; /* placeholders ONLY (4.55:1 on paper, 4.9:1 on raised). */
@@ -129,6 +135,9 @@
 [data-side="corporate"] {
   --color-page: #eef0f3;
   --color-raised: #ffffff;
+  /* #e3e9f0: 1.16:1 against the glass card (about #f8f9fa over mist), ink text 14.7:1, slate placeholder 6.4:1;
+     the 1px control-border edge is 5.1:1 against the card and 4.4:1 against the field itself. */
+  --color-field: #e3e9f0;
   --color-fg: #15171a;
   --color-fg-soft: #4a5360; /* slate: 6.6:1 on mist, 7.9:1 on white */
   --color-fg-faint: #4a5360; /* placeholders are slate here (the system has no fainter grey that passes) */

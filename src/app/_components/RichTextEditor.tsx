@@ -222,7 +222,9 @@ export default function RichTextEditor({
             maxLength={maxLength}
             required={!profile}
             aria-describedby={`${id}-help ${id}-count`}
-            className="w-full font-mono text-sm"
+            // `bg-field`: a darker ground than the card, so the box is easy to find (owner, Dec 23 2026); the
+            // placeholder colour moves to fg-soft to stay above 4.5:1 on it. Tokens only, so both looks work.
+            className="w-full bg-field font-mono text-sm placeholder:text-fg-soft"
             spellCheck
           />
           <p id={`${id}-count`} className="m-0 text-sm text-muted">
