@@ -7,6 +7,7 @@ import {
   LINK_PLACEHOLDER,
   PLACEHOLDERS,
   applyFormat,
+  lineStarts,
   type EditState,
 } from "./rich-text-edit.ts";
 import { analyzeJob } from "./match.ts";
@@ -264,5 +265,24 @@ describe("the starter template", () => {
 
   it("names no skill, so leaving a placeholder in place can't count as a skill mention", () => {
     assert.deepEqual(analyzeJob({ vocabulary: [], jobTitle: "", description: DESCRIPTION_TEMPLATE }), []);
+  });
+});
+
+describe("lineStarts (which toolbar segments begin a wrapped row)", () => {
+  it("one row: only the first segment starts a line", () => {
+    assert.deepEqual(lineStarts([10, 10, 10]), [true, false, false]);
+  });
+
+  it("a segment lower than the one before it starts a new row", () => {
+    assert.deepEqual(lineStarts([10, 10, 54, 54, 98]), [true, false, true, false, true]);
+  });
+
+  it("a difference of 1px or less is the same row (rounding); more than 1px is a new row", () => {
+    assert.deepEqual(lineStarts([10, 11]), [true, false]);
+    assert.deepEqual(lineStarts([10, 11.5]), [true, true]);
+  });
+
+  it("nothing to measure gives nothing back", () => {
+    assert.deepEqual(lineStarts([]), []);
   });
 });

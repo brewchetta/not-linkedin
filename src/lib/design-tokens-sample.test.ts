@@ -17,12 +17,14 @@ describe("NOTLINKEDIN_SAMPLE", () => {
   it("has the two looks as modes, worker first (the base, like the @theme block), and the expected token groups", () => {
     assert.deepEqual(NOTLINKEDIN_SAMPLE.modes, ["worker", "corporate"]);
     const count = (prefix: string) => NOTLINKEDIN_SAMPLE.tokens.filter((t) => t.name.startsWith(prefix)).length;
-    assert.equal(NOTLINKEDIN_SAMPLE.tokens.length, 57);
-    assert.equal(count("color-"), 33); // 20 semantic + muted + 6 worker palette + 6 corporate palette
+    assert.equal(NOTLINKEDIN_SAMPLE.tokens.length, 61);
+    // 20 semantic + 3 field/editor colours (field, field-bar, tool-edge) + muted + 6 worker palette + 6 corporate palette
+    assert.equal(count("color-"), 36);
     assert.equal(count("radius-"), 8);
     assert.equal(count("font-"), 5);
     assert.equal(count("text-"), 4);
-    assert.equal(count("glass") + count("shadow-") + count("wide"), 7); // 4 glass (3 colours + blur), 2 shadows, wide
+    // 4 glass (3 colours + blur), 3 shadows (glass, lift, card), wide
+    assert.equal(count("glass") + count("shadow-") + count("wide"), 8);
   });
 
   it("reads the way the stylesheet cascades: the corporate look overrides, otherwise inherits the worker value", () => {
@@ -33,6 +35,9 @@ describe("NOTLINKEDIN_SAMPLE", () => {
     assert.equal(at("color-ink", "corporate"), "#15171a"); // overridden
     assert.equal(at("radius-md", "worker"), "0");
     assert.equal(at("radius-md", "corporate"), "12px");
+    // The card shadow: its own value on the worker look, an alias of the glass card's shadow on the corporate one.
+    assert.equal(at("shadow-card", "worker"), "0 6px 14px rgba(17, 17, 17, 0.14)");
+    assert.equal(at("shadow-card", "corporate"), "inset 0 0 0 1px rgba(255, 255, 255, 0.85), 0 20px 50px rgba(40, 52, 70, 0.1)");
     assert.equal(at("text-xs", "corporate"), "0.875rem"); // the type scale is the same on both looks
   });
 

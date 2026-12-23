@@ -11,6 +11,15 @@ import CompanyPerks from "../../_components/CompanyPerks";
 import CompanyScore from "../../_components/CompanyScore";
 import WatchButton from "../../_components/WatchButton";
 import { describeStudy, describeYears } from "@/lib/education";
+import RichText from "../../_components/RichText";
+import { PROFILE_PARSE } from "@/lib/profile-text";
+
+// The two profile texts are formatted (bold, italic, lists, links; src/lib/profile-text.ts) and drawn by
+// the shared safe renderer, which never reads HTML from the text. The section is centred, so a list is
+// shrunk to its own width and centred as a block (`inline-block`), with its items still left-aligned:
+// centred bullet lines are hard to read. Written out in full because Tailwind only sees whole strings.
+const PROFILE_TEXT_CLASS =
+  "mx-auto max-w-[800px] text-[19px] leading-[30px] [&_ol]:inline-block [&_ol]:text-left [&_ul]:inline-block [&_ul]:text-left";
 import WorkboardSection from "./WorkboardSection";
 
 // Classes for the company facts under the banner (Industry, Size, Location, Website): a row with the name left and
@@ -238,8 +247,9 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
           The two text sections (About, Working toward) are capped at 800px and centred (`mx-auto`): a line of
           text much wider than that is hard to read. The card grids and chip rows still use the full width. */}
       <div className="text-center md:[&>h2]:mt-16">
-      {p?.bio && (<><h2>About</h2><p className="mx-auto max-w-[800px] text-[19px] leading-[30px]">{p.bio}</p></>)}
-      {p?.looking_for && (<><h2>Working toward</h2><p className="mx-auto max-w-[800px] text-[19px] leading-[30px]">{p.looking_for}</p></>)}
+      {/* PROFILE_PARSE: the "basic" flavor, so an older bio's "## " or "> " lines show as typed. */}
+      {p?.bio && (<><h2>About</h2><RichText markdown={p.bio} options={PROFILE_PARSE} className={PROFILE_TEXT_CLASS} /></>)}
+      {p?.looking_for && (<><h2>Working toward</h2><RichText markdown={p.looking_for} options={PROFILE_PARSE} className={PROFILE_TEXT_CLASS} /></>)}
 
       {/* Only drawn for the owner (see the query above). Visitors never learn a resume exists. */}
       {resume && (

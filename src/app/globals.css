@@ -57,6 +57,24 @@
   /* --- Semantic colours: what pages should use. Each has a value per side. --- */
   --color-page: #f0ece4; /* the page ground. Worker: paper. Corporate: mist. */
   --color-raised: #f8f5ef; /* cards and fields that sit on the page. Worker: paper-raised. Corporate: white. */
+  /* A text box that must stand apart from the card it sits on (owner, Dec 23 2026: the Edit profile text
+     areas). Use as `bg-field`, with `placeholder:text-fg-soft` (the faint grey falls to 4.0:1 on it).
+     Worker: paper-raised with 10% ink, #e1ded9: 1.23:1 against the raised card, ink text 14.1:1, fg-soft
+     5.2:1; the box keeps its 2px ink bottom rule (17.4:1 against the card).
+     Corporate (below): a cool mist tint. */
+  --color-field: #e1ded9;
+  /* A soft shadow under a section card (`.card-lift`; owner, Dec 23 2026: "soft shadows for dimension"). Blurred
+     and low (14% ink), never the hard offset of the score blocks. `.card-lift` draws it as a drop-shadow FILTER on
+     a wrapper, because the worker card's torn edge is a clip-path that would cut a box-shadow off. A plain shadow
+     value (like --shadow-lift), so the design tools read it as a shadow token. The corporate value below is an
+     alias of that look's own card shadow; see `.card-lift` for how each look draws it. */
+  --shadow-card: 0 6px 14px rgba(17, 17, 17, 0.14);
+  /* The toolbar strip on top of a `bg-field` box (`.editor-toolbar`): one step darker. Worker #d5d2cd: ink text 12.5:1,
+     1.12:1 against the field below it, which also gets a divider line (ink, 12.5:1 on the strip). */
+  --color-field-bar: #d5d2cd;
+  /* Edges and dividers INSIDE that strip (the tool buttons, the segment dividers, the line under the strip). Worker:
+     ink, 12.5:1 on the strip and 17.4:1 on a tool's raised fill. */
+  --color-tool-edge: #111111;
   --color-fg: #111111; /* main text and icons (16:1 on the worker page). */
   --color-fg-soft: #5e594f; /* secondary text and hints (5.9:1). Never for headings. */
   --color-fg-faint: #706a5f; /* placeholders ONLY (4.55:1 on paper, 4.9:1 on raised). */
@@ -129,6 +147,18 @@
 [data-side="corporate"] {
   --color-page: #eef0f3;
   --color-raised: #ffffff;
+  /* #e3e9f0: 1.16:1 against the glass card (about #f8f9fa over mist), ink text 14.7:1, slate placeholder 6.4:1;
+     the 1px control-border edge is 5.1:1 against the card and 4.4:1 against the field itself. */
+  --color-field: #e3e9f0;
+  /* The corporate card's shadow is the glass card's own (`.card` already draws --shadow-glass), so the token names
+     that one: the design tools then show each look's real card shadow. `.card-lift` adds nothing here. */
+  --shadow-card: var(--shadow-glass);
+  /* #d7dce3: ink text 13.0:1, 1.13:1 against the field; the control-border divider is 3.9:1 on it. */
+  --color-field-bar: #d7dce3;
+  /* Slate #4a5360, darker than the usual field edge (#636b78 was only 3.9:1 on the strip, under the 4.05:1 floor
+     for every colour pair): 5.65:1 on the strip, 7.79:1 on a white tool, 6.35:1 on a hovered tool (#e8e8e8),
+     6.37:1 on the field below the divider. */
+  --color-tool-edge: #4a5360;
   --color-fg: #15171a;
   --color-fg-soft: #4a5360; /* slate: 6.6:1 on mist, 7.9:1 on white */
   --color-fg-faint: #4a5360; /* placeholders are slate here (the system has no fainter grey that passes) */
@@ -2058,4 +2088,168 @@ body {
 [data-side] :is(.brand-kit, .ad-generator, .pitch-deck, .tint-fields) :is(input:not(.search-field), textarea)::placeholder {
   color: color-mix(in srgb, var(--color-ink) 72%, var(--color-raised));
   opacity: 1;
+}
+
+/*
+  The rich-text editor box (RichTextEditor.tsx; owner, Dec 23 2026: "the buttons don't look connected to the text
+  box"). ONE framed box: a toolbar strip on top, the text area underneath, sharing the outer edge and corners.
+
+    .editor-frame        the box: the side's field edge (`--color-line`) all round, corners from the radius scale
+                         (`--radius-md`: square on the worker side, 12px on the corporate side).
+    .editor-toolbar      the strip: a slightly darker tint than the field (`--color-field-bar`) and a divider under it.
+    .editor-tool-groups  the row of segments inside the strip (the `role="toolbar"` element).
+    .editor-tool-group   a segment of related tools (text styles | lists | link), split by a thin line.
+    .editor-tool         one compact, SQUARE-cornered tool button (owner, Dec 23 2026: compact and filled, "not the
+                         .btn style", then "no rounding"): a raised fill and a 1px edge on the strip tint, no shadow,
+                         no tilt; darker on hover, a ring on focus.
+
+  Tokens only, so both looks style it. It sits in `components`, above the per-side `base` rules for buttons and
+  fields, which is what lets it switch off the worker's ink-block button and the fields' own borders inside the box.
+  No `overflow: hidden` anywhere: it would clip the focus rings.
+*/
+@layer components {
+  .editor-frame {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-md);
+  }
+  [data-side="corporate"] .editor-frame {
+    border-width: 1px; /* the corporate field edge is 1px; the worker rule is 2px */
+  }
+  .editor-toolbar {
+    display: flex;
+    flex-wrap: wrap; /* on a phone the groups wrap onto a second row */
+    align-items: center;
+    justify-content: center; /* the tools are centred across the strip, every row (owner, Dec 23 2026) */
+    gap: 0.5rem 0.75rem;
+    padding: 0.5rem;
+    background: var(--color-field-bar);
+    border-bottom: 1px solid var(--color-tool-edge);
+    /* The frame's corners, so the strip's tint doesn't poke out past the rounded corporate edge. */
+    border-top-left-radius: inherit;
+    border-top-right-radius: inherit;
+  }
+  /*
+    Dividers between segments, also when they wrap on a phone. The rows are CENTRED, so a wrapped row can begin
+    anywhere and CSS can't tell which segment is first on it. RichTextEditor measures the segments and marks each
+    one that starts a row with `data-line-start` (the pure `lineStarts` in src/lib/rich-text-edit.ts); that
+    segment's divider is made transparent (not removed, so nothing shifts). Every segment has 8px of padding on
+    BOTH sides, so each row has the same room at its two ends and stays truly centred.
+    WIDTHS (owner, Dec 23 2026: "keep Link on the same row"): the profile toolbar (Bold Italic | Bullets Numbers
+    Link; Link shares the lists segment there, see RichTextEditor) needs a 404px-wide editor to sit on one row:
+    on Edit profile that is a screen 476px or wider (measured). Narrower, down to 320px, it wraps into
+    "Bold Italic" over "Bullets Numbers Link" (with the narrow trim below), so Link is never alone. Tighter than this would mean gaps under 8px or text under 14px, both ruled out.
+  */
+  .editor-tool-groups {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    row-gap: 0.5rem; /* 8px between wrapped rows of tools */
+  }
+  .editor-tool-group[data-line-start] {
+    border-left-color: transparent;
+  }
+  .editor-tool-group {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center; /* a segment that itself wraps on a very narrow screen stays centred too */
+    gap: 0.5rem; /* 8px between pills, across and between wrapped rows */
+    padding: 0 0.5rem; /* 8px either side of a divider, the same as the gap between tools */
+    border-left: 1px solid var(--color-tool-edge);
+  }
+  /*
+    The tool button. Colours are existing tokens, so each look gets its own:
+      fill  --color-raised  worker #f8f5ef, 1.39:1 against the strip; corporate #ffffff, 1.38:1
+      edge  --color-tool-edge  1px; worker ink (12.5:1 on the strip), corporate slate #4a5360 (5.65:1 on the strip)
+      text  --color-fg      worker 17.4:1 on the fill, corporate 18.0:1
+    Size (owner, Dec 23 2026: a step smaller than the 16px text typed in the box): 14px text (`--text-xs`, the
+    site's floor) on a 20px line, 6px x 8px padding and the 1px edge = a 34px-tall button, which is also the
+    touch target (above the 24px minimum). The contrast numbers above are unchanged by the size. Square corners on BOTH looks (radius 0), by the owner's choice; the
+    corporate look's rounded radius scale is deliberately not used here.
+  */
+  .editor-tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    padding: 0.375rem 0.5rem;
+    background: var(--color-raised);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: var(--text-xs); /* 14px: the floor, never less */
+    line-height: 1.25rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+    border: 1px solid var(--color-tool-edge);
+    border-radius: 0;
+    box-shadow: none; /* never the .btn offset shadow */
+    transform: none; /* never a worker tilt */
+    cursor: pointer;
+  }
+  /* Hover: 10% ink mixed into the fill (worker #e1ded9, ink 14.1:1; corporate #e8e8e8, ink 14.7:1). The worker's
+     red button hover is switched off here on purpose: this is a small tool, not a main action. */
+  .editor-tool:hover {
+    background: color-mix(in srgb, var(--color-ink) 10%, var(--color-raised));
+    color: var(--color-fg);
+  }
+  /* Keyboard focus: the site's ring, 2px OUTSIDE the button so it reads as a frame round it. The 8px gaps
+     leave room for it without touching a neighbour. */
+  .editor-tool:focus-visible {
+    outline: 2px solid var(--focus-ring, var(--color-fg));
+    outline-offset: 2px;
+  }
+  /*
+    Very narrow editors (a 320px phone gives a 248px-wide box): the lists segment "Bullets Numbers Link" is about
+    258px with the normal padding, so Link dropped onto a row of its own. Here the SIDE padding of the strip, the
+    segments and the tools is trimmed (8px to 4px, 6px and 6px) so the segment fits again. The gaps stay 8px and the
+    text stays 14px. A container query, not a screen-size one: it measures the editor's own wrapper (`@container`
+    in RichTextEditor.tsx), so it also applies to a narrow form on a wide screen.
+  */
+  @container (max-width: 300px) {
+    .editor-toolbar {
+      padding-inline: 0.25rem;
+    }
+    .editor-tool-group {
+      padding-inline: 0.375rem;
+    }
+    .editor-tool {
+      padding-inline: 0.375rem;
+    }
+  }
+  /* "Start from a template" shares the button size but is a link-like shortcut, not a formatting tool: no fill or
+     edge, underlined text (set with utilities in RichTextEditor.tsx). */
+  .editor-tool-plain {
+    background: transparent;
+    border-color: transparent;
+  }
+  /* The text area inside the frame drops its own edge (the frame draws it) and keeps the frame's corners at the
+     bottom. Without JavaScript there is no strip, and it keeps all four corners. */
+  .editor-frame > textarea {
+    border: 0;
+    border-radius: inherit;
+  }
+  .editor-toolbar + textarea {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+}
+
+/*
+  `.card-lift`: a wrapper that gives the `.card` inside it a soft shadow (--shadow-card). Used on the Edit profile
+  sections. Put it on a wrapper, never on the card itself: the worker card's torn edge is a clip-path, and a
+  clip-path cuts off the card's own shadow, while a drop-shadow filter on the wrapper follows the torn shape.
+  On the corporate side there is NO filter at all: its glass card already has a soft shadow of its own
+  (--shadow-glass, which --shadow-card points at there), and any filter on the wrapper, even an invisible one,
+  would stop the card's backdrop blur from seeing the page behind it.
+*/
+@layer components {
+  .card-lift {
+    filter: drop-shadow(var(--shadow-card));
+  }
+  [data-side="corporate"] .card-lift {
+    filter: none;
+  }
 }

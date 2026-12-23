@@ -9,8 +9,10 @@ import {
   MAX_LINKS,
   MAX_LINK_LABEL_CHARS,
   MAX_LINK_URL_CHARS,
+  charCount,
   descriptionErrorMessage,
   isMisleadingLabel,
+  markupError,
   normalizeDescription,
   parseBlocks,
   safeLinkUrl,
@@ -656,5 +658,72 @@ describe("migration drift", () => {
       sql.includes(`char_length(description) between 1 and ${MAX_DESCRIPTION_CHARS}`),
       "job_listings.description CHECK no longer matches MAX_DESCRIPTION_CHARS",
     );
+  });
+});
+
+describe("the basic flavor (profile texts: bold, italic, lists and links only)", () => {
+  const basic = (md: string) => parseBlocks(md, { flavor: "basic" }).blocks;
+
+  it("keeps bold, italic, bullets, numbers and links", () => {
+    assert.deepEqual(basic("**b** _i_\n\n1. one\n2. [two](https://example.com)"), [
+      { t: "paragraph", lines: [[{ t: "strong", children: [text("b")] }, text(" "), { t: "em", children: [text("i")] }]] },
+      { t: "list", ordered: true, items: [[text("one")], [{ t: "link", href: "https://example.com/", label: "two" }]] },
+    ]);
+  });
+
+  it("shows heading, callout and divider lines as the text typed (and the full flavor still reads them)", () => {
+    assert.deepEqual(basic("# Big\n### Small\n> note\n---"), [
+      { t: "paragraph", lines: [[text("# Big")], [text("### Small")], [text("> note")], [text("---")]] },
+    ]);
+    assert.deepEqual(
+      parseBlocks("# Big\n> note\n---").blocks.map((b) => b.t),
+      ["heading", "callout", "rule"],
+    );
+  });
+
+  it("does not highlight ==text== (the = signs stay), while the full flavor does", () => {
+    assert.deepEqual(basic("==wow=="), [{ t: "paragraph", lines: [[text("==wow==")]] }]);
+    assert.equal(inl("==wow==")[0].t, "mark");
+  });
+
+  it("omitting the options is the full flavor (old callers unchanged)", () => {
+    assert.deepEqual(parseBlocks("## Hi").blocks, parseBlocks("## Hi", { flavor: "full" }).blocks);
+  });
+});
+
+describe("parseBlocks maxLinks", () => {
+  const many = (n: number) => Array.from({ length: n }, (_, i) => `[l${i}](https://example.com/${i})`).join(" ");
+
+  it("a lower cap is honoured on both sides: 2 links fine, the 3rd reported", () => {
+    assert.deepEqual(parseBlocks(many(2), { maxLinks: 2 }).issues, []);
+    assert.deepEqual(parseBlocks(many(3), { maxLinks: 2 }).issues, ["too_many_links"]);
+  });
+
+  it("a cap above 20 is clamped to 20 (a caller can only ask for fewer)", () => {
+    assert.deepEqual(parseBlocks(many(20), { maxLinks: 50 }).issues, []);
+    assert.deepEqual(parseBlocks(many(21), { maxLinks: 50 }).issues, ["too_many_links"]);
+  });
+});
+
+describe("markupError and charCount", () => {
+  it("returns null for clean text and the first problem otherwise", () => {
+    assert.equal(markupError("plain **text**"), null);
+    assert.equal(markupError("<p>x</p>"), "html");
+    assert.equal(markupError("![a](https://example.com/a.png)"), "image");
+    assert.equal(markupError("[a](http://example.com)"), "bad_link");
+    // HTML is checked before links.
+    assert.equal(markupError("<p>[a](http://example.com)"), "html");
+  });
+
+  it("passes its options to the parser (the link cap)", () => {
+    const three = "[a](https://example.com/1) [b](https://example.com/2) [c](https://example.com/3)";
+    assert.equal(markupError(three), null);
+    assert.equal(markupError(three, { maxLinks: 2 }), "too_many_links");
+  });
+
+  it("counts whole characters, so an emoji is one", () => {
+    assert.equal(charCount("abc"), 3);
+    assert.equal(charCount("😀😀"), 2);
+    assert.equal(charCount(""), 0);
   });
 });

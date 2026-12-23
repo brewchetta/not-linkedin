@@ -23,6 +23,7 @@ import { perAccountBudget } from "@/lib/api-limits";
 import { clientIp, signInBudgets, signUpBudgets } from "@/lib/login-limits";
 import { MAX_INDUSTRY_LENGTH } from "@/lib/industries";
 import { parseEducationForm } from "@/lib/education";
+import { validateProfileTexts } from "@/lib/profile-text";
 import { parseListing, type ListingFormState } from "@/lib/job-listing";
 // Security logging (audit F8). Each call below records one event; see src/lib/security-log.ts
 // for what an event may contain. Always log BEFORE redirect(): redirect() works by throwing,
@@ -363,6 +364,14 @@ export async function searchIndustryPhotos(industry: string): Promise<Photo[]> {
 
 export async function savePersonProfile(formData: FormData) {
   const { supabase, user } = await requireUser();
+  // "About me" and "What I'm working toward" are formatted text (bold, italic, lists, links; see
+  // src/lib/profile-text.ts). The editor already shows problems while typing, but anyone can post
+  // this form by hand, so the server applies the same rules here. They are checked FIRST and a
+  // problem stops the whole save before anything is written: a half-saved form would be confusing,
+  // and the error code (a fixed code, never free text) names the box to fix.
+  // (The language screen does not yet cover profile texts; that is a separate follow-up.)
+  const texts = validateProfileTexts((key) => formData.get(key));
+  if (!texts.ok) redirect(`/profile/edit?profile_error=${texts.error}#about`);
   // Capped at the same length as the database CHECK (migration 0014).
   const industry = opt(formData, "industry")?.slice(0, MAX_INDUSTRY_LENGTH) ?? null;
   // Set below if the person changed their photo too often. We must NOT redirect right
@@ -376,8 +385,9 @@ export async function savePersonProfile(formData: FormData) {
     .from("people")
     .update({
       headline: opt(formData, "headline"),
-      bio: opt(formData, "bio"),
-      looking_for: opt(formData, "looking_for"),
+      // The cleaned texts from the check above (null for an empty box), not the raw form values.
+      bio: texts.bio,
+      looking_for: texts.looking_for,
       location: opt(formData, "location"),
       industry,
     })

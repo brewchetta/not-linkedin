@@ -14,7 +14,11 @@
 // worker and the corporate look: headings and lists get the base styles from globals.css,
 // the highlight is the shared `.highlight` marker, and the callout is `.callout`.
 import type { ReactNode } from "react";
-import { parseBlocks, type Block, type Inline } from "@/lib/rich-text";
+//
+// `options` picks the flavor: job postings and collab projects use the default ("full"); profile texts
+// pass PROFILE_PARSE from src/lib/profile-text.ts ("basic": no headings, callouts, dividers or
+// highlights, and at most 5 links). It is a plain object, so a Server Component can pass it too.
+import { parseBlocks, type Block, type Inline, type ParseOptions } from "@/lib/rich-text";
 
 function renderInline(nodes: Inline[]): ReactNode[] {
   return nodes.map((node, i) => {
@@ -86,7 +90,7 @@ function renderBlock(block: Block, i: number): ReactNode {
   }
 }
 
-export default function RichText({ markdown, className }: { markdown: string; className?: string }) {
-  const { blocks } = parseBlocks(markdown);
+export default function RichText({ markdown, className, options }: { markdown: string; className?: string; options?: ParseOptions }) {
+  const { blocks } = parseBlocks(markdown, options);
   return <div className={className}>{blocks.map(renderBlock)}</div>;
 }

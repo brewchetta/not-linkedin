@@ -153,11 +153,11 @@ describe("groupTokens", () => {
   it("groups the sample by type, in a fixed order, keeping the set's order inside a group", () => {
     const groups = groupTokens(NOTLINKEDIN_SAMPLE);
     assert.deepEqual(groups.map((g) => [g.type, g.label, g.tokens.length]), [
-      ["color", "Colours", 36],
+      ["color", "Colours", 39],
       ["dimension", "Sizes and corners", 12],
       ["fontFamily", "Fonts", 5],
       ["number", "Numbers", 2],
-      ["shadow", "Shadows", 2],
+      ["shadow", "Shadows", 3],
     ]);
     assert.deepEqual(groups[0].tokens.slice(0, 3).map((t) => t.name), ["color-page", "color-raised", "color-fg"]);
     assert.equal(groups.reduce((n, g) => n + g.tokens.length, 0), NOTLINKEDIN_SAMPLE.tokens.length);
