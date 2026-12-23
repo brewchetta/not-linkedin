@@ -1,7 +1,19 @@
 // The list of pages in the "Resources" section (the /resources index draws one card per entry).
 //
 // Pure data with no framework imports, so a test can check every `href` really is a page.
-// To add a resource: add a page under `src/app/resources/<slug>/page.tsx`, then one entry here.
+// To add a resource: add a page under `src/app/resources/<slug>/page.tsx`, then one entry here. The new page must call
+// `mayUseResources()` (src/lib/resources-access.ts) and any Server Action it uses must check `canUseResources`:
+// a drift test in resources.test.ts fails if a page forgets.
+//
+// COMPANIES ONLY (the owner's rule, Dec 23 2026): the whole Resources section is for company accounts. Four locks, from
+// courtesy to real:
+//   1. the nav bar shows the link to companies only (SiteNav.tsx);
+//   2. the index and every resource page show a short "for company accounts" note to anyone else (resources-access.ts);
+//   3. every Server Action those pages call re-checks the account type, because anyone signed in can call an action
+//      directly, whatever page they are on;
+//   4. the one action that WRITES data through an RPC, saving a brand kit, is refused by the database too
+//      (`save_brand_kit`, migration 0064), because anyone with the public API key can call an RPC directly.
+// The Pitch deck designer used to be here; it is for people only, so it moved to /pitch-deck.
 
 export interface Resource {
   /** The last part of the address: /resources/<slug>. Lower-case letters, digits and dashes. */
@@ -9,9 +21,6 @@ export interface Resource {
   title: string;
   /** One or two sentences for the card on the index page. */
   description: string;
-  /** Who may see this resource. Left out means every signed-in account. "person" means people only: the index hides the card from
-   *  company accounts, and the page itself (and its Server Action) refuse a company too (the index is a courtesy, not the lock). */
-  audience?: "person";
 }
 
 export const RESOURCES: readonly Resource[] = [
@@ -37,14 +46,6 @@ export const RESOURCES: readonly Resource[] = [
       "in square, story or wide sizes. Edit them and download a PDF. Ads are temporary and never saved.",
   },
   {
-    slug: "pitch-deck",
-    title: "Pitch deck designer",
-    description:
-      "Describe your company and get a six-slide pitch deck: title, problem, solution, market, traction and the ask. " +
-      "Edit the words, add photos if you like, and download a PDF. Decks are temporary and never saved. For people only.",
-    audience: "person",
-  },
-  {
     slug: "design-tools",
     title: "Design tools",
     description:
@@ -53,14 +54,20 @@ export const RESOURCES: readonly Resource[] = [
   },
 ];
 
-/** The resources this kind of account may see: everything, except that a company doesn't see the people-only ones.
- *  `accountType` is `accounts.account_type`; only an exact "person" sees people-only resources (anything else, a company
- *  or an unknown or missing value, doesn't), the safe default when the question is "may this account see it?". */
-export function resourcesFor(accountType: string | null | undefined): readonly Resource[] {
-  return RESOURCES.filter((r) => r.audience === undefined || (r.audience === "person" && accountType === "person"));
+/** May this kind of account use the Resources section? `accountType` is `accounts.account_type` of the signed-in account.
+ *  Only an exact "company" may: a person, a different spelling ("Company"), an empty, unknown or missing value all may not.
+ *  Refusing anything we don't recognise is the safe default when the question is "may this account use it?".
+ *  The same rule lives in the database for brand kits (`save_brand_kit`, migration 0064), which compares the same exact value. */
+export function canUseResources(accountType: string | null | undefined): boolean {
+  return accountType === "company";
 }
 
+
 export const RESOURCES_PATH = "/resources";
+
+/** The one sentence every Resources Server Action shows when a non-company calls it (each action's error code `companies_only`
+ *  maps to this). One constant, so the pages and the actions can never say it differently. */
+export const COMPANIES_ONLY_MESSAGE = "Resources are for company accounts.";
 
 /** The address of one resource page. */
 export function resourceHref(slug: string): string {

@@ -108,13 +108,14 @@ Check in this app:
   the import runs on the user's own session (no admin client), re-checks consent and every row server-side, and
   must never log resume text or rows; check the `education` RLS (anyone signed in reads, only the owner writes,
   `anon` nothing) and that skills added from a resume can't carry `ilike` wildcards or control characters.
-- Saved brand kits (`0048_saved_brand_kits.sql`, `save_brand_kit()`, `src/app/brand-kit-actions.ts`, `src/lib/saved-kits.ts`):
+- Saved brand kits (`0048_saved_brand_kits.sql`, `0064_brand_kits_companies_only.sql`, `save_brand_kit()`, `src/app/brand-kit-actions.ts`, `src/lib/saved-kits.ts`):
   the table is PRIVATE (owner-only select and delete policies, no insert or update grant, `anon` nothing); the ONLY
   writer is the `security definer` function, which takes no owner argument and checks `auth.uid()` inside Postgres;
   the cap of 3 is a trigger with a per-account advisory lock (parallel saves can't exceed it); the CHECKs match
   `parseBrandKit` (a drift test reads the SQL); the actions use the user's session (no admin client); logs hold the
-  actor only, never kit text. The Social ad generator (`src/app/ad-actions.ts`) and the Pitch deck designer (`src/app/pitch-actions.ts`) store nothing: confirm no write (the pitch action's only database call is one read of the caller's own `accounts` row).
-- **Account-type gate** (Pitch deck designer, people only): BOTH actions in `pitch-actions.ts` and `resources/pitch-deck/page.tsx` must refuse anything but exactly `person`, read from the session's own `accounts` row (never from the form), before any budget is taken or Claude is called; the index (`resourcesFor` in `src/lib/resources.ts`) only hides the card.
+  actor only, never kit text. The Social ad generator (`src/app/ad-actions.ts`) and the Pitch deck designer (`src/app/pitch-actions.ts`) store nothing: confirm no write (each action's only database call is one read of the caller's own `accounts` row).
+- **Account-type gate** (Pitch deck designer, people only, at `/pitch-deck`): BOTH actions in `pitch-actions.ts` and `pitch-deck/page.tsx` must refuse anything but exactly `person`, read from the session's own `accounts` row (never from the form), before any budget is taken or Claude is called; the nav bar only hides the link. `/resources/pitch-deck` is only a redirect (`next.config.ts`).
+- **Account-type gate** (Resources, companies only, Dec 23 2026): the index and every page under `src/app/resources/` must call `mayUseResources()` first, and `generateBrandKit`, `regeneratePalette`, `saveBrandKit`, `generateAdCopy` and `checkBrandName` must call `accountMayUseResources` (`src/lib/resources-access.ts`, exact `company` via `canUseResources`) before any budget or outside call; `save_brand_kit` refuses a non-company inside Postgres (0064). Open on purpose: `deleteBrandKit` (people keep pre-0064 kits) and `ad-image-actions.ts` (shared with the pitch deck). Drift tests in `src/lib/resources.test.ts`.
 - Brand name check (`src/app/name-check-actions.ts`, `src/lib/name-check.ts`): stores nothing. Four sources, each of
   which may fail alone: own `companies` rows via the caller's session (never the admin client; the caller's own row is
   excluded; `ilike` terms are `[a-z0-9]` only), RDAP (FIXED host `rdap.verisign.com`, label `[a-z0-9]{2,63}`, ending

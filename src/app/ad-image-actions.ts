@@ -1,13 +1,16 @@
 "use server";
 
-// Server Actions for the photos in the Social ad generator: SEARCH Unsplash, and TELL Unsplash a photo was downloaded.
+// Server Actions for the photos in the Social ad generator and the Pitch deck designer: SEARCH Unsplash, and TELL Unsplash a photo was downloaded.
 // (Pictures a person adds from their own computer never come here: they are read and drawn in the browser only.)
 //
 // WHY SERVER ACTIONS: the Unsplash access key is a secret. It lives on the server (src/lib/unsplash.ts, `server-only`) and
 // the browser only ever gets back a short, re-validated list of photos.
 //
 // THE RULES THESE ACTIONS FOLLOW (the same as the other Unsplash code and the other outside calls)
-//   - Who is calling comes from the SESSION. Any signed-in person or company may use it.
+//   - Who is calling comes from the SESSION. Any signed-in person or company may use it, ON PURPOSE (the owner's choice,
+//     Dec 23 2026): the ad generator is companies-only (Resources) but the pitch deck designer is people-only, and both use
+//     these photos. Limiting them to one account type would break the other tool, and they touch nobody's data: each account
+//     only spends its own Unsplash allowance below.
 //   - Everything received is untrusted and re-checked (src/lib/ad-photo.ts): the search text and ad size, and the list of
 //     download links, which must each be an exact `https://api.unsplash.com/photos/<id>/download` link, so a hand-made
 //     request can't make our server call some other Unsplash API path with our key.

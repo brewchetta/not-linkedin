@@ -379,9 +379,18 @@ an IDOR).
    learn anything about someone else's resume or import (they must not); that nothing from the resume is logged;
    and that the model-controlled fields can't produce stored XSS (rows are shown on public profiles). The real
    model call can't be controlled by the tester: reason about prompt injection from the code instead.
-   **Saved brand kits (private)** (`brand_kits`, `save_brand_kit()`, migration 0048, `brand-kit-actions.ts`,
-   `/resources/brand-kit`): an account keeps at most 3 kits, readable and deletable only by its owner. Try, as a
-   person, a company and signed out: reading, deleting or listing another account's kit (RLS gives 0 rows, not
+   **Resources are COMPANIES ONLY** (Dec 23 2026; `canUseResources` in `src/lib/resources.ts`, `src/lib/resources-access.ts`):
+   the `/resources` index and every page under it (brand kit, ad generator, cost estimator, design tools) show anything but an
+   exact `company` account a short note instead of the tool, and every Server Action they call (`generateBrandKit`,
+   `regeneratePalette`, `saveBrandKit`, `generateAdCopy`, `checkBrandName`) re-reads `accounts.account_type` and refuses with
+   `companies_only` BEFORE any budget, Claude or outside call, logging `access.denied`. Migration 0064 makes `save_brand_kit`
+   itself refuse a non-company with 42501. Try every page and every action as a PERSON (refused, no budget spent), call
+   `save_brand_kit` directly as a person with the public key (42501, nothing stored). Deliberately open to people:
+   `deleteBrandKit` (people keep kits saved before the rule and may delete them) and the Unsplash photo actions
+   (`ad-image-actions.ts`, shared with the people-only pitch deck).
+   **Saved brand kits (private)** (`brand_kits`, `save_brand_kit()`, migrations 0048 and 0064, `brand-kit-actions.ts`,
+   `/resources/brand-kit`): a company keeps at most 3 kits, readable and deletable only by its owner (a person can only
+   read and delete kits saved before 0064). Try, as a person, a company and signed out: reading, deleting or listing another account's kit (RLS gives 0 rows, not
    an error), calling `save_brand_kit` directly (anon must be refused) with an owner argument (it has none),
    inserting or updating the table directly (no grant), a 4th kit and five parallel saves (the cap is a trigger
    with a per-account lock: exactly 3 may succeed), over-long or control-character text, a palette with a bad
@@ -409,11 +418,12 @@ an IDOR).
    or name) loaded in the browser; that nothing from the brief or the copy is logged; and that the ads are
    drawn only from validated text (no HTML path: they go on a canvas). The real model call can't be controlled
    by the tester: reason about prompt injection from the code instead.
-   **Pitch deck designer** (`/resources/pitch-deck`, `pitch-actions.ts`, `pitch-copy.ts`, `pitch-layout.ts`, `pdf-image.ts`): FOR PEOPLE
-   ONLY, enforced in three places (the Resources index hides the card from companies, the page shows a company only an explanation,
+   **Pitch deck designer** (`/pitch-deck`, moved out of Resources; `/resources/pitch-deck` is a 308 redirect in `next.config.ts`;
+   `pitch-actions.ts`, `pitch-copy.ts`, `pitch-layout.ts`, `pdf-image.ts`; built-in themes only, no saved kits): FOR PEOPLE
+   ONLY, enforced in three places (the nav bar hides the link from companies, the page shows a company only an explanation,
    and `generatePitchDeck` re-reads `accounts.account_type` and refuses anything but exactly `person` BEFORE any budget or Claude call,
    logging `access.denied` with subject `pitch.generate`). Try the action as a company (it must be refused and cost no budget), as
-   a person and signed out, and open `/resources/pitch-deck` as a company. It sends a short brief to a third party (Anthropic); nothing
+   a person and signed out, and open `/pitch-deck` (and the old `/resources/pitch-deck`) as a company. It sends a short brief to a third party (Anthropic); nothing
    is stored (no table, no file) and the PDF is built in the browser. Try fields over each limit (company 40, what 200, problem 200,
    solution 200, market 150, traction 200, ask 150, tone 100), line breaks and fake `--- END DATA ---` markers in every field, past the
    budgets (10/hour per account, 60/hour shared), and that nothing from the brief or the slides is logged. The model's reply must be

@@ -1,12 +1,19 @@
 // Interactive design tools (a Resource). A thin Server Component: all the interactivity lives in the client component
 // and all the logic in `src/lib/` (token model, importers, exporters, roles, contrast maths). No data is fetched and
 // nothing is stored, so there is no server input to validate.
+//
+// COMPANIES ONLY, like all of Resources (the owner's rule, Dec 23 2026): anyone else sees a short note instead of the tool
+// (`mayUseResources`, src/lib/resources-access.ts). This tool has no Server Action and stores nothing: it runs entirely in the
+// browser, so this page check is the whole lock (nothing on the server is left for a person to call).
 import DesignTools from "../../_components/DesignTools";
 import { Breadcrumb } from "../../_components/Breadcrumb";
+import ResourcesForCompanies from "../../_components/ResourcesForCompanies";
+import { mayUseResources } from "@/lib/resources-access";
 
 export const metadata = { title: "Design tools" };
 
-export default function DesignToolsPage() {
+export default async function DesignToolsPage() {
+  if (!(await mayUseResources())) return <ResourcesForCompanies title="Design tools" />;
   return (
     // `.design-tools` (globals.css) gives this page, and only this page, sans-serif text at 16px.
     <div className="design-tools">

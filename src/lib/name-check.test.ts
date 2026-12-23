@@ -722,7 +722,9 @@ describe("page text", () => {
 
   it("error messages are looked up by fixed code; a tampered code gives nothing", () => {
     for (const code of Object.keys(NAME_CHECK_ERRORS)) assert.ok((nameCheckErrorMessage(code) ?? "").length > 10, code);
-    assert.deepEqual(Object.keys(NAME_CHECK_ERRORS).sort(), ["bad_name", "not_configured", "rate_limited"]);
+    assert.deepEqual(Object.keys(NAME_CHECK_ERRORS).sort(), ["bad_name", "companies_only", "not_configured", "rate_limited"]);
+    // A non-company calling the check directly (Resources are companies-only, Dec 23 2026).
+    assert.equal(nameCheckErrorMessage("companies_only"), "Resources are for company accounts.");
     for (const bad of ["__proto__", "constructor", "toString", "hasOwnProperty", "", "nope", undefined]) {
       assert.equal(nameCheckErrorMessage(bad), undefined, String(bad));
     }

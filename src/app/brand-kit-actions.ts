@@ -1,6 +1,7 @@
 "use server";
 // Server Actions for SAVED brand kits (table `brand_kits`, migration 0048): save the kit on screen, delete a saved
-// one. A person or company keeps at most 3, and can use them in the Social ad generator.
+// one. A company keeps at most 3, and can use them in the Social ad generator. Only companies may SAVE (Resources are
+// companies-only since Dec 23 2026); a person keeps any kits saved before that and may still delete them.
 //
 // WHY A SERVER ACTION AND NOT A DIRECT BROWSER CALL: the button posts here, we check who is signed in, re-check the
 // kit with the SAME validator as Claude's answer (src/lib/brand-kit-store.ts), take a rate-limit budget, and only then
@@ -14,6 +15,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { accountMayUseResources } from "@/lib/resources-access";
 import { takeBudget } from "@/lib/api-budget";
 import { perAccountBudget } from "@/lib/api-limits";
 import { logSecurityEvent } from "@/lib/security-events";
@@ -38,6 +40,15 @@ function refreshKitPages() {
 export async function saveBrandKit(raw: unknown): Promise<KitSaveState> {
   const { supabase, user } = await requireUser();
 
+  // 0. COMPANIES ONLY (Resources are for company accounts, the owner's rule, Dec 23 2026). The page shows anyone else a note
+  // instead of the editor, but a Server Action can be called directly, so it is checked here, from the account row, before the
+  // budget is taken. This is the friendly lock (a clear message); the real one is in the database: `save_brand_kit` refuses a
+  // non-company with 42501 (migration 0064), because the RPC can be called with the public API key without this action at all.
+  if (!(await accountMayUseResources(supabase, user.id))) {
+    await logSecurityEvent({ type: "access.denied", actorId: user.id, subject: "brand_kit.save" });
+    return { status: "error", error: "companies_only" };
+  }
+
   // 1. Cheap checks first: a kit that breaks a rule is refused before anything is spent or written.
   const parsed = parseKitInput(raw);
   if (!parsed.ok) return { status: "error", error: "invalid" };
@@ -61,6 +72,9 @@ export async function saveBrandKit(raw: unknown): Promise<KitSaveState> {
 }
 
 // Called from the saved-kit list with the id of the kit to remove.
+// NOT limited to companies, on purpose (the owner's choice, Dec 23 2026): people who saved kits before Resources became
+// companies-only keep them, and must always be able to delete their own data. Row level security still limits a delete to the
+// caller's own kits, so this opens nothing new.
 export async function deleteBrandKit(id: unknown): Promise<KitDeleteState> {
   const { supabase, user } = await requireUser();
 

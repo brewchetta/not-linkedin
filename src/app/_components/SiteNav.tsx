@@ -44,7 +44,7 @@ type Props = {
   issueMonth: string;
 };
 
-/** The main links, in order. Employers also get "Shortlist"; staff get "Admin". */
+/** The main links, in order. Employers also get "Shortlist" and "Resources", everyone else "Pitch deck"; staff get "Admin". */
 function mainLinks(user: NonNullable<Props["user"]>) {
   return [
     { href: "/search", label: "Search" },
@@ -59,8 +59,14 @@ function mainLinks(user: NonNullable<Props["user"]>) {
     { href: "/happy-hour", label: "Happy Hour" },
     // Employers only: candidates the screening assistant has flagged.
     ...(user.isCompany ? [{ href: "/shortlist", label: "Shortlist" }] : []),
-    // Resources: tools and guides (the cost estimator, the brand kit).
-    { href: "/resources", label: "Resources" },
+    // Resources: tools and guides (the cost estimator, the brand kit...). COMPANIES ONLY (the owner's rule, Dec 23 2026).
+    // Hiding the link is only a courtesy: every Resources page and Server Action checks the account type itself
+    // (`canUseResources` in src/lib/resources.ts), because anyone can type the address or call an action directly.
+    ...(user.isCompany ? [{ href: "/resources", label: "Resources" }] : []),
+    // Pitch deck designer: PEOPLE ONLY (the owner's rule, Dec 21 2026), so it left Resources when Resources became
+    // company-only. Shown to every account that isn't a company; the page and its Server Action accept only an exact
+    // "person" (an account with no row yet would see the link but get the "for people" note), so this is a courtesy too.
+    ...(user.isCompany ? [] : [{ href: "/pitch-deck", label: "Pitch deck" }]),
     ...(user.isAdmin ? [{ href: "/admin", label: "Admin" }] : []),
     // "Edit profile" used to be here. It now lives on your own profile page, under your name
     // (see EditProfileButton in p/[handle]/page.tsx), so it is next to the thing it changes.

@@ -86,7 +86,7 @@ export const SHARED_BUDGETS = {
   // and screening, so a burst here can't switch those off. 60 an hour is far above real use (people try a few
   // briefs), and the per-account limit below keeps one account from using up everyone's share.
   adGenerateCalls: { key: "ad-generate-calls", limit: 60, windowSeconds: HOUR },
-  // Claude calls that write a pitch deck (Resources > Pitch deck): one call per "Write my deck" press, a short brief in and six
+  // Claude calls that write a pitch deck (/pitch-deck): one call per "Write my deck" press, a short brief in and six
   // slides of short text out. Its own counter, separate from the ad generator's, the brand kit's, chat and screening, so a burst
   // here can't switch those off. 60 an hour is far above real use, and the per-account limit below keeps one account from using
   // up everyone's share.

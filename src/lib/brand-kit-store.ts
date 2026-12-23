@@ -17,6 +17,7 @@ import {
   type KitErrorCode,
 } from "./creative-brief.ts";
 import { isUuid } from "./security-log.ts";
+import { COMPANIES_ONLY_MESSAGE } from "./resources.ts";
 
 // How many kits one account may keep. The database trigger enforces the same number (error 54000); the drift test
 // ties this constant to the migration.
@@ -70,13 +71,16 @@ export function parseKitInput(raw: unknown): { ok: true; kit: BrandKit } | { ok:
 }
 
 // Short fixed codes (never free text from the database or the URL), each with one plain sentence for the person.
-export type KitSaveErrorCode = "limit_reached" | "invalid" | "rate_limited" | "not_allowed" | "failed";
+// `companies_only`: the account isn't a company (Resources are companies-only, Dec 23 2026). Only SAVING refuses it: a person may
+// still delete kits saved before the rule, so they are never stuck with data they can't remove.
+export type KitSaveErrorCode = "limit_reached" | "invalid" | "rate_limited" | "not_allowed" | "companies_only" | "failed";
 
 export const KIT_SAVE_ERRORS: Record<KitSaveErrorCode, string> = Object.assign(Object.create(null), {
   limit_reached: `You can save up to ${MAX_SAVED_KITS} brand kits. Delete one to make room for another.`,
   invalid: "That kit has something we can't save. Check the name, tagline, voice notes, colours and font.",
   rate_limited: "You're saving or deleting kits a little fast. Wait a few minutes and try again.",
   not_allowed: "We couldn't save that kit for this account.",
+  companies_only: COMPANIES_ONLY_MESSAGE,
   failed: "Sorry, we couldn't save that kit just now. Please try again in a moment.",
 });
 

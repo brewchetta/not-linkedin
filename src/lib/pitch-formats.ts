@@ -1,4 +1,4 @@
-// The fixed lists and limits of the Pitch deck designer (Resources > Pitch deck): the six slides every deck has, how long
+// The fixed lists and limits of the Pitch deck designer (/pitch-deck, people only): the six slides every deck has, how long
 // each piece of text may be, and the built-in colour themes.
 //
 // WHY one small file of numbers: the SAME limits are used in five places (the form's `maxLength`, the server's brief check,

@@ -1,15 +1,18 @@
 "use client";
 
-// The Pitch deck designer (Resources > Pitch deck): pick a look (a saved brand kit or a built-in theme), write a short brief, and
-// get a six-slide deck to edit and download as a PDF. NOTHING IS SAVED: the page says so, and the deck lives only in React state.
+// The Pitch deck designer (/pitch-deck, people only): pick a built-in theme, write a short brief, and get a six-slide deck to edit
+// and download as a PDF. NOTHING IS SAVED: the page says so, and the deck lives only in React state.
+//
+// WHY THEMES ONLY? Saved brand kits belong to Resources, which is for company accounts only (the owner's rule, Dec 23 2026), and
+// this tool is for people only, so a person can't make a kit to bring here. Offering a "saved kit" choice would only ever show an
+// empty or stale list (a person may still own kits saved before the rule), so the picker lists the built-in themes alone.
 //
 // THE PARTS
-//   - the look picker: a saved kit (read on the server, private to the account) or one of the built-in themes. The look is used only
-//     here in the browser, to colour the slides, so choosing another one redraws the deck without asking Claude again.
+//   - the look picker: one of the built-in themes (`PITCH_THEMES`). The look is used only here in the browser, to colour the
+//     slides, so choosing another one redraws the deck without asking Claude again.
 //   - the brief form: posts to the `generatePitchDeck` Server Action (which checks the session, that the account is a person, the budget,
 //     and asks Claude). Only the brief's words are sent to the server (and from there to Anthropic).
 //   - the result (PitchResults): the slides, their editable words, optional photos and the PDF button.
-import Link from "next/link";
 import { useActionState, useState } from "react";
 import { generatePitchDeck } from "../pitch-actions";
 import {
@@ -26,7 +29,6 @@ import {
   PITCH_THEMES,
 } from "@/lib/pitch-formats";
 import { pitchErrorMessage, type PitchState } from "@/lib/pitch-copy";
-import type { SavedKit } from "@/lib/brand-kit-store";
 import type { BrandKit } from "@/lib/creative-brief";
 import PitchResults from "./PitchResults";
 
@@ -41,16 +43,15 @@ function Count({ value, max }: { value: string; max: number }) {
   );
 }
 
-export default function PitchDesigner({ savedKits }: { savedKits: SavedKit[] }) {
+export default function PitchDesigner() {
   const [state, generate, pending] = useActionState(generatePitchDeck, IDLE);
 
-  // Which look: "saved:<id>" or "theme:<id>". Starts on the first saved kit if there is one, else the first theme.
-  const [source, setSource] = useState<string>(savedKits.length > 0 ? `saved:${savedKits[0].id}` : `theme:${PITCH_THEMES[0].id}`);
-  const kit: BrandKit =
-    savedKits.find((k) => `saved:${k.id}` === source)?.kit ?? PITCH_THEMES.find((t) => `theme:${t.id}` === source)?.kit ?? PITCH_THEMES[0].kit;
+  // Which look: a theme id. Starts on the first theme; an unknown id (never expected) falls back to the first theme too.
+  const [themeId, setThemeId] = useState<string>(PITCH_THEMES[0].id);
+  const kit: BrandKit = PITCH_THEMES.find((t) => t.id === themeId)?.kit ?? PITCH_THEMES[0].kit;
 
   // The brief fields are controlled so a refusal can keep what was typed and the counts update as the person types.
-  const [company, setCompany] = useState(savedKits.length > 0 ? savedKits[0].kit.name : "");
+  const [company, setCompany] = useState("");
   const [what, setWhat] = useState("");
   const [problem, setProblem] = useState("");
   const [solution, setSolution] = useState("");
@@ -66,23 +67,9 @@ export default function PitchDesigner({ savedKits }: { savedKits: SavedKit[] }) 
           <legend className="eyebrow max-sm:mx-auto max-sm:text-center">Look (colours and fonts)</legend>
           <label className="grid grid-cols-1 gap-1">
             <span className="eyebrow">Use this look</span>
-            <select
-              className="w-full min-w-0"
-              value={source}
-              onChange={(e) => {
-                setSource(e.target.value);
-                // Choosing a saved kit offers its name as the company name (still editable); a theme leaves what was typed.
-                const picked = savedKits.find((k) => `saved:${k.id}` === e.target.value);
-                if (picked) setCompany(picked.kit.name);
-              }}
-            >
-              {savedKits.map((k) => (
-                <option key={k.id} value={`saved:${k.id}`}>
-                  Saved kit: {k.kit.name}
-                </option>
-              ))}
+            <select className="w-full min-w-0" value={themeId} onChange={(e) => setThemeId(e.target.value)}>
               {PITCH_THEMES.map((t) => (
-                <option key={t.id} value={`theme:${t.id}`}>
+                <option key={t.id} value={t.id}>
                   Theme: {t.label}
                 </option>
               ))}
@@ -95,12 +82,6 @@ export default function PitchDesigner({ savedKits }: { savedKits: SavedKit[] }) 
           </span>
           <p className="eyebrow m-0 text-muted">
             {kit.fonts.heading} + {kit.fonts.body}
-            {savedKits.length === 0 && (
-              <>
-                {" "}
-                · You have no saved kits yet. <Link href="/resources/brand-kit">Make one on the Brand kit page</Link> to use your own colours and fonts.
-              </>
-            )}
           </p>
         </fieldset>
 

@@ -15,6 +15,7 @@
 import { SCREENING_MODEL, type ChatRequest, type ChatTool } from "./claude-chat.ts";
 import { escapeData } from "./chatbot.ts";
 import { cleanLine } from "./clean-text.ts";
+import { COMPANIES_ONLY_MESSAGE } from "./resources.ts";
 import { DATA_END_MARKER, DATA_START_MARKER } from "./screening.ts";
 import {
   AD_FIELDS,
@@ -343,13 +344,15 @@ export const AD_ERRORS: Record<string, string> = Object.assign(Object.create(nul
   tone_too_long: `Keep the tone to ${MAX_AD_TONE} characters or fewer.`,
   goal_unknown: "Please pick one of the goals in the list, or leave it empty.",
   format_unknown: "Please pick one of the ad sizes.",
+  // The account isn't a company: Resources are companies-only (src/lib/resources.ts).
+  companies_only: COMPANIES_ONLY_MESSAGE,
   not_configured: "The ad generator isn't available on this server right now.",
   rate_limited: "You've written a lot of ads recently. Please wait a little and try again.",
   read_failed: "Sorry, we couldn't write ads just now. Please try again in a moment.",
   unusable: "That draft wasn't suitable to show, so we threw it away. Please try again.",
 });
 
-export type AdErrorCode = AdBriefErrorCode | "not_configured" | "rate_limited" | "read_failed" | "unusable";
+export type AdErrorCode = AdBriefErrorCode | "companies_only" | "not_configured" | "rate_limited" | "read_failed" | "unusable";
 
 // `Object.hasOwn` again, so a code like "constructor" finds nothing.
 export function adErrorMessage(code: string | undefined): string | undefined {

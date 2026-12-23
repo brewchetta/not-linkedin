@@ -46,6 +46,7 @@ import {
 } from "./brief-options.ts";
 import { escapeData } from "./chatbot.ts";
 import { cleanLine } from "./clean-text.ts";
+import { COMPANIES_ONLY_MESSAGE } from "./resources.ts";
 import { screenAll, type ScreenCategory } from "./output-screen.ts";
 import { DATA_END_MARKER, DATA_START_MARKER } from "./screening.ts";
 
@@ -676,12 +677,14 @@ export function screenKit(kit: BrandKit): ScreenCategory | null {
 // sentences; the real reason (HTTP status, which field failed) goes to the security log, never the screen.
 export const GENERATE_ERRORS: Record<string, string> = Object.assign(Object.create(null), {
   not_configured: "The brand kit isn't available on this server right now.",
+  // The account isn't a company: Resources are companies-only (src/lib/resources.ts).
+  companies_only: COMPANIES_ONLY_MESSAGE,
   rate_limited: "You've made a lot of kits recently. Please wait a little and try again.",
   read_failed: "Sorry, we couldn't make a kit just now. Please try again in a moment.",
   unusable: "That draft wasn't suitable to show, so we threw it away. Please try again.",
 });
 
-export type GenerateErrorCode = BriefErrorCode | InspirationErrorCode | "not_configured" | "rate_limited" | "read_failed" | "unusable";
+export type GenerateErrorCode = BriefErrorCode | InspirationErrorCode | "companies_only" | "not_configured" | "rate_limited" | "read_failed" | "unusable";
 
 // One lookup for every message the page can show: our own, then the brief's. `Object.hasOwn` again, so a code
 // like "constructor" finds nothing.
