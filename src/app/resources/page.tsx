@@ -15,7 +15,7 @@ export default async function ResourcesPage() {
   return (
     <>
       <h1>Resources</h1>
-      <p>Tools and guides for people building things.</p>
+      <p>Tools and guides for companies building their brand.</p>
       <ul className="m-0 mt-8 grid list-none gap-6 p-0 sm:grid-cols-2">
         {RESOURCES.map((r) => (
           <li key={r.slug} className="card flex flex-col p-5">

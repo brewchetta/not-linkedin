@@ -32,6 +32,11 @@ describe("RESOURCES", () => {
       ["cost-estimator", "brand-kit", "ad-generator", "design-tools"],
     );
   });
+  it("the index introduces itself to companies, the only accounts that can see the list (the owner's wording, Dec 23 2026)", () => {
+    const index = readApp("resources", "page.tsx");
+    assert.ok(index.includes("<p>Tools and guides for companies building their brand.</p>"));
+    assert.ok(!/for people/.test(index), "the index must not address people");
+  });
   it("every entry has a page, and the index page exists", () => {
     assert.ok(existsSync(appDir("resources", "page.tsx")), "index page missing");
     for (const r of RESOURCES) assert.ok(existsSync(appDir("resources", r.slug, "page.tsx")), `no page for ${r.slug}`);
