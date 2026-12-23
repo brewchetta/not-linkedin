@@ -184,6 +184,15 @@ Check in this app:
   is bumped by a security definer AFTER ROW trigger (revoked from every role) on the three board tables; the GET route
   reads it with the visitor's own session under the existing owner-only RLS (no admin client, `no-store`), so it tells
   only the owner that their board changed.
+- My board OAuth (`0063_workboard_oauth.sql`, `src/lib/workboard-oauth.ts`, `src/app/api/oauth/*`, `src/app/.well-known/*`,
+  `src/app/oauth/authorize`, `src/app/oauth-actions.ts`): our own OAuth 2.1 authorization server (not Supabase Auth's,
+  whose tokens are whole-account sessions). DCR clients are public (no secrets), redirect URIs https or loopback only
+  (checked in TS and SQL, loopback port-free matching), PKCE S256 required and verified in Postgres, codes one-time
+  (10 min, replay revokes the grant), refresh tokens rotated on every use, all secrets random in Postgres and stored
+  as sha256, one `invalid_grant` answer. Register/exchange/refresh are `service_role` only behind per-IP budgets;
+  members only make codes for themselves (`workboard_caller()`), see their grants without hashes and revoke their own.
+  The consent page never redirects before the client and redirect URI are confirmed; the post-sign-in return cookie
+  only ever holds `/oauth/authorize?...`. Client names are screened (`screen_text`) and labelled unverified.
 - Same-day jobs (migration 0058, `src/app/same-day-actions.ts`): every public `same_day` function checks `auth.uid()` and
   the EXACT account type inside Postgres (`same_day_caller`: companies post, close, scout, bid and withdraw; people set
   availability and answer); company reads and writes are scoped to `company_id = auth.uid()`; answers to the bid's

@@ -127,6 +127,21 @@ export function wikipediaPerMinute(hasContact: boolean): BudgetSpec {
 
 // ---------- Per-account budgets ----------
 // `id` is a user id we got from the signed-in session, never from a form.
+// OAuth sign-in for the board's MCP server (migration 0063). Registration and the token endpoint are open to
+// any app on the internet, so they are limited per IP (the key holds the IP, like the sign-in limits; the
+// security log keeps only the family). Registration also has a whole-site limit, because each one adds a row:
+// 200 an hour is far more than real AI apps need and stops a script from filling the table.
+export function oauthRegisterBudgets(ip: string | null): BudgetSpec[] {
+  const specs: BudgetSpec[] = [{ key: "oauth-register", limit: 200, windowSeconds: HOUR }];
+  if (ip) specs.push({ key: `oauth-register:ip:${ip}`, limit: 20, windowSeconds: HOUR });
+  return specs;
+}
+// The token endpoint: a code swap at connect time, then one refresh an hour per connected app. 300 an hour
+// per IP leaves room for many apps behind one address and slows guessing (the secrets are 256-bit anyway).
+export function oauthTokenBudgets(ip: string | null): BudgetSpec[] {
+  return ip ? [{ key: `oauth-token:ip:${ip}`, limit: 300, windowSeconds: HOUR }] : [];
+}
+
 export const perAccountBudget = {
   // Unsplash searches / photo changes by one person (the shared budget above is only 40).
   unsplash: (id: string): BudgetSpec => ({ key: `unsplash:${id}`, limit: 20, windowSeconds: HOUR }),

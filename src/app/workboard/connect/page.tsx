@@ -10,7 +10,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import ConfirmAction from "../../_components/ConfirmAction";
 import CreateTokenForm from "./CreateTokenForm";
-import { revokeWorkboardToken } from "../../workboard-token-actions";
+import { revokeWorkboardOAuthGrant, revokeWorkboardToken } from "../../workboard-token-actions";
 import { claudeCodeCommand, mcpEndpoint, tokenError } from "@/lib/workboard-mcp";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
@@ -27,6 +27,8 @@ type TokenRow = {
   revoked_at: string | null;
 };
 
+type AppRow = { id: string; client_name: string; can_write: boolean; created_at: string; last_used_at: string | null };
+
 // Dates in the site's calendar time zone, like the rest of the site.
 const DAY = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "America/New_York" });
 const day = (iso: string) => DAY.format(new Date(iso));
@@ -40,13 +42,26 @@ export default async function ConnectBoardPage({ searchParams }: PageProps<"/wor
   const { error, notice } = await searchParams;
   const errorMessage = tokenError(typeof error === "string" ? error : undefined);
   const revoked = notice === "revoked";
+  const disconnected = notice === "disconnected";
 
-  // Named columns, never token_hash (it has no SELECT grant). Newest first.
-  const { data, error: readError } = await supabase
-    .from("workboard_tokens")
-    .select("id, label, can_write, token_hint, created_at, last_used_at, expires_at, revoked_at")
-    .order("created_at", { ascending: false });
+  // Named columns, never token_hash (it has no SELECT grant). Newest first. Personal tokens only: an app
+  // connected through OAuth sign-in gets a new access token every hour (`grant_id` set); those are listed
+  // below as one connected app each instead.
+  const [{ data, error: readError }, { data: grantData, error: grantError }] = await Promise.all([
+    supabase
+      .from("workboard_tokens")
+      .select("id, label, can_write, token_hint, created_at, last_used_at, expires_at, revoked_at")
+      .is("grant_id", null)
+      .order("created_at", { ascending: false }),
+    // Connected apps (migration 0063), never the refresh hash (no SELECT grant). Live ones only.
+    supabase
+      .from("workboard_oauth_grants")
+      .select("id, client_name, can_write, created_at, last_used_at")
+      .is("revoked_at", null)
+      .order("created_at", { ascending: false }),
+  ]);
   const rows = (data ?? []) as TokenRow[];
+  const apps = (grantData ?? []) as AppRow[];
   // One clock reading for the whole page, so the two lists agree.
   const now = new Date();
   const live = rows.filter((t) => !t.revoked_at && Date.parse(t.expires_at) > now.getTime());
@@ -66,10 +81,54 @@ export default async function ConnectBoardPage({ searchParams }: PageProps<"/wor
       </p>
       {errorMessage && <p role="alert" className="alert">{errorMessage}</p>}
       {revoked && <p role="status" className="eyebrow text-emphasis">Token revoked. It stopped working at once.</p>}
+      {disconnected && <p role="status" className="eyebrow text-emphasis">App disconnected. It lost access at once.</p>}
+
+      <h2>Connect Claude Desktop or claude.ai</h2>
+      {endpoint ? (
+        <p>
+          No token needed: in Claude, open <strong>Settings &gt; Connectors &gt; Add custom connector</strong>, paste{" "}
+          <code className="break-all">{endpoint}</code>, and press Connect. You&apos;ll be asked to sign in here and
+          choose what the app may do. (This needs the site&apos;s public address; it doesn&apos;t work with a
+          localhost address.)
+        </p>
+      ) : (
+        <p>The server address isn&apos;t available on this site yet.</p>
+      )}
+
+      <h2>Connected apps</h2>
+      {grantError && <p role="alert" className="alert">Your connected apps couldn&apos;t be loaded. Please reload the page.</p>}
+      {!grantError && apps.length === 0 && <p>No apps are connected through sign-in.</p>}
+      {apps.length > 0 && (
+        <ul className="grid grid-cols-1 gap-4 p-0">
+          {apps.map((a) => (
+            <li key={a.id} className="card grid list-none grid-cols-1 gap-2 p-4">
+              <p className="m-0 font-semibold">{a.client_name}</p>
+              <p className="m-0 text-sm text-fg-soft">
+                {a.can_write ? "Read and change" : "Read only"} · connected {day(a.created_at)} ·{" "}
+                {a.last_used_at ? `last signed in ${day(a.last_used_at)}` : "not used yet"}
+              </p>
+              <ConfirmAction
+                action={revokeWorkboardOAuthGrant}
+                label="Disconnect"
+                warning="This app loses access to your board at once. To use it again you'll connect it again from the app."
+                confirmLabel="Yes, disconnect this app"
+              >
+                <input type="hidden" name="grant_id" value={a.id} />
+              </ConfirmAction>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h2>Or use a personal token</h2>
+      <p>
+        Claude Code can also sign in like Claude Desktop (add the server without a header, then run <code>/mcp</code>).
+        A token suits other MCP clients and scripts, or when you&apos;d rather not sign in.
+      </p>
 
       <CreateTokenForm endpoint={endpoint} />
 
-      <h2>How to connect</h2>
+      <h2>How to connect with a token</h2>
       {endpoint ? (
         <ol className="grid grid-cols-1 gap-2">
           <li>Make a token above and copy it.</li>

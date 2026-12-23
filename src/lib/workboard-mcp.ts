@@ -13,6 +13,7 @@
 // (0059's CHECKs and caps, 0061's token rules), because anyone holding a token can send anything.
 import { DATA_END_MARKER, DATA_START_MARKER, escapeData } from "./chatbot.ts";
 import { cleanLine, cleanParagraphs } from "./clean-text.ts";
+import { siteOrigin } from "./workboard-oauth.ts";
 import {
   MAX_CARD_DESCRIPTION,
   MAX_CARD_TITLE,
@@ -55,6 +56,7 @@ export const TOKEN_ERRORS = {
   label: `Give the token a name of 1 to ${MAX_TOKEN_LABEL} characters, such as "Claude on my laptop".`,
   settings: "Choose what the assistant may do and how long the token lasts.",
   too_many: `You can have at most ${MAX_LIVE_TOKENS} working tokens. Revoke one you no longer use first.`,
+  too_many_apps: "You can connect at most 20 AI apps. Disconnect one you no longer use first, then try again from the app.",
   rate_limited: "Too many changes just now. Please wait a little and try again.",
   failed: "Sorry, something went wrong. Please try again.",
 } as const;
@@ -495,22 +497,11 @@ export function errorText(code: McpErrorCode | "unknown_tool"): ToolText {
 
 // ---------- Setting up a client (shown on /workboard/connect) ----------
 
-// The address AI clients connect to. SITE_URL (the public address, see .env.local.example) wins; without
-// it, the address this request came in on. Only http(s) and a plain host are accepted, so a forged Host
-// header can't put anything odd into the instructions we show.
+// The address AI clients connect to: this site's origin (siteOrigin in workboard-oauth.ts, the SAME rule the
+// OAuth discovery documents use, so the address shown here is exactly the one Claude must be given) + /api/mcp.
 export function mcpEndpoint(siteUrl: string | undefined, host: string | null, proto: string | null): string | null {
-  if (siteUrl) {
-    try {
-      const url = new URL(siteUrl);
-      if (url.protocol === "https:" || url.protocol === "http:") return `${url.origin}/api/mcp`;
-    } catch {
-      // fall through to the request's own address
-    }
-  }
-  if (!host || !/^[a-z0-9.-]+(:\d{1,5})?$/i.test(host)) return null;
-  // Only a local development address may be plain http.
-  const local = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
-  return `${proto === "http" && local ? "http" : "https"}://${host.toLowerCase()}/api/mcp`;
+  const origin = siteOrigin(siteUrl, host, proto);
+  return origin ? `${origin}/api/mcp` : null;
 }
 
 // The one-line command that adds the server to Claude Code. `token` is the real token, shown once, right

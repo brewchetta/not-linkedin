@@ -41,13 +41,14 @@ import {
   type McpOp,
   type ToolText,
 } from "@/lib/workboard-mcp";
+import { bearerChallenge, requestOrigin } from "@/lib/workboard-oauth";
 
-// Tells the client how to authenticate. (The OAuth follow-up will add `resource_metadata="..."` here so
-// clients such as claude.ai can sign in with a click instead of a pasted token.)
-const UNAUTHORIZED_HEADERS = { "WWW-Authenticate": 'Bearer realm="NotLinkedIn board"' };
-
-function unauthorized(): Response {
-  return Response.json({ error: "invalid_token" }, { status: 401, headers: UNAUTHORIZED_HEADERS });
+// Tells the client how to authenticate. `resource_metadata` points an app such as Claude Desktop at this site's
+// OAuth discovery documents (migration 0063), so it can offer "Connect" and a sign-in instead of a pasted token.
+// OAuth access tokens are ordinary `nlwb_` tokens, so everything below treats both kinds the same.
+function unauthorized(request: Request): Response {
+  const origin = requestOrigin(process.env.SITE_URL, (name) => request.headers.get(name));
+  return Response.json({ error: "invalid_token" }, { status: 401, headers: { "WWW-Authenticate": bearerChallenge(origin) } });
 }
 
 type AdminClient = NonNullable<ReturnType<typeof createAdminClient>>;
@@ -60,7 +61,7 @@ async function callBoard(admin: AdminClient, token: string, op: McpOp, args: Rec
 
 export async function POST(request: Request) {
   const token = bearerToken(request.headers.get("authorization"));
-  if (!token) return unauthorized();
+  if (!token) return unauthorized(request);
 
   // No service-role key on this machine: the feature is unavailable, never a fake success.
   const admin = createAdminClient();
@@ -70,7 +71,7 @@ export async function POST(request: Request) {
   if (check.error) {
     if (check.error.code === "42501") {
       await logSecurityEvent({ type: "access.denied", subject: "workboard.mcp_token" });
-      return unauthorized();
+      return unauthorized(request);
     }
     return Response.json({ error: "unavailable" }, { status: 503 });
   }

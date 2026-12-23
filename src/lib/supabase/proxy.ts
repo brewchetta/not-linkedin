@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { AUTHORIZE_PATH, RETURN_COOKIE, RETURN_COOKIE_SECONDS, safeReturnPath } from "@/lib/workboard-oauth";
 
 // Pages a signed-out visitor may open ("/login/verify" is where the emailed sign-in code is typed,
 // see src/app/login/verify/page.tsx). Signed-in visitors are sent to "/" from these.
@@ -36,11 +37,34 @@ export async function updateSession(request: NextRequest) {
   const isPublic = PUBLIC_PATHS.includes(path);
   if (ALWAYS_OPEN_PATHS.includes(path)) return response;
 
+  // COMING BACK TO THE OAUTH CONSENT PAGE (migration 0063): an AI app sends a signed-out member to
+  // /oauth/authorize?... . Sign-in always lands on "/", so the page's full address is kept in a short-lived,
+  // http-only cookie, and the first page a signed-in member opens sends them back to it (once). Only an
+  // address that safeReturnPath accepts (our own consent page) is ever stored or followed: no open redirect.
+  const returnTo = safeReturnPath(request.cookies.get(RETURN_COOKIE)?.value);
+  if (signedIn && returnTo && path !== AUTHORIZE_PATH) {
+    const back = NextResponse.redirect(new URL(returnTo, request.url));
+    back.cookies.delete(RETURN_COOKIE);
+    return back;
+  }
+  if (signedIn && path === AUTHORIZE_PATH && request.cookies.has(RETURN_COOKIE)) response.cookies.delete(RETURN_COOKIE);
+
   if (!signedIn && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
-    return NextResponse.redirect(url);
+    const login = NextResponse.redirect(url);
+    const consent = path === AUTHORIZE_PATH ? safeReturnPath(`${path}${request.nextUrl.search}`) : null;
+    if (consent) {
+      login.cookies.set(RETURN_COOKIE, consent, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: request.nextUrl.protocol === "https:",
+        path: "/",
+        maxAge: RETURN_COOKIE_SECONDS,
+      });
+    }
+    return login;
   }
   if (signedIn && isPublic) {
     const url = request.nextUrl.clone();

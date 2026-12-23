@@ -16,7 +16,9 @@ export const config = {
   // protect themselves with a secret instead (see src/app/api/cron/*/route.ts).
   // `api/mcp` (exactly) is skipped for the same reason: an AI client has no cookie session, it sends a
   // personal access token that the route checks itself (see src/app/api/mcp/route.ts).
+  // `api/oauth/` and `.well-known/` too: OAuth registration, the token endpoint and the discovery documents
+  // (migration 0063) are called by AI apps with no session; the consent page /oauth/authorize is NOT skipped.
   matcher: [
-    "/((?!_next/static|_next/image|api/cron/|api/mcp$|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|api/cron/|api/mcp$|api/oauth/|\\.well-known/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };
