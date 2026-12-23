@@ -53,6 +53,11 @@ export const NOTLINKEDIN_SAMPLE: TokenSet = {
     color("inverse", "#111111", "#15171a"),
     color("on-inverse", "#f0ece4", "#ffffff"),
     color("on-inverse-soft", "#d8d2c4", "#d3dee9"),
+    // Text boxes that stand apart from their card (Edit profile, Dec 2026), the editor toolbar strip on top of
+    // one, and the edges and dividers inside that strip.
+    color("field", "#e1ded9", "#e3e9f0"),
+    color("field-bar", "#d5d2cd", "#d7dce3"),
+    color("tool-edge", "#111111", "#4a5360"),
     // The old name for secondary text: an alias, so it follows `color-fg-soft` on both looks.
     color("muted", "{color-fg-soft}"),
 
@@ -94,6 +99,10 @@ export const NOTLINKEDIN_SAMPLE: TokenSet = {
     token("text-xs--line-height", "number", "1.45"),
     token("text-sm", "dimension", "1rem"),
     token("text-sm--line-height", "number", "1.5"),
+
+    // A card's shadow on each look: the soft drop shadow `.card-lift` draws on the worker side, and on the corporate
+    // side an alias of the glass card's own shadow (the wrapper draws nothing extra there).
+    token("shadow-card", "shadow", "0 6px 14px rgba(17, 17, 17, 0.14)", "{shadow-glass}"),
 
     // Corporate-only: the glass panels and soft shadows. Unset on the worker look.
     token("glass", "color", null, "rgba(255, 255, 255, 0.58)"),

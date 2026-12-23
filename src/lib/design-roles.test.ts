@@ -56,7 +56,8 @@ const SAMPLE_MAP: RoleMap = {
   "radius-large": "radius-lg",
   "font-body": "font-sans",
   "font-heading": "font-heading",
-  shadow: "shadow-lift",
+  // `shadow-card` (Dec 2026) comes before `shadow-lift` in the role's name list, so it is the guess.
+  shadow: "shadow-card",
 };
 
 describe("ROLES", () => {
@@ -199,8 +200,11 @@ describe("previewRoles and previewVars", () => {
     assert.equal(byRole.radius.value, "0");
     assert.equal(byRole["font-body"].value, '"Courier Prime", "Courier New", monospace');
     assert.equal(byRole.highlight.value, "rgba(226, 36, 31, 0.32)");
-    // shadow-lift exists only on the corporate look: unset here, so the fallback is drawn and the row says so
-    assert.deepEqual(byRole.shadow, { role: "shadow", token: "shadow-lift", value: "none", status: "unset" });
+    assert.deepEqual(byRole.shadow, { role: "shadow", token: "shadow-card", value: "0 6px 14px rgba(17, 17, 17, 0.14)", status: "mapped" });
+    // A token with no value in this mode (shadow-lift exists only on the corporate look): the fallback is drawn and
+    // the row says so.
+    const lift = previewRoles(NOTLINKEDIN_SAMPLE, "worker", { ...SAMPLE_MAP, shadow: "shadow-lift" });
+    assert.deepEqual(lift.find((r) => r.role === "shadow"), { role: "shadow", token: "shadow-lift", value: "none", status: "unset" });
   });
   it("give the corporate look's values, including inherited ones", () => {
     const vars = previewVars(NOTLINKEDIN_SAMPLE, "corporate", SAMPLE_MAP);
@@ -208,7 +212,8 @@ describe("previewRoles and previewVars", () => {
     assert.equal(vars["--dt-radius"], "12px");
     assert.equal(vars["--dt-radius-large"], "18px");
     assert.equal(vars["--dt-font-body"], "Archivo, system-ui, sans-serif");
-    assert.equal(vars["--dt-shadow"], "0 16px 40px rgba(40, 52, 70, 0.14)");
+    // shadow-card is an alias of shadow-glass on this look: the alias is followed to the real value.
+    assert.equal(vars["--dt-shadow"], "inset 0 0 0 1px rgba(255, 255, 255, 0.85), 0 20px 50px rgba(40, 52, 70, 0.1)");
     assert.equal(vars["--dt-text-soft"], "#4a5360");
   });
   it("write one --dt-<role> variable per role, and every value is valid for its role's type (it goes into CSS)", () => {

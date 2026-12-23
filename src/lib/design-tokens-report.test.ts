@@ -39,11 +39,11 @@ describe("buildTokenReport: the NotLinkedIn sample", () => {
   it("has the title block: name, date, counts and modes", () => {
     assert.ok(has(sample, "NotLinkedIn"));
     assert.ok(has(sample, "Design tokens report - 2026-12-17"));
-    assert.ok(has(sample, "57 tokens in 2 modes: worker, corporate (the first is the base)."));
+    assert.ok(has(sample, "61 tokens in 2 modes: worker, corporate (the first is the base)."));
   });
   it("lists every token by name, in its group, with its type", () => {
     for (const token of NOTLINKEDIN_SAMPLE.tokens) assert.ok(has(sample, token.name), token.name);
-    for (const heading of ["Colours (36)", "Sizes and corners (12)", "Fonts (5)", "Numbers (2)", "Shadows (2)"]) assert.ok(has(sample, heading), heading);
+    for (const heading of ["Colours (39)", "Sizes and corners (12)", "Fonts (5)", "Numbers (2)", "Shadows (3)"]) assert.ok(has(sample, heading), heading);
     assert.ok(has(sample, "dimension") && has(sample, "fontFamily") && has(sample, "shadow"));
   });
   it("writes each mode's value: an own value, an inherited one, an alias with what it gives, and 'no value'", () => {
@@ -63,7 +63,10 @@ describe("buildTokenReport: the NotLinkedIn sample", () => {
   it("lists the roles with their tokens and per-mode values, defaults marked", () => {
     assert.ok(has(sample, "Which token plays which part"));
     assert.ok(has(sample, "Main button fill") && has(sample, "accent") && has(sample, "color-accent"));
-    assert.ok(has(sample, "(no value in this mode)") && has(sample, "default: none")); // the card shadow on the worker look
+    // A role whose token has no value in a mode: the sample's own map has none any more (shadow-card has a worker
+    // value), so map the card shadow to the corporate-only shadow-lift to see it.
+    const lift = buildTokenReport({ set: NOTLINKEDIN_SAMPLE, roleMap: { ...SAMPLE_MAP, shadow: "shadow-lift" }, date: "2026-12-17" });
+    assert.ok(has(lift, "(no value in this mode)") && has(lift, "default: none")); // the card shadow on the worker look
   });
   it("has a contrast table for each mode with ratios and the verdict in words", () => {
     assert.ok(has(sample, "worker: 15 pass, 0 fail, 0 not checked"));
