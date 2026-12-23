@@ -223,7 +223,7 @@ export default function RichTextEditor({
               {!profile && value.trim() === "" && (
                 <button
                   type="button"
-                  className="editor-tool ml-auto font-normal underline"
+                  className="editor-tool editor-tool-plain ml-auto font-normal underline"
                   onClick={() => {
                     setValue(template);
                     textareaRef.current?.focus();

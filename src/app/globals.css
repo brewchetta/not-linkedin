@@ -2083,7 +2083,8 @@ body {
     .editor-toolbar      the strip: a slightly darker tint than the field (`--color-field-bar`) and a divider under it.
     .editor-tool-groups  the row of segments inside the strip (the `role="toolbar"` element).
     .editor-tool-group   a segment of related tools (text styles | lists | link), split by a thin line.
-    .editor-tool         one compact, quiet tool button: no pill, no shadow; a tint on hover, a ring on keyboard focus.
+    .editor-tool         one compact tool pill (owner, Dec 23 2026: "pill-shaped again, but not the .btn style"): a
+                         raised fill and a 1px edge on the strip tint, no shadow, no tilt; darker on hover, a ring on focus.
 
   Tokens only, so both looks style it. It sits in `components`, above the per-side `base` rules for buttons and
   fields, which is what lets it switch off the worker's ink-block button and the fields' own borders inside the box.
@@ -2105,7 +2106,7 @@ body {
     flex-wrap: wrap; /* on a phone the groups wrap onto a second row */
     align-items: center;
     gap: 0.5rem 0.75rem;
-    padding: 0.375rem 0.5rem;
+    padding: 0.5rem 0.625rem;
     overflow-x: clip; /* hides the divider of a segment that wraps to the start of a line (see below) */
     background: var(--color-field-bar);
     border-bottom: 1px solid var(--color-line);
@@ -2123,45 +2124,62 @@ body {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    row-gap: 0.25rem;
-    margin-left: calc(-0.625rem - 1px);
+    row-gap: 0.5rem; /* 8px between wrapped rows of pills */
+    margin-left: calc(-0.75rem - 1px);
   }
   .editor-tool-group {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.375rem; /* clear gaps between tools; each tool also has its own side padding */
-    padding: 0 0.625rem;
+    gap: 0.5rem; /* 8px between pills, across and between wrapped rows */
+    padding: 0 0.75rem; /* 12px either side of a divider: wider than the gap inside a segment */
     border-left: 1px solid var(--color-line);
   }
+  /*
+    The pill. Colours are existing tokens, so each look gets its own:
+      fill  --color-raised  worker #f8f5ef, 1.39:1 against the strip; corporate #ffffff, 1.38:1
+      edge  --color-line    1px; worker ink (12.5:1 on the strip), corporate #636b78 (3.9:1 on the strip)
+      text  --color-fg      worker 17.4:1 on the fill, corporate 18.0:1
+    Size: 6px x 12px padding round 16px text with a 24px line = a 36px-tall pill, which is also the touch
+    target (above the 24px minimum). The radius is a literal 9999px: the worker's radius scale is all zeros,
+    and these are meant to be round on both looks.
+  */
   .editor-tool {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 44px; /* the comfortable touch size (the 24px minimum is easily met) */
-    min-width: 44px;
-    padding: 0 0.75rem;
-    background: transparent;
+    min-height: 36px;
+    padding: 0.375rem 0.75rem;
+    background: var(--color-raised);
     color: var(--color-fg);
     font-family: var(--font-sans);
     font-size: 1rem; /* 16px, above the 14px floor */
+    line-height: 1.5rem;
     font-weight: 700;
     letter-spacing: 0;
     text-transform: none;
-    border: 0;
-    border-radius: var(--radius-sm);
-    box-shadow: none;
+    border: 1px solid var(--color-line);
+    border-radius: 9999px;
+    box-shadow: none; /* never the .btn offset shadow */
+    transform: none; /* never a worker tilt */
     cursor: pointer;
   }
-  /* Hover: 12% ink mixed into the strip (ink text stays about 10:1 on it). The worker's red button hover is
-     switched off here on purpose: this is a quiet tool, not a main action. */
+  /* Hover: 10% ink mixed into the fill (worker #e1ded9, ink 14.1:1; corporate #e8e8e8, ink 14.7:1). The worker's
+     red button hover is switched off here on purpose: this is a small tool, not a main action. */
   .editor-tool:hover {
-    background: color-mix(in srgb, var(--color-ink) 12%, var(--color-field-bar));
+    background: color-mix(in srgb, var(--color-ink) 10%, var(--color-raised));
     color: var(--color-fg);
   }
-  /* Keyboard focus: the site's ring, pulled INSIDE the button so it never overlaps a neighbour or the divider. */
+  /* Keyboard focus: the site's ring, 2px OUTSIDE the pill so it reads as a ring round the whole pill. The 8px gaps
+     leave room for it without touching a neighbour. */
   .editor-tool:focus-visible {
     outline: 2px solid var(--focus-ring, var(--color-fg));
-    outline-offset: -4px;
+    outline-offset: 2px;
+  }
+  /* "Start from a template" shares the pill size but is a link-like shortcut, not a formatting tool: no fill or
+     edge, underlined text (set with utilities in RichTextEditor.tsx). */
+  .editor-tool-plain {
+    background: transparent;
+    border-color: transparent;
   }
   /* The text area inside the frame drops its own edge (the frame draws it) and keeps the frame's corners at the
      bottom. Without JavaScript there is no strip, and it keeps all four corners. */
