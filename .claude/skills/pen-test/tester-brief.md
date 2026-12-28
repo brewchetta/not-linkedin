@@ -387,9 +387,9 @@ an IDOR).
    and that the model-controlled fields can't produce stored XSS (rows are shown on public profiles). The real
    model call can't be controlled by the tester: reason about prompt injection from the code instead.
    **Resources are COMPANIES ONLY** (Dec 23 2026; `canUseResources` in `src/lib/resources.ts`, `src/lib/resources-access.ts`):
-   the `/resources` index and every page under it (brand kit, ad generator, cost estimator, design tools) show anything but an
+   the `/resources` index and every page under it (brand kit, ad generator, social media calendar, cost estimator, design tools) show anything but an
    exact `company` account a short note instead of the tool, and every Server Action they call (`generateBrandKit`,
-   `regeneratePalette`, `saveBrandKit`, `generateAdCopy`, `checkBrandName`) re-reads `accounts.account_type` and refuses with
+   `regeneratePalette`, `saveBrandKit`, `generateAdCopy`, `generateSocialCalendar`, `checkBrandName`) re-reads `accounts.account_type` and refuses with
    `companies_only` BEFORE any budget, Claude or outside call, logging `access.denied`. Migration 0064 makes `save_brand_kit`
    itself refuse a non-company with 42501. Try every page and every action as a PERSON (refused, no budget spent), call
    `save_brand_kit` directly as a person with the public key (42501, nothing stored). Deliberately open to people:
@@ -425,6 +425,20 @@ an IDOR).
    or name) loaded in the browser; that nothing from the brief or the copy is logged; and that the ads are
    drawn only from validated text (no HTML path: they go on a canvas). The real model call can't be controlled
    by the tester: reason about prompt injection from the code instead.
+   **Social media calendar** (`/resources/social-calendar`, `social-calendar-actions.ts`, `social-calendar.ts`, `xlsx-writer.ts`,
+   `_components/pdf-text.ts`; companies only like all of Resources, `access.denied` subject `social_calendar.generate`): the company
+   picks a trend report PDF (up to 20 MB) but the FILE NEVER LEAVES THE BROWSER: pdf.js (pinned `pdfjs-dist`, in a Web Worker) reads its
+   words and only that text (at most 150,000 characters) is posted in the hidden field `trend_report_text`, with the brief, to one paid
+   Claude call. Nothing is stored; the .xlsx is built in the browser. Try it as a person (refused before any check or budget), signed
+   out, and with hand-made requests: no text, under 200 characters (`report_no_text`), 150,001 characters (`report_too_long`, refused,
+   never cut), control or bidi characters, a whole PDF posted in the field, fake `--- END DATA ---` markers and "ignore your
+   instructions" inside the report text (both go inside ONE DATA block with `escapeData`); fields over each limit (company 80,
+   offer/audience/goal 300, tone 120, each stage note 300), an unknown or prototype platform id (`constructor`), posts-per-week 1, 6,
+   `3.0` or ` 3`, a start date two days ago, 366 days ahead or `2027-02-30`; past the budgets (5/hour per account, 40/hour shared).
+   In the browser: a malicious or malformed PDF (pdf.js parses it in a worker; nothing is drawn and the text is only ever React text).
+   Reason from the code that the reply is held to the strict validator (3-8 trends, exactly 3 phases, 75-100% of posts-per-week x 13
+   posts, only the brief's platforms, every week covered, all four stages, the journey's shape) and `screenAll`, and reaches only
+   React text and `inlineStr` spreadsheet cells (never HTML, never a formula). Nothing from the brief, report or plan is logged.
    **Pitch deck designer** (`/pitch-deck`, moved out of Resources; `/resources/pitch-deck` is a 308 redirect in `next.config.ts`;
    `pitch-actions.ts`, `pitch-copy.ts`, `pitch-layout.ts`, `pdf-image.ts`; built-in themes only, no saved kits): FOR PEOPLE
    ONLY, enforced in three places (the nav bar hides the link from companies, the page shows a company only an explanation,

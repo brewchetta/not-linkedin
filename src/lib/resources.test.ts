@@ -29,7 +29,7 @@ describe("RESOURCES", () => {
   it("lists exactly these tools, in this order (the pitch deck designer left for /pitch-deck)", () => {
     assert.deepEqual(
       RESOURCES.map((r) => r.slug),
-      ["cost-estimator", "brand-kit", "ad-generator", "design-tools"],
+      ["cost-estimator", "brand-kit", "ad-generator", "social-calendar", "design-tools"],
     );
   });
   it("the index introduces itself to companies, the only accounts that can see the list (the owner's wording, Dec 23 2026)", () => {
@@ -84,6 +84,7 @@ describe("DRIFT: every way in checks the rule", () => {
     { file: "creative-actions.ts", fn: "generateBrandKit", before: "parseBriefForm(formData)" },
     { file: "creative-actions.ts", fn: "regeneratePalette", before: "takeAllBudgets(" },
     { file: "ad-actions.ts", fn: "generateAdCopy", before: "takeAllBudgets(" },
+    { file: "social-calendar-actions.ts", fn: "generateSocialCalendar", before: "parseCalendarBrief(" },
     { file: "name-check-actions.ts", fn: "checkBrandName", before: "takeAllBudgets(" },
     { file: "brand-kit-actions.ts", fn: "saveBrandKit", before: "takeBudget(" },
   ];

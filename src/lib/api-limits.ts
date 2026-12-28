@@ -99,6 +99,11 @@ export const SHARED_BUDGETS = {
   // site. Its own counter so a burst here can't switch off the other creative tools. 30 an hour is far above real use
   // (people check a handful of names); the per-account limit below keeps one account from using it all.
   nameCheckCalls: { key: "name-check-calls", limit: 30, windowSeconds: HOUR },
+  // Claude calls that plan a 90-day social media calendar (Resources > Social media calendar): one call per "Plan my
+  // calendar" press. Dearer than the other creative tools: the text of the company's trend report (up to 150,000
+  // characters) goes in with every call and the answer is long (up to 67 posts). Its own counter so a burst here can't switch off the other tools; 40 an
+  // hour is still far above real use (a company makes a plan, maybe tries again with another report).
+  socialCalendarCalls: { key: "social-calendar-calls", limit: 40, windowSeconds: HOUR },
   // Individual RDAP (domain registration) look-ups made by "Check this name": 2 per check (.com and .net). RDAP is a
   // free public service with no key; this is only a courtesy cap (and a stop for a runaway loop), set above what
   // `nameCheckCalls` alone can cause (30 checks x 2 = 60).
@@ -195,6 +200,9 @@ export const perAccountBudget = {
   // "Check this name" presses by one person (a Claude call with web search each, see nameCheckCalls). Trying a few
   // candidate names is normal; 5 an hour is well under the shared 30, so one account can't use up everyone's share.
   nameCheck: (id: string): BudgetSpec => ({ key: `name-check:${id}`, limit: 5, windowSeconds: HOUR }),
+  // Social media calendars planned for one company (a Claude call with a whole report's text each, see socialCalendarCalls). A plan takes a
+  // while to read and edit, so a company rarely makes more than one or two in an hour; 5 is well under the shared 40.
+  socialCalendarGenerate: (id: string): BudgetSpec => ({ key: `social-calendar:${id}`, limit: 5, windowSeconds: HOUR }),
   // Saving and deleting saved brand kits (migration 0048). Nothing outside is called, and the database already
   // caps an account at 3 kits; this only slows a script that saves and deletes in a loop. A person saves a kit
   // now and then.

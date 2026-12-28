@@ -227,6 +227,15 @@ describe("buildEventRecord", () => {
     assert.deepEqual(again.details, {});
   });
 
+  it("social calendar events are info and keep only the actor and counts or a category (never the brief, report or any post)", () => {
+    for (const type of ["social_calendar.generated", "social_calendar.blocked"] as const) assert.equal(SECURITY_EVENT_TYPES[type], "info", type);
+    const made = buildEventRecord({ type: "social_calendar.generated", actorId: USER, details: { posts: 52, trends: 5 } }, production);
+    assert.equal(made.actor_id, USER);
+    assert.deepEqual(made.details, { posts: 52, trends: 5 });
+    const blocked = buildEventRecord({ type: "social_calendar.blocked", actorId: USER, details: { category: "markup" } }, production);
+    assert.deepEqual(blocked.details, { category: "markup" });
+  });
+
   it("the New members opt-in (0065) is info and keeps only the actor and the on / off value", () => {
     assert.equal(SECURITY_EVENT_TYPES["spotlight.setting"], "info");
     const rec = buildEventRecord({ type: "spotlight.setting", actorId: USER, details: { on: true } }, production);
@@ -331,7 +340,7 @@ describe("buildEventRecord", () => {
   });
 
   it("board budgets belong to an account, so a refusal is logged with the actor", () => {
-    for (const family of ["board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "ad-generate", "pitch-generate", "pitch-regenerate", "name-check", "brand-kit-write", "bug-report", "workboard-write"]) {
+    for (const family of ["board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "ad-generate", "pitch-generate", "pitch-regenerate", "name-check", "social-calendar", "brand-kit-write", "bug-report", "workboard-write"]) {
       assert.equal(describeBudgetKey(`${family}:${USER}`).accountId, USER, family);
     }
   });

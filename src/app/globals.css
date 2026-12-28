@@ -1996,7 +1996,8 @@ body {
 /*
   The Social ad generator page (/resources/ad-generator), the Brand kit page (/resources/brand-kit) and the Pitch deck page (/pitch-deck) ONLY (owner,
   Dec 17 2026): the same plain sans-serif text at 16px as the design tools page, so the resource tools read alike. It
-  applies only inside the `.ad-generator` / `.brand-kit` / `.pitch-deck` wrapper that each page.tsx puts around the page, so no other
+  applies only inside the `.ad-generator` / `.brand-kit` / `.pitch-deck` / `.social-calendar` wrapper (the Social media calendar
+  joined them in Dec 2026) that each page.tsx puts around the page, so no other
   page is affected. It sits OUTSIDE every `@layer` on purpose: unlayered rules beat layered ones whatever the
   specificity, so it also wins over Tailwind utilities such as `text-sm` and `font-mono` on the elements inside.
   Headings (h1-h3) keep their own look.
@@ -2007,7 +2008,7 @@ body {
   (The design tools page has the same declarations under `.design-tools`, just below; the two rules could share one
   selector list. They are kept separate so the design tools page is untouched.)
 */
-:is(.ad-generator, .brand-kit, .pitch-deck) *:not(h1, h2, h3):not(.keep-font, .keep-font *) {
+:is(.ad-generator, .brand-kit, .pitch-deck, .social-calendar) *:not(h1, h2, h3):not(.keep-font, .keep-font *) {
   font-family: var(--font-archivo), Arial, system-ui, sans-serif;
   font-size: 16px;
 }
