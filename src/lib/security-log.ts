@@ -70,6 +70,11 @@ export const SECURITY_EVENT_TYPES = {
   "pitch.blocked": "info",
   // One slide written again (regenerate). The actor only: NEVER the brief or any slide text.
   "pitch.regenerated": "info",
+  // "Social media calendar" (Resources, companies only): a 90-day plan was made from an uploaded trend report, or Claude's
+  // draft was refused by our own output check. The actor and COUNTS only (posts, trends): NEVER the brief, the report or
+  // any generated text. A refused upload is logged as upload.rejected with subject "social_calendar".
+  "social_calendar.generated": "info",
+  "social_calendar.blocked": "info",
   // "Check this name" on the brand kit (see that section of CLAUDE.md): a check was run. The actor and COUNTS only
   // (how many checks were incomplete, how many web findings were kept): NEVER the name, an industry or any finding.
   "namecheck.run": "info",
@@ -399,7 +404,7 @@ export function formatLogLine(record: SecurityEventRecord): string {
 // private parts. Keys look like "fec-requests" (shared), "unsplash:<user id>" (per account) or
 // "signin:ip:<ip address>" (sign-in limits). We keep only the first part ("family"), so the
 // log never copies an IP address or email fingerprint out of a key.
-const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "resume-import", "board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "ad-generate", "pitch-generate", "pitch-regenerate", "name-check", "brand-kit-write", "bug-report", "barter-search", "barter-swipe", "barter-profile", "barter-message", "collab-write", "collab-scout", "collab-invite", "collab-event", "same-day-post", "same-day-scout", "same-day-bid", "same-day-respond", "same-day-travel", "workboard-write", "workboard-mcp", "workboard-token"]);
+const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "resume-import", "board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "ad-generate", "pitch-generate", "pitch-regenerate", "name-check", "social-calendar", "brand-kit-write", "bug-report", "barter-search", "barter-swipe", "barter-profile", "barter-message", "collab-write", "collab-scout", "collab-invite", "collab-event", "same-day-post", "same-day-scout", "same-day-bid", "same-day-respond", "same-day-travel", "workboard-write", "workboard-mcp", "workboard-token"]);
 
 // Budget families whose refusals src/app/actions.ts logs ITSELF (as `auth.*_rate_limited`
 // events, with proper fingerprints), so the generic logging in src/lib/api-budget.ts skips

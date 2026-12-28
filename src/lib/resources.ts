@@ -46,6 +46,13 @@ export const RESOURCES: readonly Resource[] = [
       "in square, story or wide sizes. Edit them and download a PDF. Ads are temporary and never saved.",
   },
   {
+    slug: "social-calendar",
+    title: "Social media calendar",
+    description:
+      "Upload a social media trend report (PDF) and get a 90-day posting plan built around the buyer's journey: " +
+      "awareness, consideration, decision and retention. Edit the posts, then download a spreadsheet. Nothing is saved.",
+  },
+  {
     slug: "design-tools",
     title: "Design tools",
     description:

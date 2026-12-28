@@ -117,9 +117,9 @@ Check in this app:
   writer is the `security definer` function, which takes no owner argument and checks `auth.uid()` inside Postgres;
   the cap of 3 is a trigger with a per-account advisory lock (parallel saves can't exceed it); the CHECKs match
   `parseBrandKit` (a drift test reads the SQL); the actions use the user's session (no admin client); logs hold the
-  actor only, never kit text. The Social ad generator (`src/app/ad-actions.ts`) and the Pitch deck designer (`src/app/pitch-actions.ts`) store nothing: confirm no write (each action's only database call is one read of the caller's own `accounts` row).
+  actor only, never kit text. The Social ad generator (`src/app/ad-actions.ts`), the Social media calendar (`src/app/social-calendar-actions.ts`; the PDF never leaves the browser, only its text is posted) and the Pitch deck designer (`src/app/pitch-actions.ts`) store nothing: confirm no write (each action's only database call is one read of the caller's own `accounts` row).
 - **Account-type gate** (Pitch deck designer, people only, at `/pitch-deck`): BOTH actions in `pitch-actions.ts` and `pitch-deck/page.tsx` must refuse anything but exactly `person`, read from the session's own `accounts` row (never from the form), before any budget is taken or Claude is called; the nav bar only hides the link. `/resources/pitch-deck` is only a redirect (`next.config.ts`).
-- **Account-type gate** (Resources, companies only, Dec 23 2026): the index and every page under `src/app/resources/` must call `mayUseResources()` first, and `generateBrandKit`, `regeneratePalette`, `saveBrandKit`, `generateAdCopy` and `checkBrandName` must call `accountMayUseResources` (`src/lib/resources-access.ts`, exact `company` via `canUseResources`) before any budget or outside call; `save_brand_kit` refuses a non-company inside Postgres (0064). Open on purpose: `deleteBrandKit` (people keep pre-0064 kits) and `ad-image-actions.ts` (shared with the pitch deck). Drift tests in `src/lib/resources.test.ts`.
+- **Account-type gate** (Resources, companies only, Dec 23 2026): the index and every page under `src/app/resources/` must call `mayUseResources()` first, and `generateBrandKit`, `regeneratePalette`, `saveBrandKit`, `generateAdCopy`, `generateSocialCalendar` and `checkBrandName` must call `accountMayUseResources` (`src/lib/resources-access.ts`, exact `company` via `canUseResources`) before any budget or outside call; `save_brand_kit` refuses a non-company inside Postgres (0064). Open on purpose: `deleteBrandKit` (people keep pre-0064 kits) and `ad-image-actions.ts` (shared with the pitch deck). Drift tests in `src/lib/resources.test.ts`.
 - Brand name check (`src/app/name-check-actions.ts`, `src/lib/name-check.ts`): stores nothing. Four sources, each of
   which may fail alone: own `companies` rows via the caller's session (never the admin client; the caller's own row is
   excluded; `ilike` terms are `[a-z0-9]` only), RDAP (FIXED host `rdap.verisign.com`, label `[a-z0-9]{2,63}`, ending
@@ -291,6 +291,12 @@ Check in this app:
   be one cleaned line inside the DATA block (`escapeData`, never in the system prompt); the reply is validated
   strictly (exactly 3 variants, length limits, distinct headlines, extra fields ignored), then `screenAll`; the model
   never chooses a colour, font or layout, and its words only reach a canvas, never HTML.
+- **Prompt injection** into the social media calendar (`src/lib/social-calendar.ts`, `src/app/social-calendar-actions.ts`): TWO untrusted
+  inputs, the brief (one cleaned line per field) and the report's TEXT, extracted in the browser by pdf.js (`src/app/_components/pdf-text.ts`)
+  and re-checked on the server (`checkReportText`: 200 to 150,000 characters, refused not cut). Both sit inside ONE DATA block with
+  `escapeData`, never in the system prompt; `CALENDAR_DATA_RULE` names both as data. The reply is held to `parseCalendarReply` (counts, enums, the brief's platforms only,
+  day numbers not dates, plan-shape checks; one bad value refuses the whole plan) and then `screenAll`; edits in the browser re-use
+  `checkCalendarPost`. Output reaches React text and `inlineStr` cells in `src/lib/xlsx-writer.ts` (escaped XML, never a formula).
 - **Prompt injection** into the pitch deck designer (`src/lib/pitch-copy.ts`, `src/app/pitch-actions.ts`): the same defences (one
   cleaned line per field inside the DATA block, never in the system prompt; strict reply: exactly 6 slides in our order with their ids,
   length and line-count limits per slide, extra fields ignored; then `screenAll`), plus the honesty rule that forbids invented numbers.
@@ -353,6 +359,9 @@ Check in this app (think like an attacker abusing *intended* features):
 - Pitch deck designer: `perAccountBudget.pitchGenerate` and `SHARED_BUDGETS.pitchGenerateCalls` before the Claude call, after the
   person check, the key check and the brief check.
   The slide rewrite has its own pair (`pitchRegenerate`, `pitchRegenerateCalls`), taken in the same place.
+- Social media calendar: `perAccountBudget.socialCalendarGenerate` (5/hour) and `SHARED_BUDGETS.socialCalendarCalls` (40/hour) before the
+  Claude call, after the company check, the brief check, the report-text check and the key check (each call carries up to 150,000
+  characters of report text). Also A06: `pdfjs-dist` is pinned to an exact version and parses untrusted PDFs in a Web Worker.
 - Social ad generator: `perAccountBudget.adGenerate` and `SHARED_BUDGETS.adGenerateCalls` before the Claude call
   (taken after the key check and the brief check, so a bad form costs nothing); saved kits: `brandKitWrite` per
   account on every save and delete.
