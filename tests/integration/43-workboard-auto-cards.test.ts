@@ -247,8 +247,8 @@ describe("watching, applying and the shortlist", () => {
     const acme = await createCompany(`Acme ${RUN}`);
     const ana = await withBoard(await createPerson());
     assertOk(await adminClient().from("job_listings").insert([
-      { company_id: acme.id, title: "Welder", description: "A job." },
-      { company_id: acme.id, title: "Painter", description: "A job." },
+      { company_id: acme.id, title: "Welder", description: "A job.", pay_min: 25, pay_period: "hour" },
+      { company_id: acme.id, title: "Painter", description: "A job.", pay_min: 25, pay_period: "hour" },
     ]), "two listings");
     const name = assertOk<{ name: string }[]>(await adminClient().from("companies").select("name").eq("account_id", acme.id), "name")[0].name;
 
@@ -267,7 +267,7 @@ describe("watching, applying and the shortlist", () => {
     const acme = await withBoard(await createCompany());
     const ana = await withBoard(await createPerson());
     const job = assertOk<{ id: string }[]>(
-      await adminClient().from("job_listings").insert({ company_id: acme.id, title: "Night baker", description: "A job." }).select("id"),
+      await adminClient().from("job_listings").insert({ company_id: acme.id, title: "Night baker", description: "A job.", pay_min: 25, pay_period: "hour" }).select("id"),
       "listing",
     )[0].id;
     const companyName = assertOk<{ name: string }[]>(await adminClient().from("companies").select("name").eq("account_id", acme.id), "name")[0].name;

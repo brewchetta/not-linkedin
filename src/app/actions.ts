@@ -24,9 +24,11 @@ import { clientIp, signInBudgets, signUpBudgets } from "@/lib/login-limits";
 import { signInErrorCode, signUpErrorCode } from "@/lib/auth-messages";
 import type { ProfileErrorCode, TickerErrorCode } from "@/lib/profile-messages";
 import { MAX_INDUSTRY_LENGTH } from "@/lib/industries";
+import { parseSocialLinks } from "@/lib/social-links";
 import { parseEducationForm } from "@/lib/education";
 import { validateProfileTexts } from "@/lib/profile-text";
 import { parseListing, type ListingFormState } from "@/lib/job-listing";
+import { parsePay } from "@/lib/job-pay";
 // Security logging (audit F8). Each call below records one event; see src/lib/security-log.ts
 // for what an event may contain. Always log BEFORE redirect(): redirect() works by throwing,
 // so nothing after it runs.
@@ -573,6 +575,12 @@ export async function saveCompanyProfile(formData: FormData) {
     // A short code; the page shows the sentence from src/lib/profile-messages.ts beside the ticker field.
     redirect("/profile/edit?ticker_error=invalid" satisfies `${string}=${TickerErrorCode}`);
   }
+  // Social media links (migration 0067). Each must be a page on that site's own domain (src/lib/social-links.ts).
+  // Checked BEFORE saving, like the ticker, so a typo doesn't half-save the form; the first refused field comes
+  // back as a short code (e.g. `facebook_wrong_site`) and the page shows the matching sentence beside that field.
+  // The database CHECKs repeat the same rules, because the row can also be written directly through the API.
+  const social = parseSocialLinks((field) => str(formData, field));
+  if (!social.ok) redirect(`/profile/edit?social_error=${social.code}#social`);
   // Limit how often a company may CHANGE the settings that make our server call outside
   // services (security audit F6). A new ticker causes a CNBC scrape (and possibly a Claude
   // call), a new industry an Unsplash search; free accounts are easy to make, so without a
@@ -590,8 +598,9 @@ export async function saveCompanyProfile(formData: FormData) {
     redirect("/profile/edit?error=settings_limited" satisfies `${string}=${ProfileErrorCode}`);
   }
 
-  await supabase.from("accounts").update({ display_name: name }).eq("id", user.id);
-  await supabase
+  // The companies row first: if the database's language screen refuses a social link (errcode 22023 from the
+  // trigger in migration 0067), nothing at all is saved, not even the display name.
+  const { error: companyError } = await supabase
     .from("companies")
     .update({
       name,
@@ -601,8 +610,11 @@ export async function saveCompanyProfile(formData: FormData) {
       description: opt(formData, "description"),
       location: opt(formData, "location"),
       stock_ticker: stockTicker,
+      ...social.links,
     })
     .eq("account_id", user.id);
+  if (companyError?.code === "22023") redirect("/profile/edit?social_error=blocked#social");
+  await supabase.from("accounts").update({ display_name: name }).eq("id", user.id);
   // Fetch + cache this industry's photo now, so the first visitor to the public
   // profile doesn't have to wait on Unsplash. Does nothing if it's already cached.
   await getIndustryImage(industry);
@@ -638,20 +650,38 @@ export async function addJobListing(_previous: ListingFormState, formData: FormD
   const rawTitle = formData.get("title");
   const rawDescription = formData.get("description");
   // What we send back if something is wrong: exactly what was typed (as text only), so the form refills.
-  const typed = {
+  const rawPayMin = formData.get("pay_min");
+  const rawPayMax = formData.get("pay_max");
+  const rawPayPeriod = formData.get("pay_period");
+  const typed: Omit<ListingFormState, "error"> = {
     title: typeof rawTitle === "string" ? rawTitle : "",
     description: typeof rawDescription === "string" ? rawDescription : "",
+    // Pay amounts go back as typed (cut short: a pay field never needs more), the period only as one of
+    // the two known words, so nothing odd can be echoed into the form.
+    payMin: typeof rawPayMin === "string" ? rawPayMin.slice(0, 20) : "",
+    payMax: typeof rawPayMax === "string" ? rawPayMax.slice(0, 20) : "",
+    payPeriod: rawPayPeriod === "hour" || rawPayPeriod === "year" ? rawPayPeriod : "",
   };
 
   const parsed = parseListing(rawTitle, rawDescription);
   if (!parsed.ok) return { error: parsed.error, ...typed };
+  // Pay is required on every new posting (migration 0067). The database checks the same rules again.
+  const pay = parsePay(rawPayMin, rawPayMax, rawPayPeriod);
+  if (!pay.ok) return { error: pay.error, ...typed };
 
   // company_id must be the signed-in user. RLS only allows that, and the foreign key
   // to `companies` means a person account can't create a listing at all.
   // What is stored is the CLEANED markdown (parsed.value.description), never the raw form text.
   const { data: listing, error } = await supabase
     .from("job_listings")
-    .insert({ company_id: user.id, title: parsed.value.title, description: parsed.value.description })
+    .insert({
+      company_id: user.id,
+      title: parsed.value.title,
+      description: parsed.value.description,
+      pay_min: pay.value.min,
+      pay_max: pay.value.max,
+      pay_period: pay.value.period,
+    })
     .select("id")
     .single();
   if (error) {

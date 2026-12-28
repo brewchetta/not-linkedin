@@ -14,6 +14,11 @@ import { analyzeJob, rankCandidates, TOP_MATCH_COUNT } from "@/lib/match";
 import { toMatchingText } from "@/lib/rich-text";
 import Avatar from "../../_components/Avatar";
 import RichText from "../../_components/RichText";
+import ShareJob from "../../_components/ShareJob";
+import { headers } from "next/headers";
+import { jobSharePath } from "@/lib/job-share";
+import { formatPay, payFromRow } from "@/lib/job-pay";
+import { requestOrigin } from "@/lib/workboard-oauth";
 
 // What get_match_candidates() returns for each person.
 type Candidate = {
@@ -48,7 +53,7 @@ export default async function JobListingPage({ params }: PageProps<"/jobs/[id]">
 
   const { data: listing } = await supabase
     .from("job_listings")
-    .select("id, company_id, title, description, created_at")
+    .select("id, company_id, title, description, created_at, pay_min, pay_max, pay_period")
     .eq("id", id)
     .maybeSingle();
   if (!listing) notFound();
@@ -91,6 +96,12 @@ export default async function JobListingPage({ params }: PageProps<"/jobs/[id]">
     }
   }
 
+  // The address members share: the public preview page, made absolute (Facebook and X need a full address).
+  // SITE_URL first; without it, the address this request came in on (requestOrigin only accepts a plain host).
+  const h = await headers();
+  const origin = requestOrigin(process.env.SITE_URL, (name) => h.get(name));
+  const shareUrl = origin ? `${origin}${jobSharePath(listing.id)}` : null;
+
   return (
     <>
       <h1>{listing.title}</h1>
@@ -98,10 +109,18 @@ export default async function JobListingPage({ params }: PageProps<"/jobs/[id]">
         {company && <Avatar url={company.avatar_url} name={company.display_name} size="sm" />}
         {company && <Link href={`/p/${company.handle}`}>{company.display_name}</Link>}
       </p>
+      {/* Pay (migration 0067). Postings from before pay was required have none, and show nothing here. */}
+      {(() => {
+        const pay = payFromRow(listing);
+        return pay ? <p className="text-xl font-bold">{formatPay(pay)}</p> : null;
+      })()}
       {/* The description is a small markdown subset (headings, lists, bold, links...). RichText draws it
           from a parsed tree, never as HTML, so nothing the company typed can inject markup. Old plain-text
           postings render as before (line breaks are kept). */}
       <RichText markdown={listing.description} className="max-w-3xl" />
+
+      {/* Every signed-in member may share a job: the company its own, and anyone else to pass it on. */}
+      {shareUrl && <ShareJob shareUrl={shareUrl} title={listing.title} />}
 
       {/* People can take the screening interview; the owning company can review the results.
           Both links only decide what to SHOW: the pages and the database enforce who may do what. */}

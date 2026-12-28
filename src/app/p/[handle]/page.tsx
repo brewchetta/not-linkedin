@@ -9,6 +9,7 @@ import CompanyWikipedia from "../../_components/CompanyWikipedia";
 import CompanyReviews from "../../_components/CompanyReviews";
 import CompanyPerks from "../../_components/CompanyPerks";
 import CompanyScore from "../../_components/CompanyScore";
+import CompanySocialLinks from "../../_components/CompanySocialLinks";
 import WatchButton from "../../_components/WatchButton";
 import { describeStudy, describeYears } from "@/lib/education";
 import RichText from "../../_components/RichText";
@@ -80,7 +81,8 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
     const { data: c } = await supabase
       .from("companies")
       // stock_ticker: e.g. "XEL", or null when the company isn't publicly traded.
-      .select("name, industry, size_range, website, description, location, stock_ticker")
+      // The five social links (migration 0067): null for a site the company doesn't use, which isn't shown.
+      .select("name, industry, size_range, website, description, location, stock_ticker, facebook_url, youtube_url, instagram_url, tiktok_url, x_url")
       .eq("account_id", account.id)
       .single();
     // Companies don't pick a photo: it comes from their industry text, cached
@@ -130,6 +132,8 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
           {c?.location && (<div className={FACT_ROW}><dt className="eyebrow text-muted">Location</dt><dd className={FACT_VALUE}>{c.location}</dd></div>)}
           {c?.website && (<div className={FACT_ROW}><dt className="eyebrow text-muted">Website</dt><dd className={FACT_VALUE}>{c.website}</dd></div>)}
         </dl>
+        {/* Links to the company's pages on Facebook, YouTube, Instagram, TikTok and X: only the ones it filled in. */}
+        {c && <CompanySocialLinks links={c} companyName={c.name ?? account.display_name} />}
         {workboard}
         {c?.description && <p className="max-w-3xl text-[19px] leading-[30px]">{c.description}</p>}
         {/* The combined 0-100 score (reviews + stock trend + headline sentiment) with its breakdown. */}
