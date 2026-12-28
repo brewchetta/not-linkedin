@@ -78,7 +78,7 @@ Check in this app:
   `accounts.avatar_url`/`handle`/`account_type`/`bg_*`, cache tables (service-role only).
 - New members (migration 0065): `accounts.created_at` must NOT be readable by users (column grant without it; also
   try filtering or sorting by it, and `select=*`). `people.spotlight_opt_in` has no user privileges (owner RPCs
-  `get_my_spotlight` / `set_my_spotlight` only). `get_new_members()` must return no id or date, at most 8 rows, never
+  `get_my_spotlight` / `set_my_spotlight` only). `get_new_members()` (replaced in 0066) must return only `handle` and `display_name`, at most 8 rows, never
   new people to a PERSON caller, never non-opted-in people, disabled accounts or the caller, and nothing to anon.
 - Every Server Action in `src/app/actions.ts` and every page/route handler: is the caller
   authenticated and the right account type, does it check ownership of the target id (IDOR on
