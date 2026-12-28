@@ -14,6 +14,7 @@ import {
   MAX_COLLAB_TITLE,
   MIN_COLLAB_DESCRIPTION,
 } from "@/lib/collab";
+import ShowToast from "@/app/_components/ShowToast";
 
 const DESCRIPTION_HELP =
   `Explain what the collab is so people know whether to join: what you want to make, the plan and timeline, ` +
@@ -38,11 +39,8 @@ export default function CollabForm({
   return (
     <form action={action} className="grid max-w-3xl grid-cols-1 gap-5">
       {projectId && <input type="hidden" name="project_id" value={projectId} />}
-      {error && (
-        <p role="alert" className="alert m-0">
-          {error}
-        </p>
-      )}
+      {/* A refused save pops up as an error toast (Toaster.tsx), then `?error` leaves the address. */}
+      <ShowToast kind="error" text={error} clear={["error"]} />
 
       <label className="grid grid-cols-1 gap-1">
         <span className="font-bold">Title</span>

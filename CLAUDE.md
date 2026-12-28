@@ -20,7 +20,7 @@ A LinkedIn-style app with a different vision: transparency about companies and s
 ## Conventions
 - **Teaching codebase: add thorough comments to all new or changed code** (what and why: why a Server Action, why RLS, why a column privilege). Don't bulk-comment old code unprompted.
 - Keep pure logic in `src/lib` files with no `server-only` / `@/` imports so Node's test runner can import them.
-- Errors and notices travel in URLs as short fixed codes looked up with `Object.hasOwn`; never show free text from a URL.
+- Errors and notices travel in URLs as short fixed codes looked up with `Object.hasOwn`; never show free text from a URL. Pages show them as toasts (`<ShowToast>`, `toast.ts`); field errors stay inline.
 - Never `select('*')` on `people`.
 
 ## Privacy and security promises (do not weaken)

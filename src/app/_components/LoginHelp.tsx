@@ -18,6 +18,7 @@
 
 import { CONTACT_TOPICS, CONTACT_ANCHOR, HONEYPOT_FIELD, MAX_EMAIL_LENGTH, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH } from "@/lib/contact";
 import { sendContactMessage } from "../contact-actions";
+import ShowToast from "@/app/_components/ShowToast";
 
 // The questions. Plain text only, so React escapes everything. Keep each answer short.
 const FAQ: { q: string; a: string }[] = [
@@ -92,9 +93,10 @@ export default function LoginHelp({ error = null, notice = null }: { error?: str
             Send us a question or some feedback. We read every message and answer by email. Your email address is only used to reply.
           </p>
 
-          {/* The result of the last send. Both are fixed sentences (see the header comment). */}
-          {error && <p role="alert" className="alert mb-5">{error}</p>}
-          {notice && <p role="status" className="alert-notice mb-5">{notice}</p>}
+          {/* The result of the last send pops up as a toast (Toaster.tsx). Both are fixed sentences (see the header
+              comment); each <ShowToast> then removes its code from the address. */}
+          <ShowToast kind="error" text={error} clear={["contact_error"]} />
+          <ShowToast kind="notice" text={notice} clear={["contact_notice"]} />
 
           {/* A real form: plain HTML posting to the Server Action, no JavaScript needed. The `maxLength`s are a
               convenience only; the server checks every limit again (and REFUSES, not cuts, a text that is too long). */}

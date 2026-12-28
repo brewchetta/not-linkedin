@@ -20,6 +20,7 @@ import {
   type WatchJob,
   type WatchRow,
 } from "@/lib/watchlist";
+import ShowToast from "@/app/_components/ShowToast";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
 export const metadata = { title: "Watchlist" };
@@ -141,8 +142,9 @@ export default async function WatchlistPage({ searchParams }: PageProps<"/watchl
         Companies you are watching, with the most recently posted job first. Only you can see this list and your
         notes: companies are never told who is watching them. ({rows.length} of {MAX_WATCHED}.)
       </p>
-      {errorMessage && <p role="alert" className="alert">{errorMessage}</p>}
-      {noticeMessage && <p role="status" className="eyebrow text-emphasis">{noticeMessage}</p>}
+      {/* Results of the last action pop up as toasts (Toaster.tsx); each <ShowToast> then removes its code from the address. */}
+      <ShowToast kind="error" text={errorMessage} clear={["error"]} />
+      <ShowToast kind="notice" text={noticeMessage} clear={["notice"]} />
       {rows.length === 0 && (
         <p>
           You aren&apos;t watching any companies yet. Find one with <Link href="/search">search</Link> and press

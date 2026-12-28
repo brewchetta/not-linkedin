@@ -14,6 +14,7 @@ import AlertFocus from "./_components/AlertFocus";
 import ChatWidget from "./_components/ChatWidget";
 import SiteFooter from "./_components/SiteFooter";
 import SiteNav from "./_components/SiteNav";
+import Toaster from "./_components/Toaster";
 // Importing the global stylesheet here (in the root layout) applies it to every
 // page. It contains the Tailwind import, both looks' tokens and the shared classes.
 import "./globals.css";
@@ -104,6 +105,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         {/* `id` is the skip link's target. `tabIndex={-1}` lets the browser move keyboard focus here when the link is
             followed (so the next Tab starts inside the content) without adding <main> to the normal tab order. */}
         <main id="main-content" tabIndex={-1} className="w-full overflow-x-clip px-4 pb-24 pt-8 sm:px-12 sm:pb-16">{children}</main>
+        {/* The toast stack (Toaster.tsx): pops up messages like "Saved." just under the navigation. It is mounted
+            here, once, for signed-in and signed-out visitors alike (login errors are toasts too), and sits OUTSIDE
+            <main> so AlertFocus below never moves focus to a toast. */}
+        <Toaster />
         {/* Moves focus to a server-rendered error message so screen readers announce it (see AlertFocus.tsx). The Suspense
             boundary is required because the component reads the address's query string. */}
         <Suspense fallback={null}>

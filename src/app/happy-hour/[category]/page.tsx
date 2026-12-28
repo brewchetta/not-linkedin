@@ -32,6 +32,7 @@ import HappyHourColumns from "../../_components/HappyHourColumns";
 import { clampPage, pageRange, parsePage, totalPages } from "@/lib/pagination";
 import { boardTime, firstParam, getViewer } from "../shared";
 import { BackLink } from "../../_components/Breadcrumb";
+import ShowToast from "@/app/_components/ShowToast";
 
 // The tab title is the category's name (WCAG 2.4.2), looked up from the same list the page uses.
 export async function generateMetadata({ params }: PageProps<"/happy-hour/[category]">) {
@@ -124,8 +125,9 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
         </p>
       )}
 
-      {error && <p role="alert" className="alert">{error}</p>}
-      {notice && <p role="status" className="tag">{notice}</p>}
+      {/* Results of the last action pop up as toasts (Toaster.tsx); each <ShowToast> then removes its code. */}
+      <ShowToast kind="error" text={error} clear={["error"]} />
+      <ShowToast kind="notice" text={notice} clear={["notice"]} />
 
       {slug === "collabs" && !archived && <CollabProjects collabs={collabs} canStart={!isCompany} />}
 

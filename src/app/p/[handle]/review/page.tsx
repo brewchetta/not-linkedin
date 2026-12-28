@@ -17,7 +17,8 @@ import { createClient } from "@/lib/supabase/server";
 import { deleteCompanyReview, submitCompanyReview } from "../../../actions";
 import ConfirmAction from "../../../_components/ConfirmAction";
 import RatingInput from "../../../_components/RatingInput";
-import { MAX_HEADLINE, MAX_PROS_CONS, RATING_CATEGORIES, ratingField, commentField, sameCompanyName } from "@/lib/reviews";
+import { MAX_HEADLINE, MAX_PROS_CONS, RATING_CATEGORIES, ratingField, commentField, reviewErrorMessage, sameCompanyName } from "@/lib/reviews";
+import ShowToast from "../../../_components/ShowToast";
 import { BackLink } from "../../../_components/Breadcrumb";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
@@ -25,8 +26,10 @@ export const metadata = { title: "Write a review" };
 
 export default async function ReviewCompanyPage({ params, searchParams }: PageProps<"/p/[handle]/review">) {
   const { handle } = await params;
-  // `error` is set by submitCompanyReview when the form is rejected.
+  // `error` is a short CODE set by submitCompanyReview when the form is rejected. It becomes a sentence only through
+  // the fixed table in src/lib/reviews.ts (null for anything unknown, so a crafted link shows nothing).
   const { error } = await searchParams;
+  const reviewError = reviewErrorMessage(error);
 
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
@@ -104,12 +107,8 @@ export default async function ReviewCompanyPage({ params, searchParams }: PagePr
         Reviews are <strong>anonymous</strong>. Readers see only whether you still work there, never your name or your
         job title. Please be honest and fair: describe your own experience.
       </p>
-      {typeof error === "string" && (
-        // role="alert" makes screen readers announce the problem right away.
-        <p role="alert" className="alert">
-          {error}
-        </p>
-      )}
+      {/* A refused review pops up as an error toast (Toaster.tsx), then the code leaves the address. */}
+      <ShowToast kind="error" text={reviewError} clear={["error"]} />
 
       <form action={submitCompanyReview} className="max-w-3xl space-y-5">
         {/* Which company. The action looks it up and re-checks it, so this can't be abused. */}

@@ -24,6 +24,7 @@ import {
   signupWords,
   takesSignups,
 } from "@/lib/signups";
+import ShowToast from "@/app/_components/ShowToast";
 
 type Info = {
   event_id: string;
@@ -120,8 +121,11 @@ export default async function EventSignup({
         </div>
       )}
 
-      {errorMessage && <p role="alert" className="alert mt-3">{errorMessage}</p>}
-      {noticeMessage && <p role="status" className="eyebrow mt-3 text-emphasis">{noticeMessage}</p>}
+      {/* The result of the last signup pops up as a toast (Toaster.tsx). A page with several events renders one of
+          these per event with the same code; only ONE toast appears, because the first <ShowToast> removes the
+          code from the address and the stack never holds two copies of the same message. */}
+      <ShowToast kind="error" text={errorMessage} clear={["signup_error"]} />
+      <ShowToast kind="notice" text={noticeMessage} clear={["signup_notice"]} />
     </div>
   );
 }

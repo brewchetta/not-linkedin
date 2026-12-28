@@ -5,6 +5,7 @@
 // Companies post under their own name only, so they don't get the alias checkbox (the database
 // refuses an alias for a company anyway; hiding the box just keeps the form honest).
 import { MAX_POST_LENGTH, MAX_TITLE_LENGTH } from "@/lib/board";
+import ShowToast from "@/app/_components/ShowToast";
 
 export type BoardComposerProps = {
   // The Server Action this form submits to (startThread, replyToThread or discussStory).
@@ -36,8 +37,9 @@ export default function BoardComposer({
 }: BoardComposerProps) {
   return (
     <form action={action} id={anchorId} className="card scroll-mt-6 space-y-3 p-5">
-      {/* role="alert" makes screen readers announce the message when the page reloads. */}
-      {error && <p role="alert" className="alert m-0">{error}</p>}
+      {/* A refused post pops up as an error toast (Toaster.tsx); <ShowToast> then removes `?error` from the address.
+          The redirect's #anchor still brings the visitor back to this form, with their text to fix. */}
+      <ShowToast kind="error" text={error ?? null} clear={["error"]} />
       {Object.entries(hidden).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}

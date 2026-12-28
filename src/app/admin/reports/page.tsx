@@ -29,6 +29,7 @@ import { clampPage, pageRange, parsePage, totalPages } from "@/lib/pagination";
 import { createClient } from "@/lib/supabase/server";
 import { resolveLanguageFlag, resolveReports } from "../../admin-actions";
 import { boardTime, firstParam } from "../../happy-hour/shared";
+import ShowToast from "@/app/_components/ShowToast";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
 export const metadata = { title: "Admin: reports" };
@@ -90,8 +91,9 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin/
         ))}
       </nav>
 
-      {error && <p role="alert" className="alert">{error}</p>}
-      {notice && <p role="status" className="tag">{notice}</p>}
+      {/* Results of the last action pop up as toasts (Toaster.tsx); each <ShowToast> then removes its code. */}
+      <ShowToast kind="error" text={error} clear={["error"]} />
+      <ShowToast kind="notice" text={notice} clear={["notice"]} />
 
       {tab === "open" && openFlags > 0 && (
         <p role="status" className="tag">

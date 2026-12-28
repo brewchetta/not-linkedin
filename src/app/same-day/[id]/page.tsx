@@ -37,6 +37,7 @@ import { BackLink } from "../../_components/Breadcrumb";
 import ConfirmAction from "../../_components/ConfirmAction";
 import Countdown from "../../_components/Countdown";
 import JobSiteMap from "../../_components/JobSiteMap";
+import ShowToast from "@/app/_components/ShowToast";
 
 export const metadata = { title: "Same-day job" };
 
@@ -91,18 +92,10 @@ export default async function SameDayJobPage({ params, searchParams }: PageProps
   // After a bid the page jumps to the worker list, so the message is shown THERE; otherwise at the top.
   const messages = (
     <>
-      {/* Page notifications are centred, as on /same-day (owner, Dec 2026). The flex row does the centring, so it
-          works whatever display the shared .alert / .tag classes use. */}
-      {error && (
-        <div className="mb-6 flex justify-center">
-          <p role="alert" className="alert m-0 text-center">{error}</p>
-        </div>
-      )}
-      {notice && (
-        <div className="mb-6 flex justify-center">
-          <p role="status" className="tag m-0 text-center">{notice}</p>
-        </div>
-      )}
+      {/* Page notifications pop up as toasts (Toaster.tsx), as on /same-day; each <ShowToast> then removes its
+          code from the address. Only looked-up sentences (sameDayError / sameDayNotice) are passed on. */}
+      <ShowToast kind="error" text={error} clear={["error"]} />
+      <ShowToast kind="notice" text={notice} clear={["notice"]} />
     </>
   );
 

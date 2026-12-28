@@ -14,7 +14,8 @@ import { createClient } from "@/lib/supabase/server";
 import { startScreening, withdrawScreening } from "../../../screening-actions";
 import ConfirmAction from "../../../_components/ConfirmAction";
 import ScreeningChat from "../../../_components/ScreeningChat";
-import { MAX_USER_TURNS } from "@/lib/screening";
+import { MAX_USER_TURNS, screeningStartError } from "@/lib/screening";
+import ShowToast from "../../../_components/ShowToast";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
 export const metadata = { title: "Screening interview" };
@@ -68,7 +69,9 @@ export default async function InterviewPage({ params, searchParams }: PageProps<
 
   // ---------- No interview yet: the consent screen ----------
   if (!session) {
-    const message = typeof error === "string" ? error : null;
+    // `error` is a short CODE from startScreening, turned into a sentence only through the fixed table in
+    // src/lib/screening.ts (null for anything unknown, so a crafted link shows nothing).
+    const message = screeningStartError(error);
     return (
       <>
         <h1>Screening interview</h1>
@@ -94,11 +97,8 @@ export default async function InterviewPage({ params, searchParams }: PageProps<
             </li>
             <li>You can withdraw at any time, which deletes the conversation and the assessment.</li>
           </ul>
-          {message && (
-            <p role="alert" className="text-danger">
-              {message}
-            </p>
-          )}
+          {/* A refused start pops up as an error toast (Toaster.tsx), then the code leaves the address. */}
+          <ShowToast kind="error" text={message} clear={["error"]} />
           {/* A normal <form> calling a Server Action: it works even without JavaScript. */}
           <form action={startScreening} className="mt-4 space-y-4">
             <input type="hidden" name="job_id" value={listing.id} />

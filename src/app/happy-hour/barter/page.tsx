@@ -40,6 +40,7 @@ import {
   swipeFromList,
 } from "../../barter-actions";
 import { boardTime, firstParam, getViewer } from "../shared";
+import ShowToast from "@/app/_components/ShowToast";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2); the root layout adds " | NotLinkedIn".
 export const metadata = { title: "Barter / Trade" };
@@ -65,8 +66,9 @@ export default async function BarterPage({ searchParams }: Props) {
         Find people near you who have a skill you want, and see if they&apos;d like to swap. You trade what you do for what they do, no money.
         Switch it on, list what you&apos;re looking for, then browse or swipe.
       </p>
-      {error && <p role="alert" className="alert max-w-2xl">{error}</p>}
-      {notice && <p role="status" className="alert max-w-2xl">{notice}</p>}
+      {/* Results of the last action pop up as toasts (Toaster.tsx); each <ShowToast> then removes its code. */}
+      <ShowToast kind="error" text={error} clear={["error"]} />
+      <ShowToast kind="notice" text={notice} clear={["notice"]} />
     </div>
   );
 

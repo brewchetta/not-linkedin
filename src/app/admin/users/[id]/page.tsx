@@ -23,6 +23,7 @@ import { createClient } from "@/lib/supabase/server";
 import { disableAccount, enableAccount } from "../../../admin-actions";
 import { boardTime, firstParam } from "../../../happy-hour/shared";
 import { BackLink } from "../../../_components/Breadcrumb";
+import ShowToast from "@/app/_components/ShowToast";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
 export const metadata = { title: "Admin: user" };
@@ -68,8 +69,9 @@ export default async function AdminAccountPage({ params, searchParams }: PagePro
         {account.is_disabled && <span className="tag ml-2">Disabled</span>}
       </p>
 
-      {error && <p role="alert" className="alert mt-4">{error}</p>}
-      {notice && <p role="status" className="tag mt-4">{notice}</p>}
+      {/* Results of the last action pop up as toasts (Toaster.tsx); each <ShowToast> then removes its code. */}
+      <ShowToast kind="error" text={error} clear={["error"]} />
+      <ShowToast kind="notice" text={notice} clear={["notice"]} />
 
       <dl className="mt-6 grid max-w-2xl grid-cols-2 gap-3 sm:grid-cols-3">
         {[

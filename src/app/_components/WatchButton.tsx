@@ -7,6 +7,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { unwatchCompany, watchCompany } from "../watchlist-actions";
 import { watchlistErrorMessage, watchlistNoticeMessage } from "@/lib/watchlist";
+import ShowToast from "@/app/_components/ShowToast";
 
 export default async function WatchButton({
   companyId,
@@ -40,11 +41,8 @@ export default async function WatchButton({
           {watching ? "Stop watching" : "Watch this company"}
         </button>
       </form>
-      {message && (
-        <p role={isError ? "alert" : "status"} className={isError ? "alert mt-3" : "eyebrow mt-3 text-emphasis"}>
-          {message}
-        </p>
-      )}
+      {/* The result of watching / unwatching pops up as a toast (Toaster.tsx), then its code leaves the address. */}
+      <ShowToast kind={isError ? "error" : "notice"} text={message} clear={["error", "notice"]} />
     </div>
   );
 }

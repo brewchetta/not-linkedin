@@ -18,6 +18,7 @@ import { createEvent } from "../../../calendar-actions";
 import { firstParam, getViewer } from "../../shared";
 import HappyHourColumns from "@/app/_components/HappyHourColumns";
 import { BackLink } from "../../../_components/Breadcrumb";
+import ShowToast from "@/app/_components/ShowToast";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
 export const metadata = { title: "Add an event" };
@@ -36,7 +37,8 @@ export default async function NewEventPage({ searchParams }: PageProps<"/happy-h
       </p>
       <h1 className="mt-4">Add an event</h1>
       <form action={createEvent} className="card max-w-2xl space-y-4 p-5">
-        {error && <p role="alert" className="alert m-0">{error}</p>}
+        {/* A refused event pops up as an error toast (Toaster.tsx), then the code leaves the address. */}
+        <ShowToast kind="error" text={error} clear={["error"]} />
         <p className="m-0 text-sm text-muted">
           Your event is posted under your own name (not an alias) and gets a discussion thread on the board. Times are US Eastern.
         </p>

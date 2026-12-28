@@ -2,20 +2,21 @@
 // The "Make a token" form on /workboard/connect. A Client Component only because the new token has to be
 // shown ONCE, right after it is made, without ever being put in a URL: useActionState hands the Server
 // Action's answer (the token) straight back to this form. Nothing here stores it; leaving the page loses it.
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
 import { createWorkboardToken, type CreateTokenState } from "../../workboard-token-actions";
 import { MAX_TOKEN_LABEL, TOKEN_DAYS, claudeCodeCommand, tokenError } from "@/lib/workboard-mcp";
+import { showToast } from "@/app/_components/toast-store";
 
 const INITIAL: CreateTokenState = { status: "idle" };
 
 export default function CreateTokenForm({ endpoint }: { endpoint: string | null }) {
   const [state, formAction, pending] = useActionState(createWorkboardToken, INITIAL);
-  const [copied, setCopied] = useState<"" | "token" | "command">("");
 
   async function copy(text: string, what: "token" | "command") {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(what);
+      // A one-off result, so it pops up as a toast (Toaster.tsx). It says WHAT was copied, not just "Copied".
+      showToast("notice", what === "token" ? "Token copied." : "Command copied.");
     } catch {
       // No clipboard permission: the text is on screen and selectable, so nothing is lost.
     }
@@ -43,10 +44,6 @@ export default function CreateTokenForm({ endpoint }: { endpoint: string | null 
             </button>
           )}
         </div>
-        {/* Announced to screen readers, and not by colour alone: it says what was copied. */}
-        <p role="status" className="m-0 text-sm">
-          {copied === "token" ? "Token copied." : copied === "command" ? "Command copied." : ""}
-        </p>
         {command && (
           <>
             <p className="m-0">To add your board to Claude Code, run:</p>

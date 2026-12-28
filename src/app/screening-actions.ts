@@ -17,6 +17,7 @@
 //   3. Ask for budget BEFORE paying for a Claude call, and log what happened WITHOUT conversation
 //      text (see security-log.ts).
 import { redirect } from "next/navigation";
+import type { ScreeningStartError } from "@/lib/screening";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -63,7 +64,8 @@ export async function startScreening(formData: FormData) {
   const jobId = str(formData, "job_id");
   if (!UUID.test(jobId)) redirect("/search");
   const back = `/jobs/${jobId}/interview`;
-  const fail = (message: string): never => redirect(`${back}?error=${encodeURIComponent(message)}`);
+  // A short code (SCREENING_START_ERRORS in src/lib/screening.ts), never a sentence: the page looks it up.
+  const fail = (code: ScreeningStartError): never => redirect(`${back}?error=${code}`);
 
   // Only PEOPLE are interviewed (companies hire, they don't apply).
   const { data: account } = await supabase.from("accounts").select("account_type").eq("id", user.id).single();
@@ -73,14 +75,14 @@ export async function startScreening(formData: FormData) {
   }
 
   // The candidate must have agreed to the notice on the interview page. We store WHEN.
-  if (formData.get("consent") !== "on") fail("Please tick the box to confirm you understand how your answers are used.");
+  if (formData.get("consent") !== "on") fail("consent");
 
   // The listing must exist (listings are readable by every signed-in user).
   const { data: listing } = await supabase.from("job_listings").select("id, company_id").eq("id", jobId).maybeSingle();
   if (!listing) redirect("/search");
 
   const admin = createAdminClient();
-  if (!admin || !process.env.ANTHROPIC_API_KEY) fail(UNAVAILABLE);
+  if (!admin || !process.env.ANTHROPIC_API_KEY) fail("unavailable");
 
   // Already started? Then just go to the chat (one interview per person per job).
   const { data: existing } = await supabase
@@ -109,7 +111,7 @@ export async function startScreening(formData: FormData) {
     // A unique-violation here just means two clicks raced: the other one created the session.
     if (error?.code === "23505") redirect(back);
     await logSecurityEvent({ type: "external.failed", actorId: user.id, subject: "supabase.screening_start" });
-    fail(UNAVAILABLE);
+    fail("unavailable");
   }
 
   // The assistant's fixed greeting is the first message (no Claude call needed).

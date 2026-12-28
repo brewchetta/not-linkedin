@@ -2,6 +2,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { startOverLoginCode, verifyLoginCode } from "../../otp-actions";
 import { OTP_CODE_LENGTH, OTP_EMAIL_COOKIE, maskEmail, normalizeOtpEmail } from "@/lib/otp";
+import { verifyErrorMessage } from "@/lib/auth-messages";
+import ShowToast from "../../_components/ShowToast";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
 export const metadata = { title: "Enter your code" };
@@ -16,8 +18,10 @@ export const metadata = { title: "Enter your code" };
 // the URL (personal data must not be in query strings). No cookie, or an expired one = nothing to
 // verify, so we send the visitor back to the login page to start again.
 export default async function LoginVerifyPage({ searchParams }: PageProps<"/login/verify">) {
-  // `error` is added by verifyLoginCode when the code is malformed, wrong, expired or refused.
+  // `error` is a short CODE added by verifyLoginCode when the code is malformed, wrong, expired or refused. It is
+  // turned into a sentence only through the fixed table in src/lib/auth-messages.ts (null for anything unknown).
   const { error } = await searchParams;
+  const verifyError = verifyErrorMessage(error);
 
   // Re-validate the cookie: it is user-controlled data.
   const email = normalizeOtpEmail((await cookies()).get(OTP_EMAIL_COOKIE)?.value ?? "");
@@ -36,12 +40,8 @@ export default async function LoginVerifyPage({ searchParams }: PageProps<"/logi
           10 minutes and works once.
         </p>
 
-        {/* `role="alert"` makes screen readers announce the error right away. */}
-        {typeof error === "string" && (
-          <p role="alert" className="alert mb-5 text-sm">
-            {error}
-          </p>
-        )}
+        {/* The problem pops up as an error toast (Toaster.tsx), then the code leaves the address. */}
+        <ShowToast kind="error" text={verifyError} clear={["error"]} />
 
         <form action={verifyLoginCode} className="space-y-5">
           <label className="eyebrow block">

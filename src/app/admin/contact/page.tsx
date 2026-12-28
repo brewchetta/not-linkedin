@@ -36,6 +36,7 @@ import { clampPage, pageRange, parsePage, totalPages } from "@/lib/pagination";
 import { createClient } from "@/lib/supabase/server";
 import { updateContactMessage } from "../../admin-actions";
 import { boardTime, firstParam } from "../../happy-hour/shared";
+import ShowToast from "@/app/_components/ShowToast";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
 export const metadata = { title: "Admin: contact messages" };
@@ -87,8 +88,9 @@ export default async function ContactMessagesPage({ searchParams }: PageProps<"/
         text and nothing in it is clickable.
       </p>
 
-      {error && <p role="alert" className="alert">{error}</p>}
-      {notice && <p role="status" className="alert-notice">{notice}</p>}
+      {/* Results of the last action pop up as toasts (Toaster.tsx); each <ShowToast> then removes its code. */}
+      <ShowToast kind="error" text={error} clear={["error"]} />
+      <ShowToast kind="notice" text={notice} clear={["notice"]} />
 
       {/* The tabs. The current one is named in words ("current tab") as well as drawn differently. */}
       <nav aria-label="Message state" className="mb-6 flex flex-wrap gap-x-6 gap-y-2">

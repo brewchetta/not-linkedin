@@ -90,7 +90,38 @@ export type ReviewInput = {
   cons: string | null;
 };
 
-export type ReviewParseResult = { ok: true; value: ReviewInput } | { ok: false; error: string };
+// ---------- Error codes (what travels in the URL) ----------
+//
+// A refused review sends the person back to the form with `?error=<code>`. The page looks the code up in this
+// table and shows the sentence as a toast; an unknown code shows nothing. The sentence itself never travels in the
+// address: the page used to print `?error=<text>` as it was, so a crafted link could put any words on it.
+// The per-category entries are built from RATING_CATEGORIES, so adding a category adds its messages too.
+export const REVIEW_ERRORS: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(RATING_CATEGORIES.map((c) => [`rating_${c.key}`, `Please give a rating from 1 to 5 for ${c.label.toLowerCase()}.`])),
+  headline_missing: "Please add a headline that sums up your experience.",
+  headline_long: `The headline can be at most ${MAX_HEADLINE} characters.`,
+  pros_cons_missing: "Please write at least one pro or one con.",
+  pros_cons_long: `Pros and cons can each be at most ${MAX_PROS_CONS.toLocaleString("en-US")} characters.`,
+  ...Object.fromEntries(
+    COMMENT_CATEGORIES.map((c) => [`comment_long_${c.key}`, `The ${c.label.toLowerCase()} comment can be at most ${MAX_COMMENT} characters.`]),
+  ),
+  // Set by the Server Action (src/app/actions.ts) after the form itself was fine.
+  choose_job: "Please choose the job you held at this company.",
+  already_reviewed: "You've already reviewed this company.",
+  job_not_here: "That job isn't listed at this company.",
+  people_only: "Only people who have worked at a company can review it.",
+  save_failed: "Sorry, we couldn't save your review. Please try again.",
+  update_failed: "Sorry, we couldn't save your changes. Please try again.",
+};
+
+/** The sentence for a review error code from the URL, or null for anything else (Object.hasOwn: no prototype keys). */
+export function reviewErrorMessage(code: unknown): string | null {
+  return typeof code === "string" && Object.hasOwn(REVIEW_ERRORS, code) ? REVIEW_ERRORS[code] : null;
+}
+
+// A refusal carries both the CODE (for the redirect) and its sentence (handy in tests and logs).
+export type ReviewParseResult = { ok: true; value: ReviewInput } | { ok: false; code: string; error: string };
+const refuse = (code: string): ReviewParseResult => ({ ok: false, code, error: REVIEW_ERRORS[code] });
 
 // `get` reads one form value (the Server Action passes `fd => fd.get(name)`).
 // Anything from a form is untrusted: it may be missing, or not even text.
@@ -103,24 +134,24 @@ export function parseReviewForm(get: (name: string) => unknown): ReviewParseResu
     const raw = text(ratingField(c.key));
     const n = Number(raw);
     if (!raw || !Number.isInteger(n) || n < 1 || n > 5) {
-      return { ok: false, error: `Please give a rating from 1 to 5 for ${c.label.toLowerCase()}.` };
+      return refuse(`rating_${c.key}`);
     }
     ratings[c.key] = n;
   }
 
   const headline = text("headline");
-  if (!headline) return { ok: false, error: "Please add a headline that sums up your experience." };
+  if (!headline) return refuse("headline_missing");
   if (headline.length > MAX_HEADLINE) {
-    return { ok: false, error: `The headline can be at most ${MAX_HEADLINE} characters.` };
+    return refuse("headline_long");
   }
 
   // Pros and cons are each optional (blank -> null), but a review needs at least one
   // of them, otherwise it would only be numbers.
   const pros = text("pros") || null;
   const cons = text("cons") || null;
-  if (!pros && !cons) return { ok: false, error: "Please write at least one pro or one con." };
+  if (!pros && !cons) return refuse("pros_cons_missing");
   if ((pros?.length ?? 0) > MAX_PROS_CONS || (cons?.length ?? 0) > MAX_PROS_CONS) {
-    return { ok: false, error: `Pros and cons can each be at most ${MAX_PROS_CONS.toLocaleString("en-US")} characters.` };
+    return refuse("pros_cons_long");
   }
 
   // Optional comment per category: blank -> null (the database rejects empty strings).
@@ -128,7 +159,7 @@ export function parseReviewForm(get: (name: string) => unknown): ReviewParseResu
   for (const c of COMMENT_CATEGORIES) {
     const value = text(commentField(c.key)) || null;
     if (value && value.length > MAX_COMMENT) {
-      return { ok: false, error: `The ${c.label.toLowerCase()} comment can be at most ${MAX_COMMENT} characters.` };
+      return refuse(`comment_long_${c.key}`);
     }
     comments[c.key as Exclude<RatingKey, "overall">] = value;
   }

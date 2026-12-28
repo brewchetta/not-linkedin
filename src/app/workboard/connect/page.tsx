@@ -12,6 +12,7 @@ import ConfirmAction from "../../_components/ConfirmAction";
 import CreateTokenForm from "./CreateTokenForm";
 import { revokeWorkboardOAuthGrant, revokeWorkboardToken } from "../../workboard-token-actions";
 import { claudeCodeCommand, mcpEndpoint, tokenError } from "@/lib/workboard-mcp";
+import ShowToast from "@/app/_components/ShowToast";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
 export const metadata = { title: "Connect an AI assistant to My board" };
@@ -79,9 +80,13 @@ export default async function ConnectBoardPage({ searchParams }: PageProps<"/wor
         supports MCP (the Model Context Protocol). The assistant can only reach your own board, nothing else on
         NotLinkedIn, and it asks you before it deletes anything.
       </p>
-      {errorMessage && <p role="alert" className="alert">{errorMessage}</p>}
-      {revoked && <p role="status" className="eyebrow text-emphasis">Token revoked. It stopped working at once.</p>}
-      {disconnected && <p role="status" className="eyebrow text-emphasis">App disconnected. It lost access at once.</p>}
+      {/* Results of the last action pop up as toasts (Toaster.tsx); each <ShowToast> then removes its code from the address. */}
+      <ShowToast kind="error" text={errorMessage} clear={["error"]} />
+      <ShowToast
+        kind="notice"
+        text={revoked ? "Token revoked. It stopped working at once." : disconnected ? "App disconnected. It lost access at once." : null}
+        clear={["notice"]}
+      />
 
       <h2>Connect Claude Desktop or claude.ai</h2>
       {endpoint ? (

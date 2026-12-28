@@ -30,6 +30,7 @@ import { addBlockedTerm } from "../../admin-actions";
 import DeleteTermButton from "../../_components/DeleteTermButton";
 import { LiveResults, LiveSearch, LiveSearchForm } from "../../_components/LiveSearch";
 import { firstParam } from "../../happy-hour/shared";
+import ShowToast from "@/app/_components/ShowToast";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
 export const metadata = { title: "Admin: word list" };
@@ -71,8 +72,9 @@ export default async function BlockedWordsPage({ searchParams }: PageProps<"/adm
         term removes it for good. Changes work straight away.
       </p>
 
-      {error && <p role="alert" className="alert">{error}</p>}
-      {notice && <p role="status" className="tag">{notice}</p>}
+      {/* Results of the last action pop up as toasts (Toaster.tsx); each <ShowToast> then removes its code. */}
+      <ShowToast kind="error" text={error} clear={["error"]} />
+      <ShowToast kind="notice" text={notice} clear={["notice"]} />
 
       <section aria-labelledby="check-title" className="card mb-8 p-5">
         <h3 id="check-title" className="m-0 text-xl">Check a text</h3>

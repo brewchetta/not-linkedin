@@ -37,6 +37,7 @@ import { archiveBoardPost, replyToThread, reportBoardPost } from "../../../board
 import { boardTime, firstParam, getViewer } from "../../shared";
 import HappyHourColumns from "@/app/_components/HappyHourColumns";
 import { Breadcrumb } from "../../../_components/Breadcrumb";
+import ShowToast from "@/app/_components/ShowToast";
 
 // A small button that looks like a link-with-a-border (`li button` in globals.css adds a left
 // margin; ml-0 resets it).
@@ -149,8 +150,10 @@ export default async function ThreadPage({ params, searchParams }: PageProps<"/h
         </div>
       )}
 
-      {calendarError && <p role="alert" className="alert">{calendarError}</p>}
-      {calendarNotice && <p role="status" className="tag">{calendarNotice}</p>}
+      {/* Results of the last action pop up as toasts (Toaster.tsx); each <ShowToast> then removes its code. The
+          reply form's `?error` is shown the same way, by BoardComposer below. */}
+      <ShowToast kind="error" text={calendarError} clear={["calendar_error"]} />
+      <ShowToast kind="notice" text={calendarNotice} clear={["calendar_notice"]} />
       {calendarEvent && <EventBox
           event={calendarEvent}
           from="thread"
@@ -158,8 +161,8 @@ export default async function ThreadPage({ params, searchParams }: PageProps<"/h
           signupNotice={firstParam(query.signup_notice)}
         />}
 
-      {notice && <p role="status" className="tag">{notice}</p>}
-      {reportError && <p role="alert" className="alert">{reportError}</p>}
+      <ShowToast kind="notice" text={notice} clear={["notice"]} />
+      <ShowToast kind="error" text={reportError} clear={["report_error"]} />
 
       {posts.length === 0 ? (
         <p>No posts yet. Be the first to reply.</p>
