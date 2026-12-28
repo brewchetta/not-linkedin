@@ -236,6 +236,16 @@ describe("buildEventRecord", () => {
     assert.deepEqual(blocked.details, { category: "markup" });
   });
 
+  it("the Figma import event is info and keeps only the actor and counts (a token-named detail is dropped)", () => {
+    assert.equal(SECURITY_EVENT_TYPES["design_tools.figma_imported"], "info");
+    const made = buildEventRecord(
+      { type: "design_tools.figma_imported", actorId: USER, details: { tokens: 12, skipped: 2, calls: 2, token: "figd_should-never-be-kept" } },
+      production,
+    );
+    assert.equal(made.actor_id, USER);
+    assert.deepEqual(made.details, { tokens: 12, skipped: 2, calls: 2 });
+  });
+
   it("the New members opt-in (0065) is info and keeps only the actor and the on / off value", () => {
     assert.equal(SECURITY_EVENT_TYPES["spotlight.setting"], "info");
     const rec = buildEventRecord({ type: "spotlight.setting", actorId: USER, details: { on: true } }, production);
@@ -340,7 +350,7 @@ describe("buildEventRecord", () => {
   });
 
   it("board budgets belong to an account, so a refusal is logged with the actor", () => {
-    for (const family of ["board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "ad-generate", "pitch-generate", "pitch-regenerate", "name-check", "social-calendar", "brand-kit-write", "bug-report", "workboard-write"]) {
+    for (const family of ["board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "ad-generate", "pitch-generate", "pitch-regenerate", "name-check", "social-calendar", "figma-import", "brand-kit-write", "bug-report", "workboard-write"]) {
       assert.equal(describeBudgetKey(`${family}:${USER}`).accountId, USER, family);
     }
   });

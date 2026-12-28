@@ -179,6 +179,7 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
       ["pitch-regenerate-calls", 200, 3600],
       ["name-check-calls", 30, 3600],
       ["social-calendar-calls", 40, 3600],
+      ["figma-import-calls", 100, 3600],
       ["rdap-requests", 120, 3600],
       ["contact-messages", 60, 3600],
       ["mapbox-directions", 120, 3600],
@@ -237,6 +238,7 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
     assert.deepEqual(own(perAccountBudget.pitchGenerate), [10, 3600]); // pitch decks written (a Claude call each) per hour
     assert.deepEqual(own(perAccountBudget.pitchRegenerate), [30, 3600]); // single pitch slides written again (a Claude call each) per hour
     assert.deepEqual(own(perAccountBudget.socialCalendarGenerate), [5, 3600]); // 90-day social calendars (a Claude call with a report's text each) per hour
+    assert.deepEqual(own(perAccountBudget.figmaImport), [20, 3600]); // Figma imports (2-3 Figma calls on the company's own token) per hour
     assert.deepEqual(own(perAccountBudget.nameCheck), [5, 3600]); // "Check this name" presses (a Claude call with web search each) per hour
     assert.deepEqual(own(perAccountBudget.brandKitWrite), [30, 3600]); // saved brand kits added or deleted per hour (the database also caps an account at 3)
     assert.deepEqual(own(perAccountBudget.workboardWrite), [600, 3600]); // writes to your own board per hour (drags are many small writes)
@@ -287,6 +289,7 @@ describe("the budget settings (policy numbers, pinned so changing one is a delib
     assert.ok(perAccountBudget.pitchRegenerate("x").limit < SHARED_BUDGETS.pitchRegenerateCalls.limit);
     assert.ok(perAccountBudget.nameCheck("x").limit < SHARED_BUDGETS.nameCheckCalls.limit);
     assert.ok(perAccountBudget.socialCalendarGenerate("x").limit < SHARED_BUDGETS.socialCalendarCalls.limit);
+    assert.ok(perAccountBudget.figmaImport("x").limit < SHARED_BUDGETS.figmaImportCalls.limit);
     // Each check costs 2 RDAP look-ups, so the shared check cap alone can never use up the RDAP allowance.
     assert.ok(SHARED_BUDGETS.nameCheckCalls.limit * 2 <= SHARED_BUDGETS.rdapRequests.limit);
   });

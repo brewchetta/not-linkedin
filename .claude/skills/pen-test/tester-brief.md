@@ -117,7 +117,15 @@ one breaks a promise made to users:
   flag. The company profile shows the summary only at 10+ reviews; check the page never shows a long verbatim stretch of
   one review, no links/emails in the summary, and that reloading does not trigger new Claude calls (cached; hourly budget
   `review-synthesis-calls`).
-- Design tools (`/resources/design-tools`, no server code, no database, nothing stored): everything is in the browser. The input is
+- Design tools, Import from Figma (`design-tools-actions.ts` `importFromFigma`, `src/lib/figma-import.ts`; companies only,
+  `access.denied` subject `design_tools.figma_import`): the company posts a Figma file link (`figma_url`) and its OWN personal access
+  token (`figma_token`); the server calls `api.figma.com` (2-3 GETs: published styles, else `?depth=1`, then `nodes`) with the token
+  only in `X-Figma-Token`. Nothing is stored. Try: a person account (refused before any check or budget); links to other hosts,
+  `figma.com.evil`, branch/proto links, keys that would change the API path (`../`, `%2F`); a token with spaces or 10 KB of text
+  (refused before the budget); whether the token ever appears in a response, the security log (`external.failed` subject `figma`,
+  `design_tools.figma_imported`: counts only) or a URL; budgets `figma-import:<id>` 20/hour and `figma-import-calls` 100/hour. The
+  answer is untrusted: style names and font names with `;`, `}`, quotes or `url(` must come back skipped or rebuilt, never as CSS.
+- Design tools (`/resources/design-tools`, no database, nothing stored; the only server code is the Figma import above): the rest is in the browser. The input is
   pasted or uploaded CSS / JSON text. Try to make the tool write something dangerous: values with `;`, `}`, `url(...)`,
   `var(...)`, `@import`, `expression(`, `javascript:`, `</style>`, a huge file (over 100 KB must be refused), thousands of tokens
   or modes (300 / 4 caps), deep nesting (8 levels), `__proto__` / `constructor` as token, mode or role names, and a mode name that

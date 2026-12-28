@@ -87,6 +87,7 @@ describe("DRIFT: every way in checks the rule", () => {
     { file: "social-calendar-actions.ts", fn: "generateSocialCalendar", before: "parseCalendarBrief(" },
     { file: "name-check-actions.ts", fn: "checkBrandName", before: "takeAllBudgets(" },
     { file: "brand-kit-actions.ts", fn: "saveBrandKit", before: "takeBudget(" },
+    { file: "design-tools-actions.ts", fn: "importFromFigma", before: "parseFigmaFileUrl(" },
   ];
   const functionBody = (file: string, fn: string) => {
     const source = readApp(file);

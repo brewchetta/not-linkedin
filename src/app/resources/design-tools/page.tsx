@@ -1,10 +1,12 @@
 // Interactive design tools (a Resource). A thin Server Component: all the interactivity lives in the client component
-// and all the logic in `src/lib/` (token model, importers, exporters, roles, contrast maths). No data is fetched and
-// nothing is stored, so there is no server input to validate.
+// and all the logic in `src/lib/` (token model, importers, exporters, roles, contrast maths). This page fetches no data and
+// nothing is stored.
 //
 // COMPANIES ONLY, like all of Resources (the owner's rule, Dec 23 2026): anyone else sees a short note instead of the tool
-// (`mayUseResources`, src/lib/resources-access.ts). This tool has no Server Action and stores nothing: it runs entirely in the
-// browser, so this page check is the whole lock (nothing on the server is left for a person to call).
+// (`mayUseResources`, src/lib/resources-access.ts). The tool runs in the browser except for ONE Server Action, "Import from
+// Figma" (src/app/design-tools-actions.ts), which calls Figma's API with the company's own token. A Server Action can be
+// called directly by anyone signed in, so it repeats the companies-only check itself (pinned by resources.test.ts); this
+// page check only decides what is shown.
 import DesignTools from "../../_components/DesignTools";
 import { Breadcrumb } from "../../_components/Breadcrumb";
 import ResourcesForCompanies from "../../_components/ResourcesForCompanies";
