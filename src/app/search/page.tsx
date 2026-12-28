@@ -165,39 +165,48 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
           lifts it a little. */}
       {/* Equal-size cards: grid items already stretch to the tallest one in their row, and the <li> is a
           flex box whose link is `w-full` and fills it, so both cards in a row are the same height and width.
-          `min-h-36` also gives every card the same minimum height across rows. */}
+          From `lg` up `min-h-36` also gives every card the same minimum height across rows; below `lg` there is
+          no minimum, so a stacked card is exactly as tall as its content. */}
       {/* COLUMN SIZING (owner, Dec 23 2026: two columns started too early). It used to be one column on phones
           and two from `sm` (640px). But the photo here is a square as tall as the text beside it, so in a narrow
           card a long name wraps, the text grows taller, the photo grows wider and the text column shrinks
           again: from 640px to about 900px names broke mid-word, ran a letter per line or were clipped.
-          Now the grid fits as many columns as there is room for, but never one narrower than 28rem
-          (`auto-fill` + `minmax(min(100%,28rem),1fr)`), the width at which names, the tag and the industry
-          read naturally. With the page's side padding that means ONE column until about 1016px wide and two
-          after that (three only on very wide screens, where each card still gets 28rem). The New members strip
+          Now the grid fits as many columns as there is room for, but never one narrower than 32rem
+          (`auto-fill` + `minmax(min(100%,32rem),1fr)`), the width at which names, the tag and the industry
+          read naturally beside the photo. With the page's side padding that means ONE column until about 1170px
+          wide, two up to about 1730px, three up to about 2290px and four beyond (each card stays about 590px or
+          wider). It was 28rem until Dec 28 2026 (owner: on a 2560px screen the cards were squeezed): 28rem let a
+          2560px screen fit five ~474px cards, too narrow for a long name beside the photo. The New members strip
           above uses the same rule with 20rem, because its cards are smaller (a fixed-size photo, a smaller name).
-          `min(100%, ...)` lets the single column shrink to a phone's width instead of forcing 28rem (the body
+          `min(100%, ...)` lets the single column shrink to a phone's width instead of forcing 32rem (the body
           clips sideways overflow, it never scrolls), and the `minmax` floor still stops a long unbreakable name
           or handle from pushing a card off the right edge. Tailwind only sees complete class strings, so the
           value is written out in full. */}
-      <ul className="m-0 grid list-none gap-4 p-0 sm:gap-6 [grid-template-columns:repeat(auto-fill,minmax(min(100%,28rem),1fr))]">
+      <ul className="m-0 grid list-none gap-4 p-0 sm:gap-6 [grid-template-columns:repeat(auto-fill,minmax(min(100%,32rem),1fr))]">
         {results?.map((r) => (
           <li key={r.handle} className="flex">
             <Link
               href={`/p/${r.handle}`}
-              className="flex w-full min-w-0 flex-col items-center gap-3 card p-4 text-center sm:min-h-36 sm:flex-row sm:items-stretch sm:gap-4 sm:text-left text-fg no-underline transition hover:-translate-x-1 hover:-translate-y-1 hover:text-fg"
+              className="flex w-full min-w-0 flex-col items-center gap-3 card p-4 text-center lg:min-h-36 lg:flex-row lg:items-stretch lg:gap-4 lg:text-left text-fg no-underline transition hover:-translate-x-1 hover:-translate-y-1 hover:text-fg"
             >
-              {/* On phones (under `sm`) everything in the card STACKS (`flex-col`): the photo on top at a fixed
-                  80px square, then the name, the tag and handle, and the industry, one under the other.
-                  From `sm` up the card is a row again: the photo box is as tall as the text beside it
-                  (`self-stretch`) and square (`aspect-square` makes its width follow that height). The
-                  photo itself is absolutely positioned to fill the box, so it adds nothing to the card's
-                  height: the text decides the height. */}
-              <span className="relative aspect-square h-20 w-20 shrink-0 sm:h-auto sm:w-auto sm:self-stretch">
+              {/* STACKED BELOW `lg` (owner, Dec 28 2026: on a 744px portrait tablet the side-by-side card was
+                  scrunched and text ran off it). On phones AND tablets (under `lg`, 1024px) everything in the card
+                  stacks (`flex-col`) and is centred: the photo on top at a fixed, small 80px square, then the name,
+                  the tag and handle, and the industry, one under the other. The card has no fixed or minimum height
+                  there, so it grows to fit whatever wraps. The breakpoint used to be `sm` (640px), which put
+                  portrait tablets in the row layout below.
+                  From `lg` up the card is a row: a FIXED 112px photo (`lg:h-28 lg:w-28`, exactly the inner height
+                  of a `min-h-36` card), vertically centred beside the text. It used to stretch to the text's height
+                  (`self-stretch` + `aspect-square`), but that made a loop: a long name wraps, the text gets taller,
+                  the photo gets wider, the text column gets narrower and the name wraps again, until it spilled out
+                  of the top of the card (owner, Dec 28 2026). A fixed size breaks the loop: if the text is taller
+                  than the photo, the card simply grows. The photo is absolutely positioned to fill this box. */}
+              <span className="relative aspect-square h-20 w-20 shrink-0 lg:h-28 lg:w-28 lg:self-center">
                 <Avatar url={r.avatar_url} name={r.display_name} size="fill" />
               </span>
-              <span className="min-w-0 max-w-full sm:self-center">
-                <span className="block break-words font-heading text-xl uppercase leading-tight sm:text-2xl sm:leading-none">{r.display_name}</span>
-                <span className="mt-2 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+              <span className="min-w-0 max-w-full lg:self-center">
+                <span className="block break-words font-heading text-xl uppercase leading-tight sm:text-2xl lg:leading-none">{r.display_name}</span>
+                <span className="mt-2 flex flex-wrap items-center justify-center gap-2 lg:justify-start">
                   <span className="tag">{r.account_type}</span>
                   {/* Names, handles and industries WRAP instead of being cut off with an ellipsis ("DEERE & ...", "@DEERE-AND-COMPA"):
                       a cut-off name hides the one thing the card is for, and with two columns on a tablet it happened
