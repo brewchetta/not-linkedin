@@ -310,6 +310,12 @@ Check in this app:
   (`parsePitchSlideRequest`, own-property reads only) and only ever placed inside the DATA block with `escapeData`.
   The "text on the photo" layout (`scrimAlpha` in `src/lib/pitch-layout.ts`) is an accessibility rule rather than an attack surface: confirm its
   tests still check every photo grey (0 to 255) for 4.5:1.
+- **Figma import with a user-supplied token** (A10 SSRF / A02 / A09; `src/app/design-tools-actions.ts`, `src/lib/figma-import.ts`): the
+  file key comes only from `parseFigmaFileUrl` (`[A-Za-z0-9]{10,64}`, so nothing can change the API path) and node ids only from
+  `^\d+:\d+$`; the host is fixed (`https://api.figma.com`), `redirect: "error"` so the token header can't follow a redirect, a 10 s
+  timeout and a 2 MB streamed response cap. The pasted token must never be stored, logged (`external.failed` subject `figma` keeps
+  reason / status / seat / calls only) or returned. Figma's answer is untrusted: hand-written validators, names rebuilt in kebab-case,
+  values rebuilt from numbers, then `parseTokenSet` on the server AND again in the browser (`FigmaImport.tsx`).
 - **Pasted design tokens turned into CSS / JSON / PDF** (`/resources/design-tools`, `src/lib/design-tokens*.ts`, `pdf-doc.ts`,
   `design-tokens-report.ts`, `src/app/_components/Design*.tsx`): untrusted text from an import must never become executable or
   structural output. Check `parseTokenSet` is the only gate (character allow-lists per type, no `url(` / `var(` / `;` / braces,
@@ -365,6 +371,8 @@ Check in this app (think like an attacker abusing *intended* features):
 - Pitch deck designer: `perAccountBudget.pitchGenerate` and `SHARED_BUDGETS.pitchGenerateCalls` before the Claude call, after the
   person check, the key check and the brief check.
   The slide rewrite has its own pair (`pitchRegenerate`, `pitchRegenerateCalls`), taken in the same place.
+- Figma import: `perAccountBudget.figmaImport` (20/hour) and `SHARED_BUDGETS.figmaImportCalls` (100/hour), after the company check and the
+  link / token shape checks, before any call to Figma (which counts against the company's own Figma rate limit, not ours).
 - Social media calendar: `perAccountBudget.socialCalendarGenerate` (5/hour) and `SHARED_BUDGETS.socialCalendarCalls` (40/hour) before the
   Claude call, after the company check, the brief check, the report-text check and the key check (each call carries up to 150,000
   characters of report text). Also A06: `pdfjs-dist` is pinned to an exact version and parses untrusted PDFs in a Web Worker.

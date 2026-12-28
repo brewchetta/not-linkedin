@@ -3,10 +3,11 @@
 // The interactive part of the design tools (see /resources/design-tools).
 //
 // WHY A CLIENT COMPONENT. Everything here reacts to typing and dragging: change a token and the preview, the roles
-// and the contrast table must all update at once, without a round trip. There is no server and no outside API: the
-// whole tool is pure code in `src/lib/` (token model, importers, exporters, roles, contrast maths; all unit tested)
-// and this file only holds the state and draws it. Nothing is saved yet: reloading the page starts again from the
-// NotLinkedIn sample.
+// and the contrast table must all update at once, without a round trip. The whole tool is pure code in `src/lib/`
+// (token model, importers, exporters, roles, contrast maths; all unit tested) and this file only holds the state and
+// draws it. The ONE exception is "Import from Figma" (FigmaImport.tsx): it goes through a Server Action, because a call
+// to an outside service must be budgeted and logged on the server; the token and the file are not saved there either.
+// Nothing is saved yet: reloading the page starts again from the NotLinkedIn sample.
 //
 // THE FLOW. One `TokenSet` is the state. Every change to it (an edit, an import) passes the token gate
 // (`parseTokenSet`, inside `editToken` and the importers), so the preview, the contrast table and the exports only
@@ -40,6 +41,7 @@ import {
 import { NOTLINKEDIN_SAMPLE } from "@/lib/design-tokens-sample";
 import DesignStage, { STAGE_WIDTHS, type StageWidth } from "./DesignStage";
 import DesignTokenRows from "./DesignTokenRows";
+import FigmaImport from "./FigmaImport";
 import { showToast } from "@/app/_components/toast-store";
 
 // A card for each section, like the cost estimator. `[&>h2:first-child]:mt-0` removes the big space the worker look
@@ -74,6 +76,9 @@ export default function DesignTools() {
   const [figmaModeIndex, setFigmaModeIndex] = useState(0);
   const [importText, setImportText] = useState("");
   const [imported, setImported] = useState<ImportState | null>(null);
+  // Counts loads that did NOT come from Figma; it is the Figma form's `key`, so loading a pasted file or the sample
+  // re-mounts the form and clears its old "Imported N tokens" message.
+  const [otherLoads, setOtherLoads] = useState(0);
   const [exportStatus, setExportStatus] = useState("");
 
   // ---------- derived ----------
@@ -108,6 +113,7 @@ export default function DesignTools() {
       return;
     }
     load(result.set);
+    setOtherLoads((n) => n + 1);
     setImported({ kind: "done", tokens: result.set.tokens.length, modes: result.set.modes.length, skipped: result.skipped, more: result.moreSkipped });
   }
 
@@ -222,11 +228,11 @@ export default function DesignTools() {
             <label htmlFor="dt-file" className="btn-secondary cursor-pointer">
               Choose a file
             </label>
-            <button type="button" className="btn-secondary" onClick={() => load(NOTLINKEDIN_SAMPLE)}>
+            <button type="button" className="btn-secondary" onClick={() => { load(NOTLINKEDIN_SAMPLE); setOtherLoads((n) => n + 1); setImported(null); }}>
               Use sample
             </button>
           </div>
-          <p className="m-0 text-sm text-muted">Everything stays in your browser. Nothing is uploaded or saved yet.</p>
+          <p className="m-0 text-sm text-muted">A pasted file stays in your browser. Nothing is saved yet.</p>
           {imported?.kind === "error" ? (
             <p role="alert" className="alert m-0">
               {imported.error === "unreadable-file" ? "That file could not be read." : importErrorMessage(imported.error)}
@@ -254,6 +260,8 @@ export default function DesignTools() {
               ) : null}
             </div>
           ) : null}
+          {/* A Figma import clears the pasted-file message above, for the same reason the key clears the Figma one. */}
+          <FigmaImport key={otherLoads} onLoad={(next) => { load(next); setImported(null); }} />
         </div>
       </section>
 
