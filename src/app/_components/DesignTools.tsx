@@ -28,6 +28,7 @@ import {
 import { MAX_INPUT_BYTES, type TokenErrorCode, type TokenSet } from "@/lib/design-tokens";
 import { editToken } from "@/lib/design-tokens-edit";
 import { EXPORT_FORMATS, exportAs, exportFilename, type ExportFormat } from "@/lib/design-tokens-export";
+import { figmaSkipMessage, toFigmaVariables } from "@/lib/design-tokens-figma";
 import { buildTokenReport, reportFilename } from "@/lib/design-tokens-report";
 import {
   importErrorMessage,
@@ -49,6 +50,10 @@ const CONTRAST_STACK =
   "max-sm:[&_thead]:hidden max-sm:[&_tr]:mb-4 max-sm:[&_tr]:block max-sm:[&_tr]:border-b max-sm:[&_tr]:border-line max-sm:[&_th]:block max-sm:[&_td]:block max-sm:[&_th]:!text-center max-sm:[&_td]:!text-center max-sm:[&_th]:!border-0 max-sm:[&_td]:!border-0 max-sm:[&_td]:before:block max-sm:[&_td]:before:text-xs max-sm:[&_td]:before:uppercase max-sm:[&_td]:before:text-muted max-sm:[&_td]:before:content-[attr(data-label)]";
 const SECTION = "card p-6 sm:p-8 [&>h2:first-child]:mt-0";
 
+// The Figma export is kept apart from EXPORT_FORMATS (the text exports) because it is not ONE text: Figma's own variable
+// import reads one file per mode (design-tokens-figma.ts), so it also needs a mode picker and lists what it left out.
+type Format = ExportFormat | "figma";
+
 type ImportState =
   | { kind: "error"; error: ImportErrorCode | "unreadable-file" }
   | { kind: "done"; tokens: number; modes: number; skipped: Skipped[]; more: number };
@@ -63,7 +68,10 @@ export default function DesignTools() {
   const [roleMap, setRoleMap] = useState<RoleMap>(() => guessRoleMap(NOTLINKEDIN_SAMPLE));
   const [width, setWidth] = useState<StageWidth>("desktop");
   const [filter, setFilter] = useState("");
-  const [format, setFormat] = useState<ExportFormat>("css");
+  const [format, setFormat] = useState<Format>("css");
+  // Which mode's Figma file is shown. Kept as an index, not a name, so loading a set with other mode names can never
+  // leave it pointing at a mode that no longer exists (it is reset to 0 on every load, and clamped below anyway).
+  const [figmaModeIndex, setFigmaModeIndex] = useState(0);
   const [importText, setImportText] = useState("");
   const [imported, setImported] = useState<ImportState | null>(null);
   const [exportStatus, setExportStatus] = useState("");
@@ -74,7 +82,11 @@ export default function DesignTools() {
   const roleRows = useMemo(() => previewRoles(set, mode, roleMap), [set, mode, roleMap]);
   const pairs = useMemo(() => contrastRows(set, mode, roleMap), [set, mode, roleMap]);
   const summary = summarize(pairs);
-  const exportText = useMemo(() => exportAs(set, format), [set, format]);
+  // Built only while the Figma format is picked (it converts every colour to numbers, so don't redo it on every edit
+  // when nobody is looking at it).
+  const figma = useMemo(() => (format === "figma" ? toFigmaVariables(set) : null), [set, format]);
+  const figmaFile = figma === null ? null : figma.files[Math.min(figmaModeIndex, figma.files.length - 1)];
+  const exportText = useMemo(() => (figmaFile !== null ? figmaFile.text : exportAs(set, format as ExportFormat)), [set, format, figmaFile]);
   const edited = set !== original;
 
   // ---------- loading a whole set ----------
@@ -86,6 +98,7 @@ export default function DesignTools() {
     setLoadId((id) => id + 1);
     setFilter("");
     setExportStatus("");
+    setFigmaModeIndex(0);
   }
 
   function runImport() {
@@ -128,8 +141,9 @@ export default function DesignTools() {
   }
 
   // ---------- exporting ----------
-  const formatInfo = EXPORT_FORMATS.find((f) => f.id === format) as (typeof EXPORT_FORMATS)[number];
-  const filename = exportFilename(set.name, format);
+  // The Figma file is JSON named after its mode (`dark.json`), because Figma names the new mode after the file.
+  const mime = figmaFile !== null ? "application/json" : (EXPORT_FORMATS.find((f) => f.id === format) as (typeof EXPORT_FORMATS)[number]).mime;
+  const filename = figmaFile !== null ? figmaFile.filename : exportFilename(set.name, format as ExportFormat);
 
   async function copy() {
     try {
@@ -147,7 +161,7 @@ export default function DesignTools() {
   // A download made in the browser from text we already have: nothing goes to a server. The file name is built from
   // the set's name with every character outside a-z, 0-9 and "-" removed (`exportFilename`).
   function download() {
-    const url = URL.createObjectURL(new Blob([exportText], { type: `${formatInfo.mime};charset=utf-8` }));
+    const url = URL.createObjectURL(new Blob([exportText], { type: `${mime};charset=utf-8` }));
     const link = document.createElement("a");
     link.href = url;
     link.download = filename;
@@ -394,8 +408,54 @@ export default function DesignTools() {
                   {f.label}
                 </label>
               ))}
+              <label className="flex items-center justify-center gap-2 font-normal sm:justify-start">
+                <input type="radio" name="dt-format" checked={format === "figma"} onChange={() => { setFormat("figma"); setExportStatus(""); }} />
+                Figma variables (one file per mode)
+              </label>
             </div>
           </fieldset>
+          {figma !== null ? (
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+              {/* Only shown with more than one mode: a one-mode set has one file and nothing to choose. */}
+              {set.modes.length > 1 ? (
+                <div className="grid grid-cols-1 gap-1 sm:max-w-xs">
+                  <label htmlFor="dt-figma-mode">File for mode</label>
+                  <select
+                    id="dt-figma-mode"
+                    value={figmaModeIndex}
+                    onChange={(event) => { setFigmaModeIndex(Number(event.target.value)); setExportStatus(""); }}
+                  >
+                    {figma.files.map((f, index) => (
+                      <option key={f.mode} value={index}>
+                        {f.mode} ({f.filename})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+              <p className="m-0">
+                In Figma, open the Variables view and make a collection, then drag in{" "}
+                {set.modes.length > 1 ? `all ${set.modes.length} files (one per mode, downloaded one at a time)` : "the file"}. Figma makes a mode for each file and
+                names it after the file. To update a collection you already have, right-click a mode and choose Import mode. Each file has the same{" "}
+                {figma.exported} {figma.exported === 1 ? "token" : "tokens"}; rem lengths are converted to px at 16px per rem, and font stacks keep their first
+                font.
+              </p>
+              {figma.skipped.length > 0 ? (
+                <details>
+                  <summary>
+                    {figma.skipped.length} {figma.skipped.length === 1 ? "token" : "tokens"} left out, and why
+                  </summary>
+                  <ul>
+                    {figma.skipped.map((entry) => (
+                      <li key={entry.token}>
+                        <code>{entry.token}</code>: {figmaSkipMessage(entry.reason)}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
+            </div>
+          ) : null}
           <div className="flex flex-col items-center gap-3 sm:flex-row sm:flex-wrap">
             <button type="button" className="btn-secondary" onClick={copy}>
               Copy
@@ -416,7 +476,7 @@ export default function DesignTools() {
           <textarea id="dt-export-text" readOnly rows={14} className="w-full text-left font-mono text-sm" value={exportText} />
           <p className="m-0 text-sm text-muted">
             JSON keeps everything (mode names and order, every type, descriptions). CSS and Tailwind keep names, values and aliases; types are worked out again
-            when you import them.
+            when you import them. The Figma files are for Figma&apos;s own variable import and can&apos;t be imported back here.
           </p>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-2 border-t border-line pt-4">
             <h3 className="m-0">PDF report</h3>
