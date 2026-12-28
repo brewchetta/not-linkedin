@@ -33,6 +33,7 @@ import { describeStudy, describeYears, educationErrorMessage } from "@/lib/educa
 import { importNoticeText, parseNoticeCount } from "@/lib/resume-import";
 import { profileTextErrorMessage } from "@/lib/profile-text";
 import { profileErrorMessage, tickerErrorMessage } from "@/lib/profile-messages";
+import { SOCIAL_PLATFORMS, socialErrorMessage, socialErrorPlatform } from "@/lib/social-links";
 import { addCompanyPerk, deleteCompanyPerk } from "../../perk-actions";
 import { availableCategories, perkErrorMessage, perkLabel, sortPerks } from "@/lib/perks";
 import ShowToast from "../../_components/ShowToast";
@@ -190,6 +191,9 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
     saved,
     error,
     ticker_error: tickerError,
+    // A short CODE from saveCompanyProfile when a social media link is refused (src/lib/social-links.ts), e.g.
+    // `facebook_wrong_site`. Turned into text only through the fixed list; it also says which field to show it by.
+    social_error: socialError,
     resume_error: resumeErrorCode,
     education_error: educationErrorCode,
     // A short CODE from the perk Server Actions (see src/lib/perks.ts), turned into text only through the fixed list.
@@ -283,7 +287,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
     const [{ data: c }, { data: listings }, { data: perkRows }] = await Promise.all([
       supabase
         .from("companies")
-        .select("name, industry, size_range, website, description, location, stock_ticker")
+        .select("name, industry, size_range, website, description, location, stock_ticker, facebook_url, youtube_url, instagram_url, tiktok_url, x_url")
         .eq("account_id", uid)
         .single(),
       // This company's own job postings, newest first.
@@ -296,6 +300,9 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
       supabase.from("company_perks").select("id, category, detail, created_at").eq("company_id", uid),
     ]);
     const perks = sortPerks(perkRows ?? []);
+    const socialErrorMsg = socialErrorMessage(socialError);
+    // Which field the message belongs beside; "blocked" (the language screen) isn't tied to one, so it goes on top.
+    const socialErrorSite = socialErrorPlatform(socialError);
     const perkErrorMsg = perkErrorMessage(typeof perkErrorCode === "string" ? perkErrorCode : undefined);
     return (
       <div className="mx-auto grid max-w-5xl grid-cols-1 gap-10 sm:gap-12">
@@ -370,6 +377,46 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
                 {tickerErrorMsg}
               </p>
             )}
+            {/* Social media links (migration 0067). One field per site; a blank field means "we don't use that site",
+                and the profile leaves it out. `type="text"`, not `type="url"`: people paste "facebook.com/acme"
+                without the https://, which the server adds (src/lib/social-links.ts). The server checks each
+                address belongs to that site, and the database checks again. */}
+            <fieldset id="social" className="m-0 grid grid-cols-1 gap-4 border-0 p-0" aria-describedby="social-hint">
+              <legend className="mb-2 p-0 font-bold">Social media (optional)</legend>
+              <small id="social-hint" className="block">
+                Add the sites your company uses. Leave a site blank and it won&apos;t appear on your profile.
+              </small>
+              {socialErrorMsg && socialErrorSite === null && (
+                <p role="alert" className="alert m-0">
+                  {socialErrorMsg}
+                </p>
+              )}
+              {SOCIAL_PLATFORMS.map((p) => {
+                const hasError = socialErrorMsg !== null && socialErrorSite === p.key;
+                return (
+                  <div key={p.key} className="grid grid-cols-1 gap-2">
+                    <Field label={p.label}>
+                      <input
+                        name={p.column}
+                        inputMode="url"
+                        defaultValue={c?.[p.column] ?? ""}
+                        placeholder={`e.g. ${p.example}`}
+                        maxLength={300}
+                        autoComplete="off"
+                        aria-invalid={hasError || undefined}
+                        aria-describedby={hasError ? `${p.key}-error` : undefined}
+                        className={INPUT}
+                      />
+                    </Field>
+                    {hasError && (
+                      <p id={`${p.key}-error`} role="alert" className="alert m-0">
+                        {socialErrorMsg}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </fieldset>
             {/* Plain text on purpose: the owner chose formatting for people's bios only (Dec 2026). */}
             <Field label="Description">
               <textarea name="description" defaultValue={c?.description ?? ""} rows={6} className={TEXTAREA} />

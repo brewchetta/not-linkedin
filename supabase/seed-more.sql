@@ -1244,7 +1244,9 @@ on conflict do nothing;
 -- they were written. `created_at` is fixed (not now()) so the listings are spread over the
 -- last six weeks and a re-run does not reshuffle them: n * 7 mod 45 is 1 to 44 days before
 -- 9 December 2026.
-insert into job_listings (id, company_id, title, description, created_at)
+-- Pay (migration 0067: required on every new posting) is fictional and deterministic too: every third job is
+-- hourly ($18-$37, a $5 range), the rest yearly ($45,000-$134,000, a $15,000 range), all derived from j.n.
+insert into job_listings (id, company_id, title, description, created_at, pay_min, pay_max, pay_period)
 select
   j.job_id,
   c.company_id,
@@ -1259,14 +1261,20 @@ select
               || (select string_agg('- ' || trim(r.skill), E'\n' order by r.i)
                   from unnest(string_to_array(j.nice, ',')) with ordinality as r(skill, i))
        end,
-  timestamptz '2026-12-09 12:00:00+00' - make_interval(days => (j.n * 7) % 45)
+  timestamptz '2026-12-09 12:00:00+00' - make_interval(days => (j.n * 7) % 45),
+  case when j.n % 3 = 0 then 18 + (j.n * 7) % 20 else 45000 + ((j.n * 17) % 90) * 1000 end,
+  case when j.n % 3 = 0 then 23 + (j.n * 7) % 20 else 60000 + ((j.n * 17) % 90) * 1000 end,
+  case when j.n % 3 = 0 then 'hour' else 'year' end
 from seed_jobs j
 join seed_companies c on c.n = j.company_n
 on conflict (id) do update
   set company_id = excluded.company_id,
       title = excluded.title,
       description = excluded.description,
-      created_at = excluded.created_at;
+      created_at = excluded.created_at,
+      pay_min = excluded.pay_min,
+      pay_max = excluded.pay_max,
+      pay_period = excluded.pay_period;
 
 -- ---------- 9. Company reviews (3 to 6 per company, so every company gets a score) ----------
 -- Every company needs at least 3 reviews to appear on the front-page scoreboard (migration 0024),

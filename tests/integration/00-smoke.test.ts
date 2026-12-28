@@ -284,7 +284,7 @@ describe("the two kinds of 'permission denied' on the real database", () => {
     const owner = await createCompany();
     const other = await createCompany();
     // `owner` may insert into job_listings (it has the privilege), but the policy only lets it add a listing for ITSELF.
-    const forSomeoneElse = await owner.client.from("job_listings").insert({ company_id: other.id, title: "Spam", description: "Not mine" });
+    const forSomeoneElse = await owner.client.from("job_listings").insert({ company_id: other.id, title: "Spam", description: "Not mine", pay_min: 25, pay_period: "hour" });
     assertRlsRejected(forSomeoneElse, "a company adding a listing for another company");
     assert.throws(() => assertNoPrivilege(forSomeoneElse, "a company adding a listing for another company"), /not a missing privilege/);
   });

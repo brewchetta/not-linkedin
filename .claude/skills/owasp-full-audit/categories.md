@@ -40,6 +40,12 @@ Check in this app:
 - Company perks (migration 0041, `src/app/perk-actions.ts`, `src/lib/perks.ts`): RLS only (no admin client): read for every
   signed-in user, insert/delete only by the owning company, no UPDATE grant, no anon privilege, column-limited insert, fixed
   category CHECK, 30-per-company trigger; the action re-checks the session, validates, rate-limits and logs only the actor.
+- Company social links and the shared job preview (migration 0067, `src/lib/social-links.ts`, `src/lib/job-share.ts`,
+  `src/app/jobs/[id]/share/page.tsx`): the links are written through the default `companies` grant + "update own company" RLS,
+  so the per-site host allowlist is a CHECK in the database; `get_public_job` is a security-definer RPC granted to anon that
+  returns only advert fields (incl. pay and skill names found in the advert); the proxy opens only `/jobs/<uuid>/share` and
+  `/jobs/<uuid>/share/image` (`isJobSharePath`), a signed-in visitor is redirected on. Job pay is CHECKed in the database
+  (shape on every row, required on new rows via a `not valid` CHECK).
 - AI review summary (migration 0040, `src/lib/review-synthesis*.ts`, `src/app/_components/ReviewSynthesis.tsx`): review text
   reaches Anthropic through a service-role-only, identity-free function (no reviewer id/job/date/employment flag, nothing
   below 10 reviews, random order); the model's output is untrusted (strict `parseSynthesis`, 3-review support floor,
@@ -284,7 +290,7 @@ Check in this app:
   definer` + mutable `search_path` as an injection vector.
 - **XSS**: every place user- or third-party-controlled text is rendered or placed into an
   attribute/URL: bio, headline, display name, skills, review text/comments, job descriptions,
-  company website/links (`javascript:`/`data:` schemes), news headlines and links from CNBC,
+  company website/links (`javascript:`/`data:` schemes; company social links are https-only and host-allowlisted by CHECKs, 0067), news headlines and links from CNBC,
   FEC/TRACER names, `dangerouslySetInnerHTML`, `innerHTML`, markdown rendering, SVG uploads,
   `target="_blank"` without `rel`, URLs built from stored data (`next/image` `src`, `href`).
 - **Prompt injection** into the ad generator (`src/lib/ad-copy.ts`, `src/app/ad-actions.ts`): every brief field must

@@ -5,16 +5,19 @@
 
 import { cleanLine } from "./clean-text.ts";
 import { DESCRIPTION_ERRORS, validateDescription, type DescriptionError } from "./rich-text.ts";
+import { PAY_ERRORS, type PayError } from "./job-pay.ts";
 
 // The longest title, in whole characters. Same number as the CHECK in migration 0006
 // (`char_length(title) between 1 and 120`); a drift test reads the migration.
 export const MAX_LISTING_TITLE = 120;
 
-export type ListingError = DescriptionError | "title_too_long" | "company_only";
+// Pay problems (src/lib/job-pay.ts) share the same list, so the form shows them in the same alert.
+export type ListingError = DescriptionError | PayError | "title_too_long" | "company_only";
 
 // One message per problem. Looked up with Object.hasOwn so a made-up code never reaches the page.
 export const LISTING_ERRORS: Record<ListingError, string> = {
   ...DESCRIPTION_ERRORS,
+  ...PAY_ERRORS,
   title_too_long: `The title can be at most ${MAX_LISTING_TITLE} characters.`,
   company_only: "Only company accounts can post jobs.",
 };
@@ -26,9 +29,17 @@ export function listingErrorMessage(code: string): string {
 }
 
 // What the "Post job" form keeps between attempts (React's useActionState). `error` is a fixed code or
-// null; `title` and `description` are the text as typed, sent back so a refused posting isn't lost.
-export type ListingFormState = { error: ListingError | null; title: string; description: string };
-export const EMPTY_LISTING_FORM: ListingFormState = { error: null, title: "", description: "" };
+// null; the other fields are the text as typed, sent back so a refused posting isn't lost.
+export type ListingFormState = {
+  error: ListingError | null;
+  title: string;
+  description: string;
+  payMin: string;
+  payMax: string;
+  // "hour", "year" or "" (none picked yet). Only ever one of those: the action sends nothing else back.
+  payPeriod: "hour" | "year" | "";
+};
+export const EMPTY_LISTING_FORM: ListingFormState = { error: null, title: "", description: "", payMin: "", payMax: "", payPeriod: "" };
 
 export type ListingResult =
   | { ok: true; value: { title: string; description: string } }

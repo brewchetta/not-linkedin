@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { AUTHORIZE_PATH, RETURN_COOKIE, RETURN_COOKIE_SECONDS, safeReturnPath } from "@/lib/workboard-oauth";
+import { isJobSharePath } from "@/lib/job-share";
 
 // Pages a signed-out visitor may open ("/login/verify" is where the emailed sign-in code is typed,
 // see src/app/login/verify/page.tsx). Signed-in visitors are sent to "/" from these.
@@ -36,6 +37,12 @@ export async function updateSession(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.includes(path);
   if (ALWAYS_OPEN_PATHS.includes(path)) return response;
+  // A SHARED JOB (migration 0067): /jobs/<uuid>/share is the link members post on Facebook or X, and
+  // /jobs/<uuid>/share/image the picture on its preview card. Whoever clicks the link, and the sites' preview bots,
+  // are usually signed out, so these two paths stay open. They read the job only through get_public_job (the advert's
+  // fields), never the tables; a signed-in visitor is sent on to the full job page by the page itself.
+  // isJobSharePath matches exactly those shapes: /jobs/<id> itself stays sign-in only.
+  if (isJobSharePath(path)) return response;
 
   // COMING BACK TO THE OAUTH CONSENT PAGE (migration 0063): an AI app sends a signed-out member to
   // /oauth/authorize?... . Sign-in always lands on "/", so the page's full address is kept in a short-lived,

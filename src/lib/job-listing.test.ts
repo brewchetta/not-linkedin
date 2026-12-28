@@ -51,7 +51,7 @@ describe("parseListing", () => {
 });
 
 describe("listingErrorMessage", () => {
-  it("has a message for every description problem plus the two listing ones", () => {
+  it("has a message for every description problem, every pay problem and the two listing ones", () => {
     assert.deepEqual(Object.keys(LISTING_ERRORS).sort(), [
       "bad_link",
       "company_only",
@@ -59,6 +59,10 @@ describe("listingErrorMessage", () => {
       "html",
       "image",
       "misleading_link",
+      "pay_invalid",
+      "pay_missing",
+      "pay_range",
+      "pay_too_high",
       "title_too_long",
       "too_long",
       "too_many_links",
@@ -66,6 +70,8 @@ describe("listingErrorMessage", () => {
     assert.match(listingErrorMessage("title_too_long"), /at most 120 characters/);
     assert.equal(listingErrorMessage("company_only"), "Only company accounts can post jobs.");
     assert.match(listingErrorMessage("html"), /HTML/);
+    // Pay problems are shown in the same alert as the other posting problems.
+    assert.equal(listingErrorMessage("pay_range"), "The top of the pay range can't be lower than the starting amount.");
   });
 
   it("an unknown code (or one named like an Object.prototype member) gets the generic message", () => {

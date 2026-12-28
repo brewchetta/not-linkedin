@@ -27,7 +27,7 @@ type Entry = { id: string; account_id: string; company_id: string; note: string 
 async function postJob(company: TestUser, daysAgo: number, title = "Engineer"): Promise<string> {
   const createdAt = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
   const [job] = assertOk<{ id: string }[]>(
-    await adminClient().from("job_listings").insert({ company_id: company.id, title, description: "A job.", created_at: createdAt }).select("id"),
+    await adminClient().from("job_listings").insert({ company_id: company.id, title, description: "A job.", created_at: createdAt, pay_min: 25, pay_period: "hour" }).select("id"),
     "admin posts a job",
   );
   return job.id;

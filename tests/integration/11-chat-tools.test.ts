@@ -84,6 +84,8 @@ before(async () => {
         company_id: company.id,
         title: `Platform Engineer ${suffix}`,
         description: `## Requirements\nYou need ${CALLER_SKILL} and ${OTHER_SKILL}.\n\n## About us\nWe like boats.`,
+        pay_min: 120000,
+        pay_period: "year",
       })
       .select("id"),
     "company posts a listing",
@@ -232,7 +234,7 @@ describe("the other look-ups", () => {
 
   it("a long description is cut to the limit, with an ellipsis", async () => {
     const long = assertOk<{ id: string }[]>(
-      await company.client.from("job_listings").insert({ company_id: company.id, title: "Long one", description: "word ".repeat(2000) }).select("id"),
+      await company.client.from("job_listings").insert({ company_id: company.id, title: "Long one", description: "word ".repeat(2000), pay_min: 25, pay_period: "hour" }).select("id"),
       "long listing",
     );
     const result = await data(caller, "get_job_listing", { id: long[0].id });

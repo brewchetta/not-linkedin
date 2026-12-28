@@ -88,6 +88,20 @@ one breaks a promise made to users:
 - Company perks (`company_perks`, migration 0041): every signed-in user may READ all rows, only the owning company may insert
   or delete its own (try a person, another company and anon: insert, delete and update must all fail; there must be no UPDATE
   grant), the category list is fixed, the cap is 30 per company, and a company's perk text must never render as HTML.
+- Company social links (`companies.facebook_url` / `youtube_url` / `instagram_url` / `tiktok_url` / `x_url`, migration 0067,
+  `saveCompanyProfile`, `src/lib/social-links.ts`): a company may write these DIRECTLY through the API, so try bypassing the form:
+  another site's host, a look-alike (`facebook.com.evil.example`, `login.facebook.com`), http, a port, `javascript:`, quotes or
+  spaces, 301 characters, a blocked word (the CHECKs must refuse with 23514, the screen trigger with 22023). Try another company,
+  a person and anon updating them (0 rows). On `/p/<handle>` they must open with `rel="noopener noreferrer nofollow ugc"`.
+- Shared job preview (`/jobs/<uuid>/share` and its card picture `/jobs/<uuid>/share/image`, `get_public_job`, migration 0067):
+  the ONLY pages and RPC open to signed-out visitors besides login/signup/unsubscribe. Check the proxy opens exactly those
+  shapes (not `/jobs/<id>`, `/jobs/<id>/share/x`, a non-UUID), the RPC returns only title, description, company name, date,
+  pay and `skill_names` (only names already in the advert's text; no ids, candidates or other jobs), `job_listings`
+  stays revoked from anon, and the description still renders through RichText (no HTML). The Facebook / X share links carry
+  only the public address and the title.
+- Job pay (`job_listings.pay_min` / `pay_max` / `pay_period`, migration 0067, `src/lib/job-pay.ts`): try a direct API insert with
+  no pay, a period but no amount, an amount but no period, zero, negative, max below min, over $1,000/hour or $10M/year:
+  all must fail with 23514. There is still no UPDATE policy on postings.
 - Bug reports (`bug_reports`, migration 0045, `/bugs*`, `/admin/bugs*`): the table has NO grant for users or anon (select, insert,
   update, delete must all fail); a reporter reads ONLY their own reports through `get_my_bug_reports` / `get_my_bug_report` (try
   another person's report number: nothing comes back) and NEVER sees the staff note, staff severity, GitHub link, language flag or
