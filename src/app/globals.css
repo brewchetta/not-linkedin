@@ -2307,6 +2307,11 @@ body {
 [data-side="corporate"] .toast {
   box-shadow: var(--shadow-lift);
 }
+/* The corporate error box marks itself with a red inset edge (`.alert` above). `box-shadow` is one property, so the
+   lift shadow above would replace that edge: an error toast lists both. */
+[data-side="corporate"] .toast.alert {
+  box-shadow: inset 3px 0 0 var(--color-danger), var(--shadow-lift);
+}
 
 /* Slide in from just above, only for people who have not asked their system to reduce motion. */
 @keyframes toast-in {
