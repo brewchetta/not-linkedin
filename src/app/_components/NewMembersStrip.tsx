@@ -1,20 +1,21 @@
-// The "New members" strip on /search (migration 0065): up to 8 small cards for accounts that joined in the last
-// two weeks, each linking to the profile.
+// The "New members" strip on /search (migrations 0065 and 0066): up to 8 accounts that joined in the last two
+// weeks, each shown as its NAME, linking to the profile.
 //
 // A Server Component: it calls `get_new_members()` on the viewer's own session while the page renders, so no
 // client-side fetching and no JavaScript. WHO is in the list is decided inside that `security definer` function
 // (companies always; people only if they opted in, and only for a company viewer; never yourself or a disabled
 // account). The page passes the viewer's account type only to pick the heading wording.
 //
-// What a card shows is deliberately thin: photo, name, handle, a person/company tag and a company's industry.
-// No join date ("joined 3 days ago") and no ordering by join time: together with other readable data an exact
-// date could point at one person (see the header of 0065). parseNewMembers() checks every row first.
+// NAMES ONLY (owner, Dec 23 2026): the first version drew a card per member with a photo, @handle, a
+// person/company tag and a company's industry. It is now a plain list of names, and the function (0066) returns
+// only the handle (for the link) and the name, so it hands out no more than the page shows. Never a join date
+// ("joined 3 days ago") and never ordered by join time: together with other readable data an exact date could
+// point at one person (see the header of 0065). parseNewMembers() checks every row first.
 //
 // Renders nothing at all when the list is empty, so a quiet fortnight leaves no empty box behind.
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { MAX_NEW_MEMBERS, newMembersCopy, parseNewMembers } from "@/lib/new-members";
-import Avatar from "./Avatar";
 
 export default async function NewMembersStrip({ viewerType }: { viewerType: unknown }) {
   const supabase = await createClient();
@@ -30,43 +31,34 @@ export default async function NewMembersStrip({ viewerType }: { viewerType: unkn
     <section aria-labelledby="new-members-heading" className="mb-8 sm:mb-12">
       <h2 id="new-members-heading" className="mb-1">{heading}</h2>
       <p className="mb-4 text-fg-soft">{blurb}</p>
-      {/* COLUMN SIZING (fixed after a review found long names like "Copperline Credit Union" spilling out of the
-          card in the corporate look). The first version used a fixed four columns from `lg`, which left the text
-          beside the photo only about 125px wide: too narrow for the corporate side's wide, letter-spaced capitals,
-          so names broke mid-word or ran past the card edge. Now the grid fits as many columns as there is room
-          for, but never one narrower than 20rem (`auto-fill` + `minmax(min(100%,20rem),1fr)`): three across on
-          a laptop, two on a tablet, one on a phone. `min(100%, ...)` lets the single phone column shrink to the
-          screen width instead of forcing 20rem (the body clips sideways overflow, it never scrolls). Tailwind
-          only sees complete class strings, so the value is written out in full. */}
-      <ul className="m-0 grid list-none gap-3 p-0 [grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr))]">
-        {members.map((m) => (
-          // `min-w-0` on the grid item and on every flex child below: flex and grid items default to
-          // `min-width: auto`, which means "never narrower than my longest unbreakable word", and that is what
-          // lets a long word push a box wider than its column. With `min-w-0` the boxes keep their column width
-          // and the text wraps inside them.
-          <li key={m.handle} className="flex min-w-0">
-            <Link
-              href={`/p/${m.handle}`}
-              className="card flex w-full min-w-0 items-center gap-3 p-3 text-fg no-underline hover:text-fg"
-            >
-              <Avatar url={m.avatarUrl} name={m.displayName} size="md" />
-              {/* `flex-1` gives the text all the room beside the photo. */}
-              <span className="min-w-0 flex-1">
-                {/* Names, handles and industries WRAP, never truncate, so the whole value is always on screen and in
-                    the link's accessible name (WCAG 1.4.10: no loss of information). `[overflow-wrap:anywhere]`
-                    breaks inside a word only when a single word is wider than the card, the last resort. */}
-                <span className="block font-heading text-lg uppercase leading-tight [overflow-wrap:anywhere]">{m.displayName}</span>
-                <span className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
-                  {/* The tag is a word, never only a colour (the person/company difference is in the text). */}
-                  <span className="tag">{m.accountType}</span>
-                  <span className="eyebrow min-w-0 text-muted [overflow-wrap:anywhere]">@{m.handle}</span>
-                </span>
-                {m.industry && <span className="eyebrow mt-1 block text-muted [overflow-wrap:anywhere]">{m.industry}</span>}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {/* One `.card` panel holding the list, so the strip reads as one block above the search results.
+          COLUMNS (owner, Dec 23 2026): one column on phones, exactly two from tablet width (`md`, 768px) up,
+          never three. `grid-cols-1` matters on phones too: a grid's default `auto` column grows to fit the
+          longest unbreakable name and would push past the screen edge (the body clips sideways overflow, it
+          never scrolls; see CLAUDE.md). `gap-x-8` keeps the two columns clearly apart. */}
+      <div className="card px-5 py-3 sm:px-6">
+        <ul className="m-0 grid list-none grid-cols-1 gap-x-8 p-0 md:grid-cols-2">
+          {members.map((m) => (
+            // `min-w-0` lets the item shrink to its column (grid items default to "never narrower than my
+            // longest word"), so a long name wraps inside it. The rule under each row (`border-b`, the theme's
+            // `border-line` token) separates the names like lines in a list.
+            <li key={m.handle} className="min-w-0 border-b border-line last:border-b-0 md:[&:nth-last-child(2):nth-child(odd)]:border-b-0">
+              {/* The whole name is the link. It keeps the site's link styling (colour plus underline, so a link is
+                  never told apart by colour alone) and the global keyboard focus ring (`:focus-visible` in
+                  globals.css). `flex min-h-11 items-center py-2` makes every row a target at least 44px tall,
+                  well above WCAG 2.5.8's 24px, even for a one-line name. `[overflow-wrap:anywhere]` breaks inside a
+                  word only when one word is wider than the column, the last resort; names are never truncated,
+                  so the whole name is always on screen and is the link's accessible name. */}
+              <Link
+                href={`/p/${m.handle}`}
+                className="flex min-h-11 items-center py-2 font-heading text-lg leading-snug [overflow-wrap:anywhere]"
+              >
+                {m.displayName}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }

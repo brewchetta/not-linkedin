@@ -78,7 +78,7 @@ one breaks a promise made to users:
 - New members strip (`/search`, migration 0065): `get_new_members()` returns new companies, and opted-in people
   (`people.spotlight_opt_in`, off by default, no user privileges; owner RPCs `get_my_spotlight` / `set_my_spotlight`)
   to COMPANY callers only. Try as a person to get new people, to read or flip the opt-in directly or for someone else,
-  to get more than 8 rows, an id or a join date, and to call it as anon. `accounts.created_at` must no longer be
+  to get more than 8 rows or anything beyond `handle` and `display_name` (0066: no id, date, photo, type or industry), and to call it as anon. `accounts.created_at` must no longer be
   readable (select, filter, order or `*`) by any signed-in user: a join date helps unmask an anonymous reviewer.
 - Company reviews are anonymous: `company_reviews.reviewer_id` must never be readable by users.
 - Front-page scoreboard (`/login`, migration 0024): signed-out visitors see the top 10 company scores. The only data

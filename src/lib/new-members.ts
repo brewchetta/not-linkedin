@@ -1,5 +1,5 @@
 /*
-  "New members" spotlight (migration 0065): the pure rules and wording behind the strip on /search.
+  "New members" spotlight (migrations 0065 and 0066): the pure rules and wording behind the strip on /search.
 
   WHO IS IN THE STRIP is decided inside Postgres, by `get_new_members()`, not here: anyone with the
   public API key can call an RPC directly, so the privacy rules (companies always; people only if they
@@ -11,23 +11,22 @@
       put something odd on the page;
     - holds the strip's wording, which depends on who is looking.
 
+  NAMES ONLY (owner, Dec 23 2026; migration 0066): the strip shows each member's name as a link to their
+  profile and nothing else, and the function returns only the handle (for the link) and the name.
+
   It is pure (no `server-only`, no `@/` imports) so Node's test runner can import it.
 */
 
-/** How long an account counts as "new": joined within this many days. Mirrors `interval '14 days'` in 0065. */
+/** How long an account counts as "new": joined within this many days. Mirrors `interval '14 days'` in 0066. */
 export const NEW_MEMBER_WINDOW_DAYS = 14;
 
-/** The most cards the strip shows. Mirrors the `least(..., 8)` clamp in 0065. */
+/** The most entries the strip shows. Mirrors the `least(..., 8)` clamp in 0066. */
 export const MAX_NEW_MEMBERS = 8;
 
-/** One card, exactly the columns the RPC returns. There is no id and no join date on purpose (see 0065). */
+/** One entry, exactly the columns the RPC returns. There is no id, no date, no photo or type on purpose (see 0066). */
 export type NewMember = {
   handle: string;
   displayName: string;
-  accountType: "person" | "company";
-  avatarUrl: string | null;
-  /** A company's industry, trimmed; null for people and for companies that left it blank. */
-  industry: string | null;
 };
 
 // The same rule as accounts.handle's CHECK in 0001. A row whose handle doesn't match would build a
@@ -40,10 +39,10 @@ function text(value: unknown): string | null {
 }
 
 /**
-  Turns whatever `get_new_members()` returned into cards, strictly: anything that isn't an array gives
-  no cards, and a row missing a valid handle, a name or a known account type is skipped. Never more
-  than MAX_NEW_MEMBERS cards, even if the database sent more. A handle seen twice is shown once
-  (React keys are handles).
+  Turns whatever `get_new_members()` returned into entries, strictly: anything that isn't an array gives
+  nothing, and a row missing a valid handle or a name is skipped. Never more than MAX_NEW_MEMBERS entries,
+  even if the database sent more. A handle seen twice is shown once (React keys are handles). Any extra
+  column a row carries is ignored, so only the name and the link can ever reach the page.
 */
 export function parseNewMembers(rows: unknown): NewMember[] {
   if (!Array.isArray(rows)) return [];
@@ -55,17 +54,9 @@ export function parseNewMembers(rows: unknown): NewMember[] {
     const r = row as Record<string, unknown>;
     const handle = typeof r.handle === "string" && HANDLE.test(r.handle) ? r.handle : null;
     const displayName = text(r.display_name);
-    const accountType = r.account_type === "person" || r.account_type === "company" ? r.account_type : null;
-    if (!handle || !displayName || !accountType || seen.has(handle)) continue;
+    if (!handle || !displayName || seen.has(handle)) continue;
     seen.add(handle);
-    out.push({
-      handle,
-      displayName,
-      accountType,
-      avatarUrl: text(r.avatar_url),
-      // People never have an industry on a card, whatever comes back.
-      industry: accountType === "company" ? text(r.industry) : null,
-    });
+    out.push({ handle, displayName });
   }
   return out;
 }

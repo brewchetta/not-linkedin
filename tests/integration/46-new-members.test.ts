@@ -1,5 +1,6 @@
-// Integration tests for migration 0065: the "New members" strip (`get_new_members`), the private opt-in
-// (`people.spotlight_opt_in`, `get_my_spotlight`, `set_my_spotlight`) and the closed `accounts.created_at` leak.
+// Integration tests for migrations 0065 and 0066: the "New members" strip (`get_new_members`, names only since 0066),
+// the private opt-in (`people.spotlight_opt_in`, `get_my_spotlight`, `set_my_spotlight`) and the closed
+// `accounts.created_at` leak.
 // Run with `npm run test:integration -- new-members` (needs the local Supabase stack, see CLAUDE.md "Testing").
 // NEVER run against the hosted project: dev and production share one hosted database.
 //
@@ -8,7 +9,7 @@
 //      for a COMPANY viewer (a person viewer sees companies only). Never the viewer, never a disabled account, and a
 //      disabled viewer gets nothing.
 //   2. "New" = joined in the last 14 days: 13 days ago is in, 15 days ago is out (rows are backdated, never slept on).
-//   3. The rows carry only handle, display name, type, photo and a company's industry: no id, no date.
+//   3. The rows carry only the handle and the display name (0066): no id, date, photo, type or industry.
 //   4. At most 8 rows, whatever limit the caller sends (null = 8, below 1 = 1).
 //   5. The opt-in is private: no direct read or write, only the owner functions, which act on the caller alone,
 //      refuse companies, and log the change (actor and on/off only).
@@ -32,7 +33,7 @@ after(cleanupUsers);
 const DAY_MS = 24 * 60 * 60 * 1000;
 const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS).toISOString();
 
-type Row = { handle: string; display_name: string; account_type: string; avatar_url: string | null; industry: string | null };
+type Row = { handle: string; display_name: string };
 
 // Fixture: push every account that joined in the last 15 days out to 60 days ago, so only the accounts a test
 // makes AFTER this call are "new". Admin client: this is setting up data, not testing a permission.
@@ -131,19 +132,21 @@ describe("the 14-day window", () => {
 });
 
 describe("what a row carries", () => {
-  it("exactly handle, display name, type, photo and a company's trimmed industry: no id, no date", async () => {
+  it("exactly the handle and the display name, for companies and people: no id, date, photo, type or industry", async () => {
     await quietWindow();
     const viewer = await createCompany();
     const co = await createCompany("Acme Tools");
-    assertOk(await adminClient().from("companies").update({ industry: "  Hardware " }).eq("account_id", co.id), "set industry");
-    const blank = await createCompany();
-    assertOk(await adminClient().from("companies").update({ industry: "   " }).eq("account_id", blank.id), "blank industry");
+    // An industry and a photo are set, to prove they are NOT handed out even when the account has them.
+    assertOk(await adminClient().from("companies").update({ industry: "Hardware" }).eq("account_id", co.id), "set industry");
+    assertOk(await adminClient().from("accounts").update({ avatar_url: "https://x.example/a.png" }).eq("id", co.id), "set photo");
+    const person = await createPerson("Sam Lee");
+    await optIn(person);
 
     const rows = await stripFor(viewer);
-    for (const row of rows) assert.deepEqual(Object.keys(row).sort(), ["account_type", "avatar_url", "display_name", "handle", "industry"]);
-    const acme = rows.find((r) => r.handle === co.handle);
-    assert.deepEqual(acme, { handle: co.handle, display_name: "Acme Tools", account_type: "company", avatar_url: null, industry: "Hardware" });
-    assert.equal(rows.find((r) => r.handle === blank.handle)?.industry, null);
+    assert.equal(rows.length, 2);
+    for (const row of rows) assert.deepEqual(Object.keys(row).sort(), ["display_name", "handle"]);
+    assert.deepEqual(rows.find((r) => r.handle === co.handle), { handle: co.handle, display_name: "Acme Tools" });
+    assert.deepEqual(rows.find((r) => r.handle === person.handle), { handle: person.handle, display_name: "Sam Lee" });
   });
 });
 
