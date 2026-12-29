@@ -162,6 +162,11 @@ one breaks a promise made to users:
   `src/app/board-actions.ts`, error-message oracles, HTML/script in titles and posts, creating a thread for an
   archived story, and de-anonymising by timing (`created_at`, `last_post_at`), by the alias, or through the
   thread list / story-thread lookup.
+- Happy Hour Trending topics (migration 0069, `get_trending_threads()`, `src/lib/trending-topics.ts`): the 10 threads
+  with the most VISIBLE posts written in the last 7 days. Signed-in only, no arguments (the 10 and the 7 days are fixed
+  in SQL), and NO author fields at all. Try: calling it as anon; finding any column that names, ids or aliases a
+  poster; whether a hidden post or hidden thread changes the counts or appears; and whether the per-thread weekly
+  count, joined with post times on the thread page, narrows down who is behind an alias in a small thread.
 - Barter match chat typing (migration 0053): two matched people may share Realtime PRESENCE on their private
   `barter-chat:<chat_id>` channel; nothing else may be written there. Try: joining or tracking presence as an outsider,
   anon or a company; sending a broadcast (a forged "message") after presence was opened; putting text, markup or a huge

@@ -386,7 +386,8 @@ export type ThreadRow = {
 // last TRENDING_WINDOW_DAYS days; the most replied-to ones win (ties: the more recently active, then
 // the id, so the order never flips between page loads). It is NOT "replies in the last 7 days" (that
 // number is not available without a new database function): a long thread that got one new reply this
-// week can outrank a short thread that is busy now. If that matters, add a function that counts recent posts.
+// week can outrank a short thread that is busy now. The board-wide "Trending topics" on the front page
+// (migration 0069, src/lib/trending-topics.ts) DOES count posts from the last 7 days, in the database.
 export const TRENDING_COUNT = 5;
 export const TRENDING_WINDOW_DAYS = 7;
 

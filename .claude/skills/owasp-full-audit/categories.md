@@ -70,6 +70,10 @@ Check in this app:
   internal helpers (`is_site_admin`, `board_thread_visible`, `board_check_writer`, `get_or_create_board_alias`,
   `add_board_post`) must not be executable by users; "archive" must keep the row and hide it from everyone else; a
   news-story thread has no author. The actions take the user from the session and shape-check every id and slug.
+- Happy Hour Trending topics (migration 0069, `src/lib/trending-topics.ts`, `src/app/_components/TrendingTopics.tsx`):
+  `get_trending_threads()` is `security definer`, revoked from public and anon, takes no arguments (limit 10 and the
+  7-day window are fixed in SQL), counts only posts with `hidden_at is null`, shows only `board_thread_visible`
+  threads, and returns no author, alias or account column; the page validates every row (`parseTrendingTopics`).
 - Admin panel (migration 0028, `src/app/admin/`, `src/app/admin-actions.ts`, `src/lib/moderation.ts`): `board_post_reports`
   and `account_disables` have RLS on and no user grants; every `admin_*` function must check `site_admins` itself
   (`assert_site_admin()` for writes, `is_site_admin()` for reads) and `assert_site_admin` must stay closed to users; only
