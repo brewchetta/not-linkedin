@@ -46,6 +46,12 @@ Check in this app:
   returns only advert fields (incl. pay and skill names found in the advert); the proxy opens only `/jobs/<uuid>/share` and
   `/jobs/<uuid>/share/image` (`isJobSharePath`), a signed-in visitor is redirected on. Job pay is CHECKed in the database
   (shape on every row, required on new rows via a `not valid` CHECK).
+- Company signup fee (migration 0068, Stripe sandbox): `company_signup_fees` has no member grants and is written only by the
+  server (admin client) after `validatePaidSession` (`src/lib/signup-fee.ts`) accepts a session read back from Stripe; an
+  unpaid company is refused by restrictive RLS on `job_listings` insert and `companies` update and by `assert_can_take_part`
+  (NL001). The proxy redirect to `/signup/pay` is only a convenience (it trusts the editable `user_metadata` to SKIP the
+  check, never to allow). `src/lib/stripe-server.ts` refuses any key but `sk_test_` and takes `SHARED_BUDGETS.stripeRequests`;
+  each "Pay" press takes `perAccountBudget.signupCheckout`. Check no card data, email or session id is logged.
 - AI review summary (migration 0040, `src/lib/review-synthesis*.ts`, `src/app/_components/ReviewSynthesis.tsx`): review text
   reaches Anthropic through a service-role-only, identity-free function (no reviewer id/job/date/employment flag, nothing
   below 10 reviews, random order); the model's output is untrusted (strict `parseSynthesis`, 3-review support floor,

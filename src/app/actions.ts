@@ -111,7 +111,11 @@ export async function signUp(formData: FormData) {
     email,
     details: { accountType },
   });
-  redirect("/profile/edit");
+  // A NEW COMPANY isn't fully signed up until it has paid the one-time signup fee (migration 0068, Stripe
+  // sandbox). The signup trigger has already recorded the fee as due, so we go straight to the payment page.
+  // (If someone skipped this redirect, the proxy would send them there anyway, and the database refuses an unpaid
+  // company's job postings and profile edits whatever page they use.) People go to their profile as before.
+  redirect(accountType === "company" ? "/signup/pay" : "/profile/edit");
 }
 
 export async function signIn(formData: FormData) {

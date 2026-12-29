@@ -72,8 +72,22 @@ export function createPerson(displayName?: string): Promise<TestUser> {
   return createUser("person", displayName);
 }
 
-// A company account (can post jobs, see candidates, read its own screening results).
-export function createCompany(displayName?: string): Promise<TestUser> {
+// A company account (can post jobs, see candidates, read its own screening results), with its signup fee already
+// PAID. Since migration 0068 the signup trigger records a $5 fee as due for every new company, and an unpaid company
+// can't post jobs or edit its profile. Almost every test wants an ordinary, working company, so this marks the fee
+// paid with the service role (a fixture, like the rest of the setup). Tests ABOUT the fee use createUnpaidCompany.
+export async function createCompany(displayName?: string): Promise<TestUser> {
+  const company = await createUser("company", displayName);
+  const { error } = await adminClient()
+    .from("company_signup_fees")
+    .update({ status: "paid", paid_at: new Date().toISOString() })
+    .eq("account_id", company.id);
+  if (error) throw new Error(`Could not mark the test company's signup fee paid: ${error.message}`);
+  return company;
+}
+
+// A company exactly as the sign-up form leaves it: the $5 signup fee still due (migration 0068).
+export function createUnpaidCompany(displayName?: string): Promise<TestUser> {
   return createUser("company", displayName);
 }
 

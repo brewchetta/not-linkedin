@@ -407,6 +407,7 @@ describe("the event types", () => {
       "auth.signin_failed",
       "auth.signin_rate_limited",
       "auth.signup_rate_limited",
+      "billing.fee_rejected",
       "board.chat_rate_limited",
       "budget.shared_exhausted",
       "bug_report.rate_limited",
@@ -419,8 +420,8 @@ describe("the event types", () => {
     // The site chatbot's events are for reconstruction only (info): they carry counts and tool names.
     assert.equal(SECURITY_EVENT_TYPES["chat.message"], "info");
     assert.equal(SECURITY_EVENT_TYPES["chat.cleared"], "info");
-    // 13 warn types (the list above) + 1 error type are not info.
-    assert.equal(bySeverity("info").length, Object.keys(SECURITY_EVENT_TYPES).length - 14);
+    // 14 warn types (the list above) + 1 error type are not info.
+    assert.equal(bySeverity("info").length, Object.keys(SECURITY_EVENT_TYPES).length - 15);
   });
 });
 

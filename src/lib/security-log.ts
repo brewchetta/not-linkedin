@@ -45,6 +45,13 @@ export const SECURITY_EVENT_TYPES = {
   "budget.account_limited": "info",
   "upload.rejected": "warn",
   "company.settings_changed": "info",
+  // The company signup fee (migration 0068, Stripe sandbox). The actor and a fixed reason code only: never a card
+  // detail, an email or the Stripe session id. checkout_started = we sent them to Stripe; fee_paid = we confirmed a
+  // paid session with Stripe and marked the fee paid; fee_rejected = a return from Stripe that did NOT pass our
+  // checks (unpaid, wrong amount, someone else's session...). A run of rejections is worth a look, hence warn.
+  "billing.checkout_started": "info",
+  "billing.fee_paid": "info",
+  "billing.fee_rejected": "warn",
   // A person uploaded or removed their resume (see "Resumes" in CLAUDE.md). The actor only:
   // NEVER the file name, its contents or its size.
   "resume.uploaded": "info",
@@ -408,7 +415,7 @@ export function formatLogLine(record: SecurityEventRecord): string {
 // private parts. Keys look like "fec-requests" (shared), "unsplash:<user id>" (per account) or
 // "signin:ip:<ip address>" (sign-in limits). We keep only the first part ("family"), so the
 // log never copies an IP address or email fingerprint out of a key.
-const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "resume-import", "board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "ad-generate", "pitch-generate", "pitch-regenerate", "name-check", "social-calendar", "figma-import", "brand-kit-write", "bug-report", "barter-search", "barter-swipe", "barter-profile", "barter-message", "collab-write", "collab-scout", "collab-invite", "collab-event", "same-day-post", "same-day-scout", "same-day-bid", "same-day-respond", "same-day-travel", "workboard-write", "workboard-mcp", "workboard-token"]);
+const ACCOUNT_BUDGET_FAMILIES = new Set(["unsplash", "job-search", "company-settings", "signup-checkout", "screening", "chat", "news-comment", "news-like", "news-report", "resume-upload", "resume-import", "board-thread", "board-post", "board-report", "admin-action", "watch-change", "watch-note", "signup-change", "signup-organizer", "event-create", "event-reminder", "perk-change", "creative-generate", "ad-generate", "pitch-generate", "pitch-regenerate", "name-check", "social-calendar", "figma-import", "brand-kit-write", "bug-report", "barter-search", "barter-swipe", "barter-profile", "barter-message", "collab-write", "collab-scout", "collab-invite", "collab-event", "same-day-post", "same-day-scout", "same-day-bid", "same-day-respond", "same-day-travel", "workboard-write", "workboard-mcp", "workboard-token"]);
 
 // Budget families whose refusals src/app/actions.ts logs ITSELF (as `auth.*_rate_limited`
 // events, with proper fingerprints), so the generic logging in src/lib/api-budget.ts skips

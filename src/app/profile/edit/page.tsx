@@ -37,6 +37,7 @@ import { SOCIAL_PLATFORMS, socialErrorMessage, socialErrorPlatform } from "@/lib
 import { addCompanyPerk, deleteCompanyPerk } from "../../perk-actions";
 import { availableCategories, perkErrorMessage, perkLabel, sortPerks } from "@/lib/perks";
 import ShowToast from "../../_components/ShowToast";
+import { signupFeeNoticeMessage } from "@/lib/signup-fee";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
 export const metadata = { title: "Edit profile" };
@@ -206,6 +207,8 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
     import_jobs: importJobs,
     import_skills: importSkills,
     import_schools: importSchools,
+    // `fee=paid` after a new company's signup fee is confirmed with Stripe (migration 0068), looked up in a fixed list.
+    fee,
   } = await searchParams;
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
@@ -221,6 +224,8 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
 
   // Page-level results pop up as toasts (Toaster.tsx); each <ShowToast> then removes its codes from the address.
   const savedMsg = <ShowToast kind="notice" text={saved ? "Saved." : null} clear={["saved"]} />;
+  // Only companies pay the fee, so only the company branch below shows this.
+  const feeMsg = <ShowToast kind="notice" text={signupFeeNoticeMessage(fee)} clear={["fee"]} />;
   // The notice after an import is built from three whole numbers (parseNoticeCount turns anything else into 0),
   // never from text in the URL.
   const importText =
@@ -321,6 +326,7 @@ export default async function EditProfilePage({ searchParams }: PageProps<"/prof
             ]}
           />
           {savedMsg}
+          {feeMsg}
         </PageHeader>
         {photoSection}
 

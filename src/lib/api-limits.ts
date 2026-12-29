@@ -69,6 +69,10 @@ export const SHARED_BUDGETS = {
   // one company costs at most 7 (src/lib/wikipedia.ts, WIKI_MAX_REQUESTS), charged up front, so 700
   // is roughly 100 companies an hour: far above real use (each company is fetched once a day).
   wikipediaRequests: { key: "wikipedia-requests", limit: 700, windowSeconds: HOUR },
+  // Requests to Stripe for the company signup fee (migration 0068): creating a Checkout Session and reading one
+  // back. Only the SANDBOX (test mode) is used, so this caps abuse and runaway loops, not a bill. Stripe's own test
+  // mode limit is about 25 requests a second; 300 an hour is far above real company sign-ups.
+  stripeRequests: { key: "stripe-requests", limit: 300, windowSeconds: HOUR },
   // Claude (Haiku) calls that write the AI summary of a company's reviews (see "AI review summary" in
   // CLAUDE.md). One call reads up to 40 reviews (~14,000 input tokens), so it costs a few cents at most.
   // Each company is regenerated rarely (src/lib/review-synthesis.ts: on +5 / +25% reviews, at most every
@@ -275,6 +279,10 @@ export const perAccountBudget = {
   // How many times a COMPANY may change the settings that trigger outside requests (stock
   // ticker, industry) per day. Saving the profile WITHOUT changing them is free.
   companySettings: (id: string): BudgetSpec => ({ key: `company-settings:${id}`, limit: 5, windowSeconds: DAY }),
+  // "Pay $5 with Stripe" presses by one unpaid company (migration 0068). Each press creates a new Stripe Checkout
+  // Session. A real company needs one or two (a cancel, a declined card); 10 a day stops a script from filling our
+  // Stripe sandbox with sessions.
+  signupCheckout: (id: string): BudgetSpec => ({ key: `signup-checkout:${id}`, limit: 10, windowSeconds: DAY }),
 };
 
 // ---------- Taking several budgets for one action ----------
