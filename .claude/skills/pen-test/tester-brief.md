@@ -102,6 +102,14 @@ one breaks a promise made to users:
 - Job pay (`job_listings.pay_min` / `pay_max` / `pay_period`, migration 0067, `src/lib/job-pay.ts`): try a direct API insert with
   no pay, a period but no amount, an amount but no period, zero, negative, max below min, over $1,000/hour or $10M/year:
   all must fail with 23514. There is still no UPDATE policy on postings.
+- Company signup fee (`company_signup_fees`, migration 0068, `/signup/pay`, `/signup/pay/return`, `src/app/signup-fee-actions.ts`,
+  `src/lib/signup-fee*.ts`, `src/lib/stripe-server.ts`; Stripe SANDBOX only, `sk_test_` keys): the table has NO grant for users
+  (select, update to `paid`, delete must all fail); `signup_fee_is_due(uuid)` is closed to members, `signup_fee_due()` answers
+  for the caller only. As an UNPAID company, through the API: a job insert must be an RLS rejection, a `companies` update must
+  touch 0 rows, `create_board_thread` must fail NL001. Try to unlock an account by opening `/signup/pay/return` with a forged
+  or another company's `session_id` (the server only confirms the session id it STORED, re-read from Stripe and checked for
+  owner, complete, paid, 500 usd, test mode). Editing your own `user_metadata.account_type` dodges only the proxy redirect;
+  the database rules must still hold. Never use a real card; Stripe's test card is 4242 4242 4242 4242.
 - Bug reports (`bug_reports`, migration 0045, `/bugs*`, `/admin/bugs*`): the table has NO grant for users or anon (select, insert,
   update, delete must all fail); a reporter reads ONLY their own reports through `get_my_bug_reports` / `get_my_bug_report` (try
   another person's report number: nothing comes back) and NEVER sees the staff note, staff severity, GitHub link, language flag or

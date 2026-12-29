@@ -1,6 +1,7 @@
 import { signUp } from "../actions";
 import { signupErrorMessage } from "@/lib/auth-messages";
 import ShowToast from "../_components/ShowToast";
+import { feeLabel } from "@/lib/signup-fee";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
 export const metadata = { title: "Create an account" };
@@ -36,9 +37,14 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
                 <input type="radio" name="account_type" value="person" defaultChecked className="size-5" /> Person
               </label>
               <label className="flex items-center gap-2">
-                <input type="radio" name="account_type" value="company" className="size-5" /> Company
+                <input type="radio" name="account_type" value="company" className="size-5" aria-describedby="company-fee-hint" /> Company
               </label>
             </div>
+            {/* Said BEFORE the form is sent, so no company is surprised by the payment step (migration 0068). Tied to the
+                Company radio with aria-describedby so a screen reader reads it when that option is focused. */}
+            <p id="company-fee-hint" className="mt-2 mb-0 text-sm text-fg-soft">
+              Company accounts pay a one-time {feeLabel()} signup fee through Stripe (sandbox: no real money is charged).
+            </p>
           </fieldset>
           <label className="eyebrow block">
             Name (your name or company name)

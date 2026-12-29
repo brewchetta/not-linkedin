@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { AUTHORIZE_PATH, RETURN_COOKIE, RETURN_COOKIE_SECONDS, safeReturnPath } from "@/lib/workboard-oauth";
 import { isJobSharePath } from "@/lib/job-share";
+import { PAY_PATH, isSignupFeePath, mightBeCompany } from "@/lib/signup-fee";
 
 // Pages a signed-out visitor may open ("/login/verify" is where the emailed sign-in code is typed,
 // see src/app/login/verify/page.tsx). Signed-in visitors are sent to "/" from these.
@@ -78,6 +79,27 @@ export async function updateSession(request: NextRequest) {
     url.pathname = "/";
     url.search = "";
     return NextResponse.redirect(url);
+  }
+
+  // THE COMPANY SIGNUP FEE (migration 0068): a new company isn't fully signed up until it has paid, so every page
+  // except the payment page itself sends it to /signup/pay.
+  //   * Only tokens that say "company" ask the database (signup_fee_due(), a self-only function). People's requests,
+  //     most of the traffic, cost nothing extra. See mightBeCompany for why that hint is safe to use this way.
+  //   * This redirect is a CONVENIENCE, not the rule: the database itself refuses an unpaid company's job postings,
+  //     profile edits and board posts, whatever page or API call they come from.
+  //   * If the database can't answer (an error), we let the request through rather than lock every company out;
+  //     the database rules still hold.
+  if (signedIn && mightBeCompany(data.claims) && !isSignupFeePath(path)) {
+    const { data: due } = await supabase.rpc("signup_fee_due");
+    if (due === true) {
+      const url = request.nextUrl.clone();
+      url.pathname = PAY_PATH;
+      url.search = "";
+      const toPay = NextResponse.redirect(url);
+      // Keep any session cookie Supabase just refreshed above, so the redirect doesn't drop a renewed sign-in.
+      response.cookies.getAll().forEach((cookie) => toPay.cookies.set(cookie));
+      return toPay;
+    }
   }
   return response;
 }
