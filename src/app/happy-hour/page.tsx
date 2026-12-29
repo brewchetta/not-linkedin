@@ -7,6 +7,8 @@ import Link from "next/link";
 import { categoryHref, type CategoryRow } from "@/lib/board";
 import BoardSearchForm from "../_components/BoardSearchForm";
 import HappyHourColumns from "../_components/HappyHourColumns";
+import TrendingTopics from "../_components/TrendingTopics";
+import { parseTrendingTopics } from "@/lib/trending-topics";
 import { boardTime, getViewer } from "./shared";
 
 // Page title for the browser tab and screen readers (WCAG 2.4.2). The root layout's title template adds " | NotLinkedIn".
@@ -14,8 +16,14 @@ export const metadata = { title: "Happy Hour" };
 
 export default async function HappyHourPage() {
   const { supabase } = await getViewer();
-  const { data } = await supabase.rpc("get_board_categories");
+  // Both reads at once: the categories, and the week's trending threads (migration 0069). The trending
+  // rows are checked by parseTrendingTopics, so an error or an odd row just means a shorter (or empty) list.
+  const [{ data }, { data: trendingRows }] = await Promise.all([
+    supabase.rpc("get_board_categories"),
+    supabase.rpc("get_trending_threads"),
+  ]);
   const categories = (data ?? []) as CategoryRow[];
+  const trending = parseTrendingTopics(trendingRows);
 
   // The heading, intro and search box span the whole width; the two columns (the categories | the side
   // panels) start BELOW them, so "Your upcoming events" lines up with the first category card.
@@ -47,6 +55,9 @@ export default async function HappyHourPage() {
   // its content's width, which pushed the cards off the page on phones (owner, Dec 18 2026).
   return (
     <HappyHourColumns header={header}>
+      {/* Trending topics first, above the categories: it is the "what's happening now" view of the whole board.
+          Left out when the board itself is unavailable (no categories), so the page shows one message, not two. */}
+      {categories.length > 0 && <TrendingTopics topics={trending} />}
       {categories.length === 0 ? (
         <p>The board isn&apos;t available right now. Please try again later.</p>
       ) : (

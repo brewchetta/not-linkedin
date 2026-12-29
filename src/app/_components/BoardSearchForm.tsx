@@ -25,7 +25,8 @@ export default function BoardSearchForm({
   id?: string;
 }) {
   return (
-    <LiveSearchForm action={SEARCH_PATH} role="search" className="flex max-w-2xl flex-col items-stretch gap-5 sm:flex-row sm:gap-3 sm:flex-wrap sm:items-end">
+    // `max-w-3xl` (48rem; was 2xl, 42rem): a little longer box (owner, Dec 29 2026), on every page that uses this form.
+    <LiveSearchForm action={SEARCH_PATH} role="search" className="flex max-w-3xl flex-col items-stretch gap-5 sm:flex-row sm:gap-3 sm:flex-wrap sm:items-end">
       {/* Phones (owner, Dec 18 2026): the form is one column, so the search box takes the FULL width and the
           Search button sits under it (`items-stretch` also makes the button full width). From `sm` up the box
           and button share a row as before. */}
